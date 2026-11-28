@@ -442,15 +442,11 @@ Public Class FormKreatorMapy
         lblFormatInfo.Height = 16
         lblFormatInfo.AutoEllipsis = True
 
-        ' Oddzielenie sekcji zaawansowanej od parametrów podstawowych
-        Dim pnlSepZaawansowane As New Panel With {.Name = "pnlSepZaawansowane", .Location = New Point(16, 275),
-                                                 .Size = New Size(744, 1), .BackColor = Color.FromArgb(215, 215, 220)}
-        pnlKrok4.Controls.Add(pnlSepZaawansowane)
-
         lnkZaawansowane = New LinkLabel With {.Name = "lnkZaawansowane", .Location = New Point(16, 275), .Size = New Size(0, 0), .Visible = False}
         pnlKrok4.Controls.Add(lnkZaawansowane)
 
-        grpZaawansowane.Text = "Opcje zaawansowane"
+        grpZaawansowane.Text = ""
+        grpZaawansowane.AccessibleName = "Opcje zaawansowane"
         grpZaawansowane.Location = New Point(16, 281)
         grpZaawansowane.Size = New Size(744, 153)
         grpZaawansowane.Visible = True
