@@ -40,6 +40,7 @@ Public Class ZrodloSegmentow
     Private ReadOnly _pikselY As Double
     Private ReadOnly _zasieg As Zasieg
     Private ReadOnly _maska As Func(Of Double, Double, Boolean)
+    Private ReadOnly _folderTrekBuddy As String
 
     'pliki segmentów istniejące na dysku (wiersz, kolumna od 0) - brakujące, np. poza korytarzem trasy, są przezroczyste
     Private ReadOnly _istnieje(,) As Boolean
@@ -60,7 +61,8 @@ Public Class ZrodloSegmentow
     Private ReadOnly _ostatniWatek As New ThreadLocal(Of Tuple(Of Long, Integer, Byte()))()
 
     Public Sub New(folder As String, prefiks As String, styl As StylNumeracji, rozszerzenie As String, siatka As Siatka,
-                   Optional przytnijDoObszaru As Boolean = False, Optional maska As Func(Of Double, Double, Boolean) = Nothing)
+                   Optional przytnijDoObszaru As Boolean = False, Optional maska As Func(Of Double, Double, Boolean) = Nothing,
+                   Optional folderTrekBuddy As String = Nothing)
         _folder = folder
         _prefiks = prefiks
         _styl = styl
@@ -69,6 +71,7 @@ Public Class ZrodloSegmentow
         _bok = siatka.BokSegmentuPx
         _zasieg = siatka.ZasiegSiatki
         _maska = maska
+        _folderTrekBuddy = folderTrekBuddy
         Me.PrzytnijDoObszaru = przytnijDoObszaru
         ZasiegMapy = If(przytnijDoObszaru, siatka.Obszar, _zasieg)
         _pikselX = siatka.RozmiarPiksela
@@ -87,8 +90,18 @@ Public Class ZrodloSegmentow
         Next
     End Sub
 
+    Public Shared Function ZSesji(folder As String, konfiguracja As KonfiguracjaSesji, styl As StylNumeracji, siatka As Siatka,
+                                   Optional przytnijDoObszaru As Boolean = False,
+                                   Optional maska As Func(Of Double, Double, Boolean) = Nothing) As ZrodloSegmentow
+        Dim ext = Wms.RozszerzeniePliku(konfiguracja.Format)
+        Dim folderMapy = If(konfiguracja.TrekBuddy, MapaTrekBuddy.ZnajdzFolderMapy(folder, konfiguracja.Prefiks, ext, siatka), Nothing)
+        Return New ZrodloSegmentow(folder, konfiguracja.Prefiks, styl, ext, siatka, przytnijDoObszaru, maska,
+                                   If(folderMapy IsNot Nothing, Path.Combine(folderMapy, "set"), Nothing))
+    End Function
+
     Public ReadOnly Property PrzytnijDoObszaru As Boolean
     Public ReadOnly Property ZasiegMapy As Zasieg
+    Public Property Uzupelnienie As ZrodloSegmentow
     Friend ReadOnly Property MaMaske As Boolean
         Get
             Return _maska IsNot Nothing
@@ -163,7 +176,38 @@ Public Class ZrodloSegmentow
     End Sub
 
     Friend Function SciezkaSegmentu(wiersz As Integer, kolumna As Integer) As String
-        Return _folder & _siatka.NazwaSegmentu(_prefiks, _styl, wiersz, kolumna) & "." & _rozszerzenie
+        Dim zwykla = Path.Combine(_folder, _siatka.NazwaSegmentu(_prefiks, _styl, wiersz, kolumna) & "." & _rozszerzenie)
+        If _folderTrekBuddy Is Nothing Then Return zwykla
+        Dim trek = Path.Combine(_folderTrekBuddy, _siatka.NazwaSegmentuTrekBuddy(_prefiks, wiersz, kolumna) & "." & _rozszerzenie)
+        'Po wznowieniu starszą wersją niektóre segmenty mogły dostać zwykłą numerację.
+        Return If(File.Exists(trek) OrElse Not File.Exists(zwykla), trek, zwykla)
+    End Function
+
+    ''' <summary>Czy w podanym zasięgu (w układzie tej sesji) istnieje na dysku co najmniej jeden segment.</summary>
+    Public Function PokrywaZasieg(z As Zasieg) As Boolean
+        If PokrywaZasiegLokalnie(z) Then Return True
+        Return If(Uzupelnienie?.PokrywaZasieg(z), False)
+    End Function
+
+    Private Function PokrywaZasiegLokalnie(z As Zasieg) As Boolean
+        If _liczbaIstniejacych = 0 OrElse Not z.Poprawny Then Return False
+        Dim xDol = Math.Max(z.XDol, _zasieg.XDol)
+        Dim xGora = Math.Min(z.XGora, _zasieg.XGora)
+        Dim yLewy = Math.Max(z.YLewy, _zasieg.YLewy)
+        Dim yPrawy = Math.Min(z.YPrawy, _zasieg.YPrawy)
+        If xDol >= xGora OrElse yLewy >= yPrawy Then Return False
+        Dim bok = _siatka.BokSegmentu
+        If bok <= 0 Then Return False
+        Dim k1 = Math.Max(0, CInt(Math.Floor((yLewy - _zasieg.YLewy) / bok)))
+        Dim k2 = Math.Min(_siatka.LiczbaKolumn - 1, CInt(Math.Floor((yPrawy - _zasieg.YLewy - 0.000001) / bok)))
+        Dim w1 = Math.Max(0, CInt(Math.Floor((_zasieg.XGora - xGora) / bok)))
+        Dim w2 = Math.Min(_siatka.LiczbaWierszy - 1, CInt(Math.Floor((_zasieg.XGora - xDol - 0.000001) / bok)))
+        For w = w1 To w2
+            For k = k1 To k2
+                If _istnieje(w, k) Then Return True
+            Next
+        Next
+        Return False
     End Function
 
     ''' <summary>Zwraca ścieżkę do istniejącego segmentu najbliżej środka siatki (na potrzeby próbki podglądu korekty).</summary>
@@ -199,12 +243,31 @@ Public Class ZrodloSegmentow
     End Function
 
     ''' <summary>Nazwa pliku segmentu (bez folderu) - w komunikacie o brakujących segmentach arkusza.</summary>
-    Friend Function NazwaPliku(wiersz As Integer, kolumna As Integer) As String
+    Public Function NazwaPliku(wiersz As Integer, kolumna As Integer) As String
         Return Path.GetFileName(SciezkaSegmentu(wiersz, kolumna))
+    End Function
+
+    ''' <summary>Czy w punkcie istnieje segment (w źródle głównym lub w dołączonym uzupełnieniu).</summary>
+    Friend Function MaSegmentWPunkcie(p As PunktXY) As Boolean
+        If _liczbaIstniejacych > 0 AndAlso p.X >= _zasieg.XDol AndAlso p.X <= _zasieg.XGora AndAlso
+           p.Y >= _zasieg.YLewy AndAlso p.Y <= _zasieg.YPrawy Then
+            Dim bok = _siatka.BokSegmentu
+            If bok > 0 Then
+                Dim k = Math.Clamp(CInt(Math.Floor((p.Y - _zasieg.YLewy) / bok)), 0, _siatka.LiczbaKolumn - 1)
+                Dim w = Math.Clamp(CInt(Math.Floor((_zasieg.XGora - p.X) / bok)), 0, _siatka.LiczbaWierszy - 1)
+                If _istnieje(w, k) Then Return True
+            End If
+        End If
+        Return If(Uzupelnienie?.MaSegmentWPunkcie(p), False)
     End Function
 
     ''' <summary>Czy w prostokącie (w układzie segmentów) jest co najmniej jeden istniejący segment.</summary>
     Public Function MaDane(obszar As Zasieg) As Boolean
+        If MaDaneLokalne(obszar) Then Return True
+        Return If(Uzupelnienie?.MaDane(obszar), False)
+    End Function
+
+    Private Function MaDaneLokalne(obszar As Zasieg) As Boolean
         If _liczbaIstniejacych = 0 Then Return False
         If PrzytnijDoObszaru AndAlso (obszar.XGora <= ZasiegMapy.XDol OrElse obszar.XDol >= ZasiegMapy.XGora OrElse
                                     obszar.YPrawy <= ZasiegMapy.YLewy OrElse obszar.YLewy >= ZasiegMapy.YPrawy) Then Return False
@@ -228,6 +291,11 @@ Public Class ZrodloSegmentow
     ''' krycie (0-255), a - krycie (0-255). Zwraca False poza obrazem lub w miejscu brakującego segmentu.
     ''' </summary>
     Public Function Probka(x As Double, y As Double, ByRef r As Double, ByRef g As Double, ByRef b As Double, ByRef a As Double) As Boolean
+        If ProbkaLokalna(x, y, r, g, b, a) Then Return True
+        Return If(Uzupelnienie?.Probka(x, y, r, g, b, a), False)
+    End Function
+
+    Private Function ProbkaLokalna(x As Double, y As Double, ByRef r As Double, ByRef g As Double, ByRef b As Double, ByRef a As Double) As Boolean
         If PrzytnijDoObszaru AndAlso (x < ZasiegMapy.XDol OrElse x > ZasiegMapy.XGora OrElse
                                     y < ZasiegMapy.YLewy OrElse y > ZasiegMapy.YPrawy) Then Return False
         If _maska IsNot Nothing AndAlso Not _maska(x, y) Then Return False
@@ -377,6 +445,7 @@ Public Class WarstwaEksportu
     Public Property AdresSerwera As String = ""
     ''' <summary>Tryb mieszania pikseli z warstwami pod spodem (domyślnie Zwykły / Normal).</summary>
     Public Property TrybMieszania As TrybMieszania = TrybMieszania.Zwykly
+    Public Property Korekta As OpcjeKorekcjiMip
 End Class
 
 ''' <summary>Parametry eksportu.</summary>
@@ -580,37 +649,31 @@ Public NotInheritable Class EksportMapy
     Public Shared Function EksportujBezpiecznie(z As ZadanieEksportu, postep As IProgress(Of Integer),
                                                  token As CancellationToken) As String()
         Dim docelowy = z.Plik
-        Dim folder = Path.GetDirectoryName(Path.GetFullPath(docelowy))
+        Dim pelnyCel = Path.TrimEndingDirectorySeparator(Path.GetFullPath(docelowy))
+        Dim folder = Path.GetDirectoryName(pelnyCel)
         Dim roboczy = Path.Combine(folder, ".mapotero-" & Guid.NewGuid().ToString("N"))
         Directory.CreateDirectory(roboczy)
         Dim kopie = Path.Combine(roboczy, "kopie")
         Dim zachowajKopie As Boolean = False
         Try
-            z.Plik = Path.Combine(roboczy, Path.GetFileName(docelowy))
+            z.Plik = Path.Combine(roboczy, Path.GetFileName(pelnyCel))
             Eksportuj(z, postep, token)
             token.ThrowIfCancellationRequested()
             If z.Rodzaj = RodzajEksportu.OruxMaps Then
-                If Not Directory.Exists(z.Plik) OrElse Not File.Exists(Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)) Then
+                Dim baza = Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)
+                Dim kalibracja = Path.Combine(z.Plik, Path.GetFileName(pelnyCel) & MapaOruxMaps.RozszerzenieKalibracji)
+                If Not File.Exists(baza) OrElse Not File.Exists(kalibracja) Then
                     Throw New IOException("Eksport OruxMaps nie utworzył folderu mapy.")
                 End If
                 SQLiteConnection.ClearAllPools()
-                Dim kopiaOrux As String = Path.Combine(kopie, Path.GetFileName(docelowy))
-                Dim mialStary As Boolean = Directory.Exists(docelowy)
-                If mialStary Then
-                    Directory.CreateDirectory(kopie)
-                    Directory.Move(docelowy, kopiaOrux)
+                If Directory.Exists(pelnyCel) Then
+                    ' Folder użytkownika może zawierać dodatkowe pliki. Podmieniamy mapę i jej kalibrację.
+                    Dim bazaDocelowa = Path.Combine(pelnyCel, MapaOruxMaps.NazwaBazy)
+                    Dim dzienniki = {bazaDocelowa & "-wal", bazaDocelowa & "-shm", bazaDocelowa & "-journal"}.Where(AddressOf File.Exists)
+                    WymianaPlikowMapy.Zatwierdz({baza, kalibracja}, pelnyCel, kopie, dzienniki)
+                Else
+                    Directory.Move(z.Plik, pelnyCel)
                 End If
-                Try
-                    Directory.Move(z.Plik, docelowy)
-                Catch
-                    If mialStary AndAlso Directory.Exists(kopiaOrux) AndAlso Not Directory.Exists(docelowy) Then
-                        Try
-                            Directory.Move(kopiaOrux, docelowy)
-                        Catch
-                        End Try
-                    End If
-                    Throw
-                End Try
                 Return {docelowy}
             End If
             Dim pliki = Directory.GetFiles(roboczy).OrderBy(Function(p) p, StringComparer.OrdinalIgnoreCase).ToArray()
@@ -893,11 +956,18 @@ Public NotInheritable Class EksportMapy
 
     ''' <summary>Koduje bitmapę z określonym kolorem tła dla JPEG.</summary>
     Public Shared Function Koduj(bmp As Bitmap, png As Boolean, jakosc As Integer, kolorTla As Color) As Byte()
+        Return Koduj(bmp, png, jakosc, kolorTla, 0)
+    End Function
+
+    Friend Shared Function Koduj(bmp As Bitmap, png As Boolean, jakosc As Integer, kolorTla As Color, dpi As Single) As Byte()
         Using ms As New MemoryStream()
             If png Then
+                ' Gęstość obrazu ustala rozmiar arkusza przy wydruku w skali 100%.
+                If dpi > 0 Then bmp.SetResolution(dpi, dpi)
                 bmp.Save(ms, ImageFormat.Png)
             Else
                 Using tlo As New Bitmap(bmp.Width, bmp.Height, PixelFormat.Format24bppRgb)
+                    If dpi > 0 Then tlo.SetResolution(dpi, dpi)
                     Using g = Graphics.FromImage(tlo)
                         g.Clear(kolorTla)
                         g.DrawImage(bmp, 0, 0, bmp.Width, bmp.Height)
@@ -1167,8 +1237,8 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim kolumny As Integer = s.LiczbaKolumn
         Dim zasieg = z.Zrodlo.ZasiegMapy
         Dim przycinany = z.Zrodlo.PrzytnijDoObszaru
-        Dim szerPx = If(przycinany, CLng(Math.Ceiling(zasieg.Szerokosc / s.RozmiarPiksela)), s.SzerokoscPx)
-        Dim wysPx = If(przycinany, CLng(Math.Ceiling(zasieg.Wysokosc / s.RozmiarPiksela)), s.WysokoscPx)
+        Dim szerPx = If(przycinany, Math.Max(1L, CLng(Math.Ceiling(zasieg.Szerokosc / s.RozmiarPiksela - 0.000000001))), s.SzerokoscPx)
+        Dim wysPx = If(przycinany, Math.Max(1L, CLng(Math.Ceiling(zasieg.Wysokosc / s.RozmiarPiksela - 0.000000001))), s.WysokoscPx)
         Dim trekBuddy As Boolean = z.Rodzaj = RodzajEksportu.TrekBuddy
         Dim format As FormatArkusza = If(trekBuddy, FormatArkusza.Jpeg, z.FormatArkusza)
         'kanał alfa tylko w formatach, które go zapisują (GeoTIFF bezstratny, PNG); JPEG - białe tło

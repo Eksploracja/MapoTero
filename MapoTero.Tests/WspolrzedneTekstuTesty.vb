@@ -52,6 +52,10 @@ Public Class WspolrzedneTekstuTesty
     <InlineData("12 34")>
     <InlineData("50.06")>
     <InlineData("1 2 3")>
+    <InlineData("S50.0614 E19.9366")>
+    <InlineData("N50.0614 W19.9366")>
+    <InlineData("-50°03'41.0"" 19°56'11.8""")>
+    <InlineData("50°03'41.0"" -19°56'11.8""")>
     <InlineData("")>
     Public Sub NieWspolrzedne_ZwracaNothing(tekst As String)
         Assert.Null(WspolrzedneTekstu.Rozpoznaj(tekst))

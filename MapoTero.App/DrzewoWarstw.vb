@@ -23,11 +23,12 @@ Friend Class ZbiorMapy
     Public Blad As String = ""
 End Class
 
-''' <summary>Warstwa w drzewie (znacznik Tag węzła): zbiór map, nazwa warstwy na serwerze i nazwa wyświetlana z katalogu.</summary>
+''' <summary>Warstwa w drzewie (znacznik Tag węzła): zbiór map, nazwa warstwy na serwerze, nazwa wyświetlana z katalogu i bazowy opis podpowiedzi.</summary>
 Friend Class WarstwaWDrzewie
     Public Zbior As ZbiorMapy
     Public Warstwa As String = ""
     Public Nazwa As String = ""
+    Public OpisBazowy As String = ""
 End Class
 
 ''' <summary>

@@ -43,6 +43,7 @@ Public Class FormWyslijNaTelefon
     End Sub
 
     Private Sub FormWyslijNaTelefon_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        StylOkien.StylDialogu(Me)
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.PrzeslijMape, 12, 485)
         Try
             Dim fi As New FileInfo(_sciezkaPliku)

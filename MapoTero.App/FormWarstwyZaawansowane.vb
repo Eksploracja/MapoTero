@@ -128,7 +128,7 @@ Public Class FormWarstwyZaawansowane
 
         _btnDodajWarstwe.Location = New Point(lewa, pasekDolny)
         _btnDodajWarstwe.Size = New Size(150, WysokoscPrzycisku)
-        _btnDodajWarstwe.Text = "➕ Dodaj warstwę..."
+        _btnDodajWarstwe.Text = "➕ Dodaj warstwę…"
         _podpowiedz.SetToolTip(_btnDodajWarstwe, "Dodaj kolejną warstwę mapy z dostępnych w programie zbiorów.")
         AddHandler _btnDodajWarstwe.Click, AddressOf DodajWarstwe_Click
         Controls.Add(_btnDodajWarstwe)
@@ -239,6 +239,7 @@ Public Class FormWarstwyZaawansowane
         Controls.Add(btnAnuluj)
         AcceptButton = btnOk
         CancelButton = btnAnuluj
+        StylOkien.StylDialogu(Me, btnOk)
         'fokus na OK - pierwszy suwak z fokusem zmieniałby krycie strzałkami i zaznaczał najwyższą warstwę
         ActiveControl = btnOk
         If Not _silnik.ZasiegProbki().HasValue Then
@@ -444,7 +445,8 @@ Public Class FormWarstwyZaawansowane
                 _podpowiedz.SetToolTip(_lblStan, "")
             Else
                 Dim nazwy = String.Join(", ", brakujace.Select(Function(w) Form1.NazwaWarstwy(w)))
-                _lblStan.Text = If(brakujace.Count = _zestaw.Liczba, "Błąd pobierania: ", "Brak " & brakujace.Count & " z " & _zestaw.Liczba & " warstw: ") & nazwy
+                Dim powod = If(bledy.Count > 0, " – " & PodsumowanieKreatora.SkrotPrzyczynyBledu(bledy(0), 90), "")
+                _lblStan.Text = If(brakujace.Count = _zestaw.Liczba, "Błąd pobierania (" & nazwy & ")", "Brak " & brakujace.Count & " z " & _zestaw.Liczba & " warstw (" & nazwy & ")") & powod
                 _podpowiedz.SetToolTip(_lblStan, "Czerwona ramka podglądu: brak warstw " & nazwy & "." &
                                        If(bledy.Count > 0, vbCrLf & String.Join(vbCrLf, bledy), ""))
             End If

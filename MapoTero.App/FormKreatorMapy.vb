@@ -44,7 +44,6 @@ Public Class FormKreatorMapy
     Private Shared _ostatniCel As CelMapy? = Nothing
     Private Shared _ostatniSzablonId As String = ""
     Private Shared _poczatkowyPlanWlasny As List(Of PlanStopnia) = Nothing
-    Private Shared _pokazZaawansowane As Boolean = True
 
     ''' <summary>Wskazuje szablon (np. zapisany z galerii WWW), który kreator zaznaczy przy najbliższym otwarciu.</summary>
     Friend Shared Sub WybierzSzablonNaStarcie(id As String, Optional planWlasny As List(Of PlanStopnia) = Nothing)
@@ -136,6 +135,7 @@ Public Class FormKreatorMapy
 
     Private _cts As CancellationTokenSource
     Private _trwaPraca As Boolean = False
+    Private _generujAtlas As Boolean = False
     Private _sciezkaWygenerowanegoPliku As String = ""
     Private _folderWygenerowanejSesji As String = ""
     ' Zadania pobierania: jedno dla mapy jednoskalowej, po jednym na stopień skali dla mapy wieloskalowej
@@ -143,11 +143,22 @@ Public Class FormKreatorMapy
     Private _planGenerowania As List(Of PlanStopnia)
     Private _zadanieEksportu As ZadanieEksportu
     Private _opcjeKompilacji As OpcjeKompilatoraMbtiles
+    Private _plikDocelowyCadDxf As String = ""
+    Private _cadZLisp As Boolean = False
+    Private _opisMapyCad As String = ""
     ' Piksel ostatniego podglądu stylu - w stylu wieloskalowym wyznacza pokazywany stopień skali
     Private _pikselPodgladuStylu As Double = 0
 
     ' Kontrolki tworzone w kodzie (PrzygotujDodatkoweKontrolki)
     Private ReadOnly _podpowiedzi As New ToolTip() With {.AutoPopDelay = 15000, .InitialDelay = 400}
+    Private rbWariantAtlas As RadioButton
+    Private lblFormatAtlasu As Label
+    Private cboFormatAtlasu As ComboBox
+    Private lblFormatWydruku As Label
+    Private cboFormatWydruku As ComboBox
+    Private lblFormatRastraCad As Label
+    Private cboFormatRastraCad As ComboBox
+    Private _topRb1 As Integer, _topRb2 As Integer, _wysGrpWariant As Integer, _topGrpZapis As Integer, _wysGrpZapis As Integer
     Private grpSzczegolowosc As GroupBox
     Private lnkPikselZalecany As LinkLabel
     Private lnkZaawansowane As LinkLabel
@@ -163,15 +174,18 @@ Public Class FormKreatorMapy
     Private ReadOnly _uwagiPokrycia As New List(Of Label)()
     Private lblWskazowkaKrok4 As Label
     Private btnPonow As Button
+    Private chkAutoUzupelnianie As CheckBox
+    Private lblPrzyczynaBledu As Label
     Private btnNowaMapa As Button
     Private btnOtworzMape As Button
     Private btnWyslijNaTelefon As Button
     Private lblSukcesWskazowka As Label
     Private lblSukcesUwaga As Label
+    Private _poprzednieBrakujaceSegmenty As Integer? = Nothing
     Private pnlKroki As Panel
     ' Kolejność kroków: cel, obszar, styl, zapis - styl wybierany po obszarze, żeby podgląd pokazywał teren użytkownika.
     ' Panele z projektanta: pnlKrok3 - obszar (krok 2), pnlKrok2 - styl (krok 3).
-    Private ReadOnly _nazwyKrokow As String() = {"Cel", "Obszar", "Szablon", "Zapis"}
+    Private ReadOnly _nazwyKrokow As String() = {"Cel", "Obszar", "Styl", "Zapis"}
     ' Cel, dla którego ostatnio ustawiono korektę domyślną (zmiana celu zmienia sugerowany profil)
     Private _celKorekty As CelMapy? = Nothing
     Private lblProfilKorekty As Label
@@ -222,6 +236,13 @@ Public Class FormKreatorMapy
             _styl = New StylKreatora()
         End If
         InitializeComponent()
+        StylOkien.StylDialogu(Me, btnGeneruj)
+        StylOkien.StylGlownegoPrzycisku(btnDalej)
+        lblTytulKroku.ForeColor = StylOkien.TekstNaglowka
+        lblPodtytulKroku.ForeColor = StylOkien.TekstPomocniczy
+        pnlSeparatorGora.BackColor = StylOkien.LiniaSeparatora
+        pnlStopka.BackColor = StylOkien.TloStopki
+        pnlSeparatorDol.BackColor = StylOkien.LiniaSeparatora
         If MapoTero.Form1.TrybOkienBezAktywacji Then
             ShowInTaskbar = False
             Opacity = 0
@@ -270,6 +291,24 @@ Public Class FormKreatorMapy
             rb.AutoEllipsis = True
             rb.Size = New Size(336, 21)
         Next
+        _topRb1 = rbWariantPojedynczy.Top
+        _topRb2 = rbWariantWielopoziomowy.Top
+        _wysGrpWariant = grpWariant.Height
+        _topGrpZapis = grpZapis.Top
+        _wysGrpZapis = grpZapis.Height
+        rbWariantAtlas = New RadioButton With {
+            .Name = "rbWariantAtlas",
+            .Text = "Wielostronicowy atlas (PDF / obrazy JPG, PNG)",
+            .AutoSize = False,
+            .AutoEllipsis = True,
+            .Location = New Point(rbWariantPojedynczy.Left, rbWariantWielopoziomowy.Bottom + 1),
+            .Size = rbWariantPojedynczy.Size,
+            .Visible = False,
+            .UseVisualStyleBackColor = True
+        }
+        AddHandler rbWariantAtlas.CheckedChanged, AddressOf rbWariant_CheckedChanged
+        grpWariant.Controls.Add(rbWariantAtlas)
+        _podpowiedzi.SetToolTip(rbWariantAtlas, "Pobiera mapę i otwiera okno Atlasu PDF z podglądem na żywo, podziałem na strony A5–A1, siatką i zapisem PDF/JPEG/PNG.")
 
         lblOpisSzablonu.Size = New Size(374, 32)
         lblOpisSzablonu.AutoEllipsis = True
@@ -309,10 +348,13 @@ Public Class FormKreatorMapy
         btnOdswiezStyl.AccessibleName = "Odśwież podgląd"
         _podpowiedzi.SetToolTip(btnOdswiezStyl, "Odśwież podgląd")
         rbCelTelefon.Text = "Smartfon lub tablet (Locus Map, OsmAnd, OruxMaps, QField)"
-        rbCelWydruk.Text = "Arkusz do druku, Avenza Maps lub przeglądania na komputerze"
-        rbCelCadGis.Text = "Program GIS na komputerze (QGIS, ArcGIS)"
+        rbCelWydruk.Text = "Wydruk lub obrazek na komputer (PDF, JPG, PNG)"
+        lblOpisCelWydruk.Text = "Lekki obrazek JPEG/PNG do druku i przeglądania, wielostronicowy atlas PDF albo GeoTIFF z georeferencją."
+        rbCelCadGis.Text = "Program GIS lub Avenza Maps (GeoTIFF w PL-1992)"
         ' Dawniej cel GIS obiecywał też „aplikacje mobilne (QField, Avenza)” - pokrywał się z celem smartfona (ER-20).
-        lblOpisCelCadGis.Text = "Arkusz GeoTIFF z georeferencją w układzie PL-1992 jako podkład w QGIS lub ArcGIS."
+        lblOpisCelCadGis.Text = "Arkusz GeoTIFF z georeferencją w układzie PL-1992 jako podkład w QGIS, ArcGIS lub Avenza Maps."
+        rbCelCad.Text = "Projekt CAD (AutoCAD, ZWCAD, BricsCAD – rysunek DXF, skrypt SCR i raster)"
+        lblOpisCelCad.Text = "Gotowy rysunek DXF z podkładem rastrowym (JPEG, PNG lub GeoTIFF), obrysem i opisem w układzie PL-2000 (strefy 5–8) lub PL-1992 oraz skrypt .scr / .lsp."
         picPodgladStylu.Location = New Point(14, 169)
         picPodgladStylu.Size = New Size(374, 211)
         ' Przycisk dużego podglądu w dolnym wierszu obok listy skal (nad obrazem podglądu zasłaniałby mapę)
@@ -412,7 +454,32 @@ Public Class FormKreatorMapy
         pnlKrok4.Controls.Add(grpSzczegolowosc)
         lblNazwaWyniku = New Label With {.Name = "lblNazwaWyniku", .Location = New Point(14, 17),
                                         .Size = New Size(333, 17), .AutoEllipsis = True}
-        grpZapis.Controls.Add(lblNazwaWyniku)
+        lblFormatAtlasu = New Label With {.Name = "lblFormatAtlasu", .Text = "Format zapisu w oknie Atlasu:",
+                                          .Location = New Point(14, 20), .AutoSize = True, .Visible = False}
+        cboFormatAtlasu = New ComboBox With {.Name = "cboFormatAtlasu", .DropDownStyle = ComboBoxStyle.DropDownList,
+                                             .Location = New Point(14, 38), .Width = 240, .Visible = False}
+        cboFormatAtlasu.Items.AddRange({"PDF (jeden plik)", "Obrazy JPEG (folder)", "Obrazy PNG (folder)"})
+        cboFormatAtlasu.SelectedIndex = Math.Max(0, Math.Min(2, Ustawienia.AtlasFormatZapisu))
+        AddHandler cboFormatAtlasu.SelectedIndexChanged, Sub()
+                                                              Ustawienia.AtlasFormatZapisu = cboFormatAtlasu.SelectedIndex
+                                                          End Sub
+        lblFormatWydruku = New Label With {.Name = "lblFormatWydruku", .Text = "Format:", .Location = New Point(14, 22), .AutoSize = True, .Visible = False}
+        cboFormatWydruku = New ComboBox With {.Name = "cboFormatWydruku", .DropDownStyle = ComboBoxStyle.DropDownList,
+                                              .Location = New Point(66, 18), .Width = 282, .Visible = False}
+        cboFormatWydruku.Items.AddRange({"Obraz JPEG (.jpg) - lekki do druku", "Obraz PNG (.png) - bezstratny", "GeoTIFF (.tif) - z georeferencją"})
+        cboFormatWydruku.SelectedIndex = 0
+        AddHandler cboFormatWydruku.SelectedIndexChanged, Sub()
+                                                               If _biezacyKrok = 4 Then OdswiezPodsumowanie()
+                                                           End Sub
+        lblFormatRastraCad = New Label With {.Name = "lblFormatRastraCad", .Text = "Podkład:", .Location = New Point(14, 22), .AutoSize = True, .Visible = False}
+        cboFormatRastraCad = New ComboBox With {.Name = "cboFormatRastraCad", .DropDownStyle = ComboBoxStyle.DropDownList,
+                                                .Location = New Point(68, 18), .Width = 280, .Visible = False}
+        cboFormatRastraCad.Items.AddRange({"JPEG (.jpg + .jpgw) – zalecany do CAD", "PNG (.png + .pngw) – bezstratny", "GeoTIFF (.tif + .tfw) – bezstratny"})
+        cboFormatRastraCad.SelectedIndex = 0
+        AddHandler cboFormatRastraCad.SelectedIndexChanged, Sub()
+                                                                  If _biezacyKrok = 4 Then OdswiezPodsumowanie()
+                                                              End Sub
+        grpZapis.Controls.AddRange({lblNazwaWyniku, lblFormatAtlasu, cboFormatAtlasu, lblFormatWydruku, cboFormatWydruku, lblFormatRastraCad, cboFormatRastraCad})
         txtSciezkaDocelowa.Top = 34
         txtSciezkaDocelowa.AccessibleName = "Ścieżka pliku mapy"
         btnPrzegladajDocelowy.Top = 33
@@ -446,7 +513,7 @@ Public Class FormKreatorMapy
         lblProfil.Visible = False
         cboProfilKorekty.Visible = False
         _podpowiedzi.SetToolTip(chkKorektaObrazu, "Włącz korektę obrazu (kontrast, wyostrzenie, filtr MIP), aby aktywować podgląd i wybór profilu.")
-        _podpowiedzi.SetToolTip(btnDostosujKorekte, "Okno korekty obrazu: profil (np. Garmin MIP), suwaki i podgląd; przycisk „Resetuj korektę”” przywraca obraz bez zmian.")
+        _podpowiedzi.SetToolTip(btnDostosujKorekte, "Okno korekty obrazu: profil (np. Garmin MIP), suwaki i podgląd; przycisk 'Resetuj korektę' przywraca obraz bez zmian.")
         chkWlasnyZoom.Text = "Własny zakres powiększeń kafli:"
         chkWlasnyZoom.Location = New Point(16, 52)
         lblZoomMin.Location = New Point(330, 54)
@@ -458,18 +525,49 @@ Public Class FormKreatorMapy
         chkPodzialTomow.Location = New Point(375, 81)
         lblUkladCad.Location = New Point(16, 82)
         cboUkladCad.Location = New Point(175, 79)
-        lblCadInfo.Location = New Point(400, 82)
+        lblCadInfo.Location = New Point(400, 77)
+        lblCadInfo.AutoSize = False
+        lblCadInfo.Size = New Size(334, 28)
+        lblCadInfo.Text = "1 j. = 1 m; obrys i opis na warstwach MAPOTERO_..."
+        _podpowiedzi.SetToolTip(lblCadInfo, "Osie X/Y zamieniane są automatycznie (X = wschód, Y = północ, 1 jednostka = 1 m). Rysunek DXF zapisuje ścieżkę względną do rastra (.\nazwa).")
         btnOtworzWieloskalowy.Location = New Point(16, 110)
         btnOtworzWieloskalowy.Size = New Size(280, 26)
         lblWieloskalowyOpis.Location = New Point(305, 110)
         lblWieloskalowyOpis.Size = New Size(430, 28)
 
-        ' Krok 5: ponawianie, wskazówka wgrania, kolejna mapa
-        btnPonow = New Button With {.Name = "btnPonow", .Text = "Ponów pobieranie", .Location = New Point(160, 165),
-                                    .Size = New Size(170, 32), .Visible = False, .UseVisualStyleBackColor = True}
+        ' Krok 5: ponawianie, automat uzupełniania, przyczyna błędu, wskazówka wgrania, kolejna mapa
+        lblSzczegolyPostepu.Location = New Point(40, 82)
+        lblSzczegolyPostepu.Size = New Size(694, 38)
+        pbPostep.Location = New Point(40, 122)
+        pbPostep.Size = New Size(694, 24)
+        btnPrzerwij.Location = New Point(40, 154)
+        btnPrzerwij.Size = New Size(110, 30)
+
+        btnPonow = New Button With {.Name = "btnPonow", .Text = "Ponów pobieranie", .Location = New Point(160, 154),
+                                    .Size = New Size(220, 30), .Visible = False, .UseVisualStyleBackColor = True}
         AddHandler btnPonow.Click, AddressOf btnPonow_Click
         pnlKrok5.Controls.Add(btnPonow)
         _podpowiedzi.SetToolTip(btnPonow, "Pobiera tylko brakujące segmenty (już pobrane zostają) i ponownie tworzy plik mapy.")
+
+        chkAutoUzupelnianie = New CheckBox With {
+            .Name = "chkAutoUzupelnianie",
+            .Text = "Automatycznie uzupełniaj brakujące segmenty (wolniej, 1–2 wątki)",
+            .Checked = True,
+            .AutoSize = True,
+            .Location = New Point(392, 159)
+        }
+        pnlKrok5.Controls.Add(chkAutoUzupelnianie)
+        _podpowiedzi.SetToolTip(chkAutoUzupelnianie, "Po niepełnym pobraniu program sam odczekuje chwilę i próbuje dociągnąć brakujące segmenty z mniejszą równoległością i dłuższym limitem czasu.")
+
+        lblPrzyczynaBledu = New Label With {
+            .Name = "lblPrzyczynaBledu",
+            .Location = New Point(40, 188),
+            .Size = New Size(694, 24),
+            .ForeColor = Color.FromArgb(150, 55, 0),
+            .Font = New Font("Segoe UI", 8.5!),
+            .Visible = False
+        }
+        pnlKrok5.Controls.Add(lblPrzyczynaBledu)
 
         pnlSukces.Size = New Size(694, 222)
         lblSukcesTytul.Location = New Point(0, 4)
@@ -477,7 +575,7 @@ Public Class FormKreatorMapy
         lblSukcesPlik.Size = New Size(690, 36)
         lblSukcesWskazowka = New Label With {.Name = "lblSukcesWskazowka", .Location = New Point(2, 72), .Size = New Size(690, 36),
                                              .ForeColor = Color.FromArgb(16, 44, 87), .Font = New Font("Segoe UI", 9.0!)}
-        lblSukcesUwaga = New Label With {.Name = "lblSukcesUwaga", .Location = New Point(2, 110), .Size = New Size(690, 32),
+        lblSukcesUwaga = New Label With {.Name = "lblSukcesUwaga", .Location = New Point(2, 108), .Size = New Size(690, 36),
                                          .ForeColor = Color.FromArgb(180, 90, 0), .Visible = False}
         btnPokazWFolderze.Location = New Point(2, 146)
         btnPokazWFolderze.Size = New Size(140, 32)
@@ -525,10 +623,10 @@ Public Class FormKreatorMapy
         cboPromien.Left = 248
         cboPromien.Width = 98
         cboPromien.Items.Add(ObszarKreatora.OpcjaGranic)
-        _podpowiedzi.SetToolTip(cboPromien, "Promień wokół wybranego miejsca albo „" & ObszarKreatora.OpcjaGranic & "”” - prostokąt otaczający miejscowość z wyszukiwarki (dla adresu co najmniej 1 km).")
+        _podpowiedzi.SetToolTip(cboPromien, "Promień wokół wybranego miejsca albo '" & ObszarKreatora.OpcjaGranic & "' - prostokąt otaczający miejscowość z wyszukiwarki (dla adresu co najmniej 1 km).")
         _podpowiedzi.SetToolTip(txtSzukajMiejsca, "Nazwa miejscowości, adres albo współrzędne punktu, np. 50.0614, 19.9366 lub 50°03'41""N 19°56'12""E (WGS84)," & vbCrLf &
                                                   "albo X Y w PL-1992 / PL-2000 (X - północ). Obszar wokół punktu wyznacza promień obok." & vbCrLf &
-                                                  "Działka: identyfikator TERYT (np. 121901_1.0001.123/4) albo „działka Wieliczka 123/4”” - obszar to działka z pasem 150 m.")
+                                                  "Działka: identyfikator TERYT (np. 121901_1.0001.123/4) albo 'działka Wieliczka 123/4' - obszar to działka z pasem 150 m.")
         UstawWidocznoscZaawansowanych()
     End Sub
 
@@ -545,8 +643,7 @@ Public Class FormKreatorMapy
             If z.Poprawny Then
                 _wybranyZasiegZMapy = z
                 _wybranyZasieg = _wybranyZasiegZMapy
-                lblStatusZaznaczenia.Text = "Aktualny zasięg z mapy: " & ObszarKreatora.FormatujWymiary(_wybranyZasieg)
-                lblStatusZaznaczenia.ForeColor = Color.FromArgb(0, 120, 50)
+                AktualizujStatusZaznaczeniaNaMapie()
                 rbObszarMapa.Checked = True
             End If
         End If
@@ -610,6 +707,11 @@ Public Class FormKreatorMapy
         _podpowiedzi.SetToolTip(lblOpisSzablonu, s.Opis)
         _podpowiedzi.SetToolTip(lblSkladnikiSzablonu, lblSkladnikiSzablonu.Text)
         btnSkaleStylu.Text = If(_styl.CzyWieloskalowy, "Edytuj skale...", "Dodaj skale...")
+        Dim skaleAktywne = (_wybranyCel <> CelMapy.WydrukKomputer AndAlso _wybranyCel <> CelMapy.ProjektCad)
+        btnSkaleStylu.Enabled = skaleAktywne
+        _podpowiedzi.SetToolTip(btnSkaleStylu, If(skaleAktywne,
+                                                  "Konfiguracja skal mapy wieloskalowej (dodawanie i edycja stopni skali oraz ich warstw).",
+                                                  "Mapy wieloskalowe dotyczą formatów kafelkowych (telefon, Garmin, GIS). Dla wydruku i CAD używana jest jedna skala."))
         OdswiezSkalePodgladu()
 
         ' Suwaki krycia grup warstw: ze szablonu (krycie proporcjonalne w stopniach skali) albo z zestawu własnego
@@ -711,7 +813,15 @@ Public Class FormKreatorMapy
 
             Case 2
                 lblTytulKroku.Text = "Krok 2 z 4: Wybierz obszar mapy"
-                lblPodtytulKroku.Text = "Wskaż interesujący Cię rejon: zaznacz prostokąt na mapie, wyszukaj miejscowość lub wskaż trasę GPX."
+                If _wybranyZasiegZMapy.Poprawny AndAlso rbObszarMapa.Checked AndAlso _wybranyZasieg.Equals(_wybranyZasiegZMapy) Then
+                    Dim zrodlo = If(_form1 IsNot Nothing AndAlso _form1.CzyZasiegZaznaczonyMysza(),
+                                    "Masz już zaznaczony obszar na mapie głównej",
+                                    "Wczytano obszar z mapy głównej")
+                    lblPodtytulKroku.Text = $"{zrodlo} ({ObszarKreatora.FormatujWymiary(_wybranyZasieg)}). Kliknij «Dalej», aby go użyć, albo zmień obszar poniżej."
+                Else
+                    lblPodtytulKroku.Text = "Wskaż interesujący Cię rejon: zaznacz prostokąt na mapie, wyszukaj miejscowość lub wskaż trasę GPX."
+                End If
+                AktualizujStatusZaznaczeniaNaMapie()
                 btnWstecz.Enabled = True
                 btnDalej.Visible = True
                 btnGeneruj.Visible = False
@@ -724,11 +834,9 @@ Public Class FormKreatorMapy
 
             Case 3
                 lblTytulKroku.Text = "Krok 3 z 4: Wybierz styl mapy"
-                lblPodtytulKroku.Text = If(CzyPominacKrokObszaru(),
-                                           "Obszar zaznaczony na mapie: " & ObszarKreatora.FormatujWymiary(_wybranyZasieg) & ". Inny obszar wybierzesz, klikając „Obszar”” na pasku kroków.",
-                                           If(_wybranyZasieg.Poprawny,
-                                              "Gotowe style mapy. Podgląd pokazuje środek Twojego obszaru - możesz go przesuwać i oddalać myszką.",
-                                              "Gotowe style mapy. Bez wybranego obszaru podgląd pokazuje przykładowy fragment stylu."))
+                lblPodtytulKroku.Text = If(_wybranyZasieg.Poprawny,
+                                           "Gotowe style mapy. Podgląd pokazuje środek Twojego obszaru - możesz go przesuwać i oddalać myszką.",
+                                           "Gotowe style mapy. Bez wybranego obszaru podgląd pokazuje przykładowy fragment stylu.")
                 btnWstecz.Enabled = True
                 btnDalej.Visible = True
                 btnGeneruj.Visible = False
@@ -736,6 +844,7 @@ Public Class FormKreatorMapy
                 btnAnuluj.Enabled = True
                 AcceptButton = btnDalej
                 If Not _celListy.HasValue OrElse _celListy.Value <> _wybranyCel Then OdswiezListeSzablonow()
+                If _styl.Szablon IsNot Nothing Then PokazSzczegolySzablonu(_styl.Szablon, zachowajUstawienia:=True)
                 ' Nowy obszar - podgląd wraca na jego środek
                 Dim srodek As PunktXY? = If(_wybranyZasieg.Poprawny, _wybranyZasieg.Srodek, CType(Nothing, PunktXY?))
                 If Not Nullable.Equals(srodek, _srodekPodgladuStylu) Then
@@ -798,28 +907,111 @@ Public Class FormKreatorMapy
         Dim wielo = ZarzadcaSzablonow.ZalecanyWariantWielopoziomowy(_wybranyCel)
         rbWariantWielopoziomowy.Checked = wielo
         rbWariantPojedynczy.Checked = Not wielo
+        If rbWariantAtlas IsNot Nothing Then rbWariantAtlas.Checked = False
+        If cboFormatAtlasu IsNot Nothing Then
+            cboFormatAtlasu.SelectedIndex = Math.Max(0, Math.Min(2, Ustawienia.AtlasFormatZapisu))
+        End If
 
         chkWlasnyZoom.Checked = False
         chkWieloskalowa.Checked = True
         chkOrtofotomapa.Checked = False
     End Sub
 
+    Private Function CzyTrybAtlasu() As Boolean
+        Return _wybranyCel = CelMapy.WydrukKomputer AndAlso rbWariantAtlas IsNot Nothing AndAlso rbWariantAtlas.Checked
+    End Function
+
     Private Sub UstawPiksel(piksel As Double)
         numRozmiarPiksela.Value = CDec(Math.Max(CDbl(numRozmiarPiksela.Minimum), Math.Min(CDbl(numRozmiarPiksela.Maximum), Math.Round(piksel, 2))))
     End Sub
 
+    Private Function CzyCadZLisp() As Boolean
+        Return _wybranyCel = CelMapy.ProjektCad AndAlso rbWariantWielopoziomowy.Checked
+    End Function
+
+    Private Function FormatArkuszaCad(korytarz As Korytarz) As FormatArkusza
+        If cboFormatRastraCad IsNot Nothing Then
+            Select Case cboFormatRastraCad.SelectedIndex
+                Case 0 : Return FormatArkusza.Jpeg
+                Case 1 : Return FormatArkusza.Png
+                Case Else : Return FormatArkusza.GeoTiff
+            End Select
+        End If
+        Return FormatArkusza.Jpeg
+    End Function
+
+    Private Function FormatArkuszaWydruku(korytarz As Korytarz) As FormatArkusza
+        If _wybranyCel = CelMapy.ProjektCad Then Return FormatArkuszaCad(korytarz)
+        If _wybranyCel = CelMapy.WydrukKomputer AndAlso cboFormatWydruku IsNot Nothing Then
+            Select Case cboFormatWydruku.SelectedIndex
+                Case 0 : Return FormatArkusza.Jpeg
+                Case 1 : Return FormatArkusza.Png
+                Case Else : Return If(korytarz Is Nothing, FormatArkusza.GeoTiffJpeg, FormatArkusza.GeoTiff)
+            End Select
+        End If
+        Return If(korytarz Is Nothing, FormatArkusza.GeoTiffJpeg, FormatArkusza.GeoTiff)
+    End Function
+
+    Private Function RozszerzenieDlaWyboru() As String
+        If _wybranyCel = CelMapy.ProjektCad Then Return ".dxf"
+        If _wybranyCel = CelMapy.WydrukKomputer AndAlso Not CzyTrybAtlasu() AndAlso _formatDocelowy = RodzajEksportu.GeoTiff AndAlso cboFormatWydruku IsNot Nothing Then
+            Select Case cboFormatWydruku.SelectedIndex
+                Case 0 : Return ".jpg"
+                Case 1 : Return ".png"
+                Case Else : Return ".tif"
+            End Select
+        End If
+        Return ZarzadcaSzablonow.RozszerzenieDlaRodzaju(_formatDocelowy)
+    End Function
+
     Private Sub OdswiezPodsumowanie()
         Dim piksel = CDbl(numRozmiarPiksela.Value)
         Dim korytarz = PobierzEfektywnyKorytarz()
-        _formatDocelowy = ZarzadcaSzablonow.DopasujFormatDocelowy(_wybranyCel, rbWariantWielopoziomowy.Checked)
+        Dim trybAtlasu = CzyTrybAtlasu()
+        Dim wydruk = (_wybranyCel = CelMapy.WydrukKomputer)
+        Dim cad = (_wybranyCel = CelMapy.ProjektCad)
+        If wydruk AndAlso rbWariantWielopoziomowy.Checked Then
+            rbWariantPojedynczy.Checked = True
+        End If
+        If cad AndAlso cboUkladCad.SelectedIndex < 0 Then
+            Dim srodekLon = If(_wybranyZasieg.Poprawny, UkladWspolrzednych.PL1992.DoWgs84(_wybranyZasieg.Srodek).Dlugosc, 19.0)
+            Dim sug = UkladWspolrzednych.SugerujStrefaPl2000(srodekLon)
+            Select Case sug.Epsg
+                Case 2176 : cboUkladCad.SelectedIndex = 0
+                Case 2177 : cboUkladCad.SelectedIndex = 1
+                Case 2178 : cboUkladCad.SelectedIndex = 2
+                Case 2179 : cboUkladCad.SelectedIndex = 3
+                Case Else : cboUkladCad.SelectedIndex = 4
+            End Select
+        End If
+        Dim ukladEfektywny = PobierzWybranyUklad()
+        _formatDocelowy = If(trybAtlasu, RodzajEksportu.GeoTiff, ZarzadcaSzablonow.DopasujFormatDocelowy(_wybranyCel, rbWariantWielopoziomowy.Checked))
         Dim zestaw = _styl.UtworzZestaw(piksel)
         Dim szerokoscGeo = ObszarKreatora.SzerokoscGeo(_wybranyZasieg)
 
+        Dim zwartyWariant = wydruk OrElse cad
+        rbWariantWielopoziomowy.Visible = Not wydruk
+        If rbWariantAtlas IsNot Nothing Then rbWariantAtlas.Visible = wydruk
+        If zwartyWariant Then
+            rbWariantPojedynczy.Top = 18
+            If wydruk AndAlso rbWariantAtlas IsNot Nothing Then rbWariantAtlas.Top = 41
+            If cad Then rbWariantWielopoziomowy.Top = 41
+            grpWariant.Height = 68
+            grpZapis.Top = 81
+            grpZapis.Height = 95
+        Else
+            rbWariantPojedynczy.Top = _topRb1
+            rbWariantWielopoziomowy.Top = _topRb2
+            grpWariant.Height = _wysGrpWariant
+            grpZapis.Top = _topGrpZapis
+            grpZapis.Height = _wysGrpZapis
+        End If
+
         ' Mapa wieloskalowa: MBTiles (kompilator łączy osobno pobrane stopnie skali), SQLiteDB i JNX (każdy poziom ze źródła swojej skali)
-        Dim mozliwaWieloskalowa = _styl.MozliwaWieloskalowa(_formatDocelowy)
+        Dim mozliwaWieloskalowa = Not trybAtlasu AndAlso _styl.MozliwaWieloskalowa(_formatDocelowy)
         chkWieloskalowa.Visible = mozliwaWieloskalowa
-        btnUstawieniaSkal.Visible = StylKreatora.FormatWieloskalowy(_formatDocelowy)
-        Dim wieloskalowa = CzyWieloskalowaAktywna()
+        btnUstawieniaSkal.Visible = Not trybAtlasu AndAlso StylKreatora.FormatWieloskalowy(_formatDocelowy)
+        Dim wieloskalowa = Not trybAtlasu AndAlso CzyWieloskalowaAktywna()
         btnUstawieniaSkal.Enabled = If(mozliwaWieloskalowa, wieloskalowa, True)
         ' Własny plan skal ma własne piksele - pole piksela nie zmienia wtedy mapy wieloskalowej
         numRozmiarPiksela.Enabled = Not (wieloskalowa AndAlso _styl.PlanWlasny IsNot Nothing)
@@ -847,8 +1039,10 @@ Public Class FormKreatorMapy
         Dim siatka = PodsumowanieKreatora.SiatkaKreatora(_wybranyZasieg, piksel)
 
         lblSzacunekSegmenty.Text = PodsumowanieKreatora.OpisPobierania(szacunek, If(wieloskalowa, plan.Count, 0))
-        lblSzacunekRozmiar.Text = $"Szacowany plik: {szacunek.SformatowanyPrzedzialRozmiaru()}"
-        lblSzacunekCzas.Text = $"Pobieranie i zapis od ok. {szacunek.SformatowanyCzas()}"
+        lblSzacunekRozmiar.Text = If(trybAtlasu, $"Dane do pobrania w Atlasie: {szacunek.SformatowanyPrzedzialRozmiaru()}",
+                                     $"Szacowany plik: {szacunek.SformatowanyPrzedzialRozmiaru()}")
+        lblSzacunekCzas.Text = If(trybAtlasu, $"Pobieranie przy zapisie od ok. {szacunek.SformatowanyCzas()}",
+                                  $"Pobieranie i zapis od ok. {szacunek.SformatowanyCzas()}")
         _podpowiedzi.SetToolTip(lblSzacunekCzas, "Czas zależy od odpowiedzi źródeł. Jeden segment może wymagać wielu zapytań o kafle.")
 
         If Not siatka.Poprawna Then
@@ -860,7 +1054,9 @@ Public Class FormKreatorMapy
                 Case 0
                     lblSzacunekKomunikat.Text = $"Zasięg wyniku – {ObszarKreatora.FormatujWymiary(_wybranyZasieg)}"
                     ' Arkusz do druku: rozmiar papieru przy tej samej rozdzielczości co skala wydruku w polu piksela
-                    If _formatDocelowy = RodzajEksportu.GeoTiff Then
+                    If cad Then
+                        lblSzacunekKomunikat.Text &= $" ({ukladEfektywny.Nazwa})"
+                    ElseIf _formatDocelowy = RodzajEksportu.GeoTiff AndAlso Not trybAtlasu Then
                         lblSzacunekKomunikat.Text &= vbCrLf & ZarzadcaSzablonow.OpisArkuszaWydruku(_wybranyZasieg.Szerokosc, _wybranyZasieg.Wysokosc, piksel) &
                                                      $" (skala 1:{ZarzadcaSzablonow.SkalaWydruku(piksel):N0})"
                     End If
@@ -870,6 +1066,7 @@ Public Class FormKreatorMapy
             End Select
         End If
         btnGeneruj.Enabled = siatka.Poprawna AndAlso zestaw.Liczba > 0
+        btnGeneruj.Text = If(trybAtlasu, "Konfiguruj Atlas…", "Generuj mapę")
 
         ' Etykiety wariantów zgodne z formatem, który faktycznie powstanie
         Select Case _wybranyCel
@@ -882,31 +1079,56 @@ Public Class FormKreatorMapy
                 rbWariantPojedynczy.Text = "Garmin KMZ (Custom Maps) - zalecany"
                 rbWariantWielopoziomowy.Text = "Garmin JNX (BirdsEye) - wiele powiększeń"
             Case CelMapy.WydrukKomputer
-                grpWariant.Text = "Format arkusza"
-                rbWariantPojedynczy.Text = "Jeden arkusz GeoTIFF - zalecany do druku"
-                rbWariantWielopoziomowy.Text = "Kafle MBTiles (przeglądarki kafelkowe)"
+                grpWariant.Text = "Sposób przygotowania wydruku"
+                rbWariantPojedynczy.Text = "Pojedynczy obrazek (JPG, PNG, GeoTIFF)"
             Case CelMapy.ProjektCadGis
                 grpWariant.Text = "Format podkładu GIS"
                 rbWariantPojedynczy.Text = "Arkusz GeoTIFF w PL-1992 - zalecany"
                 rbWariantWielopoziomowy.Text = "Piramida kafli MBTiles (QGIS, ArcGIS)"
             Case CelMapy.ProjektCad
-                grpWariant.Text = "Format podkładu CAD"
-                rbWariantPojedynczy.Text = "Arkusz GeoTIFF ze skryptem SCR - zalecany"
-                rbWariantWielopoziomowy.Text = "Format kaflowy (niezalecany dla CAD)"
+                grpWariant.Text = "Pliki projektu CAD"
+                rbWariantPojedynczy.Text = "Rysunek DXF + skrypt SCR – zalecany"
+                rbWariantWielopoziomowy.Text = "Pakiet: DXF + skrypt SCR + program LISP (.lsp)"
         End Select
 
-        ' Zakres powiększeń z planu skal albo dopasowany do piksela (gdy użytkownik nie ustawił własnego)
-        Dim wieloFormat = ZarzadcaSzablonow.CzyFormatWielopoziomowy(_formatDocelowy)
+        ' Zakres powiększeń z planu skal albo dopasowany do piksela (ukryty dla formatów niekafelkowych i Atlasu)
+        Dim wieloFormat = Not trybAtlasu AndAlso ZarzadcaSzablonow.CzyFormatWielopoziomowy(_formatDocelowy)
         Dim zakres = PodsumowanieKreatora.ZakresPowiekszen(plan, piksel, szerokoscGeo, chkWlasnyZoom.Checked)
         If zakres IsNot Nothing Then
             numZoomMax.Value = Math.Max(numZoomMax.Minimum, Math.Min(numZoomMax.Maximum, zakres.Item2))
             numZoomMin.Value = Math.Max(numZoomMin.Minimum, Math.Min(numZoomMin.Maximum, zakres.Item1))
         End If
+        chkWlasnyZoom.Visible = wieloFormat
+        lblZoomMin.Visible = wieloFormat
+        numZoomMin.Visible = wieloFormat
+        lblZoomMax.Visible = wieloFormat
+        numZoomMax.Visible = wieloFormat
         chkWlasnyZoom.Enabled = wieloFormat AndAlso Not wieloskalowa
         numZoomMin.Enabled = wieloFormat AndAlso chkWlasnyZoom.Checked AndAlso Not wieloskalowa
         numZoomMax.Enabled = wieloFormat AndAlso chkWlasnyZoom.Checked AndAlso Not wieloskalowa
 
-        lblFormatInfo.Text = PodsumowanieKreatora.OpisFormatu(_formatDocelowy, wieloskalowa, CInt(numZoomMin.Value), CInt(numZoomMax.Value))
+        Dim wydrukPojedynczy = wydruk AndAlso Not trybAtlasu
+        Dim maWyborFormatu = wydrukPojedynczy OrElse cad
+        grpZapis.Text = If(trybAtlasu, "Wyjście: Atlas PDF / obrazy", "Zapis pliku wynikowego")
+        If lblNazwaWyniku IsNot Nothing Then lblNazwaWyniku.Visible = Not trybAtlasu AndAlso Not maWyborFormatu
+        If lblFormatWydruku IsNot Nothing Then lblFormatWydruku.Visible = wydrukPojedynczy
+        If cboFormatWydruku IsNot Nothing Then cboFormatWydruku.Visible = wydrukPojedynczy
+        If lblFormatRastraCad IsNot Nothing Then lblFormatRastraCad.Visible = cad
+        If cboFormatRastraCad IsNot Nothing Then cboFormatRastraCad.Visible = cad
+        txtSciezkaDocelowa.Visible = Not trybAtlasu
+        btnPrzegladajDocelowy.Visible = Not trybAtlasu
+        txtSciezkaDocelowa.Top = If(maWyborFormatu, 46, 34)
+        btnPrzegladajDocelowy.Top = If(maWyborFormatu, 45, 33)
+        lblFormatInfo.Top = If(maWyborFormatu, 73, If(trybAtlasu, 66, 61))
+        If lblFormatAtlasu IsNot Nothing Then lblFormatAtlasu.Visible = trybAtlasu
+        If cboFormatAtlasu IsNot Nothing Then cboFormatAtlasu.Visible = trybAtlasu
+        lblFormatInfo.Text = If(trybAtlasu,
+                                "Otworzy się okno Atlasu (A5–A1, skala, siatka). Pobieranie nastąpi przy zapisie.",
+                                If(cad,
+                                   PodsumowanieKreatora.OpisFormatuCad(FormatArkuszaCad(korytarz), CzyCadZLisp()),
+                                   If(wydrukPojedynczy,
+                                      $"Format: {cboFormatWydruku?.SelectedItem}",
+                                      PodsumowanieKreatora.OpisFormatu(_formatDocelowy, wieloskalowa, CInt(numZoomMin.Value), CInt(numZoomMax.Value)))))
 
         ' Szczegółowość: skala wydruku, opis i ostrzeżenie przed pikselem dokładniejszym niż dane
         lblPikselJednostka.Text = PodsumowanieKreatora.OpisPiksela(piksel)
@@ -924,23 +1146,10 @@ Public Class FormKreatorMapy
         lblDrawOrder.Visible = garmin
         numDrawOrder.Visible = garmin
         chkPodzialTomow.Visible = _formatDocelowy = RodzajEksportu.KmzGarmin
-        Dim cad = _wybranyCel = CelMapy.ProjektCad
         lblUkladCad.Visible = cad
         cboUkladCad.Visible = cad
         lblCadInfo.Visible = cad
-        If cad AndAlso cboUkladCad.SelectedIndex < 0 Then
-            Dim srodekLon = If(_wybranyZasieg.Poprawny, UkladWspolrzednych.PL1992.DoWgs84(_wybranyZasieg.Srodek).Dlugosc, 19.0)
-            Dim sug = UkladWspolrzednych.SugerujStrefaPl2000(srodekLon)
-            Select Case sug.Epsg
-                Case 2176 : cboUkladCad.SelectedIndex = 0
-                Case 2177 : cboUkladCad.SelectedIndex = 1
-                Case 2178 : cboUkladCad.SelectedIndex = 2
-                Case 2179 : cboUkladCad.SelectedIndex = 3
-                Case Else : cboUkladCad.SelectedIndex = 4
-            End Select
-        End If
 
-        Dim ukladEfektywny = PobierzWybranyUklad()
         Dim bladUkladu = ZarzadcaSzablonow.SprawdzZgodnoscUkladu(zestaw, ukladEfektywny)
         If String.IsNullOrEmpty(bladUkladu) AndAlso wieloskalowa AndAlso plan IsNot Nothing Then
             For Each ps In plan
@@ -952,6 +1161,12 @@ Public Class FormKreatorMapy
             lblSzacunekKomunikat.Text = bladUkladu
             lblSzacunekKomunikat.ForeColor = Color.FromArgb(200, 30, 30)
             btnGeneruj.Enabled = False
+        ElseIf String.IsNullOrEmpty(lblSzacunekKomunikat.Text) Then
+            Dim infoPrzel = ZarzadcaSzablonow.InformacjaOPrzeliczaniuUkladu(zestaw, ukladEfektywny)
+            If Not String.IsNullOrEmpty(infoPrzel) Then
+                lblSzacunekKomunikat.Text = infoPrzel
+                lblSzacunekKomunikat.ForeColor = Color.FromArgb(30, 80, 140)
+            End If
         End If
         Dim mbtiles = _formatDocelowy = RodzajEksportu.MBTiles
         btnOtworzWieloskalowy.Visible = mbtiles AndAlso Not mozliwaWieloskalowa
@@ -990,7 +1205,7 @@ Public Class FormKreatorMapy
     End Function
 
     Private Sub UstawSciezkeDocelowa()
-        Dim rozszerzenie = ZarzadcaSzablonow.RozszerzenieDlaRodzaju(_formatDocelowy)
+        Dim rozszerzenie = RozszerzenieDlaWyboru()
         If Not _sciezkaZmienionaPrzezUzytkownika OrElse String.IsNullOrWhiteSpace(txtSciezkaDocelowa.Text) Then
             Dim folderZapisu = If(Not String.IsNullOrEmpty(FolderDownload) AndAlso Directory.Exists(FolderDownload),
                                   FolderDownload,
@@ -1028,23 +1243,18 @@ Public Class FormKreatorMapy
                 End If
                 If Not _celKorekty.HasValue OrElse _celKorekty.Value <> _wybranyCel Then UstawKorekteDomyslna()
                 _ostatniCel = _wybranyCel
-                If CzyPominacKrokObszaru() Then
-                    ' obszar zaznaczony przed chwilą prawym przyciskiem na mapie - krok 2 dostępny z paska kroków
-                    UstawKrok(3)
-                Else
-                    UstawKrok(2)
-                End If
+                UstawKrok(2)
 
             Case 2
                 ' Obszar: bez obszaru można przejść dalej - kreator użyje przykładowego obszaru wybranego stylu
                 If Not _wybranyZasieg.Poprawny Then
                     Dim wskazowka As String
                     If rbObszarMiejscowosc.Checked Then
-                        wskazowka = "Wpisz nazwę miejscowości, kliknij „Szukaj”” i wybierz wynik z listy."
+                        wskazowka = "Wpisz nazwę miejscowości, działki lub współrzędne, kliknij 'Szukaj' i wybierz wynik z listy."
                     ElseIf rbObszarTrasa.Checked Then
-                        wskazowka = "Kliknij „Wybierz plik trasy…”” i wybierz plik GPX, KML lub KMZ."
+                        wskazowka = "Kliknij 'Wybierz plik trasy…' i wybierz plik GPX, KML, KMZ lub GeoPackage."
                     Else
-                        wskazowka = "Kliknij „Przejdź do mapy i zaznacz…”” i zaznacz prostokąt na mapie."
+                        wskazowka = "Kliknij 'Przejdź do mapy i zaznacz…' i zaznacz prostokąt na mapie."
                     End If
                     If MessageBox.Show("Nie wybrano obszaru mapy. " & wskazowka & vbCrLf & vbCrLf &
                                        "Czy przejść dalej bez obszaru? Kreator użyje wtedy przykładowego obszaru wybranego stylu (kilka kilometrów).",
@@ -1070,17 +1280,6 @@ Public Class FormKreatorMapy
                 UstawKrok(4)
         End Select
     End Sub
-
-    ''' <summary>
-    ''' Krok obszaru jest pomijany, gdy użytkownik zaznaczył obszar prawym przyciskiem myszy w tej sesji programu, a w kreatorze
-    ''' nadal wybrany jest ten obszar z mapy. Pola XY nigdy nie są puste (obszar z poprzedniej sesji), więc sama ich
-    ''' zawartość nie wystarcza - kreator podsuwałby bez pytania obszar sprzed tygodnia.
-    ''' </summary>
-    Friend Function CzyPominacKrokObszaru() As Boolean
-        If _form1 Is Nothing OrElse Not rbObszarMapa.Checked OrElse Not _form1.CzyZasiegZaznaczonyMysza() Then Return False
-        Dim z = ZasiegZOknaGlownego()
-        Return z.Poprawny AndAlso z.Equals(_wybranyZasieg)
-    End Function
 
     Private Sub btnWstecz_Click(sender As Object, e As EventArgs) Handles btnWstecz.Click
         If _trwaPraca Then Exit Sub
@@ -1280,7 +1479,7 @@ Public Class FormKreatorMapy
             .Zbiory = zestaw.Zbiory(),
             .ZrodlaMap = _styl.ZrodlaMap(),
             .Format = "png",
-            .LimitCzasuSekundy = 15,
+            .LimitCzasuSekundy = Math.Max(20, Math.Min(60, Ustawienia.LimitCzasuSekundy)),
             .Folder = Path.Combine(Path.GetTempPath(), "MapoTero_kreator_warstwy") & "\"
         }
 
@@ -1400,7 +1599,7 @@ Public Class FormKreatorMapy
                 .Zbiory = zestaw.Zbiory(),
                 .ZrodlaMap = _styl.ZrodlaMap(),
                 .Format = "png",
-                .LimitCzasuSekundy = 15,
+                .LimitCzasuSekundy = Math.Max(20, Math.Min(60, Ustawienia.LimitCzasuSekundy)),
                 .Folder = Path.Combine(Path.GetTempPath(), "MapoTero_kreator_styl") & "\"
             }
 
@@ -1784,12 +1983,26 @@ Public Class FormKreatorMapy
                 Dim z = ZasiegZOknaGlownego()
                 If z.Poprawny Then
                     _wybranyZasiegZMapy = z
-                    lblStatusZaznaczenia.Text = "Aktualny zasięg z mapy: " & ObszarKreatora.FormatujWymiary(z)
-                    lblStatusZaznaczenia.ForeColor = Color.FromArgb(0, 120, 50)
+                    AktualizujStatusZaznaczeniaNaMapie()
                 End If
             End If
             _wybranyZasieg = _wybranyZasiegZMapy
             AktualizujPodgladObszaru()
+        End If
+    End Sub
+
+    Private Sub AktualizujStatusZaznaczeniaNaMapie()
+        If _wybranyZasiegZMapy.Poprawny Then
+            Dim zrodlo = If(_form1 IsNot Nothing AndAlso _form1.CzyZasiegZaznaczonyMysza(),
+                            "✓ Zaznaczono na mapie: ",
+                            "✓ Obszar z mapy głównej: ")
+            lblStatusZaznaczenia.Text = zrodlo & ObszarKreatora.FormatujWymiary(_wybranyZasiegZMapy)
+            lblStatusZaznaczenia.ForeColor = Color.FromArgb(0, 120, 50)
+            btnZaznaczNaMapie.Text = "Zmień zaznaczenie na mapie..."
+        Else
+            lblStatusZaznaczenia.Text = "Brak zaznaczonego prostokąta na mapie."
+            lblStatusZaznaczenia.ForeColor = Color.FromArgb(60, 60, 60)
+            btnZaznaczNaMapie.Text = "Przejdź do mapy i zaznacz..."
         End If
     End Sub
 
@@ -1898,8 +2111,7 @@ Public Class FormKreatorMapy
                                            If z.Poprawny Then
                                                _wlasnyPunktObszaru = Nothing
                                                _wybranyZasiegZMapy = z
-                                               lblStatusZaznaczenia.Text = "Zaznaczono na mapie: " & ObszarKreatora.FormatujWymiary(z)
-                                               lblStatusZaznaczenia.ForeColor = Color.FromArgb(0, 120, 50)
+                                               AktualizujStatusZaznaczeniaNaMapie()
                                                If rbObszarMapa.Checked Then
                                                    _wybranyZasieg = z
                                                    AktualizujPodgladObszaru()
@@ -1939,18 +2151,25 @@ Public Class FormKreatorMapy
 
     Private Sub btnWybierzTrase_Click(sender As Object, e As EventArgs) Handles btnWybierzTrase.Click
         Using dlg As New OpenFileDialog()
-            dlg.Title = "Wskaż plik ze śladem trasy (GPX, KML, KMZ)"
-            dlg.Filter = "Pliki tras GPS (*.gpx;*.kml;*.kmz)|*.gpx;*.kml;*.kmz|Pliki GPX (*.gpx)|*.gpx|Pliki KML/KMZ (*.kml;*.kmz)|*.kml;*.kmz|Wszystkie pliki (*.*)|*.*"
+            dlg.Title = "Wskaż plik ze śladem trasy (GPX, KML, KMZ, GPKG)"
+            dlg.Filter = "Pliki tras GPS i GIS (*.gpx;*.kml;*.kmz;*.gpkg)|*.gpx;*.kml;*.kmz;*.gpkg|Pliki GPX (*.gpx)|*.gpx|Pliki KML/KMZ (*.kml;*.kmz)|*.kml;*.kmz|GeoPackage (*.gpkg)|*.gpkg|Wszystkie pliki (*.*)|*.*"
             If dlg.ShowDialog(Me) = DialogResult.OK Then WczytajPlikTrasy(dlg.FileName)
         End Using
     End Sub
 
-    ''' <summary>Wczytuje ślad trasy z pliku GPX/KML/KMZ jako obszar mapy (przycisk albo plik upuszczony na okno).</summary>
+    ''' <summary>Wczytuje ślad trasy z pliku GPX/KML/KMZ/GPKG jako obszar mapy (przycisk albo plik upuszczony na okno).</summary>
     Friend Sub WczytajPlikTrasy(sciezka As String)
         _wlasnyPunktObszaru = Nothing
         _deltaPrzeciaganiaObszaru = Point.Empty
         Try
-            Dim k As Korytarz = Korytarz.WczytajTrase(sciezka)
+            Dim k As Korytarz
+            If Path.GetExtension(sciezka).Equals(".gpkg", StringComparison.OrdinalIgnoreCase) Then
+                Dim geometria = WyborWarstwyGeoPackage.Wczytaj(Me, sciezka, linie:=True)
+                If geometria Is Nothing Then Exit Sub
+                k = geometria.TrasaWgs84(Path.GetFileNameWithoutExtension(sciezka))
+            Else
+                k = Korytarz.WczytajTrase(sciezka)
+            End If
             If k IsNot Nothing AndAlso k.Poprawny Then
                 k.SzerokoscMetry = CDbl(numKorytarz.Value)
                 _wybranyKorytarz = k
@@ -2117,7 +2336,7 @@ Public Class FormKreatorMapy
                 .Zbiory = zestaw.Zbiory(),
                 .ZrodlaMap = _styl.ZrodlaMap(),
                 .Format = "png",
-                .LimitCzasuSekundy = 15,
+                .LimitCzasuSekundy = Math.Max(20, Math.Min(60, Ustawienia.LimitCzasuSekundy)),
                 .Folder = Path.Combine(Path.GetTempPath(), "MapoTero_kreator_obszar") & "\"
             }
 
@@ -2397,8 +2616,8 @@ Public Class FormKreatorMapy
     Private Sub btnZapiszStyl_Click(sender As Object, e As EventArgs)
         If _styl.Szablon Is Nothing Then Exit Sub
         Dim proponowana = If(SzablonyWlasne.CzyWlasny(_styl.Szablon), _styl.Szablon.Nazwa, "Mój styl - " & _styl.Szablon.Nazwa)
-        Dim nazwa = Microsoft.VisualBasic.Interaction.InputBox("Nazwa stylu na liście stylów kreatora:", "Zapisz jako styl", proponowana).Trim()
-        If nazwa = "" Then Exit Sub
+        Dim nazwa = StylOkien.ZapytajOTekst(Me, "Zapisz jako styl", "Nazwa stylu na liście stylów kreatora:", proponowana)
+        If String.IsNullOrWhiteSpace(nazwa) Then Exit Sub
         ZapiszStylWlasny(nazwa, Function(pytanie) MessageBox.Show(pytanie, "Zapisz jako styl", MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes)
     End Sub
 
@@ -2412,7 +2631,7 @@ Public Class FormKreatorMapy
         Dim lista = ZarzadcaSzablonow.PobierzWlasne().ToList()
         Dim istniejacy = lista.FindIndex(Function(x) String.Equals(x.Nazwa, nazwa, StringComparison.CurrentCultureIgnoreCase))
         If istniejacy >= 0 Then
-            If Not potwierdz("Styl „" & nazwa & "”” już istnieje. Zastąpić go bieżącą kompozycją?") Then Return Nothing
+            If Not potwierdz("Styl '" & nazwa & "' już istnieje. Zastąpić go bieżącą kompozycją?") Then Return Nothing
             lista(istniejacy) = styl
         Else
             lista.Add(styl)
@@ -2434,7 +2653,7 @@ Public Class FormKreatorMapy
     Private Sub btnUsunStyl_Click(sender As Object, e As EventArgs)
         Dim styl = _styl.Szablon
         If Not SzablonyWlasne.CzyWlasny(styl) Then Exit Sub
-        If MessageBox.Show("Usunąć styl „" & styl.Nazwa & "”” z listy? Tej operacji nie można cofnąć.", "Usuń styl",
+        If MessageBox.Show("Usunąć styl '" & styl.Nazwa & "' z listy? Tej operacji nie można cofnąć.", "Usuń styl",
                            MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Exit Sub
         UsunStylWlasny(styl)
     End Sub
@@ -2571,9 +2790,15 @@ Public Class FormKreatorMapy
 
     Private Sub btnPrzegladajDocelowy_Click(sender As Object, e As EventArgs) Handles btnPrzegladajDocelowy.Click
         Using dlg As New SaveFileDialog()
+            Dim rozszerzenie = RozszerzenieDlaWyboru()
             dlg.Title = "Wskaż plik docelowy mapy"
-            dlg.Filter = ZarzadcaSzablonow.FiltrPliku(_formatDocelowy)
-            dlg.DefaultExt = ZarzadcaSzablonow.RozszerzenieDlaRodzaju(_formatDocelowy).TrimStart("."c)
+            Select Case rozszerzenie
+                Case ".dxf" : dlg.Filter = "Rysunek DXF (*.dxf)|*.dxf|Wszystkie pliki (*.*)|*.*"
+                Case ".jpg" : dlg.Filter = "Obraz JPEG (*.jpg)|*.jpg"
+                Case ".png" : dlg.Filter = "Obraz PNG (*.png)|*.png"
+                Case Else : dlg.Filter = ZarzadcaSzablonow.FiltrPliku(_formatDocelowy)
+            End Select
+            dlg.DefaultExt = rozszerzenie.TrimStart("."c)
             dlg.AddExtension = True
             dlg.FileName = Path.GetFileName(txtSciezkaDocelowa.Text)
             Dim dir = ""
@@ -2584,7 +2809,7 @@ Public Class FormKreatorMapy
             dlg.InitialDirectory = If(Not String.IsNullOrEmpty(dir) AndAlso Directory.Exists(dir), dir, FolderDownload)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 _sciezkaZmienionaPrzezUzytkownika = True
-                txtSciezkaDocelowa.Text = Path.ChangeExtension(dlg.FileName, ZarzadcaSzablonow.RozszerzenieDlaRodzaju(_formatDocelowy))
+                txtSciezkaDocelowa.Text = Path.ChangeExtension(dlg.FileName, rozszerzenie)
             End If
         End Using
     End Sub
@@ -2602,7 +2827,7 @@ Public Class FormKreatorMapy
     End Sub
 
     Private Sub rbWariant_CheckedChanged(sender As Object, e As EventArgs) Handles rbWariantPojedynczy.CheckedChanged, rbWariantWielopoziomowy.CheckedChanged
-        If _biezacyKrok = 4 AndAlso DirectCast(sender, RadioButton).Checked Then
+        If _biezacyKrok = 4 AndAlso Not _wTrakciePodsumowania AndAlso DirectCast(sender, RadioButton).Checked Then
             PrzygotujPodsumowanie()
         End If
     End Sub
@@ -2822,8 +3047,10 @@ Public Class FormKreatorMapy
             .Prefiks = "seg",
             .Folder = folder,
             .Korytarz = korytarz,
-            .LiczbaWatkow = 4,
-            .LimitCzasuSekundy = 25}
+            .LiczbaWatkow = Math.Max(1, Math.Min(4, Ustawienia.LiczbaWatkow)),
+            .IloscProb = Math.Max(2, Ustawienia.IloscProbPobrania),
+            .PrzerwaSekundy = Math.Max(3, Ustawienia.PrzerwaMiedzyProbami),
+            .LimitCzasuSekundy = Math.Max(30, Math.Min(120, Ustawienia.LimitCzasuSekundy))}
         Dim z = siatka.Obszar
         Dim kultura = CultureInfo.InvariantCulture
         Dim sesja As New KonfiguracjaSesji With {
@@ -2842,38 +3069,47 @@ Public Class FormKreatorMapy
     End Function
 
     Private Async Sub btnGeneruj_Click(sender As Object, e As EventArgs) Handles btnGeneruj.Click
-        Dim rozszerzenie = ZarzadcaSzablonow.RozszerzenieDlaRodzaju(_formatDocelowy)
-        Dim plikDocelowy = txtSciezkaDocelowa.Text.Trim()
-        If String.IsNullOrWhiteSpace(plikDocelowy) Then
-            MessageBox.Show("Wskaż ścieżkę pliku docelowego.", "Kreator mapy", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-            Exit Sub
-        End If
+        _poprzednieBrakujaceSegmenty = Nothing
+        _generujAtlas = CzyTrybAtlasu()
+        Dim plikDocelowy As String
+        If _generujAtlas Then
+            Dim folderBaza = If(Not String.IsNullOrEmpty(FolderDownload), FolderDownload,
+                                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory))
+            plikDocelowy = Path.Combine(folderBaza, ProponowanaNazwaPliku() & ".pdf")
+        Else
+            Dim rozszerzenie = RozszerzenieDlaWyboru()
+            plikDocelowy = txtSciezkaDocelowa.Text.Trim()
+            If String.IsNullOrWhiteSpace(plikDocelowy) Then
+                MessageBox.Show("Wskaż ścieżkę pliku docelowego.", "Kreator mapy", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Exit Sub
+            End If
 
-        Try
-            ' Sama nazwa pliku trafia do folderu download (dawniej do bieżącego folderu procesu, np. folderu programu)
-            If Not Path.IsPathRooted(plikDocelowy) Then
-                plikDocelowy = Path.Combine(If(Not String.IsNullOrEmpty(FolderDownload), FolderDownload,
-                                               Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)), plikDocelowy)
-            End If
-            plikDocelowy = Path.GetFullPath(Path.ChangeExtension(plikDocelowy, rozszerzenie))
-            Dim folderZapisu = Path.GetDirectoryName(plikDocelowy)
-            If Not String.IsNullOrEmpty(folderZapisu) AndAlso Not Directory.Exists(folderZapisu) Then
-                Directory.CreateDirectory(folderZapisu)
-            End If
-        Catch ex As Exception
-            MessageBox.Show("Nie można zapisać pliku w tym miejscu: " & OpisBledu.Z(ex), "Kreator mapy", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-            Exit Sub
-        End Try
+            Try
+                ' Sama nazwa pliku trafia do folderu download (dawniej do bieżącego folderu procesu, np. folderu programu)
+                If Not Path.IsPathRooted(plikDocelowy) Then
+                    plikDocelowy = Path.Combine(If(Not String.IsNullOrEmpty(FolderDownload), FolderDownload,
+                                                   Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)), plikDocelowy)
+                End If
+                plikDocelowy = Path.GetFullPath(Path.ChangeExtension(plikDocelowy, rozszerzenie))
+                Dim folderZapisu = Path.GetDirectoryName(plikDocelowy)
+                If Not String.IsNullOrEmpty(folderZapisu) AndAlso Not Directory.Exists(folderZapisu) Then
+                    Directory.CreateDirectory(folderZapisu)
+                End If
+            Catch ex As Exception
+                MessageBox.Show("Nie można zapisać pliku w tym miejscu: " & OpisBledu.Z(ex), "Kreator mapy", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Exit Sub
+            End Try
 
-        If IstniejeWynik(plikDocelowy) Then
-            If _sciezkaZmienionaPrzezUzytkownika Then
-                If MessageBox.Show($"Mapa {Path.GetFileName(plikDocelowy)} już istnieje. Zastąpić ją wraz z jej tomami, jeśli są zapisane osobno?", "Kreator mapy",
-                                   MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Exit Sub
-            Else
-                plikDocelowy = UnikalnaSciezka(plikDocelowy)
+            If IstniejeWynik(plikDocelowy) Then
+                If _sciezkaZmienionaPrzezUzytkownika Then
+                    If MessageBox.Show($"Mapa {Path.GetFileName(plikDocelowy)} już istnieje. Zastąpić ją wraz z jej tomami, jeśli są zapisane osobno?", "Kreator mapy",
+                                       MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Exit Sub
+                Else
+                    plikDocelowy = UnikalnaSciezka(plikDocelowy)
+                End If
             End If
+            txtSciezkaDocelowa.Text = plikDocelowy
         End If
-        txtSciezkaDocelowa.Text = plikDocelowy
 
         Dim piksel = CDbl(numRozmiarPiksela.Value)
         Dim korytarz = PobierzEfektywnyKorytarz()
@@ -2891,6 +3127,9 @@ Public Class FormKreatorMapy
         End If
 
         Dim zasiegEfektywny = If(ukladDocelowy.Epsg = UkladWspolrzednych.PL1992.Epsg, _wybranyZasieg, UkladWspolrzednych.PL1992.PrzeliczZasieg(ukladDocelowy, _wybranyZasieg))
+        If _wybranyCel = CelMapy.ProjektCad Then
+            zasiegEfektywny = PodsumowanieKreatora.ZasiegKwadratowychPikseli(zasiegEfektywny, piksel)
+        End If
         Dim siatka = PodsumowanieKreatora.SiatkaKreatora(zasiegEfektywny, piksel)
         Dim bladSiatki = PodsumowanieKreatora.BladSiatki(siatka)
         If bladSiatki IsNot Nothing Then
@@ -2931,6 +3170,13 @@ Public Class FormKreatorMapy
             Exit Sub
         End Try
         _sciezkaWygenerowanegoPliku = plikDocelowy
+        If _generujAtlas Then
+            If cboFormatAtlasu IsNot Nothing Then
+                Ustawienia.AtlasFormatZapisu = Math.Max(0, Math.Min(2, cboFormatAtlasu.SelectedIndex))
+            End If
+            OtworzAtlasDlaSesji(_zadaniaPobierania(0))
+            Exit Sub
+        End If
         Await UruchomGenerowanieAsync()
     End Sub
 
@@ -2944,6 +3190,9 @@ Public Class FormKreatorMapy
         _zadanieEksportu = Nothing
         _opcjeKompilacji = Nothing
         _planGenerowania = Nothing
+        _plikDocelowyCadDxf = ""
+        _cadZLisp = False
+        _opisMapyCad = ""
         Dim korekta = If(chkKorektaObrazu.Checked, _opcjeKorekty.Kopia(), New OpcjeKorekcjiMip With {.Wlaczona = False})
 
         If plan IsNot Nothing Then
@@ -2987,16 +3236,34 @@ Public Class FormKreatorMapy
                 .Korekta = korekta}
         Else
             _zadaniaPobierania.Add(UtworzZadaniePobierania(zestaw, siatka, folderSesji, korytarz, ukladDocelowy))
+            If _generujAtlas Then Exit Sub
+            Dim czyCad = (_wybranyCel = CelMapy.ProjektCad)
+            Dim plikRastra = plikDocelowy
+            Dim formatArkusza = FormatArkuszaWydruku(korytarz)
+            If czyCad Then
+                _plikDocelowyCadDxf = plikDocelowy
+                _cadZLisp = CzyCadZLisp()
+                Dim zrodlo = MetadaneMapy.ZrodloDanych(zestaw(0).Adres)
+                _opisMapyCad = "Mapa: " & If(_styl.Szablon?.Nazwa, "Kreator") & " (" & StylKreatora.OpisZestawu(zestaw) & ")" &
+                               If(zrodlo <> "", ", źródło: " & zrodlo, "") & vbLf &
+                               "Pobrano: " & DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) &
+                               ", układ: " & ukladDocelowy.Nazwa & " (MapoTero)"
+                formatArkusza = FormatArkuszaCad(korytarz)
+                plikRastra = Path.ChangeExtension(plikDocelowy, "." & ZapisRastra.Rozszerzenie(formatArkusza))
+            End If
             _zadanieEksportu = New ZadanieEksportu With {
                 .Uklad = ukladDocelowy,
                 .Rodzaj = _formatDocelowy,
-                .Plik = plikDocelowy,
+                .Plik = plikRastra,
                 .Nazwa = Path.GetFileNameWithoutExtension(plikDocelowy),
                 .PoziomMin = CInt(numZoomMin.Value),
                 .PoziomMax = CInt(numZoomMax.Value),
                 .KaflePng = _formatDocelowy = RodzajEksportu.MBTiles OrElse _formatDocelowy = RodzajEksportu.SQLiteDB OrElse
-                            (_formatDocelowy = RodzajEksportu.GeoTiff AndAlso korytarz IsNot Nothing),
-                .FormatArkusza = If(korytarz Is Nothing, FormatArkusza.GeoTiffJpeg, FormatArkusza.GeoTiff),
+                            (czyCad AndAlso (formatArkusza = FormatArkusza.Png OrElse formatArkusza = FormatArkusza.GeoTiff) AndAlso korytarz IsNot Nothing) OrElse
+                            (Not czyCad AndAlso _formatDocelowy = RodzajEksportu.GeoTiff AndAlso korytarz IsNot Nothing),
+                .FormatArkusza = formatArkusza,
+                .PiramidyGeoTiff = Not czyCad,
+                .Georeferencja = If(czyCad, New OpcjeGeoreferencji With {.WorldFile = True}, Nothing),
                 .PodzialNaTomy = chkPodzialTomow.Checked,
                 .KolejnoscRysowania = CInt(numDrawOrder.Value)}
             If chkKorektaObrazu.Checked Then _zadanieEksportu.KorekcjaMip = korekta
@@ -3004,97 +3271,306 @@ Public Class FormKreatorMapy
 
     End Sub
 
+    Private Function NazwaSkaliZadania(indeks As Integer) As String
+        If _planGenerowania IsNot Nothing AndAlso indeks >= 0 AndAlso indeks < _planGenerowania.Count Then
+            Return _planGenerowania(indeks).Stopien.Opis
+        End If
+        Return If(_styl.Szablon?.Nazwa, "Kreator")
+    End Function
+
+    Private Function PoliczWszystkieBrakiWZadaniach() As Integer
+        Dim suma = 0
+        For Each z In _zadaniaPobierania
+            suma += PobieranieSegmentow.PoliczBrakujace(z)
+        Next
+        Return suma
+    End Function
+
+    Private Async Function WykonajRundeAutomatuAsync(nrRundy As Integer, liczbaWatkow As Integer, minLimitSekundy As Integer,
+                                                       iloscProb As Integer, przerwaSekundy As Integer,
+                                                       kandydaci As List(Of Integer),
+                                                       wszystkieZadania() As Integer, nieudaneZadania() As Integer,
+                                                       ostatnieBledy() As String,
+                                                       poprzednieBrakiZadania() As Integer,
+                                                       token As CancellationToken) As Task
+        Dim sumaWszystkich = wszystkieZadania.Sum()
+        For Each i In kandydaci
+            If IsDisposed OrElse token.IsCancellationRequested OrElse Not chkAutoUzupelnianie.Checked Then Exit For
+            Dim doUzupelnienia = nieudaneZadania(i)
+            If doUzupelnienia <= 0 Then Continue For
+            poprzednieBrakiZadania(i) = doUzupelnienia
+            Dim nazwa = NazwaSkaliZadania(i)
+            Dim z = _zadaniaPobierania(i)
+            Dim limitS = Math.Max(minLimitSekundy, z.LimitCzasuSekundy)
+            Dim kopia = PobieranieSegmentow.KopiaDoUzupelnienia(z, liczbaWatkow, limitS, iloscProb, przerwaSekundy)
+            lblSzczegolyPostepu.Text = $"Automat (runda {nrRundy}/2): uzupełnianie {doUzupelnienia:N0} brakujących segmentów" &
+                                       If(_zadaniaPobierania.Count > 1, $" ({nazwa})", "") &
+                                       $" · {liczbaWatkow} wąt., limit {limitS} s…"
+            Dim postepAutomatu As New Progress(Of PostepPobierania)(
+                Sub(p)
+                    If IsDisposed Then Exit Sub
+                    If Not String.IsNullOrEmpty(p.Komunikat) Then
+                        lblSzczegolyPostepu.Text = $"Automat (runda {nrRundy}/2): {p.Komunikat}"
+                    End If
+                End Sub)
+            Dim wynik = Await PobieranieSegmentow.PobierzAsync(kopia, postepAutomatu, token)
+            If IsDisposed Then Exit Function
+            If wynik.Przerwano Then Throw New OperationCanceledException(token)
+            nieudaneZadania(i) = PobieranieSegmentow.PoliczBrakujace(z)
+            If wynik.PierwszyBlad <> "" Then ostatnieBledy(i) = wynik.PierwszyBlad
+            pbPostep.Style = ProgressBarStyle.Blocks
+            pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(sumaWszystkich, nieudaneZadania.Sum())
+        Next
+    End Function
+
+    ''' <summary>
+    ''' Automatycznie próbuje uzupełnić brakujące segmenty po niepełnym pobraniu: przy całkowitym braku najpierw
+    ''' sprawdza 1 segment kontrolny, a potem uruchamia łagodniejsze rundy (2 wątki -> 1 wątek) z dłuższym limitem czasu.
+    ''' </summary>
+    Private Async Function AutomatUzupelnijBrakujaceAsync(wszystkieZadania() As Integer, nieudaneZadania() As Integer,
+                                                          ostatnieBledy() As String, token As CancellationToken) As Task(Of Tuple(Of Boolean, Boolean))
+        Dim kandydaci = Enumerable.Range(0, _zadaniaPobierania.Count).
+            Where(Function(i) nieudaneZadania(i) > 0 AndAlso PodsumowanieKreatora.CzyBladRokujePonowienie(ostatnieBledy(i))).
+            ToList()
+        If kandydaci.Count = 0 Then Return Tuple.Create(False, True)
+
+        lblStanPostepu.Text = "Automatyczne uzupełnianie brakujących segmentów…"
+        lblStanPostepu.ForeColor = Color.FromArgb(16, 44, 87)
+        lblSzczegolyPostepu.Text = $"Odczekanie 3 s przed próbą uzupełnienia {nieudaneZadania.Sum():N0} z {wszystkieZadania.Sum():N0} segmentów…"
+        Await Task.Delay(3000, token)
+        If IsDisposed OrElse token.IsCancellationRequested OrElse Not chkAutoUzupelnianie.Checked Then Return Tuple.Create(False, False)
+
+        ' Gdy dla zadania nie udało się pobrać ani jednego segmentu, sonda 1 segmentu chroni przed wielominutowym czekaniem na martwy serwer.
+        Dim aktywni As New List(Of Integer)()
+        Dim sumaWszystkich = wszystkieZadania.Sum()
+        For Each i In kandydaci
+            If nieudaneZadania(i) >= wszystkieZadania(i) Then
+                Dim pierwszy = PobieranieSegmentow.PierwszyBrakujacySegment(_zadaniaPobierania(i))
+                If pierwszy Is Nothing Then
+                    nieudaneZadania(i) = 0
+                    Continue For
+                End If
+                lblSzczegolyPostepu.Text = $"Automat: próba kontrolna 1 segmentu ({NazwaSkaliZadania(i)}, brakuje {nieudaneZadania(i):N0} z {wszystkieZadania(i):N0})…"
+                Dim z = _zadaniaPobierania(i)
+                Dim sonda = PobieranieSegmentow.KopiaDoUzupelnienia(
+                    z, liczbaWatkow:=1, limitCzasuSekundy:=Math.Max(45, z.LimitCzasuSekundy), iloscProb:=1, przerwaSekundy:=0,
+                    pominSegment:=Function(w, k) w <> pierwszy.Item1 OrElse k <> pierwszy.Item2)
+                Dim wynikSondy = Await PobieranieSegmentow.PobierzAsync(sonda, Nothing, token)
+                If IsDisposed Then Return Tuple.Create(True, False)
+                If wynikSondy.Przerwano Then Throw New OperationCanceledException(token)
+                nieudaneZadania(i) = PobieranieSegmentow.PoliczBrakujace(z)
+                pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(sumaWszystkich, nieudaneZadania.Sum())
+                If wynikSondy.Nieudane > 0 Then
+                    If wynikSondy.PierwszyBlad <> "" Then ostatnieBledy(i) = wynikSondy.PierwszyBlad
+                    Continue For
+                End If
+            End If
+            If nieudaneZadania(i) > 0 Then aktywni.Add(i)
+        Next
+        If aktywni.Count = 0 Then Return Tuple.Create(True, False)
+
+        Dim poprzednieRundy(_zadaniaPobierania.Count - 1) As Integer
+        Await WykonajRundeAutomatuAsync(1, 2, 45, 2, 5, aktywni, wszystkieZadania, nieudaneZadania, ostatnieBledy, poprzednieRundy, token)
+        If IsDisposed OrElse token.IsCancellationRequested OrElse Not chkAutoUzupelnianie.Checked Then Return Tuple.Create(True, False)
+
+        Dim kandydaciRundy2 = aktywni.Where(
+            Function(i) nieudaneZadania(i) > 0 AndAlso
+                        PodsumowanieKreatora.CzyBladRokujePonowienie(ostatnieBledy(i)) AndAlso
+                        (nieudaneZadania(i) < poprzednieRundy(i) OrElse nieudaneZadania(i) <= 16)).ToList()
+        If kandydaciRundy2.Count > 0 Then
+            lblSzczegolyPostepu.Text = $"Odczekanie 5 s przed dokładniejszą rundą 2/2 (1 wątek, brakuje {nieudaneZadania.Sum():N0})…"
+            Await Task.Delay(5000, token)
+            If IsDisposed OrElse token.IsCancellationRequested OrElse Not chkAutoUzupelnianie.Checked Then Return Tuple.Create(True, False)
+            Await WykonajRundeAutomatuAsync(2, 1, 60, 2, 6, kandydaciRundy2, wszystkieZadania, nieudaneZadania, ostatnieBledy, poprzednieRundy, token)
+        End If
+        Return Tuple.Create(True, False)
+    End Function
+
     ''' <summary>
     ''' Pobiera segmenty (w mapie wieloskalowej - każdego stopnia skali) i tworzy plik mapy z zapamiętanych zadań.
     ''' Ponowne wywołanie (przycisk „Ponów pobieranie”) pobiera tylko brakujące segmenty - PobieranieSegmentow pomija istniejące pliki.
     ''' </summary>
     Private Async Function UruchomGenerowanieAsync() As Task
-        If _zadaniaPobierania.Count = 0 OrElse (_zadanieEksportu Is Nothing AndAlso _opcjeKompilacji Is Nothing) Then Exit Function
+        If _zadaniaPobierania.Count = 0 OrElse (Not _generujAtlas AndAlso _zadanieEksportu Is Nothing AndAlso _opcjeKompilacji Is Nothing) Then Exit Function
 
+        Dim poprzednieBraki = _poprzednieBrakujaceSegmenty
         UstawKrok(5)
         _trwaPraca = True
         btnPrzerwij.Enabled = True
         btnPrzerwij.Visible = True
         btnPonow.Visible = False
+        btnPonow.Text = "Ponów pobieranie"
         pnlSukces.Visible = False
         lblSukcesUwaga.Visible = False
+        lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
+        lblPrzyczynaBledu.Visible = False
+        lblPrzyczynaBledu.Text = ""
         _podpowiedzi.SetToolTip(lblSzczegolyPostepu, "")
         _podpowiedzi.SetToolTip(lblSukcesUwaga, "")
+        _podpowiedzi.SetToolTip(lblPrzyczynaBledu, "")
         lblStanPostepu.ForeColor = Color.FromArgb(16, 44, 87)
-        lblSzczegolyPostepu.Text = "Przygotowanie..."
+        lblSzczegolyPostepu.Text = "Przygotowanie…"
         pbPostep.Style = ProgressBarStyle.Blocks
         pbPostep.Value = 0
 
         _cts?.Dispose()
         _cts = New CancellationTokenSource()
         Dim token = _cts.Token
-        Dim plikDocelowy = If(_zadanieEksportu IsNot Nothing, _zadanieEksportu.Plik, _opcjeKompilacji.PlikDocelowy)
+        Dim czyCad = Not String.IsNullOrEmpty(_plikDocelowyCadDxf)
+        Dim plikDocelowy = If(_generujAtlas, _zadaniaPobierania(0).Folder,
+                              If(czyCad, _plikDocelowyCadDxf,
+                                 If(_zadanieEksportu IsNot Nothing, _zadanieEksportu.Plik, _opcjeKompilacji.PlikDocelowy)))
         Dim liczbaZadan = _zadaniaPobierania.Count
+        Dim wszystkieZadania(liczbaZadan - 1) As Integer
+        Dim nieudaneZadania(liczbaZadan - 1) As Integer
+        Dim ostatnieBledy(liczbaZadan - 1) As String
         Dim nieudane As Integer = 0, wszystkie As Integer = 0
         Dim braki As New List(Of String)
         Dim szczegolyBledow As New List(Of String)
         Dim plikiWyniku As String() = {plikDocelowy}
+        Dim otworzAtlasPo = False
+        Dim sumaSegmentow As Long = 0
         ' Pozostały czas z rzeczywistej prędkości pobierania (po kilku sekundach) i liczby segmentów wszystkich skal
 
         Try
             Dim liczbySegmentow = Await Task.Run(Function() _zadaniaPobierania.Select(Function(zp) If(zp.Korytarz IsNot Nothing,
                 CLng(zp.Korytarz.Segmenty(zp.Siatka, zp.Uklad).Count), zp.Siatka.LiczbaSegmentow)).ToList(), token)
             If IsDisposed OrElse token.IsCancellationRequested Then Exit Function
-            Dim sumaSegmentow = liczbySegmentow.Sum()
+            sumaSegmentow = liczbySegmentow.Sum()
             Dim pomiar As New PomiarPostepu(sumaSegmentow)
             Dim pobranePrzed As Long = 0
-            Dim pierwszaDostepnaSesja As String = Nothing
             For i = 0 To liczbaZadan - 1
                 Dim etap = If(liczbaZadan > 1, $"skala {i + 1} z {liczbaZadan} ({_planGenerowania(i).Stopien.Opis}): ", "")
                 Dim poczatekEtapu = pobranePrzed
-                lblStanPostepu.Text = "Pobieranie mapy z serwerów" & If(liczbaZadan > 1, $" - skala {_planGenerowania(i).Stopien.Opis}", "") & "..."
+                lblStanPostepu.Text = "Pobieranie mapy z serwerów" & If(liczbaZadan > 1, $" - skala {_planGenerowania(i).Stopien.Opis}", "") & "…"
                 Dim postepPobierania As New Progress(Of PostepPobierania)(
                     Sub(p)
                         If IsDisposed Then Exit Sub
                         If p.Wszystkie > 0 AndAlso sumaSegmentow > 0 Then
                             pbPostep.Style = ProgressBarStyle.Blocks
-                            pbPostep.Value = Math.Max(pbPostep.Value, Math.Min(100, CInt((poczatekEtapu + p.Pobrane) * 100L \ sumaSegmentow)))
+                            ' Zostaw 100% na rzeczywiste potwierdzenie kompletu plików po zakończeniu etapu
+                            pbPostep.Value = Math.Max(pbPostep.Value, Math.Min(98, CInt((poczatekEtapu + p.Pobrane) * 100L \ sumaSegmentow)))
                         End If
-                        lblSzczegolyPostepu.Text = "Krok 1 z 2: pobieranie segmentów - " & etap & p.Pobrane & " z " & p.Wszystkie & pomiar.Opis(poczatekEtapu + p.Pobrane)
+                        If Not String.IsNullOrEmpty(p.Komunikat) Then
+                            lblSzczegolyPostepu.Text = "Krok 1 z 2: " & p.Komunikat
+                        Else
+                            lblSzczegolyPostepu.Text = "Krok 1 z 2: pobieranie segmentów - " & etap & p.Pobrane & " z " & p.Wszystkie & pomiar.Opis(poczatekEtapu + p.Pobrane)
+                        End If
                     End Sub)
                 Dim wynik = Await PobieranieSegmentow.PobierzAsync(_zadaniaPobierania(i), postepPobierania, token)
                 If IsDisposed Then Exit Function
 
-                If wynik.Przerwano Then
-                    lblStanPostepu.Text = "Pobieranie zostało przerwane."
-                    lblStanPostepu.ForeColor = Color.FromArgb(200, 30, 30)
-                    lblSzczegolyPostepu.Text = "Już pobrane segmenty zostają - „Ponów pobieranie”” dokończy mapę, a „Wstecz”” wraca do ustawień."
-                    btnPonow.Visible = True
-                    Exit Function
-                End If
-                If wynik.Nieudane > 0 Then
-                    Dim nazwa = If(_planGenerowania IsNot Nothing, _planGenerowania(i).Stopien.Opis, _styl.Szablon.Nazwa)
-                    braki.Add($"{nazwa} ({wynik.Nieudane}/{wynik.Wszystkie})")
-                    If wynik.PierwszyBlad <> "" Then szczegolyBledow.Add(nazwa & " – " & wynik.PierwszyBlad)
-                End If
-                If pierwszaDostepnaSesja Is Nothing AndAlso wynik.Wszystkie > wynik.Nieudane Then
-                    pierwszaDostepnaSesja = _zadaniaPobierania(i).Folder
-                End If
-                nieudane += wynik.Nieudane
-                wszystkie += wynik.Wszystkie
+                If wynik.Przerwano Then Throw New OperationCanceledException(token)
+                wszystkieZadania(i) = wynik.Wszystkie
+                nieudaneZadania(i) = If(wynik.Nieudane > 0, PobieranieSegmentow.PoliczBrakujace(_zadaniaPobierania(i)), 0)
+                ostatnieBledy(i) = wynik.PierwszyBlad
                 pobranePrzed += liczbySegmentow(i)
             Next
-            Dim opisBrakow = String.Join(", ", braki)
+
+            Dim brakiPrzedAutomatem = nieudaneZadania.Sum()
+            Dim automatUruchomiony = False
+            Dim automatPominalStaly = False
+            If brakiPrzedAutomatem > 0 AndAlso chkAutoUzupelnianie.Checked AndAlso Not token.IsCancellationRequested Then
+                Dim stanAutomatu = Await AutomatUzupelnijBrakujaceAsync(wszystkieZadania, nieudaneZadania, ostatnieBledy, token)
+                If IsDisposed Then Exit Function
+                automatUruchomiony = stanAutomatu.Item1
+                automatPominalStaly = stanAutomatu.Item2
+            End If
+
+            wszystkie = wszystkieZadania.Sum()
+            nieudane = nieudaneZadania.Sum()
+            Dim pierwszaDostepnaSesja As String = Nothing
+            For i = 0 To liczbaZadan - 1
+                If nieudaneZadania(i) > 0 Then
+                    Dim nazwa = NazwaSkaliZadania(i)
+                    braki.Add(PodsumowanieKreatora.FormatujBrakSkali(nazwa, nieudaneZadania(i), wszystkieZadania(i)))
+                    If ostatnieBledy(i) <> "" Then szczegolyBledow.Add(nazwa & " – " & ostatnieBledy(i))
+                End If
+                If pierwszaDostepnaSesja Is Nothing AndAlso wszystkieZadania(i) > nieudaneZadania(i) Then
+                    pierwszaDostepnaSesja = _zadaniaPobierania(i).Folder
+                End If
+            Next
+
+            pbPostep.Style = ProgressBarStyle.Blocks
+            pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)
+
+            Dim pierwszaPrzyczyna = If(ostatnieBledy.FirstOrDefault(Function(b) Not String.IsNullOrWhiteSpace(b)), "")
+            Dim brakiSkalDoOpisu = If(braki.Count > 1 OrElse _planGenerowania IsNot Nothing, braki, Nothing)
+            Dim porownajZAutomatem = (Not poprzednieBraki.HasValue) AndAlso automatUruchomiony AndAlso (brakiPrzedAutomatem > 0)
+            Dim bazaPorownania As Integer? = If(poprzednieBraki.HasValue, poprzednieBraki, If(porownajZAutomatem, CType(brakiPrzedAutomatem, Integer?), Nothing))
+            Dim komunikatBrakow = PodsumowanieKreatora.OpisBrakowSegmentow(wszystkie, nieudane, bazaPorownania, brakiSkalDoOpisu, porownajZAutomatem)
+
             ' Bez danych nie ma czego zapisać, a cudzą lub wcześniejszą mapę zastępuje tylko mapa kompletna
             Dim wstrzymanie = PodsumowanieKreatora.PowodWstrzymaniaZapisu(wszystkie, nieudane, IstniejeWynik(plikDocelowy), plikDocelowy, _plikZBrakami)
             If wstrzymanie IsNot Nothing Then
                 lblStanPostepu.Text = wstrzymanie
                 lblStanPostepu.ForeColor = Color.DarkOrange
-                lblSzczegolyPostepu.Text = $"Brakujące segmenty – {opisBrakow}. Użyj przycisku Ponów pobieranie."
+                lblSzczegolyPostepu.Text = komunikatBrakow & If(automatPominalStaly, " Automat pominięto – ten błąd wymaga zmiany ustawień lub warstw.", "")
                 _podpowiedzi.SetToolTip(lblSzczegolyPostepu, String.Join(vbCrLf, szczegolyBledow))
+                If pierwszaPrzyczyna <> "" Then
+                    lblPrzyczynaBledu.Text = "Przyczyna błędu: " & PodsumowanieKreatora.SkrotPrzyczynyBledu(pierwszaPrzyczyna)
+                    lblPrzyczynaBledu.Visible = True
+                    _podpowiedzi.SetToolTip(lblPrzyczynaBledu, String.Join(vbCrLf, szczegolyBledow))
+                End If
+                btnPonow.Text = $"Ponów pobieranie (brakuje {nieudane:N0})"
                 btnPonow.Visible = True
+                _poprzednieBrakujaceSegmenty = nieudane
                 Exit Function
             End If
             _folderWygenerowanejSesji = pierwszaDostepnaSesja
+            If _generujAtlas Then
+                If cboFormatAtlasu IsNot Nothing Then
+                    Ustawienia.AtlasFormatZapisu = Math.Max(0, Math.Min(2, cboFormatAtlasu.SelectedIndex))
+                End If
+                pbPostep.Style = ProgressBarStyle.Blocks
+                pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)
+                lblStanPostepu.Text = If(nieudane > 0, "Dane pobrane z brakami", "Gotowe do podziału w Atlasie")
+                If nieudane > 0 Then lblStanPostepu.ForeColor = Color.DarkOrange
+                lblSzczegolyPostepu.Text = "Dane mapy zostały pobrane (" &
+                                           $"{PodsumowanieKreatora.IlePobrano(wszystkie, nieudane):N0}/{wszystkie:N0}). Czas: " &
+                                           PomiarPostepu.Czas(pomiar.Uplynelo)
+                pnlSukces.Visible = True
+                _sciezkaWygenerowanegoPliku = _folderWygenerowanejSesji
+                lblSukcesPlik.Text = $"Sesja atlasu ({wszystkie - nieudane}/{wszystkie} segmentów): " &
+                                     Path.GetFileName(Path.TrimEndingDirectorySeparator(_folderWygenerowanejSesji)) & vbCrLf &
+                                     _folderWygenerowanejSesji
+                _podpowiedzi.SetToolTip(lblSukcesPlik, _folderWygenerowanejSesji)
+                btnWyslijNaTelefon.Visible = False
+                btnOtworzMape.Text = "Otwórz Atlas…"
+                btnOtworzMape.Visible = True
+                lblSukcesWskazowka.Text = "W oknie Atlasu ustaw format papieru (A5–A1), skalę i siatkę, a potem zapisz PDF lub obrazy."
+                If nieudane > 0 Then
+                    lblSukcesTytul.Text = "✓ Dane pobrane, ale z brakami"
+                    lblSukcesTytul.ForeColor = Color.FromArgb(180, 90, 0)
+                    lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
+                    lblSukcesUwaga.Text = komunikatBrakow
+                    _podpowiedzi.SetToolTip(lblSukcesUwaga, lblSukcesUwaga.Text & vbCrLf & String.Join(vbCrLf, szczegolyBledow))
+                    lblSukcesUwaga.Visible = True
+                    If pierwszaPrzyczyna <> "" Then
+                        lblPrzyczynaBledu.Text = "Przyczyna braków: " & PodsumowanieKreatora.SkrotPrzyczynyBledu(pierwszaPrzyczyna)
+                        lblPrzyczynaBledu.Visible = True
+                        _podpowiedzi.SetToolTip(lblPrzyczynaBledu, String.Join(vbCrLf, szczegolyBledow))
+                    End If
+                    btnPonow.Text = $"Ponów pobieranie (brakuje {nieudane:N0})"
+                    btnPonow.Visible = True
+                    _poprzednieBrakujaceSegmenty = nieudane
+                Else
+                    _poprzednieBrakujaceSegmenty = Nothing
+                    lblSukcesTytul.Text = "✓ Dane do atlasu zostały pobrane!"
+                    lblSukcesTytul.ForeColor = Color.FromArgb(0, 130, 40)
+                    If bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0 Then
+                        lblSukcesUwaga.ForeColor = Color.FromArgb(0, 120, 40)
+                        lblSukcesUwaga.Text = "✓ " & komunikatBrakow
+                        lblSukcesUwaga.Visible = True
+                    End If
+                End If
+                otworzAtlasPo = Not Form1.TrybTestowyBezSieci
+                Exit Function
+            End If
             Dim zegarZapisu = Stopwatch.StartNew()
 
-            lblStanPostepu.Text = "Zapisywanie pliku mapy..."
-            lblSzczegolyPostepu.Text = "Krok 2 z 2: tworzenie pliku " & Path.GetFileName(plikDocelowy) & "..."
+            lblStanPostepu.Text = "Zapisywanie pliku mapy…"
+            lblSzczegolyPostepu.Text = "Krok 2 z 2: tworzenie pliku " & Path.GetFileName(plikDocelowy) & "…"
             pbPostep.Style = ProgressBarStyle.Marquee
             Dim maska As Func(Of Double, Double, Boolean) = Nothing
             Dim korytarz = _zadaniaPobierania(0).Korytarz
@@ -3154,60 +3630,63 @@ Public Class FormKreatorMapy
                 If IsDisposed Then Exit Function
                 plikDocelowy = plikiWyniku(0)
             End If
+            Dim wynikCad As WynikZapisuCad = Nothing
+            If czyCad AndAlso _zadanieEksportu IsNot Nothing Then
+                Dim plikDxfCad = _plikDocelowyCadDxf
+                Dim plikRastraCad = plikDocelowy
+                Dim ukladCad = _zadanieEksportu.Uklad
+                Dim opisCad = _opisMapyCad
+                Dim zLisp = _cadZLisp
+                wynikCad = Await Task.Run(
+                    Function()
+                        Dim zadanieCad = EksportCad.ZArkusza(plikRastraCad, ukladCad, Path.GetDirectoryName(plikDxfCad), opisCad, korytarz)
+                        Return EksportCad.ZapiszPliki(zadanieCad, plikDxfCad, True, True, zLisp, KodowanieSystemowe())
+                    End Function, token)
+                If IsDisposed Then Exit Function
+                plikDocelowy = plikDxfCad
+                Dim wszystkiePliki = New List(Of String)(wynikCad.Pliki)
+                wszystkiePliki.Add(plikRastraCad)
+                plikiWyniku = wszystkiePliki.ToArray()
+            End If
             _sciezkaWygenerowanegoPliku = plikDocelowy
             FormEksport.OstatniPlik = plikDocelowy
 
-            If _wybranyCel = CelMapy.ProjektCad AndAlso _zadanieEksportu IsNot Nothing AndAlso
-               _zadanieEksportu.Rodzaj = RodzajEksportu.GeoTiff AndAlso File.Exists(plikDocelowy) Then
-                Try
-                    Dim ukladCad = PobierzWybranyUklad()
-                    Dim zPob = _zadaniaPobierania(0)
-                    Dim zadanieCad As New ZadanieCad With {
-                        .Uklad = ukladCad,
-                        .FolderRysunku = Path.GetDirectoryName(plikDocelowy),
-                        .Prefiks = zPob.Prefiks
-                    }
-                    Dim obraz As New ObrazGeoreferencyjny With {
-                        .Uklad = ukladCad,
-                        .Zasieg = zPob.Siatka.Obszar,
-                        .SzerokoscPx = CLng(Math.Ceiling(zPob.Siatka.Obszar.Szerokosc / zPob.Siatka.RozmiarPiksela)),
-                        .WysokoscPx = CLng(Math.Ceiling(zPob.Siatka.Obszar.Wysokosc / zPob.Siatka.RozmiarPiksela)),
-                        .NazwaPliku = Path.GetFileName(plikDocelowy),
-                        .SciezkaPliku = plikDocelowy
-                    }
-                    zadanieCad.Rastry.Add(obraz)
-                    Dim zawartoscScr = EksportCad.Skrypt(zadanieCad)
-                    Dim sciezkaScr = Path.ChangeExtension(plikDocelowy, ".scr")
-                    System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance)
-                    File.WriteAllText(sciezkaScr, zawartoscScr, System.Text.Encoding.GetEncoding(1250))
-                Catch exCad As Exception
-                    ' Błąd zapisu skryptu SCR nie powinien unieważniać zapisanego rastra GeoTIFF
-                End Try
-            End If
-
             pbPostep.Style = ProgressBarStyle.Blocks
-            pbPostep.Value = 100
+            pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)
             lblStanPostepu.Text = If(nieudane > 0, "Mapa zapisana z brakami", "Gotowe")
             If nieudane > 0 Then lblStanPostepu.ForeColor = Color.DarkOrange
-            lblSzczegolyPostepu.Text = "Mapa została zapisana. Całkowity czas: " & PomiarPostepu.Czas(pomiar.Uplynelo)
+            lblSzczegolyPostepu.Text = "Mapa została zapisana (" &
+                                       $"{PodsumowanieKreatora.IlePobrano(wszystkie, nieudane):N0}/{wszystkie:N0} segmentów). Całkowity czas: " &
+                                       PomiarPostepu.Czas(pomiar.Uplynelo)
             pnlSukces.Visible = True
 
-            Dim rozmiar = plikiWyniku.Sum(Function(p) New FileInfo(p).Length)
+            Dim rozmiar = plikiWyniku.Sum(Function(p) If(File.Exists(p), New FileInfo(p).Length, 0L))
             Dim rozmiarTekst = PodsumowanieKreatora.OpisRozmiaru(rozmiar)
-            lblSukcesPlik.Text = If(plikiWyniku.Length > 1, $"Tomy ({plikiWyniku.Length}, razem {rozmiarTekst}): ",
-                                  $"Mapa ({rozmiarTekst}): ") & Path.GetFileName(plikDocelowy)
+            If czyCad Then
+                Dim extRastra = Path.GetExtension(plikiWyniku.Last()).ToLowerInvariant()
+                lblSukcesPlik.Text = $"Projekt CAD ({rozmiarTekst}): " & Path.GetFileName(plikDocelowy) &
+                                     " (+ .scr" & If(_cadZLisp, ", .lsp", "") & ", " & extRastra & ")" &
+                                     vbCrLf & Path.GetDirectoryName(plikDocelowy)
+            Else
+                lblSukcesPlik.Text = If(plikiWyniku.Length > 1, $"Tomy ({plikiWyniku.Length}, razem {rozmiarTekst}): ",
+                                      $"Mapa ({rozmiarTekst}): ") & Path.GetFileName(plikDocelowy)
+                If _planGenerowania IsNot Nothing Then
+                    lblSukcesPlik.Text &= vbCrLf & PodsumowanieKreatora.OpisSkalWyniku(_planGenerowania)
+                Else
+                    lblSukcesPlik.Text &= vbCrLf & Path.GetDirectoryName(plikDocelowy)
+                End If
+            End If
             Dim wykaz = String.Join(vbCrLf, plikiWyniku)
             If _planGenerowania IsNot Nothing Then
-                lblSukcesPlik.Text &= vbCrLf & PodsumowanieKreatora.OpisSkalWyniku(_planGenerowania)
                 wykaz &= vbCrLf & PodsumowanieKreatora.WykazSkalWyniku(_planGenerowania)
-            Else
-                lblSukcesPlik.Text &= vbCrLf & Path.GetDirectoryName(plikDocelowy)
             End If
             _podpowiedzi.SetToolTip(lblSukcesPlik, wykaz)
             ' tylko gdy Windows ma program dla tego rozszerzenia - .mbtiles i .jnx zwykle go nie mają
+            btnWyslijNaTelefon.Visible = Not czyCad
+            btnOtworzMape.Text = If(czyCad, "Otwórz DXF", "Otwórz mapę")
             btnOtworzMape.Visible = MaProgramDoOtwarcia(Path.GetExtension(plikDocelowy))
-            If _wybranyCel = CelMapy.ProjektCad Then
-                lblSukcesWskazowka.Text = "W programie CAD (AutoCAD, ZWCAD, BricsCAD) otwórz rysunek i wpisz polecenie _SCRIPT, a następnie wskaż plik " & Path.GetFileName(Path.ChangeExtension(plikDocelowy, ".scr")) & "."
+            If czyCad Then
+                lblSukcesWskazowka.Text = PodsumowanieKreatora.WskazowkaCad(plikDocelowy, _cadZLisp)
             Else
                 lblSukcesWskazowka.Text = ZarzadcaSzablonow.WskazowkaWgrania(If(_zadanieEksportu IsNot Nothing, _zadanieEksportu.Rodzaj, RodzajEksportu.MBTiles))
             End If
@@ -3216,19 +3695,51 @@ Public Class FormKreatorMapy
             If nieudane > 0 Then
                 lblSukcesTytul.Text = "✓ Mapa zapisana, ale z brakami"
                 lblSukcesTytul.ForeColor = Color.FromArgb(180, 90, 0)
-                lblSukcesUwaga.Text = $"Brakujące segmenty – {opisBrakow}. Wybierz Ponów pobieranie, aby uzupełnić mapę."
+                lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
+                lblSukcesUwaga.Text = komunikatBrakow
                 _podpowiedzi.SetToolTip(lblSukcesUwaga, lblSukcesUwaga.Text & vbCrLf & String.Join(vbCrLf, szczegolyBledow))
                 lblSukcesUwaga.Visible = True
+                If pierwszaPrzyczyna <> "" Then
+                    lblPrzyczynaBledu.Text = "Przyczyna braków: " & PodsumowanieKreatora.SkrotPrzyczynyBledu(pierwszaPrzyczyna)
+                    lblPrzyczynaBledu.Visible = True
+                    _podpowiedzi.SetToolTip(lblPrzyczynaBledu, String.Join(vbCrLf, szczegolyBledow))
+                End If
+                btnPonow.Text = $"Ponów pobieranie (brakuje {nieudane:N0})"
                 btnPonow.Visible = True
+                _poprzednieBrakujaceSegmenty = nieudane
             Else
+                _poprzednieBrakujaceSegmenty = Nothing
                 lblSukcesTytul.Text = "✓ Mapa została pomyślnie wygenerowana!"
                 lblSukcesTytul.ForeColor = Color.FromArgb(0, 130, 40)
+                Dim uwagi As New List(Of String)()
+                If bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0 Then
+                    uwagi.Add("✓ " & komunikatBrakow)
+                End If
+                If wynikCad IsNot Nothing AndAlso wynikCad.Uwagi.Count > 0 Then
+                    uwagi.Add(String.Join(" ", wynikCad.Uwagi))
+                End If
+                If uwagi.Count > 0 Then
+                    lblSukcesUwaga.ForeColor = If(wynikCad IsNot Nothing AndAlso wynikCad.Uwagi.Count > 0 AndAlso Not (bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0),
+                                                  Color.FromArgb(180, 90, 0),
+                                                  Color.FromArgb(0, 120, 40))
+                    lblSukcesUwaga.Text = String.Join(" ", uwagi)
+                    _podpowiedzi.SetToolTip(lblSukcesUwaga, lblSukcesUwaga.Text)
+                    lblSukcesUwaga.Visible = True
+                End If
             End If
 
         Catch ex As OperationCanceledException
+            Dim pozostale = PoliczWszystkieBrakiWZadaniach()
+            Dim calkowite = If(sumaSegmentow > 0, CInt(sumaSegmentow), _zadaniaPobierania.Sum(Function(zp) CInt(zp.Siatka.LiczbaSegmentow)))
+            pbPostep.Style = ProgressBarStyle.Blocks
+            pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(calkowite, pozostale)
             lblStanPostepu.Text = "Operacja została przerwana."
             lblStanPostepu.ForeColor = Color.FromArgb(200, 30, 30)
-            lblSzczegolyPostepu.Text = "„Ponów pobieranie”” dokończy mapę, a „Wstecz”” wraca do ustawień."
+            lblSzczegolyPostepu.Text = If(pozostale > 0,
+                                          PodsumowanieKreatora.OpisBrakowSegmentow(calkowite, pozostale, poprzednieBraki) & " 'Ponów pobieranie' dokończy mapę.",
+                                          "Przerwano zapis — 'Ponów pobieranie' dokończy tworzenie mapy.")
+            _poprzednieBrakujaceSegmenty = If(pozostale > 0, CType(pozostale, Integer?), Nothing)
+            btnPonow.Text = If(pozostale > 0, $"Ponów pobieranie (brakuje {pozostale:N0})", "Ponów zapis")
             btnPonow.Visible = True
         Catch ex As ObjectDisposedException
             'okno zamknięte w trakcie generowania
@@ -3237,6 +3748,7 @@ Public Class FormKreatorMapy
             lblStanPostepu.Text = "Wystąpił błąd podczas generowania mapy."
             lblStanPostepu.ForeColor = Color.FromArgb(200, 30, 30)
             lblSzczegolyPostepu.Text = OpisBledu.Z(ex)
+            btnPonow.Text = "Ponów pobieranie"
             btnPonow.Visible = True
         Finally
             _trwaPraca = False
@@ -3251,7 +3763,26 @@ Public Class FormKreatorMapy
                 pnlKroki.Invalidate()
             End If
         End Try
+        If otworzAtlasPo AndAlso Not IsDisposed Then OtworzAtlasDlaSesji()
     End Function
+
+    Private Sub OtworzAtlasDlaSesji(Optional oczekujaceZadanie As ZadaniePobierania = Nothing)
+        If String.IsNullOrEmpty(_folderWygenerowanejSesji) OrElse Not Directory.Exists(_folderWygenerowanejSesji) Then Exit Sub
+        Dim blad = ""
+        Dim folder = Path.TrimEndingDirectorySeparator(_folderWygenerowanejSesji) & Path.DirectorySeparatorChar
+        Dim sesja = SesjaEksportu.Odczytaj(folder, blad)
+        If sesja Is Nothing Then
+            MessageBox.Show(Me, If(blad <> "", blad, "Nie udało się odczytać sesji do atlasu."),
+                            "Atlas PDF", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Exit Sub
+        End If
+        Dim podklad As New WarstwaAtlasu(sesja) With {
+            .Korekta = If(chkKorektaObrazu.Checked, _opcjeKorekty.Kopia(), New OpcjeKorekcjiMip())
+        }
+        Using atlas As New FormAtlasPdf(folder, New List(Of WarstwaAtlasu) From {podklad}, oczekujaceZadanie:=oczekujaceZadanie)
+            atlas.ShowDialog(Me)
+        End Using
+    End Sub
 
     Private Async Sub btnPonow_Click(sender As Object, e As EventArgs)
         If _trwaPraca Then Exit Sub
@@ -3262,9 +3793,14 @@ Public Class FormKreatorMapy
         If _trwaPraca Then Exit Sub
         ' Wybory zostają - zmienia się tylko to, co użytkownik zmieni; nowa nazwa pliku nie nadpisze gotowej mapy
         _sciezkaZmienionaPrzezUzytkownika = False
+        _generujAtlas = False
+        _poprzednieBrakujaceSegmenty = Nothing
         _zadaniaPobierania.Clear()
         _zadanieEksportu = Nothing
         _opcjeKompilacji = Nothing
+        _plikDocelowyCadDxf = ""
+        _cadZLisp = False
+        _opisMapyCad = ""
         pnlSukces.Visible = False
         UstawKrok(1)
     End Sub
@@ -3294,6 +3830,10 @@ Public Class FormKreatorMapy
     End Function
 
     Private Sub btnOtworzMape_Click(sender As Object, e As EventArgs)
+        If _generujAtlas Then
+            OtworzAtlasDlaSesji()
+            Exit Sub
+        End If
         If Not File.Exists(_sciezkaWygenerowanegoPliku) Then Exit Sub
         Try
             Process.Start(New ProcessStartInfo(_sciezkaWygenerowanegoPliku) With {.UseShellExecute = True})
@@ -3306,6 +3846,22 @@ Public Class FormKreatorMapy
         If Not File.Exists(_sciezkaWygenerowanegoPliku) Then
             MessageBox.Show("Brak wygenerowanego pliku mapy do przesłania.", "Brak pliku", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return
+        End If
+        Dim ext = Path.GetExtension(_sciezkaWygenerowanegoPliku).ToLowerInvariant()
+        If ext = ".jnx" Then
+            FormKopiujNaGarmina.PokazDlaPliku(Me, _sciezkaWygenerowanegoPliku)
+            Return
+        ElseIf ext = ".kmz" AndAlso MenadzerGarminUsb.WykryjDyskiGarmina().Any() Then
+            Dim odp = MessageBox.Show(Me, "Wykryto odbiornik Garmin podłączony przez USB." & vbCrLf & vbCrLf &
+                                      "Czy chcesz skopiować mapę bezpośrednio do pamięci Garmina?" & vbCrLf &
+                                      "(Wybierz 'Nie', aby wyświetlić kod QR do pobrania przez Wi-Fi)",
+                                      "Kopiowanie na urządzenie", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
+            If odp = DialogResult.Yes Then
+                FormKopiujNaGarmina.PokazDlaPliku(Me, _sciezkaWygenerowanegoPliku)
+                Return
+            ElseIf odp = DialogResult.Cancel Then
+                Return
+            End If
         End If
         FormWyslijNaTelefon.PokazDlaPliku(Me, _sciezkaWygenerowanegoPliku)
     End Sub

@@ -213,6 +213,10 @@ Public Class ListaWarstw
     <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
     Public Property ZrodloWarstwy As Func(Of WarstwaWybrana, String) = Function(w) w.Zbior
 
+    ''' <summary>Stan komunikacji i podglądu warstwy (opcjonalny; domyślnie Nieznany).</summary>
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Public Property StanWarstwy As Func(Of WarstwaWybrana, InfoStanuPodgladuWarstwy) = Function(w) InfoStanuPodgladuWarstwy.Nieznany
+
     ''' <summary>Opis listy wyświetlany, gdy kursor nie wskazuje warstwy.</summary>
     <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
     Public Property OpisListy As String = ""
@@ -342,10 +346,33 @@ Public Class ListaWarstw
         For i = 0 To _zestaw.Liczba - 1
             Dim r = ProstokatMiejsca(i)
             Dim w = _zestaw(i)
+            Dim infoStan = StanWarstwy?(w)
+            Dim stan = If(infoStan IsNot Nothing, infoStan.Stan, StanPodgladuWarstwy.Nieznany)
             Dim tlo As Color = BackColor, kolor As Color = ForeColor
+            If Enabled Then
+                Select Case stan
+                    Case StanPodgladuWarstwy.Blad
+                        tlo = Color.FromArgb(255, 243, 243)
+                        kolor = Color.Firebrick
+                    Case StanPodgladuWarstwy.PustyObraz
+                        tlo = Color.FromArgb(255, 248, 235)
+                        kolor = Color.FromArgb(180, 83, 9)
+                    Case StanPodgladuWarstwy.Poprawny
+                        tlo = Color.FromArgb(242, 250, 243)
+                        kolor = Color.FromArgb(46, 125, 50)
+                End Select
+            End If
             If i = wybrana Then
-                tlo = If(Focused, SystemColors.Highlight, Color.FromArgb(227, 238, 249))
-                kolor = If(Focused, SystemColors.HighlightText, ForeColor)
+                If Focused Then
+                    tlo = SystemColors.Highlight
+                    kolor = SystemColors.HighlightText
+                Else
+                    Select Case stan
+                        Case StanPodgladuWarstwy.Blad : tlo = Color.FromArgb(252, 230, 230)
+                        Case StanPodgladuWarstwy.PustyObraz : tlo = Color.FromArgb(254, 239, 212)
+                        Case Else : tlo = Color.FromArgb(227, 238, 249)
+                    End Select
+                End If
             End If
             If Not Enabled Then kolor = SystemColors.GrayText
             Using pedzel As New SolidBrush(tlo)
@@ -374,7 +401,11 @@ Public Class ListaWarstw
                 End Using
             End If
             Dim lewaIkony = r.X + Skaluj(4) + SzerokoscUchwytu
-            RysujIkoneWarstwy(g, New Rectangle(lewaIkony, r.Y, Skaluj(16), r.Height), i = 0, If(i = wybrana AndAlso Focused, kolor, Color.FromArgb(25, 78, 128)))
+            Dim kolorIkony = If(i = wybrana AndAlso Focused, kolor,
+                                If(stan = StanPodgladuWarstwy.Blad, Color.Firebrick,
+                                   If(stan = StanPodgladuWarstwy.PustyObraz, Color.FromArgb(180, 83, 9),
+                                      If(stan = StanPodgladuWarstwy.Poprawny, Color.FromArgb(46, 125, 50), Color.FromArgb(25, 78, 128)))))
+            RysujIkoneWarstwy(g, New Rectangle(lewaIkony, r.Y, Skaluj(16), r.Height), i = 0, kolorIkony)
             Dim krycie = ProstokatKrycia(r)
             Dim lewaNazwy = lewaIkony + Skaluj(22)
             Dim prawaNazwy = krycie.Left - Skaluj(4)
@@ -655,11 +686,24 @@ Public Class ListaWarstw
         If miejsce >= 0 AndAlso miejsce < _zestaw.Liczba Then
             Dim w = _zestaw(miejsce)
             Dim nazwa As String = NazwaWarstwy(w)
+            Dim info = StanWarstwy?(w)
+            Dim liniaStanu As String = ""
+            If info IsNot Nothing Then
+                Select Case info.Stan
+                    Case StanPodgladuWarstwy.Blad
+                        liniaStanu = vbCrLf & "Błąd podglądu: " & info.Komunikat
+                    Case StanPodgladuWarstwy.PustyObraz
+                        liniaStanu = vbCrLf & "Ostrzeżenie podglądu: " & info.Komunikat
+                    Case StanPodgladuWarstwy.Poprawny
+                        liniaStanu = vbCrLf & "Podgląd: pobrano poprawnie z serwera."
+                End Select
+            End If
             Return nazwa & If(miejsce = 0, " - podkład (na spodzie)", If(miejsce = _zestaw.Liczba - 1, " - na wierzchu", "")) &
                    If(w.TrybMieszania <> TrybMieszania.Zwykly, ", tryb: " & TrybMieszaniaRozszerzenia.NazwaWyswietlana(w.TrybMieszania), "") &
                    If(w.Krycie < ZestawWarstw.PelneKrycie, ", krycie " & w.Krycie & " %", "") & vbCrLf &
                    "Warstwa " & w.Nazwa & ", zbiór map " & If(w.Zbior <> "", w.Zbior, "?") & " (" & KafleXyz.NazwaTypu(w.EfektywnyTyp) & ")" &
-                   If(w.ZalecanyPiksel > 0, ", zalecany piksel " & w.ZalecanyPiksel.ToString("0.###") & " m", "") & vbCrLf &
+                   If(w.ZalecanyPiksel > 0, ", zalecany piksel " & w.ZalecanyPiksel.ToString("0.###") & " m", "") &
+                   liniaStanu & vbCrLf &
                    "Przeciągnij lub użyj Ctrl+↑/↓, aby zmienić kolejność; ✕ usuwa warstwę; prawy przycisk - menu warstwy."
         ElseIf Not String.IsNullOrEmpty(OpisListy) Then
             Return OpisListy

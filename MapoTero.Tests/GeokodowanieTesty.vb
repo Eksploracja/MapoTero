@@ -116,4 +116,37 @@ Public Class GeokodowanieTesty
         Assert.Equal(54.4867073, p.MaxSzerokosc, 5)
     End Sub
 
+    <Fact>
+    Public Sub BudujUrlGeokodowania_DomyslnieZawieraFiltryPolski()
+        Dim urlPhoton = KlientGeokodowania.BudujUrlPhoton("Praga")
+        Assert.Contains("&bbox=14.07,49.00,24.15,54.85", urlPhoton)
+
+        Dim urlPhotonSwiat = KlientGeokodowania.BudujUrlPhoton("Praga", tylkoPolska:=False)
+        Assert.DoesNotContain("&bbox=", urlPhotonSwiat)
+
+        Dim urlNominatim = KlientGeokodowania.BudujUrlNominatim("Praga")
+        Assert.Contains("&countrycodes=pl", urlNominatim)
+
+        Dim urlNominatimSwiat = KlientGeokodowania.BudujUrlNominatim("Praga", tylkoPolska:=False)
+        Assert.DoesNotContain("countrycodes=", urlNominatimSwiat)
+    End Sub
+
+    <Fact>
+    Public Sub ParsujWynikiPhotonJson_TylkoPolska_PomijaWynikiSpozaPolski()
+        Dim json = "{" &
+            """type"": ""FeatureCollection""," &
+            """features"": [" &
+            "  {""type"": ""Feature"", ""geometry"": {""type"": ""Point"", ""coordinates"": [15.008, 51.149]}, ""properties"": {""name"": ""Zgorzelec"", ""countrycode"": ""PL"", ""country"": ""Polska""}}," &
+            "  {""type"": ""Feature"", ""geometry"": {""type"": ""Point"", ""coordinates"": [14.987, 51.152]}, ""properties"": {""name"": ""Görlitz"", ""countrycode"": ""DE"", ""country"": ""Niemcy""}}," &
+            "  {""type"": ""Feature"", ""geometry"": {""type"": ""Point"", ""coordinates"": [18.292, 49.820]}, ""properties"": {""name"": ""Ostrava"", ""countrycode"": ""CZ"", ""country"": ""Czechia""}}" &
+            "]}"
+
+        Dim tylkoPl = KlientGeokodowania.ParsujWynikiPhotonJson(json, tylkoPolska:=True)
+        Assert.Single(tylkoPl)
+        Assert.Equal("Zgorzelec", tylkoPl(0).Nazwa)
+
+        Dim calySwiat = KlientGeokodowania.ParsujWynikiPhotonJson(json, tylkoPolska:=False)
+        Assert.Equal(3, calySwiat.Count)
+    End Sub
+
 End Class

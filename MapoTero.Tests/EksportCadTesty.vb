@@ -126,8 +126,34 @@ Public Class EksportCadTesty
         Dim hSlownikaObrazow = slownik.Value(slownik.Value.FindIndex(Function(x) x.Key = 3 AndAlso x.Value = "ACAD_IMAGE_DICT") + 1).Value
         Dim slownikObrazow = ob.First(Function(o) o.Key = "DICTIONARY" AndAlso Wartosc(o.Value, 5) = hSlownikaObrazow)
         Assert.Equal(4, slownikObrazow.Value.Where(Function(x) x.Key = 350).Count())
-        'klasy obrazów
-        Assert.Equal(4, ob.Where(Function(o) o.Key = "CLASS").Count())
+        'klasy obrazów, stylów wydruku i układów
+        Assert.Equal(7, ob.Where(Function(o) o.Key = "CLASS").Count())
+
+        'każda warstwa ma PlotStyleName (390) wskazujące na ACDBPLACEHOLDER w ACAD_PLOTSTYLENAME
+        Dim glowny = ob.First(Function(o) o.Key = "DICTIONARY" AndAlso Wartosc(o.Value, 330) = "0")
+        Dim hSlownikPlot = glowny.Value(glowny.Value.FindIndex(Function(x) x.Key = 3 AndAlso x.Value = "ACAD_PLOTSTYLENAME") + 1).Value
+        Dim slownikPlot = ob.First(Function(o) o.Key = "ACDBDICTIONARYWDFLT" AndAlso Wartosc(o.Value, 5) = hSlownikPlot)
+        Dim hNormal = Wartosc(slownikPlot.Value, 340)
+        Assert.NotNull(hNormal)
+        Assert.Contains(ob, Function(o) o.Key = "ACDBPLACEHOLDER" AndAlso Wartosc(o.Value, 5) = hNormal)
+        Dim warstwy = ob.Where(Function(o) o.Key = "LAYER").ToList()
+        Assert.Equal(8, warstwy.Count)
+        For Each w In warstwy
+            Assert.Equal("1", Wartosc(w.Value, 290))
+            Assert.Equal("-3", Wartosc(w.Value, 370))
+            Assert.Equal(hNormal, Wartosc(w.Value, 390))
+        Next
+
+        'każdy BLOCK_RECORD wskazuje swój LAYOUT (340) w słowniku ACAD_LAYOUT
+        Dim hSlownikLayoutow = glowny.Value(glowny.Value.FindIndex(Function(x) x.Key = 3 AndAlso x.Value = "ACAD_LAYOUT") + 1).Value
+        Assert.Contains(ob, Function(o) o.Key = "DICTIONARY" AndAlso Wartosc(o.Value, 5) = hSlownikLayoutow)
+        Dim bloki = ob.Where(Function(o) o.Key = "BLOCK_RECORD").ToList()
+        Assert.Equal(2, bloki.Count)
+        For Each br In bloki
+            Dim hLayout = Wartosc(br.Value, 340)
+            Assert.NotNull(hLayout)
+            Assert.Contains(ob, Function(o) o.Key = "LAYOUT" AndAlso Wartosc(o.Value, 5) = hLayout AndAlso o.Value.Any(Function(x) x.Key = 330 AndAlso x.Value = Wartosc(br.Value, 5)))
+        Next
     End Sub
 
     <Fact>
@@ -686,6 +712,76 @@ Public Class EksportCadTesty
             Assert.Equal(3, z.Rastry.Count)
             Assert.Single(z.Uwagi)
             Assert.Contains("_01_01.jpg", z.Uwagi(0))
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub ZArkusza_TworzyZadanieZObrysemIOpisemBezSiatki()
+        Dim folder = NowyFolder()
+        Try
+            Dim plik = folder & "podklad.jpg"
+            Using bmp As New Bitmap(200, 100)
+                bmp.Save(plik, ImageFormat.Jpeg)
+            End Using
+            Dim zasieg As New Zasieg(487000, 637000, 487050, 637100)
+            Dim o As New ObrazGeoreferencyjny With {.Uklad = UkladWspolrzednych.PL1992, .Zasieg = zasieg, .SzerokoscPx = 200, .WysokoscPx = 100}
+            File.WriteAllText(folder & "podklad.jpgw", Georeferencja.WorldFile(o))
+
+            Dim kor As New Korytarz()
+            kor.DodajLinie({UkladWspolrzednych.PL1992.DoWgs84(487010, 637010), UkladWspolrzednych.PL1992.DoWgs84(487040, 637090)})
+
+            Dim z = EksportCad.ZArkusza(plik, UkladWspolrzednych.PL1992, folder, "Mapa: test CAD", kor)
+            Assert.Null(z.Siatka)
+            Assert.Single(z.Rastry)
+            Assert.Single(z.Trasa)
+
+            Dim dxfOb = Obiekty(Pary(EksportCad.Dxf(z, Encoding.GetEncoding(1250))))
+            Assert.Equal(".\podklad.jpg", Wartosc(dxfOb.First(Function(x) x.Key = "IMAGEDEF").Value, 1))
+            Assert.True(dxfOb.Any(Function(x) x.Key = "LWPOLYLINE" AndAlso Wartosc(x.Value, 8) = EksportCad.WarstwaObrysu))
+            Assert.True(dxfOb.Any(Function(x) x.Key = "LWPOLYLINE" AndAlso Wartosc(x.Value, 8) = EksportCad.WarstwaTrasy))
+            Assert.True(dxfOb.Any(Function(x) x.Key = "TEXT" AndAlso Wartosc(x.Value, 8) = EksportCad.WarstwaOpisu))
+            Assert.False(dxfOb.Any(Function(x) x.Key = "LINE"))
+            Assert.False(dxfOb.Any(Function(x) x.Key = "TEXT" AndAlso Wartosc(x.Value, 8) = EksportCad.WarstwaNumerow))
+
+            Dim scr = EksportCad.Skrypt(z)
+            Assert.Contains(EksportCad.WarstwaObrysu, scr)
+            Assert.Contains(EksportCad.WarstwaTrasy, scr)
+            Assert.DoesNotContain("_LINE", scr)
+
+            Dim lsp = EksportCad.Lisp(z)
+            Dim wyr = WyrazeniaLisp(lsp)
+            Assert.Contains(EksportCad.WarstwaObrysu, wyr.First(Function(x) x.StartsWith("(setq mt:obrysy")))
+            Assert.Contains("Mapa: test CAD", wyr.First(Function(x) x.StartsWith("(setq mt:opis")))
+            Assert.Equal("(setq mt:numery '(" & vbCrLf & "))", wyr.First(Function(x) x.StartsWith("(setq mt:numery")))
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub ZapiszPliki_TworzyDxfScrOpcjonalnieLspBezBom()
+        Dim folder = NowyFolder()
+        Try
+            Dim plikDxf = folder & "projekt.dxf"
+            Dim z1 = Zadanie()
+            z1.FolderRysunku = folder
+            Dim w1 = EksportCad.ZapiszPliki(z1, plikDxf, True, True, False, Encoding.UTF8)
+            Assert.Equal({plikDxf, folder & "projekt.scr"}, w1.Pliki.ToArray())
+            Assert.True(File.Exists(plikDxf))
+            Assert.True(File.Exists(folder & "projekt.scr"))
+            Assert.False(File.Exists(folder & "projekt.lsp"))
+            Dim bajtyDxf = File.ReadAllBytes(plikDxf)
+            Assert.False(bajtyDxf.Length >= 3 AndAlso bajtyDxf(0) = &HEF AndAlso bajtyDxf(1) = &HBB AndAlso bajtyDxf(2) = &HBF)
+
+            Dim z2 = Zadanie()
+            z2.Rastry(0).SciezkaPliku = "C:\mapy\Ελλάδα\_01_01.jpg"
+            Dim w2 = EksportCad.ZapiszPliki(z2, plikDxf, True, True, True, Encoding.UTF8)
+            Assert.Equal(3, w2.Pliki.Count)
+            Assert.True(File.Exists(folder & "projekt.lsp"))
+            'uwaga o kodowaniu strony 1250 dla SCR/LISP nie powinna być zdublowana
+            Assert.Equal(1, Enumerable.Count(w2.Uwagi, Function(u) u.StartsWith("Ścieżka rastrów zawiera znaki spoza strony")))
         Finally
             Directory.Delete(folder, True)
         End Try

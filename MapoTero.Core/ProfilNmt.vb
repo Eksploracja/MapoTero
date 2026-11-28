@@ -41,6 +41,7 @@ Imports System.Threading.Tasks
         Public DystansMetry As Double
         Public Wysokosc As Double
         Public Pozycja As PunktGeo
+        Public PoczatekOdcinka As Boolean
 
         Public Sub New(dystans As Double, wysokosc As Double, pozycja As PunktGeo)
             Me.DystansMetry = dystans
@@ -181,7 +182,8 @@ Imports System.Threading.Tasks
         ''' GPS (punkty co kilka metrów) różnice sąsiednich punktów są mniejsze od progu i porównywanie sąsiadów
         ''' gubiło większość przewyższenia (np. +66 m zamiast +180 m). Punkty bez danych (NaN) są pomijane.
         ''' </summary>
-        Public Shared Function ObliczStatystyki(punkty As IList(Of PunktGeo), wysokosci As IList(Of Double)) As StatystykiProfilu
+        Public Shared Function ObliczStatystyki(punkty As IList(Of PunktGeo), wysokosci As IList(Of Double),
+                                                   Optional poczatkiOdcinkow As ISet(Of Integer) = Nothing) As StatystykiProfilu
             Dim st As New StatystykiProfilu()
             If punkty Is Nothing OrElse wysokosci Is Nothing OrElse punkty.Count = 0 OrElse punkty.Count <> wysokosci.Count Then
                 Return st
@@ -197,7 +199,12 @@ Imports System.Threading.Tasks
 
             For i = 0 To punkty.Count - 1
                 Dim h = wysokosci(i)
-                If i > 0 Then dystans += Georeferencja.OdlegloscMetry(punkty(i - 1), punkty(i))
+                Dim poczatek = poczatkiOdcinkow IsNot Nothing AndAlso poczatkiOdcinkow.Contains(i)
+                If poczatek Then
+                    odniesienie = Double.NaN
+                ElseIf i > 0 Then
+                    dystans += Georeferencja.OdlegloscMetry(punkty(i - 1), punkty(i))
+                End If
                 If Double.IsNaN(h) Then
                     bezDanych += 1
                 Else
@@ -213,7 +220,7 @@ Imports System.Threading.Tasks
                         odniesienie = h
                     End If
                 End If
-                st.Punkty.Add(New PunktProfilu(dystans, h, punkty(i)))
+                st.Punkty.Add(New PunktProfilu(dystans, h, punkty(i)) With {.PoczatekOdcinka = poczatek AndAlso i > 0})
             Next
 
             st.MinWysokosc = If(minH = Double.MaxValue, 0, minH)

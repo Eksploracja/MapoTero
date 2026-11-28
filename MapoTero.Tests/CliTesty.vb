@@ -5,6 +5,7 @@ Imports System.IO
 Imports System.Threading
 Imports System.Threading.Tasks
 Imports MapoTero
+Imports MapoTero.Core
 Imports Xunit
 
 Public Class CliTesty
@@ -122,6 +123,91 @@ Public Class CliTesty
             Assert.True(wykonawca.CzyWyeksportowano)
         Finally
             If File.Exists(tempFile) Then File.Delete(tempFile)
+        End Try
+    End Sub
+
+    Private Shared Function SesjaJednegoSegmentu(zbior As String) As KonfiguracjaSesji
+        Dim conf As New KonfiguracjaSesji With {.RodzajMapy = zbior, .LiczbaWarstw = 1, .Format = "png",
+            .Prefiks = "_", .BokSegmentuPx = "16", .RozmiarPiksela = "1", .XDol = "500000", .YLewy = "500000",
+            .XGora = "500016", .YPrawy = "500016", .Numeracja = "1_2_3"}
+        conf.Warstwy(0) = "mapa"
+        Return conf
+    End Function
+
+    <Fact>
+    Public Async Function StaraSesjaCli_CzytaAdresZPrywatnegoZbioru() As Task
+        Dim folder = Directory.CreateTempSubdirectory("MapoTero_stara_sesja_").FullName
+        Dim staryProgram = Program.FolderProgramu
+        Dim stareDane = Program.FolderDanych
+        Try
+            Program.FolderProgramu = folder
+            Program.FolderDanych = folder
+            Dim conf = SesjaJednegoSegmentu("Mapa prywatna")
+            For Each kat In {Program.FolderWarstwProgramu, Program.FolderWarstwDanych}
+                Directory.CreateDirectory(kat)
+                Dim definicja As New PlikWarstw With {.Adres = "https://przyklad.invalid/" & Path.GetFileName(kat) & "?layers="}
+                definicja.Zapisz(Path.Combine(kat, conf.RodzajMapy & ".txt"))
+            Next
+            conf.Zapisz(Path.Combine(folder, "conf.txt"), NarzedziaTekstu.KodowanieSystemowe())
+            'Gotowy segment: CLI odtwarza zapytanie w koordynaty.txt bez połączenia z siecią.
+            File.WriteAllBytes(Path.Combine(folder, "_1.png"), New Byte() {1})
+            Dim adapter As New AdapterSesjiCli()
+            Await adapter.PobierzSesjeAsync(New OpcjeCli With {.SciezkaSesji = folder}, Nothing, CancellationToken.None)
+            Dim koordynaty = File.ReadAllText(Path.Combine(folder, "koordynaty.txt"), NarzedziaTekstu.KodowanieSystemowe())
+            Assert.Contains("przyklad.invalid/warstwy_wlasne?", koordynaty)
+            Dim sesja As New SesjaEksportu With {.Konfiguracja = conf}
+            Assert.Contains("przyklad.invalid/warstwy_wlasne?", sesja.AdresSerwera)
+        Finally
+            Program.FolderProgramu = staryProgram
+            Program.FolderDanych = stareDane
+            Directory.Delete(folder, True)
+        End Try
+    End Function
+
+    <Fact>
+    Public Sub ZrodloBezPlikuZbioru_RozpoznajeWmtsZAdresuSesji()
+        Dim conf = SesjaJednegoSegmentu("Test WMTS " & Guid.NewGuid().ToString("N"))
+        conf.AdresSerwera = "https://przyklad.invalid/wmts?service=WMTS"
+        Dim zrodla = AdapterSesjiCli.PrzygotujZrodloMap(conf)
+        Assert.Equal(TypUslugiMapowej.Wmts, zrodla(conf.RodzajMapy).EfektywnyTyp)
+    End Sub
+
+    <Fact>
+    Public Async Function PrzerwaniePobieraniaCli_ZglaszaAnulowanie() As Task
+        Dim folder = Directory.CreateTempSubdirectory("MapoTero_przerwij_").FullName
+        Try
+            Dim conf = SesjaJednegoSegmentu("Mapa")
+            conf.AdresSerwera = "https://przyklad.invalid/wms?layers="
+            conf.Zapisz(Path.Combine(folder, "conf.txt"), NarzedziaTekstu.KodowanieSystemowe())
+            Dim adapter As New AdapterSesjiCli()
+            Await Assert.ThrowsAnyAsync(Of OperationCanceledException)(
+                Function() adapter.PobierzSesjeAsync(New OpcjeCli With {.SciezkaSesji = folder}, Nothing, New CancellationToken(True)))
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Function
+
+    <Fact>
+    Public Sub SprawdzenieZapisu_NieNaruszaIstniejacegoPliku()
+        Dim folder = Directory.CreateTempSubdirectory("MapoTero_proba_zapisu_").FullName
+        Dim staryProgram = Program.FolderProgramu
+        Dim stareDane = Program.FolderDanych
+        Try
+            Program.FolderProgramu = folder
+            Program.FolderDanych = folder
+            Directory.CreateDirectory(Program.FolderWarstwDanych)
+            For Each kat In {folder, Program.FolderWarstwDanych}
+                File.WriteAllText(Path.Combine(kat, "zapis_test.tmp"), "zachowaj")
+            Next
+            Assert.Equal(folder, Program.UstalFolderDanych(folder))
+            Assert.Equal(Program.FolderWarstwDanych, Program.FolderZapisuWarstw())
+            For Each kat In {folder, Program.FolderWarstwDanych}
+                Assert.Equal("zachowaj", File.ReadAllText(Assert.Single(Directory.GetFiles(kat))))
+            Next
+        Finally
+            Program.FolderProgramu = staryProgram
+            Program.FolderDanych = stareDane
+            Directory.Delete(folder, True)
         End Try
     End Sub
 

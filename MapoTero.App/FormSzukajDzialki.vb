@@ -85,6 +85,7 @@ Public Class FormSzukajDzialki
     End Sub
 
     Private Sub FormSzukajDzialki_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        StylOkien.StylDialogu(Me, btnWybierz)
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Szukaj, 12, 384)
 
         Dim tryb = If(_poczatkowyTryb >= 0, _poczatkowyTryb, _ostatniaZakladka)
@@ -122,7 +123,7 @@ Public Class FormSzukajDzialki
         ElseIf fraza.Length = 0 Then
             _ctsBiezace?.Cancel()
             lvwMiejscowosci.Items.Clear()
-            lblStatusMiejscowosc.Text = "Wpisz nazwę miejscowości, ulicę lub adres..."
+            lblStatusMiejscowosc.Text = "Wpisz nazwę miejscowości, ulicę lub adres…"
             AktualizujStanPrzyciskow()
         End If
     End Sub
@@ -174,7 +175,7 @@ Public Class FormSzukajDzialki
             btnSzukajMiejscowosc.Enabled = False
         End If
         prgSzukajMiejscowosc.Visible = True
-        lblStatusMiejscowosc.Text = If(automatyczne, "Szukanie podpowiedzi...", "Trwa wyszukiwanie miejscowości / adresu...")
+        lblStatusMiejscowosc.Text = If(automatyczne, "Szukanie podpowiedzi…", "Trwa wyszukiwanie miejscowości / adresu…")
 
         Try
             Dim wyniki = Await KlientGeokodowania.SzukajMiejscaAsync(fraza, token, _srodekLat, _srodekLon)
@@ -252,7 +253,7 @@ Public Class FormSzukajDzialki
 
         btnSzukaj.Enabled = False
         prgSzukaj.Visible = True
-        lblStatus.Text = "Trwa wyszukiwanie w usłudze ULDK GUGiK..."
+        lblStatus.Text = "Trwa wyszukiwanie w usłudze ULDK GUGiK…"
         lvwWyniki.Items.Clear()
         btnWybierz.Enabled = False
 

@@ -189,4 +189,15 @@ Public Class ProfilNmtTesty
         Assert.True(New FileInfo(sciezkaWykresu).Length > 5000)
     End Function
 
+    <Fact>
+    Public Sub ProfilPomijaPrzeskokPomiedzyOdcinkami()
+        Dim punkty = {New PunktGeo(51, 16), New PunktGeo(51.001, 16),
+                      New PunktGeo(52, 17), New PunktGeo(52.001, 17)}
+        Dim profil = ProfilNmt.ObliczStatystyki(punkty, {100.0, 120.0, 800.0, 790.0}, New HashSet(Of Integer) From {0, 2})
+        Assert.InRange(profil.DlugoscKm, 0.21, 0.23)
+        Assert.Equal(20.0, profil.Podejscia)
+        Assert.Equal(10.0, profil.Zejscia)
+        Assert.Equal(profil.Punkty(1).DystansMetry, profil.Punkty(2).DystansMetry)
+        Assert.True(profil.Punkty(2).PoczatekOdcinka)
+    End Sub
 End Class

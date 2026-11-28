@@ -137,6 +137,29 @@ Public NotInheritable Class UkladWspolrzednych
         Return PL1992
     End Function
 
+    ''' <summary>Standardowa strefa UTM dla punktu reprezentującego cały atlas.</summary>
+    Public Shared Function SugerujUtm(punkt As PunktGeo) As UkladWspolrzednych
+        Dim lat = punkt.Szerokosc, lon = (punkt.Dlugosc + 180) Mod 360
+        If lat < -80 OrElse lat >= 84 OrElse Not Double.IsFinite(lat) OrElse Not Double.IsFinite(lon) Then Return Nothing
+        If lon < 0 Then lon += 360
+        lon -= 180
+        Dim strefa = CInt(Math.Floor((lon + 180) / 6)) + 1
+        If lat >= 56 AndAlso lat < 64 AndAlso lon >= 3 AndAlso lon < 12 Then strefa = 32
+        If lat >= 72 AndAlso lon >= 0 AndAlso lon < 42 Then
+            strefa = If(lon < 9, 31, If(lon < 21, 33, If(lon < 33, 35, 37)))
+        End If
+        Dim polnoc = lat >= 0
+        Dim kod = If(polnoc, 32600, 32700) + strefa
+        Dim sufiks = If(polnoc, "N", "S")
+        Return New UkladWspolrzednych(kod, $"UTM {strefa}{sufiks}", False, 6 * strefa - 183, 0.9996,
+                                     500000, If(polnoc, 0, 10000000), False)
+    End Function
+
+    Public Function OznaczenieStrefyUtm() As String
+        Dim poludnie = Epsg >= 32701
+        Return (Epsg - If(poludnie, 32700, 32600)).ToString(CultureInfo.InvariantCulture) & If(poludnie, "S", "N")
+    End Function
+
     ''' <summary>
     ''' Sugeruje strefę układu PL-2000 (strefy 5-8, EPSG:2176-2179) na podstawie długości geograficznej środka obszaru.
     ''' W polskiej geodezji granice stref biegną wzdłuż granic powiatów, dlatego program pozwala użytkownikowi na ręczny wybór.

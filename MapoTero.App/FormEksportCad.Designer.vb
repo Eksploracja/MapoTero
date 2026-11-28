@@ -149,7 +149,7 @@ Partial Class FormEksportCad
         Me.btnArkusz.Name = "btnArkusz"
         Me.btnArkusz.Size = New System.Drawing.Size(90, 23)
         Me.btnArkusz.TabIndex = 3
-        Me.btnArkusz.Text = "Wybierz..."
+        Me.btnArkusz.Text = "Wybierz…"
         Me.btnArkusz.UseVisualStyleBackColor = True
         '
         'btnScal
@@ -158,7 +158,7 @@ Partial Class FormEksportCad
         Me.btnScal.Name = "btnScal"
         Me.btnScal.Size = New System.Drawing.Size(90, 23)
         Me.btnScal.TabIndex = 5
-        Me.btnScal.Text = "Utwórz arkusz..."
+        Me.btnScal.Text = "Utwórz arkusz…"
         Me.ToolTip1.SetToolTip(Me.btnScal, "Scalanie segmentów tej sesji w jeden arkusz (z plikiem world file) - po scaleniu arkusz zostanie wybrany do wstawienia.")
         Me.btnScal.UseVisualStyleBackColor = True
         '
@@ -168,7 +168,7 @@ Partial Class FormEksportCad
         Me.btnKorektaCad.Name = "btnKorektaCad"
         Me.btnKorektaCad.Size = New System.Drawing.Size(171, 23)
         Me.btnKorektaCad.TabIndex = 6
-        Me.btnKorektaCad.Text = "Korekta obrazów w folderze..."
+        Me.btnKorektaCad.Text = "Korekta obrazów w folderze…"
         Me.ToolTip1.SetToolTip(Me.btnKorektaCad, "Wsadowa optymalizacja rastrów pod CAD (np. stonowane podkłady lub wysoki kontrast skanów).")
         Me.btnKorektaCad.UseVisualStyleBackColor = True
         '
@@ -344,7 +344,7 @@ Partial Class FormEksportCad
         Me.btnPlik.Name = "btnPlik"
         Me.btnPlik.Size = New System.Drawing.Size(90, 23)
         Me.btnPlik.TabIndex = 9
-        Me.btnPlik.Text = "Zmień..."
+        Me.btnPlik.Text = "Zmień…"
         Me.btnPlik.UseVisualStyleBackColor = True
         '
         'txtKomunikaty
@@ -359,9 +359,9 @@ Partial Class FormEksportCad
         '
         'btnEksportuj
         '
-        Me.btnEksportuj.Location = New System.Drawing.Point(330, 556)
+        Me.btnEksportuj.Location = New System.Drawing.Point(316, 556)
         Me.btnEksportuj.Name = "btnEksportuj"
-        Me.btnEksportuj.Size = New System.Drawing.Size(86, 26)
+        Me.btnEksportuj.Size = New System.Drawing.Size(100, 28)
         Me.btnEksportuj.TabIndex = 11
         Me.btnEksportuj.Text = "Eksportuj"
         Me.btnEksportuj.UseVisualStyleBackColor = True
@@ -371,7 +371,7 @@ Partial Class FormEksportCad
         Me.btnZamknij.DialogResult = System.Windows.Forms.DialogResult.Cancel
         Me.btnZamknij.Location = New System.Drawing.Point(422, 556)
         Me.btnZamknij.Name = "btnZamknij"
-        Me.btnZamknij.Size = New System.Drawing.Size(86, 26)
+        Me.btnZamknij.Size = New System.Drawing.Size(86, 28)
         Me.btnZamknij.TabIndex = 12
         Me.btnZamknij.Text = "Zamknij"
         Me.btnZamknij.UseVisualStyleBackColor = True
@@ -379,9 +379,9 @@ Partial Class FormEksportCad
         'btnOtworzFolder
         '
         Me.btnOtworzFolder.Enabled = False
-        Me.btnOtworzFolder.Location = New System.Drawing.Point(12, 556)
+        Me.btnOtworzFolder.Location = New System.Drawing.Point(95, 556)
         Me.btnOtworzFolder.Name = "btnOtworzFolder"
-        Me.btnOtworzFolder.Size = New System.Drawing.Size(130, 26)
+        Me.btnOtworzFolder.Size = New System.Drawing.Size(130, 28)
         Me.btnOtworzFolder.TabIndex = 13
         Me.btnOtworzFolder.Text = "Pokaż w folderze"
         Me.ToolTip1.SetToolTip(Me.btnOtworzFolder, "Folder z zapisanym rysunkiem DXF i skryptem SCR.")

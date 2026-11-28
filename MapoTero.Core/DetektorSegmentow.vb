@@ -66,6 +66,25 @@ Public NotInheritable Class DetektorSegmentow
     End Function
 
     ''' <summary>
+    ''' Ocenia wynik pobrania próbki podglądu dla pojedynczej warstwy:
+    ''' rozróżnia błąd połączenia/serwera, pusty biały obraz na warstwie podkładowej oraz poprawny obraz.
+    ''' Przezroczyste nakładki z pustym wycinkiem uznawane są za poprawne.
+    ''' </summary>
+    Public Shared Function OcenObrazPodgladu(warstwa As WarstwaWybrana, piksele As Integer(), blad As String) As InfoStanuPodgladuWarstwy
+        If Not String.IsNullOrWhiteSpace(blad) Then
+            Return New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Blad, blad.Trim())
+        End If
+        If piksele Is Nothing OrElse piksele.Length = 0 Then
+            Return New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Blad, "serwer zwrócił pustą odpowiedź zamiast obrazu")
+        End If
+        Dim rola = ZestawWarstw.RozpoznajRole(warstwa)
+        If rola <> RolaWarstwy.Nakladka AndAlso CzyPustyBialy(piksele) Then
+            Return New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.PustyObraz, "serwer zwrócił pusty biały obraz (brak treści mapy)")
+        End If
+        Return New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Poprawny, "")
+    End Function
+
+    ''' <summary>
     ''' Oblicza szybki skrót SHA-256 z bufora bajtów (np. pobranego pliku JPEG lub PNG).
     ''' </summary>
     Public Shared Function SkrotSha256(dane As Byte()) As String
@@ -79,6 +98,102 @@ Public NotInheritable Class DetektorSegmentow
             Return sb.ToString()
         End Using
     End Function
+
+End Class
+
+''' <summary>Wynik weryfikacji warstwy w podglądzie na żywo.</summary>
+Public Enum StanPodgladuWarstwy
+    Nieznany = 0
+    Poprawny = 1
+    PustyObraz = 2
+    Blad = 3
+End Enum
+
+''' <summary>Szczegóły ostatniej próby pobrania podglądu warstwy.</summary>
+Public NotInheritable Class InfoStanuPodgladuWarstwy
+    Public Shared ReadOnly Nieznany As New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Nieznany, "")
+
+    Public ReadOnly Property Stan As StanPodgladuWarstwy
+    Public ReadOnly Property Komunikat As String
+
+    Public Sub New(stan As StanPodgladuWarstwy, Optional komunikat As String = "")
+        Me.Stan = stan
+        Me.Komunikat = If(komunikat, "")
+    End Sub
+End Class
+
+''' <summary>
+''' Pamięta w obrębie sesji wyniki komunikacji podglądu dla poszczególnych warstw (adres|nazwa)
+''' oraz pilnuje, aby ten sam błąd lub ostrzeżenie nie dublowały się w dzienniku komunikatów.
+''' </summary>
+Public NotInheritable Class RejestrStanuPodgladuWarstw
+
+    Private ReadOnly _stany As New Dictionary(Of String, InfoStanuPodgladuWarstwy)(StringComparer.Ordinal)
+    Private ReadOnly _zgloszoneOstrzezenia As New Dictionary(Of String, String)(StringComparer.Ordinal)
+
+    Public Shared Function KluczWarstwy(adres As String, nazwa As String) As String
+        Return If(adres, "").Trim().ToLowerInvariant() & "|" & If(nazwa, "").Trim()
+    End Function
+
+    ''' <summary>
+    ''' Zapisuje stan warstwy i zwraca True, jeśli powstał nowy błąd albo ostrzeżenie pustego obrazu,
+    ''' którego jeszcze nie zapisano w dzienniku komunikatów od ostatniego poprawnego odczytu.
+    ''' </summary>
+    Public Function Zarejestruj(adres As String, nazwa As String, info As InfoStanuPodgladuWarstwy) As Boolean
+        Dim klucz = KluczWarstwy(adres, nazwa)
+        If info Is Nothing OrElse info.Stan = StanPodgladuWarstwy.Nieznany Then
+            Return False
+        End If
+        _stany(klucz) = info
+        If info.Stan = StanPodgladuWarstwy.Poprawny Then
+            _zgloszoneOstrzezenia.Remove(klucz)
+            Return False
+        End If
+        Dim podpis = CInt(info.Stan).ToString() & "|" & info.Komunikat
+        Dim poprzedni As String = Nothing
+        If _zgloszoneOstrzezenia.TryGetValue(klucz, poprzedni) AndAlso String.Equals(poprzedni, podpis, StringComparison.Ordinal) Then
+            Return False
+        End If
+        _zgloszoneOstrzezenia(klucz) = podpis
+        Return True
+    End Function
+
+    ''' <summary>Ostatni znany stan warstwy (do listy wybranych warstw).</summary>
+    Public Function Pobierz(adres As String, nazwa As String) As InfoStanuPodgladuWarstwy
+        Dim info As InfoStanuPodgladuWarstwy = Nothing
+        If _stany.TryGetValue(KluczWarstwy(adres, nazwa), info) Then Return info
+        Return InfoStanuPodgladuWarstwy.Nieznany
+    End Function
+
+    ''' <summary>
+    ''' Stan warstwy do kolorowania katalogu warstw: błędy i puste obrazy pozostają widoczne także po zdjęciu haczyka,
+    ''' natomiast zielony stan poprawności dotyczy wyłącznie warstwy aktualnie zaznaczonej.
+    ''' </summary>
+    Public Function StanDlaDrzewa(adres As String, nazwa As String, zaznaczona As Boolean) As InfoStanuPodgladuWarstwy
+        Dim info = Pobierz(adres, nazwa)
+        If info.Stan = StanPodgladuWarstwy.Poprawny AndAlso Not zaznaczona Then
+            Return InfoStanuPodgladuWarstwy.Nieznany
+        End If
+        Return info
+    End Function
+
+    Public Sub Usun(adres As String, nazwa As String)
+        Dim klucz = KluczWarstwy(adres, nazwa)
+        _stany.Remove(klucz)
+        _zgloszoneOstrzezenia.Remove(klucz)
+    End Sub
+
+    Public Sub UsunDlaZestawu(zestaw As ZestawWarstw)
+        If zestaw Is Nothing Then Exit Sub
+        For Each w In zestaw.Warstwy
+            Usun(w.Adres, w.Nazwa)
+        Next
+    End Sub
+
+    Public Sub Wyczysc()
+        _stany.Clear()
+        _zgloszoneOstrzezenia.Clear()
+    End Sub
 
 End Class
 

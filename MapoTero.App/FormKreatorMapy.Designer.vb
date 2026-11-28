@@ -460,7 +460,7 @@ Partial Class FormKreatorMapy
         Me.rbCelCad.Location = New System.Drawing.Point(30, 267)
         Me.rbCelCad.Name = "rbCelCad"
         Me.rbCelCad.Size = New System.Drawing.Size(580, 23)
-        Me.rbCelCad.Text = "Projekt CAD (AutoCAD, ZWCAD, BricsCAD – raster i skrypt wpasowania)"
+        Me.rbCelCad.Text = "Projekt CAD (AutoCAD, ZWCAD, BricsCAD – rysunek DXF, skrypt SCR i raster)"
         Me.rbCelCad.UseVisualStyleBackColor = True
 
         Me.lblOpisCelCad.Font = New System.Drawing.Font("Segoe UI", 9.0!)
@@ -468,7 +468,7 @@ Partial Class FormKreatorMapy
         Me.lblOpisCelCad.Location = New System.Drawing.Point(62, 290)
         Me.lblOpisCelCad.Name = "lblOpisCelCad"
         Me.lblOpisCelCad.Size = New System.Drawing.Size(680, 36)
-        Me.lblOpisCelCad.Text = "Podkład rastrowy w wybranym pasie PL-2000 (strefy 5–8) lub PL-1992 wraz ze skryptem wpasowania (.scr)."
+        Me.lblOpisCelCad.Text = "Gotowy rysunek DXF z podkładem rastrowym (JPEG, PNG lub GeoTIFF), obrysem i opisem w układzie PL-2000 (strefy 5–8) lub PL-1992 oraz skrypt .scr / .lsp."
 
         Me.pnlKrok1.Controls.Add(Me.rbCelTelefon)
         Me.pnlKrok1.Controls.Add(Me.lblOpisCelTelefon)
@@ -672,8 +672,8 @@ Partial Class FormKreatorMapy
         Me.rbObszarMiejscowosc.Font = New System.Drawing.Font("Segoe UI", 9.5!, System.Drawing.FontStyle.Bold)
         Me.rbObszarMiejscowosc.Location = New System.Drawing.Point(18, 86)
         Me.rbObszarMiejscowosc.Name = "rbObszarMiejscowosc"
-        Me.rbObszarMiejscowosc.Size = New System.Drawing.Size(340, 21)
-        Me.rbObszarMiejscowosc.Text = "Wyszukaj miejscowość i określ promień pobierania:"
+        Me.rbObszarMiejscowosc.Size = New System.Drawing.Size(420, 21)
+        Me.rbObszarMiejscowosc.Text = "Wyszukaj miejscowość, adres, działkę lub współrzędne:"
         Me.rbObszarMiejscowosc.UseVisualStyleBackColor = True
 
         Me.pnlObszarMiejscowosc.Location = New System.Drawing.Point(36, 110)

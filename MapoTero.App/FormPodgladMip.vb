@@ -66,8 +66,9 @@ Public Class FormPodgladMip
     End Sub
 
     Private Sub FormPodgladMip_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        StylOkien.StylDialogu(Me, btnZastosuj)
         'F1 otwiera pomoc korekty obrazu; przycisku nie ma, bo dolny wiersz zajmują przyciski profilu (audyt ER-33)
-        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.KorektaFolderu).Visible = False
+        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.KorektaObrazu).Visible = False
         ' Przycisk resetu: korekta wyłączona i neutralne suwaki - powrót do obrazu bez zmian
         Dim btnResetuj As New Button With {.Name = "btnResetuj", .Text = "Resetuj korektę", .Location = New Point(150, 295),
                                            .Size = New Size(130, 26), .UseVisualStyleBackColor = True}
@@ -170,8 +171,8 @@ Public Class FormPodgladMip
         Dim oVal As Double = tbOstrz.Value / 100.0
 
         lblGammaVal.Text = gVal.ToString("0.00", Globalization.CultureInfo.InvariantCulture)
-        lblKontrastVal.Text = If(kVal >= 1.0, "+", "") & Math.Round((kVal - 1.0) * 100).ToString() & "%"
-        lblNasycenieVal.Text = If(nVal >= 1.0, "+", "") & Math.Round((nVal - 1.0) * 100).ToString() & "%"
+        lblKontrastVal.Text = If(kVal >= 1.0, "+", "") & Math.Round((kVal - 1.0) * 100).ToString("0", Globalization.CultureInfo.InvariantCulture) & "%"
+        lblNasycenieVal.Text = If(nVal >= 1.0, "+", "") & Math.Round((nVal - 1.0) * 100).ToString("0", Globalization.CultureInfo.InvariantCulture) & "%"
         lblOstrzVal.Text = oVal.ToString("0.00", Globalization.CultureInfo.InvariantCulture)
 
         _opcje.Gamma = gVal

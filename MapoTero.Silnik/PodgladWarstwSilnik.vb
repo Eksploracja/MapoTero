@@ -43,8 +43,14 @@ Public Class PodgladWarstwSilnik
     ' Pobrane obrazy warstw próbki (piksele ARGB) - klucz to AdresSerwera|NazwaWarstwy
     Private ReadOnly _buforWarstw As New Dictionary(Of String, Integer())(StringComparer.Ordinal)
 
+    ' Ocena komunikacji i obrazu warstw dla bieżącej próbki - klucz to AdresSerwera|NazwaWarstwy
+    Private ReadOnly _stanyWarstw As New Dictionary(Of String, InfoStanuPodgladuWarstwy)(StringComparer.Ordinal)
+
     ' Usługi WMTS podglądu (wg adresu)
     Private ReadOnly _uslugiWmts As New Dictionary(Of String, ZrodloWmts)(StringComparer.OrdinalIgnoreCase)
+
+    ' Cache układów zastępczych (PL-1992 / WGS84) dla serwerów WMS nieobsługujących układu podglądu (np. TrueOrtho w PL-2000)
+    Private ReadOnly _ukladyZastepczePodgladu As New Concurrent.ConcurrentDictionary(Of String, UkladWspolrzednych)(StringComparer.OrdinalIgnoreCase)
 
     ' Usługi WMTS z poprzednich parametrów podglądu (ich kafle usuwane przy zamknięciu)
     Private ReadOnly _uslugiDoUsuniecia As New List(Of ZrodloWmts)
@@ -89,6 +95,7 @@ Public Class PodgladWarstwSilnik
     ''' <summary>Czyści bufor pobranych pikseli.</summary>
     Public Sub WyczyscBufor()
         _buforWarstw.Clear()
+        _stanyWarstw.Clear()
         _punktProbki = Nothing
         _ostatniPiksel = 0
         _ostatniEpsg = 0
@@ -115,6 +122,16 @@ Public Class PodgladWarstwSilnik
             End If
         Next
         Return wynik
+    End Function
+
+    ''' <summary>Ostatnia ocena komunikacji i obrazu podglądu dla danej warstwy w bieżącej próbce.</summary>
+    Public Function StanWarstwy(w As WarstwaWybrana) As InfoStanuPodgladuWarstwy
+        If w Is Nothing Then Return InfoStanuPodgladuWarstwy.Nieznany
+        Dim info As InfoStanuPodgladuWarstwy = Nothing
+        If _stanyWarstw.TryGetValue(RejestrStanuPodgladuWarstw.KluczWarstwy(w.Adres, w.Nazwa), info) Then
+            Return info
+        End If
+        Return InfoStanuPodgladuWarstwy.Nieznany
     End Function
 
     ''' <summary>Czerwona ramka obrazu podglądu: kanapka złożona bez części warstw nie wygląda na kompletną.</summary>
@@ -153,6 +170,7 @@ Public Class PodgladWarstwSilnik
 
         If zmieniono Then
             _buforWarstw.Clear()
+            _stanyWarstw.Clear()
             ' Plan kafli WMTS zależy od układu i rozmiaru piksela, nie od samego przesunięcia punktu próbki -
             ' zachowanie _uslugiWmts przy przesunięciu oszczędza ponowne pobieranie GetCapabilities.
             If zmienionoGeo Then
@@ -378,7 +396,7 @@ Public Class PodgladWarstwSilnik
         ' Pobieranie brakujących warstw równolegle
         Dim zadaniaWarstw = brakujace.Select(
             Function(poz)
-                Return Task.Run(Async Function() As Task(Of (KluczBufora As String, Nazwa As String, Piksele As Integer(), Blad As String))
+                Return Task.Run(Async Function() As Task(Of (KluczBufora As String, Warstwa As WarstwaWybrana, Nazwa As String, Piksele As Integer(), Blad As String))
                                     Dim w = poz.Warstwa
                                     Dim nazwa = w.Nazwa
                                     Dim piksele() As Integer = Nothing
@@ -404,24 +422,26 @@ Public Class PodgladWarstwSilnik
                                         Dim ignorujSsl As Boolean = w.IgnorujSsl OrElse zadanie.IgnorujSsl
                                         Dim przezroczysty As Boolean = poz.Indeks > 0 OrElse zadanie.Przezroczystosc
                                         Dim formatWms As String = If(przezroczysty, "png", zadanie.Format)
-                                        Dim adres As String = Wms.ZapytanieGetMap(czystyAdres, {nazwa}, zadanie.Uklad, zasieg.Value, formatWms,
-                                                                                 Bok, Bok, zadanie.ZamienOsie, przezroczysty)
-                                        Dim wynik = Await PobieranieSegmentow.PobierzObrazBezRegulatoraAsync(adres, Math.Max(5, zadanie.LimitCzasuSekundy), token, ignorujSsl).ConfigureAwait(False)
+                                        Dim wynik = Await PobieranieSegmentow.PobierzGrupeWmsPodgladuAsync(
+                                            czystyAdres, nazwa, zadanie.Uklad, zasieg.Value, formatWms, Bok,
+                                            zadanie.ZamienOsie, przezroczysty, Math.Max(5, zadanie.LimitCzasuSekundy),
+                                            ignorujSsl, _ukladyZastepczePodgladu, token).ConfigureAwait(False)
 
-                                        ' Jeśli serwer odrzucił przezroczyste png, fallback na jpeg
-                                        If wynik.Item1 Is Nothing AndAlso przezroczysty Then
-                                            Dim adresJpg As String = Wms.ZapytanieGetMap(czystyAdres, {nazwa}, zadanie.Uklad, zasieg.Value, "jpeg",
-                                                                                         Bok, Bok, zadanie.ZamienOsie, False)
-                                            Dim wynikJpg = Await PobieranieSegmentow.PobierzObrazBezRegulatoraAsync(adresJpg, Math.Max(5, zadanie.LimitCzasuSekundy), token, ignorujSsl).ConfigureAwait(False)
-                                            If wynikJpg.Item1 IsNot Nothing Then
-                                                wynik = wynikJpg
-                                            End If
+                                        ' Jeśli serwer odrzucił przezroczyste png (ale nie z powodu układu), fallback na jpeg
+                                        If wynik.Item3 <> "" AndAlso przezroczysty Then
+                                            Dim wynikJpg = Await PobieranieSegmentow.PobierzGrupeWmsPodgladuAsync(
+                                                czystyAdres, nazwa, zadanie.Uklad, zasieg.Value, "jpeg", Bok,
+                                                zadanie.ZamienOsie, False, Math.Max(5, zadanie.LimitCzasuSekundy),
+                                                ignorujSsl, _ukladyZastepczePodgladu, token).ConfigureAwait(False)
+                                            If wynikJpg.Item3 = "" Then wynik = wynikJpg
                                         End If
 
-                                        blad = wynik.Item2
-                                        piksele = If(blad = "", NakladanieObrazow.Piksele(wynik.Item1, Bok, Bok), Nothing)
+                                        blad = wynik.Item3
+                                        If blad = "" Then
+                                            piksele = If(wynik.Item2, NakladanieObrazow.Piksele(wynik.Item1, Bok, Bok))
+                                        End If
                                     End If
-                                    Return (poz.KluczBufora, nazwa, piksele, blad)
+                                    Return (poz.KluczBufora, w, nazwa, piksele, blad)
                                 End Function, token)
             End Function).ToList()
 
@@ -429,6 +449,8 @@ Public Class PodgladWarstwSilnik
         If pokolenie <> _pokolenie Then Throw New OperationCanceledException()
 
         For Each res In wynikiWarstw
+            Dim ocena = DetektorSegmentow.OcenObrazPodgladu(res.Warstwa, res.Piksele, res.Blad)
+            _stanyWarstw(RejestrStanuPodgladuWarstw.KluczWarstwy(res.Warstwa.Adres, res.Warstwa.Nazwa)) = ocena
             If res.Blad <> "" Then
                 bledy.Add(res.Nazwa & ": " & res.Blad)
             ElseIf res.Piksele IsNot Nothing Then
@@ -442,6 +464,7 @@ Public Class PodgladWarstwSilnik
 
     Public Sub Dispose() Implements IDisposable.Dispose
         _buforWarstw.Clear()
+        _stanyWarstw.Clear()
         UsunKafleTymczasowe()
     End Sub
 

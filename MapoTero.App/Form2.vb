@@ -13,7 +13,6 @@
 'You should have received a copy of the GNU General Public License
 'along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-Imports System.IO
 Imports MapoTero.Core
 
 ''' <summary>
@@ -34,6 +33,7 @@ Public Class Form2
     Public Property TrwaPobieranie As Boolean
 
     Private Sub Form2_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        StylOkien.StylDialogu(Me, btnOK)
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Ustawienia, 202, 387)
     End Sub
 
@@ -43,8 +43,7 @@ Public Class Form2
 
     ''' <summary>Listy wyboru (wypełniane raz).</summary>
     Private Sub PrzygotujListy()
-        If cmbFormat.Items.Count > 0 Then Exit Sub
-        cmbFormat.Items.AddRange(UstawieniaProgramu.FormatySegmentow)
+        If cmbNumeracja.Items.Count > 0 Then Exit Sub
         cmbNumeracja.Items.AddRange(UstawieniaProgramu.StyleNumeracji)
         For Each u In UkladWspolrzednych.Wszystkie
             cmbUkladDomyslny.Items.Add(u)
@@ -57,9 +56,7 @@ Public Class Form2
         _wypelnianie = True
         Try
             Dim u = Ustawienia
-            'sesja
-            cmbFormat.SelectedItem = UstawieniaProgramu.NormalizujFormat(u.Format)
-            chkPrzezroczystosc.Checked = u.Przezroczystosc
+            'sesja (format segmentów i przezroczystość są w karcie Parametry segmentów okna głównego)
             txtPrefiks.Text = u.Prefiks
             cmbNumeracja.SelectedItem = u.Numeracja
             If cmbNumeracja.SelectedIndex < 0 Then cmbNumeracja.SelectedIndex = 0
@@ -86,7 +83,6 @@ Public Class Form2
         Finally
             _wypelnianie = False
         End Try
-        OdswiezDostepnosc()
         UstawBlokadePobierania()
     End Sub
 
@@ -107,16 +103,6 @@ Public Class Form2
     ''' <summary>Wartość pola liczbowego ograniczona do jego zakresu.</summary>
     Private Shared Sub Ustaw(pole As NumericUpDown, wartosc As Integer)
         pole.Value = Math.Max(pole.Minimum, Math.Min(pole.Maximum, CDec(wartosc)))
-    End Sub
-
-    ''' <summary>Przezroczyste tło tylko dla formatów, które je zapisują (PNG, GIF).</summary>
-    Private Sub OdswiezDostepnosc()
-        chkPrzezroczystosc.Enabled = Wms.CzyFormatZPrzezroczystoscia(CStr(cmbFormat.SelectedItem))
-    End Sub
-
-    Private Sub cmbFormat_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbFormat.SelectedIndexChanged
-        If _wypelnianie Then Exit Sub
-        OdswiezDostepnosc()
     End Sub
 
 #Region "TrekBuddy (tylko wznowienie sesji z dawnych wersji)"
@@ -153,16 +139,13 @@ Public Class Form2
         'przedrostek jest początkiem nazwy pliku segmentu - niedozwolone znaki kierowały zapis poza folder sesji
         Dim bladPrzedrostka As String = KonfiguracjaSesji.BladPrzedrostka(txtPrefiks.Text)
         If bladPrzedrostka <> "" Then
-            MsgBox(bladPrzedrostka, MsgBoxStyle.Exclamation, "Ustawienia")
+            MessageBox.Show(Me, bladPrzedrostka, "Ustawienia", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             txtPrefiks.Focus()
             txtPrefiks.SelectAll()
             Exit Sub
         End If
 
-        'sesja (zapisywana w conf.txt przy rozpoczęciu pobierania)
-        u.Format = UstawieniaProgramu.NormalizujFormat(CStr(cmbFormat.SelectedItem))
-        u.Przezroczystosc = chkPrzezroczystosc.Checked
-        Form1.stFormat.Text = "." & u.Format
+        'sesja (zapisywana w conf.txt przy rozpoczęciu pobierania; format i przezroczystość zmieniane w oknie głównym)
         u.Prefiks = txtPrefiks.Text
         If cmbNumeracja.SelectedItem IsNot Nothing Then u.Numeracja = CStr(cmbNumeracja.SelectedItem)
         Dim uklad = TryCast(cmbUkladDomyslny.SelectedItem, UkladWspolrzednych)
@@ -202,7 +185,7 @@ Public Class Form2
         Try
             u.Zapisz(PlikLastsettings)
         Catch ex As Exception
-            MsgBox("Nie udało się zapisać ustawień: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Ustawienia")
+            MessageBox.Show(Me, "Nie udało się zapisać ustawień: " & OpisBledu.Z(ex), "Ustawienia", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
         Me.DialogResult = DialogResult.OK
         Me.Close()
@@ -238,12 +221,11 @@ Public Class Form2
         WypelnijKontrolki()
 
         Try
-            If File.Exists(PlikLastsettings) Then File.Delete(PlikLastsettings)
             Ustawienia.Zapisz(PlikLastsettings)
+            Form1.Komunikat("Przywrócono ustawienia domyślne programu (lastsettings.txt)", Color.Green)
         Catch ex As Exception
-            MsgBox("Nie udało się zapisać ustawień: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Ustawienia")
+            MessageBox.Show(Me, "Nie udało się zapisać ustawień: " & OpisBledu.Z(ex), "Ustawienia", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
-        Form1.Komunikat("Przywrócono ustawienia domyślne programu (lastsettings.txt)", Color.Green)
     End Sub
 
 #End Region

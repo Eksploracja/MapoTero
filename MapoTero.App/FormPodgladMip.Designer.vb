@@ -64,7 +64,7 @@ Partial Class FormPodgladMip
         Me.rbPodgladMip.Size = New Size(160, 19)
         Me.rbPodgladMip.TabIndex = 1
         Me.rbPodgladMip.TabStop = True
-        Me.rbPodgladMip.Text = "Po korekcji (MIP słońce)"
+        Me.rbPodgladMip.Text = "Po korekcji"
         Me.rbPodgladMip.UseVisualStyleBackColor = True
         '
         'rbOryginal

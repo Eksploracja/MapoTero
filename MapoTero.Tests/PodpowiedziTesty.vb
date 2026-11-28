@@ -143,8 +143,6 @@ Public Class PodpowiedziTesty
 
     <Fact>
     Public Sub FormEksport_RozmiarBazowyObejmujeKontrolkiPoSkalowaniu()
-        'okno jest skalowane do bieżącej czcionki już w konstruktorze; rozmiar bazowy, do którego DopasujDoWysokosciEkranu
-        'ustawia okno, musi obejmować wszystkie kontrolki (dawniej 510 x 788 z projektu obcinało prawą i dolną część)
         OknoTestowe.WykonywajNaSta(
             Sub()
                 Using frm As New MapoTero.FormEksport()
@@ -152,12 +150,13 @@ Public Class PodpowiedziTesty
                     Dim flagi = Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic
                     Dim szer = CInt(typ.GetProperty("BazowaSzerokoscKlienta", flagi).GetValue(frm))
                     Dim wys = CInt(typ.GetProperty("BazowaWysokoscKlienta", flagi).GetValue(frm))
-                    Dim skala = PomocProgramu.SkalaProjektanta(frm)
-                    Assert.Equal(CInt(Math.Round(510 * skala.Width)), szer)
+                    Dim maksWys = CInt(Math.Round(720 * Math.Max(1.0, frm.DeviceDpi / 96.0)))
+                    Assert.True(szer >= 800, "Oczekiwano układu dwukolumnowego o szerokości min. 800 px, jest: " & szer)
+                    Assert.InRange(wys, 540, maksWys)
                     For Each c As Control In frm.Controls
                         Assert.True(c.Right <= szer + 1, c.Name & " wychodzi poza szerokość " & szer & ": " & c.Right)
+                        Assert.True(c.Bottom <= wys + 1, c.Name & " wychodzi poza wysokość " & wys & ": " & c.Bottom)
                     Next
-                    Assert.True(wys >= 788)
                 End Using
             End Sub)
     End Sub

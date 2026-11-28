@@ -43,7 +43,7 @@ Public Enum CelMapy
     WydrukKomputer
     ''' <summary>Systemy GIS (QGIS, ArcGIS, QField, Avenza Maps - plik GeoTIFF).</summary>
     ProjektCadGis
-    ''' <summary>Projekt CAD: AutoCAD, ZWCAD, BricsCAD (raster i skrypt wpasowania .scr w wybranym układzie PL-2000 lub PL-1992).</summary>
+    ''' <summary>Projekt CAD: AutoCAD, ZWCAD, BricsCAD (rysunek DXF, skrypt SCR / LISP i podkład rastrowy w układzie PL-2000 lub PL-1992).</summary>
     ProjektCad
 End Enum
 
@@ -921,32 +921,42 @@ Public Module ZarzadcaSzablonow
                 Return If(wielopoziomowy, RodzajEksportu.MBTiles, RodzajEksportu.SQLiteDB)
             Case CelMapy.OdbiornikGarmin
                 Return If(wielopoziomowy, RodzajEksportu.Jnx, RodzajEksportu.KmzGarmin)
-            Case CelMapy.WydrukKomputer, CelMapy.ProjektCadGis, CelMapy.ProjektCad
+            Case CelMapy.WydrukKomputer, CelMapy.ProjektCadGis
                 Return If(wielopoziomowy, RodzajEksportu.MBTiles, RodzajEksportu.GeoTiff)
+            Case CelMapy.ProjektCad
+                Return RodzajEksportu.GeoTiff
             Case Else
                 Return RodzajEksportu.MBTiles
         End Select
     End Function
 
     ''' <summary>
-    ''' Sprawdza, czy warstwy zestawu mogą być pobrane w wybranym układzie współrzędnych.
-    ''' Dla układu PL-2000 (EPSG:2176-2179) usługi kafelkowe WMTS (np. Geoportal WMTS w EPSG:2180) oraz XYZ/TMS w Web Mercator
-    ''' nie udostępniają natywnych kafli w tych strefach.
-    ''' Zwraca tekst ostrzeżenia / błędu lub pusty ciąg, gdy warstwy są zgodne.
+    ''' Sprawdza zgodność warstw zestawu z wybranym układem współrzędnych. Usługi kafelkowe WMTS (np. PL-1992) oraz XYZ/TMS
+    ''' (Web Mercator) są przez silnik mapy automatycznie przeliczane na układ docelowy (w tym PL-2000 dla DXF), a serwery WMS
+    ''' bez obsługi układu docelowego automatycznie przełączają się na PL-1992 / WGS84 z reprojekcją.
     ''' </summary>
     Public Function SprawdzZgodnoscUkladu(zestaw As ZestawWarstw, uklad As UkladWspolrzednych) As String
-        If zestaw Is Nothing OrElse uklad Is Nothing Then Return ""
+        Return ""
+    End Function
+
+    ''' <summary>Czy zestaw zawiera warstwy kafelkowe (WMTS / XYZ / TMS), które przy innym układzie niż źródłowy będą przeliczane na docelowy układ (np. PL-2000).</summary>
+    Public Function CzyWymagaPrzeliczaniaKafli(zestaw As ZestawWarstw, uklad As UkladWspolrzednych) As Boolean
+        If zestaw Is Nothing OrElse uklad Is Nothing Then Return False
         Dim czyPl2000 = (uklad.Epsg >= 2176 AndAlso uklad.Epsg <= 2179)
-        If Not czyPl2000 Then Return ""
+        If Not czyPl2000 Then Return False
         For i = 0 To zestaw.Liczba - 1
-            Dim w = zestaw(i)
-            If w.EfektywnyTyp = TypUslugiMapowej.Wmts Then
-                Return "Warstwa '" & w.Nazwa & "' korzysta z usługi kafelkowej WMTS serwowanej w układzie PL-1992, która nie obsługuje stref PL-2000. Dla projektów w PL-2000 wybierz warstwę WMS (np. WMS Ortofotomapy) lub zmień układ na PL-1992."
-            ElseIf w.EfektywnyTyp = TypUslugiMapowej.Xyz OrElse w.EfektywnyTyp = TypUslugiMapowej.Tms Then
-                Return "Warstwa '" & w.Nazwa & "' korzysta z usługi kafelkowej w układzie Web Mercator (EPSG:3857), która nie obsługuje układu PL-2000. Wybierz warstwę WMS lub zmień układ na PL-1992."
+            Dim typ = zestaw(i).EfektywnyTyp
+            If typ = TypUslugiMapowej.Wmts OrElse typ = TypUslugiMapowej.Xyz OrElse typ = TypUslugiMapowej.Tms Then
+                Return True
             End If
         Next
-        Return ""
+        Return False
+    End Function
+
+    ''' <summary>Nieblokująca informacja w kreatorze, że warstwy WMTS/XYZ zostaną automatycznie przeliczone do strefy PL-2000.</summary>
+    Public Function InformacjaOPrzeliczaniuUkladu(zestaw As ZestawWarstw, uklad As UkladWspolrzednych) As String
+        If Not CzyWymagaPrzeliczaniaKafli(zestaw, uklad) Then Return ""
+        Return "Warstwy kafelkowe (WMTS / XYZ) zostaną automatycznie przeliczone na układ " & uklad.Nazwa & "."
     End Function
 
     ''' <summary>Wariant zalecany początkującym dla danego celu (True - wielopoziomowy).</summary>
@@ -1238,7 +1248,7 @@ Public Module ZarzadcaSzablonow
         ' 9. Podkład CAD: Działki i ortofotomapa (WMS) - natywna obsługa układu PL-2000 i PL-1992
         Dim sCadDzialka As New SzablonMapy(
             "cad_dzialka", "Podkład CAD: działki i ortofotomapa (WMS)", "Geodezja i CAD",
-            "Ortofotomapa z granicami i numerami działek ewidencyjnych (WMS EGiB / KIEG). Obsługuje układ PL-2000 (strefy 5-8) oraz PL-1992, generuje raster oraz skrypt wpasowania .scr dla programów AutoCAD i ZWCAD.",
+            "Ortofotomapa z granicami i numerami działek ewidencyjnych (WMS EGiB / KIEG). Obsługuje układ PL-2000 (strefy 5–8) oraz PL-1992; tworzy gotowy rysunek DXF, skrypt .scr i podkład rastrowy dla AutoCAD, ZWCAD i BricsCAD.",
             "📐", 0.25, ProfilKorektyRastra.Brak, CelMapy.ProjektCad, CelMapy.ProjektCadGis) With {
             .ProbkaLat = 49.987, .ProbkaLon = 20.065}
         sCadDzialka.Warstwy.Add(New WarstwaSzablonu("ortofotomapa", "Raster", 100, False, TrybMieszania.Zwykly, "Ortofotomapa (WMS)"))

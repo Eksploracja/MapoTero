@@ -107,7 +107,7 @@ Public Class FormSkaleMapy
         btnUsunSkale.Size = New Size(105, 27)
         AddHandler btnUsunSkale.Click, AddressOf btnUsunSkale_Click
 
-        btnEdytujWarstwy.Text = "Edytuj warstwy skali..."
+        btnEdytujWarstwy.Text = "Edytuj warstwy skali…"
         btnEdytujWarstwy.Location = New Point(239, 224)
         btnEdytujWarstwy.Size = New Size(165, 27)
         AddHandler btnEdytujWarstwy.Click, AddressOf btnEdytujWarstwy_Click
@@ -151,6 +151,8 @@ Public Class FormSkaleMapy
                             End Sub
         AcceptButton = btnOk
         CancelButton = btnAnuluj
+        StylOkien.StylDialogu(Me, btnOk)
+        lblInfo.ForeColor = StylOkien.TekstPomocniczy
     End Sub
 
     Private Shared Function KlonujWarstwe(ws As WarstwaSzablonu) As WarstwaSzablonu
@@ -384,7 +386,7 @@ Public Class FormSkaleMapy
             .Zbiory = zestaw.Zbiory(),
             .ZrodlaMap = New Dictionary(Of String, PlikWarstw)(zrodla, StringComparer.OrdinalIgnoreCase),
             .Format = "png",
-            .LimitCzasuSekundy = 15,
+            .LimitCzasuSekundy = Math.Max(20, Math.Min(60, Ustawienia.LimitCzasuSekundy)),
             .Folder = Path.Combine(Path.GetTempPath(), "MapoTero_kreator_skale") & "\"
         }
 

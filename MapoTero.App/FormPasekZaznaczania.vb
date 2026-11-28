@@ -54,7 +54,7 @@ Public Class FormPasekZaznaczania
         If Form1.TrybOkienBezAktywacji Then Me.Opacity = 0
         Me.Text = "Kreator mapy - zaznaczanie obszaru na mapie"
         Me.ClientSize = New Size(640, 52)
-        Me.BackColor = Color.FromArgb(245, 245, 248)
+        Me.BackColor = StylOkien.TloPanelu
         Me.KeyPreview = True
 
         _lblInfo = New Label With {
@@ -62,17 +62,15 @@ Public Class FormPasekZaznaczania
             .Location = New Point(12, 16),
             .AutoSize = True,
             .Font = New Font("Segoe UI", 9.0!, FontStyle.Regular),
-            .ForeColor = Color.FromArgb(30, 30, 30)}
+            .ForeColor = StylOkien.TekstGlowny}
         Me.Controls.Add(_lblInfo)
 
         _btnZatwierdz = New Button With {
             .Text = "✓ Gotowe (wróć)",
             .Location = New Point(380, 10),
             .Size = New Size(130, 32),
-            .Font = New Font("Segoe UI", 9.0!, FontStyle.Bold),
-            .BackColor = Color.FromArgb(0, 120, 215),
-            .ForeColor = Color.White,
-            .UseVisualStyleBackColor = False}
+            .Font = New Font("Segoe UI", 9.0!, FontStyle.Bold)}
+        StylOkien.StylGlownegoPrzycisku(_btnZatwierdz)
         AddHandler _btnZatwierdz.Click, Sub()
                                            RaiseEvent Zatwierdzono(Me, EventArgs.Empty)
                                            Me.Close()

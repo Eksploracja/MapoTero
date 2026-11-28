@@ -250,10 +250,8 @@ Public Class UzytkownikInterakcjaTesty
                     Dim chkSiatka = DirectCast(f.Controls.Find("chkSiatkaSegmentow", True)(0), CheckBox)
                     Dim chkKursorWgs = DirectCast(f.Controls.Find("chkKursorWgs", True)(0), CheckBox)
                     Dim chkZaznaczenieWgs = DirectCast(f.Controls.Find("chkZaznaczenieWgs", True)(0), CheckBox)
-                    Dim chkPrzezroczystosc = DirectCast(f.Controls.Find("chkPrzezroczystosc", True)(0), CheckBox)
                     Dim chkZachowajKafle = DirectCast(f.Controls.Find("chkZachowajKafle", True)(0), CheckBox)
 
-                    Dim cmbFormat = DirectCast(f.Controls.Find("cmbFormat", True)(0), ComboBox)
                     Dim cmbNumeracja = DirectCast(f.Controls.Find("cmbNumeracja", True)(0), ComboBox)
                     Dim cmbUkladDomyslny = DirectCast(f.Controls.Find("cmbUkladDomyslny", True)(0), ComboBox)
                     Dim txtPrefiks = DirectCast(f.Controls.Find("txtPrefiks", True)(0), TextBox)
@@ -264,22 +262,17 @@ Public Class UzytkownikInterakcjaTesty
                     Dim nudPrzerwa = DirectCast(f.Controls.Find("nudPrzerwa", True)(0), NumericUpDown)
 
                     ' 1. Przełączanie wszystkich checkboxów
-                    For Each chk In {chkSiatka, chkKursorWgs, chkZaznaczenieWgs,
-                                     chkPrzezroczystosc, chkZachowajKafle}
+                    For Each chk In {chkSiatka, chkKursorWgs, chkZaznaczenieWgs, chkZachowajKafle}
                         chk.Checked = Not chk.Checked
                         Application.DoEvents()
                         chk.Checked = Not chk.Checked
                         Application.DoEvents()
                     Next
 
-                    'okno Ustawienia nie ma już trybu TrekBuddy - mapa TrekBuddy powstaje w oknie Eksport mapy
+                    'okno Ustawienia nie ma już trybu TrekBuddy ani zduplikowanych pól formatu i przezroczystości segmentów
                     Assert.Empty(f.Controls.Find("chkTrekBuddy", True))
-
-                    ' 3. Zmiana formatu segmentów
-                    For i As Integer = 0 To cmbFormat.Items.Count - 1
-                        cmbFormat.SelectedIndex = i
-                        Application.DoEvents()
-                    Next
+                    Assert.Empty(f.Controls.Find("cmbFormat", True))
+                    Assert.Empty(f.Controls.Find("chkPrzezroczystosc", True))
 
                     ' 4. Zmiana stylu numeracji
                     For i As Integer = 0 To cmbNumeracja.Items.Count - 1
@@ -365,9 +358,10 @@ Public Class UzytkownikInterakcjaTesty
                     Dim ekran = Screen.FromControl(f).WorkingArea
                     Assert.True(f.Height <= ekran.Height)
 
-                    ' Jeśli okno zostało zmniejszone w pionie, AutoScroll musi być aktywny z bazową wysokością 842 z projektu (od pozycji GeoPackage),
-                    ' przeskalowaną tak jak okno (czcionka Segoe UI 9 już przy 100% DPI)
-                    Dim bazowa As Integer = CInt(Math.Round(842 * Global.MapoTero.PomocProgramu.SkalaProjektanta(f).Height))
+                    ' Jeśli okno zostało zmniejszone w pionie, AutoScroll musi być aktywny z bazową wysokością okna
+                    Dim typ = GetType(Global.MapoTero.FormEksport)
+                    Dim flagi = System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic
+                    Dim bazowa As Integer = CInt(typ.GetProperty("BazowaWysokoscKlienta", flagi).GetValue(f))
                     If f.ClientSize.Height < bazowa Then
                         Assert.True(f.AutoScroll)
                         Assert.Equal(bazowa, f.AutoScrollMinSize.Height)
@@ -665,7 +659,7 @@ Public Class UzytkownikInterakcjaTesty
     End Sub
 
     <Fact>
-    Public Sub TestUzytkownik_FormImportOzi_TrybWsadowyUI()
+    Public Sub TestUzytkownik_FormKonwerterMapy_TrybWsadowyUI()
         UruchomWWatkuSta(
             Sub()
                 Dim folderTestu = Path.Combine(Path.GetTempPath(), "MapoTero_OziUiBatch_" & Guid.NewGuid().ToString("N"))
@@ -691,30 +685,23 @@ Public Class UzytkownikInterakcjaTesty
                     linie(2) = "mapa2.jpg"
                     File.WriteAllLines(p2, linie)
 
-                    Using f As New Global.MapoTero.FormImportOzi()
+                    Using f As New Global.MapoTero.FormKonwerterMapy()
                         f.Show()
                         Application.DoEvents()
 
                         f.OtworzWsadowo({p1, p2})
                         Application.DoEvents()
 
-                        Dim txtPlikMap = DirectCast(f.Controls.Find("txtPlikMap", True)(0), TextBox)
+                        Dim txtZrodlo = DirectCast(f.Controls.Find("txtZrodlo", True)(0), TextBox)
                         Dim btnKonwertuj = DirectCast(f.Controls.Find("btnKonwertuj", True)(0), Button)
                         Dim btnWybierzObraz = DirectCast(f.Controls.Find("btnWybierzObraz", True)(0), Button)
                         Dim btnWybierzFolder = DirectCast(f.Controls.Find("btnWybierzFolder", True)(0), Button)
 
-                        Assert.Contains("2", txtPlikMap.Text)
+                        Assert.Contains("2", txtZrodlo.Text)
                         Assert.Contains("hurtowo", btnKonwertuj.Text, StringComparison.OrdinalIgnoreCase)
-                        Assert.False(btnWybierzObraz.Enabled)
+                        Assert.False(btnWybierzObraz.Visible)
                         Assert.True(btnKonwertuj.Enabled)
                         Assert.True(btnWybierzFolder.Enabled)
-
-                        ' Renderowanie do bitmapy i zapis do podglądu
-                        Using bmp As New Bitmap(f.Width, f.Height)
-                            f.DrawToBitmap(bmp, New Rectangle(0, 0, f.Width, f.Height))
-                            Dim sciezkaBmp = "C:\Users\KN\.gemini\antigravity\brain\6226a50c-ad35-435f-a04d-74ae97526ccf\podglad_ozi_tryb_wsadowy.png"
-                            bmp.Save(sciezkaBmp, System.Drawing.Imaging.ImageFormat.Png)
-                        End Using
 
                         f.Close()
                     End Using

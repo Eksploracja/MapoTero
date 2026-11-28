@@ -406,4 +406,16 @@ Public Class SzablonyMapTesty
         Assert.DoesNotContain(bezNieruchomych, Function(w) w.Zbior = "zabytki_ewidencja_nieruchomych_NID" OrElse w.Zbior = "zabytki_zasiegi_NID")
     End Sub
 
+    <Fact>
+    Public Sub ProjektCad_ZawszeArkuszNigdyMbtiles_ISugerujeProfilCad()
+        Assert.Equal(RodzajEksportu.GeoTiff, ZarzadcaSzablonow.DopasujFormatDocelowy(CelMapy.ProjektCad, wielopoziomowy:=False))
+        Assert.Equal(RodzajEksportu.GeoTiff, ZarzadcaSzablonow.DopasujFormatDocelowy(CelMapy.ProjektCad, wielopoziomowy:=True))
+        Dim sCad = ZarzadcaSzablonow.ZnajdzSzablon("cad_dzialka")
+        Assert.NotNull(sCad)
+        Assert.Contains("DXF", sCad.Opis)
+        Dim styl As New StylKreatora()
+        styl.Wybierz(sCad)
+        Assert.Equal(ProfilKorektyRastra.PodkladCadStonowany, styl.ProfilSugerowany(CelMapy.ProjektCad))
+    End Sub
+
 End Class

@@ -120,28 +120,32 @@ Public Class MetadaneMapy
         Dim host As String = Serwer(adres)
         If host = "" Then Return ""
         Dim h As String = host.ToLowerInvariant()
-        If h.EndsWith("geoportal.gov.pl", StringComparison.Ordinal) OrElse h.EndsWith("gugik.gov.pl", StringComparison.Ordinal) Then
+        If CzyDomenaLubSubdomena(h, "geoportal.gov.pl") OrElse CzyDomenaLubSubdomena(h, "gugik.gov.pl") Then
             Return "Główny Urząd Geodezji i Kartografii (geoportal.gov.pl)"
-        ElseIf h.EndsWith("gdos.gov.pl", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "gdos.gov.pl") Then
             Return "Generalna Dyrekcja Ochrony Środowiska"
-        ElseIf h.EndsWith("pgi.gov.pl", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "pgi.gov.pl") Then
             Return "Państwowy Instytut Geologiczny - PIB"
-        ElseIf h.EndsWith("lasy.gov.pl", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "lasy.gov.pl") Then
             Return "Bank Danych o Lasach"
-        ElseIf h.EndsWith("zabytek.gov.pl", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "zabytek.gov.pl") Then
             Return "Narodowy Instytut Dziedzictwa"
-        ElseIf h.EndsWith("waymarkedtrails.org", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "waymarkedtrails.org") Then
             Return "Waymarked Trails / © autorzy OpenStreetMap"
-        ElseIf h.EndsWith("openstreetmap.pl", StringComparison.Ordinal) OrElse h.EndsWith("osmapa.pl", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "openstreetmap.pl") OrElse CzyDomenaLubSubdomena(h, "osmapa.pl") Then
             Return "OSMapa.pl / © autorzy OpenStreetMap"
-        ElseIf h.EndsWith("ump.waw.pl", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "ump.waw.pl") Then
             Return "© UMP-pcPL"
-        ElseIf h.EndsWith("terrestris.de", StringComparison.Ordinal) OrElse h.Contains("openstreetmap") Then
+        ElseIf CzyDomenaLubSubdomena(h, "terrestris.de") OrElse h.Contains("openstreetmap") Then
             Return "© autorzy OpenStreetMap"
-        ElseIf h.EndsWith("cenagis.edu.pl", StringComparison.Ordinal) Then
+        ElseIf CzyDomenaLubSubdomena(h, "cenagis.edu.pl") Then
             Return "pastmaps.cenagis.edu.pl"
         End If
         Return host
+    End Function
+
+    Private Shared Function CzyDomenaLubSubdomena(host As String, domena As String) As Boolean
+        Return host.Equals(domena, StringComparison.Ordinal) OrElse host.EndsWith("." & domena, StringComparison.Ordinal)
     End Function
 
     ''' <summary>Nazwa serwera z adresu (bez protokołu, portu i ścieżki).</summary>

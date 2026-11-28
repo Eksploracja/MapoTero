@@ -33,6 +33,7 @@ Public NotInheritable Class AboutBox1
         Me.LabelCopyright.Text = My.Application.Info.Copyright
         Me.LabelCompanyName.Text = My.Application.Info.CompanyName
         Me.TextBoxDescription.Text = My.Application.Info.Description
+        StylOkien.StylDialogu(Me, OKButton)
         DodajPrzyciskWsparcia()
     End Sub
 

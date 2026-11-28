@@ -47,8 +47,8 @@
          System.Windows.Forms (profil WindowsForms) - kompilator pilnuje, by Silnik nie korzystał z okien.
          W programie (MapoTero.App) wersję z platformy wybiera rozstrzyganie konfliktów wersji. -->
     <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
-    <!-- SQLite dla zapisu MBTiles, SQLiteDB, OruxMaps (EksportMapy, KompilatorMbtiles; program używa go też
-         w FormImportOzi). Wpis jawny, bo wcześniej biblioteka przychodziła tylko jako zależność GMap.NET -
+    <!-- SQLite dla zapisu MBTiles, SQLiteDB, OruxMaps (EksportMapy, KompilatorMbtiles, KonwerterOzi,
+         KonwerterGeoTiff). Wpis jawny, bo wcześniej biblioteka przychodziła tylko jako zależność GMap.NET -
          aktualizacja lub wymiana GMap.NET mogłaby po cichu zmienić albo usunąć silnik zapisu map.
          Wersja równa tej z GMap.NET 2.1.7 (podniesienie wymaga sprawdzenia eksportów). -->
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.115.5" />

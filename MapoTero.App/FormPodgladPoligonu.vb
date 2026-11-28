@@ -91,17 +91,30 @@ Imports MapoTero.Core
             _panelMapa.BorderStyle = BorderStyle.FixedSingle
             AddHandler _panelMapa.Paint, AddressOf PanelMapa_Paint
 
+            Dim btnPomoc As New Button With {.Name = "btnPomoc", .Text = "Pomoc", .UseVisualStyleBackColor = True}
+            btnPomoc.SetBounds(16, 474, 80, 30)
+            AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.Korytarz)
+
             _btnOk.Text = "Użyj tego poligonu"
             _btnOk.DialogResult = DialogResult.OK
             _btnOk.SetBounds(316, 474, 134, 30)
+            StylOkien.StylDialogu(Me, _btnOk)
 
             _btnAnuluj.Text = "Anuluj"
             _btnAnuluj.DialogResult = DialogResult.Cancel
             _btnAnuluj.SetBounds(458, 474, 86, 30)
 
+            Me.KeyPreview = True
+            AddHandler Me.KeyDown, Sub(s, e)
+                                       If e.KeyCode = Keys.F1 Then
+                                           e.Handled = True
+                                           FormPomocMbtiles.Pokaz(Me, TematPomocy.Korytarz)
+                                       End If
+                                   End Sub
+
             Me.AcceptButton = _btnOk
             Me.CancelButton = _btnAnuluj
-            Me.Controls.AddRange(New Control() {lblUklad, _cmbUklad, _btnZamienOsie, _lblInfo, _panelMapa, _btnOk, _btnAnuluj})
+            Me.Controls.AddRange(New Control() {lblUklad, _cmbUklad, _btnZamienOsie, _lblInfo, _panelMapa, btnPomoc, _btnOk, _btnAnuluj})
         End Sub
 
         Private Sub OdswiezWidok()

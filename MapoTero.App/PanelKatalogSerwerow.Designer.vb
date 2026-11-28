@@ -287,7 +287,7 @@ Partial Class PanelKatalogSerwerow
         Me.btnWlasnyAdres.Name = "btnWlasnyAdres"
         Me.btnWlasnyAdres.Size = New System.Drawing.Size(272, 28)
         Me.btnWlasnyAdres.TabIndex = 5
-        Me.btnWlasnyAdres.Text = "+ Wpisz własny adres URL (WMS / WMTS / XYZ)..."
+        Me.btnWlasnyAdres.Text = "+ Wpisz własny adres URL (WMS / WMTS / XYZ)…"
         Me.ToolTip1.SetToolTip(Me.btnWlasnyAdres, "Przechodzi do ręcznego wpisania własnego adresu serwera WMS, WMTS, szablonu XYZ/TMS lub TileJSON.")
         Me.btnWlasnyAdres.UseVisualStyleBackColor = True
         '
@@ -295,7 +295,7 @@ Partial Class PanelKatalogSerwerow
         '
         Me.btnWybierz.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.btnWybierz.Enabled = False
-        Me.btnWybierz.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
+        Me.btnWybierz.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.btnWybierz.Location = New System.Drawing.Point(542, 120)
         Me.btnWybierz.Name = "btnWybierz"
         Me.btnWybierz.Size = New System.Drawing.Size(206, 28)
@@ -400,7 +400,7 @@ Partial Class PanelKatalogSerwerow
         '
         Me.mnuOtworzPrzegladarka.Name = "mnuOtworzPrzegladarka"
         Me.mnuOtworzPrzegladarka.Size = New System.Drawing.Size(235, 22)
-        Me.mnuOtworzPrzegladarka.Text = "Otwórz adres w przeglądarce..."
+        Me.mnuOtworzPrzegladarka.Text = "Otwórz adres w przeglądarce…"
         '
         'PanelKatalogSerwerow
         '
@@ -409,7 +409,6 @@ Partial Class PanelKatalogSerwerow
         Me.Controls.Add(Me.pnlLista)
         Me.Controls.Add(Me.pnlDol)
         Me.Controls.Add(Me.pnlGora)
-        Me.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.Name = "PanelKatalogSerwerow"
         Me.Size = New System.Drawing.Size(860, 585)
         Me.pnlGora.ResumeLayout(False)

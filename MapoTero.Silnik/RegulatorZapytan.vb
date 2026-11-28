@@ -227,13 +227,12 @@ Public NotInheritable Class RegulatorZapytan
                 stan.Dlug -= 1
                 Exit Sub
             End If
+            stan.Semafor.Release()
         End SyncLock
-        stan.Semafor.Release()
     End Sub
 
     Private Sub Odpowiedz(stan As StanSerwera, wyslano As DateTime, kod As HttpStatusCode, retryAfter As TimeSpan?)
         Dim komunikat As String = Nothing
-        Dim zwolnij As Boolean = False
         SyncLock stan.Blokada
             stan.KolejneBledy = 0
             Select Case CInt(kod)
@@ -248,13 +247,12 @@ Public NotInheritable Class RegulatorZapytan
                         If stan.Dlug > 0 Then
                             stan.Dlug -= 1
                         Else
-                            zwolnij = True
+                            stan.Semafor.Release()
                         End If
                         If stan.Limit = stan.Maksimum Then stan.KolejneHamowania = 0
                     End If
             End Select
         End SyncLock
-        If zwolnij Then stan.Semafor.Release()
         If komunikat IsNot Nothing Then _informuj?.Invoke(komunikat)
     End Sub
 
@@ -293,7 +291,12 @@ Public NotInheritable Class RegulatorZapytan
         stan.OstatnieHamowanie = teraz
 
         Dim nowyLimit As Integer = Math.Max(1, stan.Limit \ 2)
-        stan.Dlug += stan.Limit - nowyLimit
+        Dim doOdebrania = stan.Limit - nowyLimit
+        ' Wolne miejsca odbieramy od razu. Zajęte wrócą dopiero przy zwolnieniu przepustek.
+        While doOdebrania > 0 AndAlso stan.Semafor.Wait(0)
+            doOdebrania -= 1
+        End While
+        stan.Dlug += doOdebrania
         stan.Limit = nowyLimit
 
         Return "Serwer " & stan.Serwer & " jest przeciążony (" & przyczyna & ") - przerwa " &

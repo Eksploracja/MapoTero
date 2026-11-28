@@ -73,8 +73,6 @@ Partial Class Form1
         Me.DodajSerwerToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.FolderWlasnychWarstwToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.ZnajdzDzialkeToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
-        Me.KonwertujOziToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
-        Me.KonwertujGeoTiffToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.ProfilNmtToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.btnSzukajDzialki = New System.Windows.Forms.Button()
         Me.NarzedziaSeparator1 = New System.Windows.Forms.ToolStripSeparator()
@@ -321,7 +319,7 @@ Partial Class Form1
         Me.btnDodajSerwer.Size = New System.Drawing.Size(25, 23)
         Me.btnDodajSerwer.TabIndex = 217
         Me.btnDodajSerwer.Text = "+"
-        Me.ToolTip1.SetToolTip(Me.btnDodajSerwer, "Dodaj nowy serwer WMS / WMTS (kreator pobierania warstw)...")
+        Me.ToolTip1.SetToolTip(Me.btnDodajSerwer, "Dodaj nowy serwer WMS, WMTS, XYZ lub TMS…")
         Me.btnDodajSerwer.UseVisualStyleBackColor = True
         '
         'btnGaleriaWarstw
@@ -452,7 +450,7 @@ Partial Class Form1
         '
         Me.KorytarzToolStripMenuItem.Name = "KorytarzToolStripMenuItem"
         Me.KorytarzToolStripMenuItem.Size = New System.Drawing.Size(290, 22)
-        Me.KorytarzToolStripMenuItem.Text = "Obszar pobierania wzdłuż trasy (GPX, KML, KMZ)..."
+        Me.KorytarzToolStripMenuItem.Text = "Obszar pobierania wzdłuż trasy (GPX, KML, KMZ)…"
         Me.KorytarzToolStripMenuItem.ToolTipText = "Pobieranie tylko segmentów w pasie wzdłuż trasy zaplanowanej np. w Mapy.com, Komoot lub Locus Map"
         '
         'UsunKorytarzToolStripMenuItem
@@ -478,59 +476,45 @@ Partial Class Form1
         '
         Me.UsunPobraneToolStripMenuItem.Name = "UsunPobraneToolStripMenuItem"
         Me.UsunPobraneToolStripMenuItem.Size = New System.Drawing.Size(290, 22)
-        Me.UsunPobraneToolStripMenuItem.Text = "Usuń pobrane pliki bieżącej sesji... (do Kosza)"
+        Me.UsunPobraneToolStripMenuItem.Text = "Usuń pobrane pliki bieżącej sesji… (do Kosza)"
         Me.UsunPobraneToolStripMenuItem.ToolTipText = "Przenosi pobrane pliki bieżącej sesji do Kosza systemu Windows"
         '
         'NarzedziaToolStripMenuItem
         '
-        Me.NarzedziaToolStripMenuItem.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.DodajSerwerToolStripMenuItem, Me.FolderWlasnychWarstwToolStripMenuItem, Me.ZnajdzDzialkeToolStripMenuItem, Me.KonwertujOziToolStripMenuItem, Me.KonwertujGeoTiffToolStripMenuItem, Me.ProfilNmtToolStripMenuItem, Me.NarzedziaSeparator1, Me.ScalanieToolStripMenuItem, Me.EksportToolStripMenuItem, Me.MbtilesWieloskalowyToolStripMenuItem, Me.EksportCadToolStripMenuItem, Me.KorektaFolderuToolStripMenuItem, Me.NarzedziaSeparator2, Me.PrzeslijNaTelefonToolStripMenuItem, Me.KopiujNaGarminaToolStripMenuItem})
+        Me.NarzedziaToolStripMenuItem.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.DodajSerwerToolStripMenuItem, Me.FolderWlasnychWarstwToolStripMenuItem, Me.ZnajdzDzialkeToolStripMenuItem, Me.ProfilNmtToolStripMenuItem, Me.NarzedziaSeparator1, Me.ScalanieToolStripMenuItem, Me.EksportToolStripMenuItem, Me.MbtilesWieloskalowyToolStripMenuItem, Me.EksportCadToolStripMenuItem, Me.KorektaFolderuToolStripMenuItem, Me.NarzedziaSeparator2, Me.PrzeslijNaTelefonToolStripMenuItem, Me.KopiujNaGarminaToolStripMenuItem})
         Me.NarzedziaToolStripMenuItem.Name = "NarzedziaToolStripMenuItem"
         Me.NarzedziaToolStripMenuItem.Size = New System.Drawing.Size(70, 20)
         Me.NarzedziaToolStripMenuItem.Text = "Narzędzia"
-        Me.NarzedziaToolStripMenuItem.ToolTipText = "Scalanie i eksport mapy, eksport do CAD, kreator serwerów, wyszukiwarka, konwerter OziExplorer, profil wysokościowy i korekta obrazów"
+        Me.NarzedziaToolStripMenuItem.ToolTipText = "Scalanie i eksport mapy, eksport do CAD, kreator serwerów, wyszukiwarka, konwerter map z dysku, profil wysokościowy i korekta obrazów"
         '
         '
         'DodajSerwerToolStripMenuItem
         '
         Me.DodajSerwerToolStripMenuItem.Name = "DodajSerwerToolStripMenuItem"
         Me.DodajSerwerToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.DodajSerwerToolStripMenuItem.Text = "Dodaj nowy serwer WMS / WMTS..."
-        Me.DodajSerwerToolStripMenuItem.ToolTipText = "Kreator dodawania serwera WMS lub WMTS (analiza GetCapabilities i wybór warstw)"
+        Me.DodajSerwerToolStripMenuItem.Text = "Dodaj nowy serwer WMS / WMTS / XYZ…"
+        Me.DodajSerwerToolStripMenuItem.ToolTipText = "Kreator dodawania serwera WMS, WMTS lub kafelków XYZ / TMS (analiza GetCapabilities i katalog usług)"
         '
         'FolderWlasnychWarstwToolStripMenuItem
         '
         Me.FolderWlasnychWarstwToolStripMenuItem.Name = "FolderWlasnychWarstwToolStripMenuItem"
         Me.FolderWlasnychWarstwToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.FolderWlasnychWarstwToolStripMenuItem.Text = "Otwórz folder własnych warstw..."
+        Me.FolderWlasnychWarstwToolStripMenuItem.Text = "Otwórz folder własnych warstw…"
         Me.FolderWlasnychWarstwToolStripMenuItem.ToolTipText = "Otwiera folder na własne zbiory map (*.txt), chronione przed nadpisaniem przy aktualizacji programu"
         '
         'ZnajdzDzialkeToolStripMenuItem
         '
         Me.ZnajdzDzialkeToolStripMenuItem.Name = "ZnajdzDzialkeToolStripMenuItem"
-        Me.ZnajdzDzialkeToolStripMenuItem.ShortcutKeys = CType((System.Windows.Forms.Keys.Control Or System.Windows.Forms.Keys.F), System.Windows.Forms.Keys)
+        Me.ZnajdzDzialkeToolStripMenuItem.ShortcutKeys = CType((System.Windows.Forms.Keys.Control Or System.Windows.Forms.Keys.D), System.Windows.Forms.Keys)
         Me.ZnajdzDzialkeToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.ZnajdzDzialkeToolStripMenuItem.Text = "Wyszukaj miejscowość lub działkę..."
-        Me.ZnajdzDzialkeToolStripMenuItem.ToolTipText = "Wyszukuje miejscowość, adres lub działkę katastralną (Ctrl+F, Ctrl+D)"
-        '
-        'KonwertujOziToolStripMenuItem
-        '
-        Me.KonwertujOziToolStripMenuItem.Name = "KonwertujOziToolStripMenuItem"
-        Me.KonwertujOziToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.KonwertujOziToolStripMenuItem.Text = "Konwertuj mapę OziExplorer (.map)..."
-        Me.KonwertujOziToolStripMenuItem.ToolTipText = "Konwertuje kalibrowany skan mapy OziExplorer (.map) do JNX, KMZ, MBTiles, SQLiteDB albo OruxMaps"
-        '
-        'KonwertujGeoTiffToolStripMenuItem
-        '
-        Me.KonwertujGeoTiffToolStripMenuItem.Name = "KonwertujGeoTiffToolStripMenuItem"
-        Me.KonwertujGeoTiffToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.KonwertujGeoTiffToolStripMenuItem.Text = "Konwertuj mapę GeoTIFF..."
-        Me.KonwertujGeoTiffToolStripMenuItem.ToolTipText = "Kafelkowanie i konwersja rastra GeoTIFF do MBTiles, KMZ, JNX, SQLiteDB albo OruxMaps"
+        Me.ZnajdzDzialkeToolStripMenuItem.Text = "Wyszukaj miejscowość lub działkę…"
+        Me.ZnajdzDzialkeToolStripMenuItem.ToolTipText = "Wyszukuje miejscowość, adres lub działkę katastralną (Ctrl+D; pole na pasku mapy: Ctrl+F)"
         '
         'ProfilNmtToolStripMenuItem
         '
         Me.ProfilNmtToolStripMenuItem.Name = "ProfilNmtToolStripMenuItem"
         Me.ProfilNmtToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.ProfilNmtToolStripMenuItem.Text = "Profil wysokościowy trasy (GPX, KML)..."
+        Me.ProfilNmtToolStripMenuItem.Text = "Profil wysokościowy trasy (GPX, KML)…"
         Me.ProfilNmtToolStripMenuItem.ToolTipText = "Wysokości terenu z NMT GUGiK dla punktów trasy, wykres profilu i zapis GPX z wysokościami"
         '
         'NarzedziaSeparator1
@@ -555,21 +539,21 @@ Partial Class Form1
         '
         Me.MbtilesWieloskalowyToolStripMenuItem.Name = "MbtilesWieloskalowyToolStripMenuItem"
         Me.MbtilesWieloskalowyToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.MbtilesWieloskalowyToolStripMenuItem.Text = "MBTiles / GeoPackage wieloskalowy (łącz sesje)..."
+        Me.MbtilesWieloskalowyToolStripMenuItem.Text = "MBTiles / GeoPackage wieloskalowy (łącz sesje)…"
         Me.MbtilesWieloskalowyToolStripMenuItem.ToolTipText = "Łączy pobrane wcześniej sesje mapowe różnych skal w jeden plik MBTiles lub GeoPackage (np. topo z daleka, ortofotomapa z bliska)"
         '
         'EksportCadToolStripMenuItem
         '
         Me.EksportCadToolStripMenuItem.Name = "EksportCadToolStripMenuItem"
         Me.EksportCadToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.EksportCadToolStripMenuItem.Text = "Eksport do CAD (DXF, skrypt SCR, LISP)..."
+        Me.EksportCadToolStripMenuItem.Text = "Eksport do CAD (DXF, skrypt SCR, LISP)…"
         Me.EksportCadToolStripMenuItem.ToolTipText = "Rysunek DXF i skrypt SCR dla AutoCAD, AutoCAD LT, BricsCAD, ZWCAD: rastry na właściwych współrzędnych, obrys i siatka segmentów"
         '
         'KorektaFolderuToolStripMenuItem
         '
         Me.KorektaFolderuToolStripMenuItem.Name = "KorektaFolderuToolStripMenuItem"
         Me.KorektaFolderuToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.KorektaFolderuToolStripMenuItem.Text = "Korekta obrazów w folderze..."
+        Me.KorektaFolderuToolStripMenuItem.Text = "Korekta obrazów w folderze…"
         Me.KorektaFolderuToolStripMenuItem.ToolTipText = "Wsadowe przetwarzanie obrazów: kontrast, ostrość, rozjaśnienie lasów i profil Garmin MIP"
         '
         'NarzedziaSeparator2
@@ -581,14 +565,14 @@ Partial Class Form1
         '
         Me.PrzeslijNaTelefonToolStripMenuItem.Name = "PrzeslijNaTelefonToolStripMenuItem"
         Me.PrzeslijNaTelefonToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.PrzeslijNaTelefonToolStripMenuItem.Text = "Prześlij mapę na telefon (Wi-Fi)..."
+        Me.PrzeslijNaTelefonToolStripMenuItem.Text = "Prześlij mapę na telefon (Wi-Fi)…"
         Me.PrzeslijNaTelefonToolStripMenuItem.ToolTipText = "Przesyłanie wyeksportowanej mapy (MBTiles, GeoPackage, GeoTIFF, KMZ) na telefon przez sieć lokalną z kodem QR"
         '
         'KopiujNaGarminaToolStripMenuItem
         '
         Me.KopiujNaGarminaToolStripMenuItem.Name = "KopiujNaGarminaToolStripMenuItem"
         Me.KopiujNaGarminaToolStripMenuItem.Size = New System.Drawing.Size(315, 22)
-        Me.KopiujNaGarminaToolStripMenuItem.Text = "Kopiuj mapę do Garmina (USB)..."
+        Me.KopiujNaGarminaToolStripMenuItem.Text = "Kopiuj mapę do Garmina (USB)…"
         Me.KopiujNaGarminaToolStripMenuItem.ToolTipText = "Wykryj odbiornik Garmin lub kartę microSD i skopiuj plik .kmz lub .jnx do odpowiedniego folderu."
         '
         'UstawieniaToolStripMenuItem
@@ -905,7 +889,7 @@ Partial Class Form1
         Me.btnSzukajDzialki.Size = New System.Drawing.Size(23, 26)
         Me.btnSzukajDzialki.TabIndex = 297
         Me.btnSzukajDzialki.Text = ""
-        Me.ToolTip1.SetToolTip(Me.btnSzukajDzialki, "Wyszukaj miejscowość, adres lub działkę katastralną (Ctrl+F, Ctrl+D)")
+        Me.ToolTip1.SetToolTip(Me.btnSzukajDzialki, "Wyszukaj miejscowość, adres lub działkę katastralną (Ctrl+D; pole na pasku mapy: Ctrl+F)")
         Me.btnSzukajDzialki.UseCompatibleTextRendering = True
         Me.btnSzukajDzialki.UseVisualStyleBackColor = True
         '
@@ -1264,7 +1248,7 @@ Partial Class Form1
         Me.btnKreatorDolny.Name = "btnKreatorDolny"
         Me.btnKreatorDolny.Size = New System.Drawing.Size(180, 26)
         Me.btnKreatorDolny.TabIndex = 0
-        Me.btnKreatorDolny.Text = "🪄 Szybki kreator... (Ctrl+K)"
+        Me.btnKreatorDolny.Text = "🪄 Szybki kreator… (Ctrl+K)"
         Me.ToolTip1.SetToolTip(Me.btnKreatorDolny, "Uruchom szybki kreator mapy krok po kroku (styl, obszar, skale i pobieranie w jednym oknie)")
         Me.btnKreatorDolny.UseVisualStyleBackColor = False
         '
@@ -1906,7 +1890,7 @@ Partial Class Form1
         Me.btnPodgladZaawansowane.Name = "btnPodgladZaawansowane"
         Me.btnPodgladZaawansowane.Size = New System.Drawing.Size(186, 23)
         Me.btnPodgladZaawansowane.TabIndex = 2
-        Me.btnPodgladZaawansowane.Text = "Mikser warstw i krycia..."
+        Me.btnPodgladZaawansowane.Text = "Mikser warstw i krycia…"
         Me.ToolTip1.SetToolTip(Me.btnPodgladZaawansowane, "Otwórz okno zaawansowanego miksera warstw, krycia i korekty obrazu")
         Me.btnPodgladZaawansowane.UseVisualStyleBackColor = True
         '
@@ -2240,8 +2224,6 @@ Partial Class Form1
     Friend WithEvents lblPodgladSkala As System.Windows.Forms.Label
     Friend WithEvents lblPodgladStan As System.Windows.Forms.Label
     Friend WithEvents ZnajdzDzialkeToolStripMenuItem As System.Windows.Forms.ToolStripMenuItem
-    Friend WithEvents KonwertujOziToolStripMenuItem As System.Windows.Forms.ToolStripMenuItem
-    Friend WithEvents KonwertujGeoTiffToolStripMenuItem As System.Windows.Forms.ToolStripMenuItem
     Friend WithEvents ProfilNmtToolStripMenuItem As System.Windows.Forms.ToolStripMenuItem
     Friend WithEvents btnSzukajDzialki As System.Windows.Forms.Button
     Friend WithEvents grpObszar As System.Windows.Forms.Panel

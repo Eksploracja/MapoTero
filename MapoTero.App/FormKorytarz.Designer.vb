@@ -60,7 +60,7 @@ Partial Class FormKorytarz
         Me.btnPlik.Name = "btnPlik"
         Me.btnPlik.Size = New System.Drawing.Size(90, 23)
         Me.btnPlik.TabIndex = 2
-        Me.btnPlik.Text = "Wybierz..."
+        Me.btnPlik.Text = "Wybierz…"
         Me.ToolTip1.SetToolTip(Me.btnPlik, "Ślad lub trasa zapisana np. w Mapy.com, Komoot, Locus Map, OsmAnd albo Google Earth.")
         Me.btnPlik.UseVisualStyleBackColor = True
         '
@@ -126,7 +126,7 @@ Partial Class FormKorytarz
         '
         'dlgPlik
         '
-        Me.dlgPlik.Filter = "Trasy (*.gpx;*.kml;*.kmz)|*.gpx;*.kml;*.kmz|Wszystkie pliki (*.*)|*.*"
+        Me.dlgPlik.Filter = "Trasy (*.gpx;*.kml;*.kmz;*.gpkg)|*.gpx;*.kml;*.kmz;*.gpkg|Wszystkie pliki (*.*)|*.*"
         Me.dlgPlik.Title = "Plik trasy"
         '
         'FormKorytarz

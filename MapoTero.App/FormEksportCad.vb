@@ -33,9 +33,19 @@ Public Class FormEksportCad
 
     ''' <summary>Folder ostatnio zapisanych plików (przycisk "otwórz folder").</summary>
     Private _folderWyniku As String = ""
+    Private _potwierdzoneNadpisanie As String = ""
+
+    ''' <summary>Folder sesji zamiast bieżącej sesji okna głównego (np. otwarcie z okna Eksport mapy).</summary>
+    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    Public Property FolderPoczatkowy As String = ""
+
+    ''' <summary>Ścieżka scalonego arkusza do wstępnego zaznaczenia w trybie „Scalony arkusz”.</summary>
+    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    Public Property ArkuszPoczatkowy As String = ""
 
     Private Sub FormEksportCad_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.EksportCad, 150, 556)
+        StylOkien.StylDialogu(Me, btnEksportuj)
+        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.EksportCad, 12, 557)
         'opcje zapamiętane z poprzedniego eksportu (lastsettings.txt)
         chkObrys.Checked = Ustawienia.CadObrys
         chkSiatka.Checked = Ustawienia.CadSiatka
@@ -47,9 +57,17 @@ Public Class FormEksportCad
         chkScr.Checked = Ustawienia.CadScr
         chkLsp.Checked = Ustawienia.CadLsp
         Dim uwagaFolderu As String = ""
-        _folder = FolderSesjiDlaNarzedzia(Form1.FolderSesji, uwagaFolderu)
+        If FolderPoczatkowy <> "" AndAlso Directory.Exists(FolderPoczatkowy) Then
+            _folder = If(FolderPoczatkowy.EndsWith("\"), FolderPoczatkowy, FolderPoczatkowy & "\")
+        Else
+            _folder = FolderSesjiDlaNarzedzia(Form1.FolderSesji, uwagaFolderu)
+        End If
         WczytajSesje()
-        If uwagaFolderu <> "" Then Komunikat(uwagaFolderu & vbCrLf & txtKomunikaty.Text, Color.OrangeRed)
+        If ArkuszPoczatkowy <> "" AndAlso File.Exists(ArkuszPoczatkowy) AndAlso _konfiguracja IsNot Nothing Then
+            rbArkusz.Checked = True
+            WybierzArkusz(ArkuszPoczatkowy)
+        End If
+        If uwagaFolderu <> "" Then Komunikat(uwagaFolderu & vbCrLf & txtKomunikaty.Text, StylOkien.OstrzezenieTekst)
     End Sub
 
     Private Sub FormEksportCad_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
@@ -85,21 +103,21 @@ Public Class FormEksportCad
         btnOtworzFolder.Enabled = False
         Dim plik As String = _folder & "conf.txt"
         If Not File.Exists(plik) Then
-            Komunikat("W wybranym folderze nie ma pliku conf.txt z parametrami segmentów. Wskaż folder z pobranymi segmentami.", Color.Red)
+            Komunikat("W wybranym folderze nie ma pliku conf.txt z parametrami segmentów. Wskaż folder z pobranymi segmentami.", StylOkien.BladTekst)
             UstawWidok()
             Exit Sub
         End If
         Try
             _konfiguracja = KonfiguracjaSesji.Wczytaj(plik, KodowanieSystemowe())
         Catch ex As Exception
-            Komunikat("Nie udało się odczytać pliku conf.txt: " & OpisBledu.Z(ex), Color.Red)
+            Komunikat("Nie udało się odczytać pliku conf.txt: " & OpisBledu.Z(ex), StylOkien.BladTekst)
             UstawWidok()
             Exit Sub
         End Try
         Dim s = _konfiguracja.SiatkaSesji()
         If Not s.Poprawna Then
             _konfiguracja = Nothing
-            Komunikat("Plik conf.txt zawiera niepoprawne parametry segmentów.", Color.Red)
+            Komunikat("Plik conf.txt zawiera niepoprawne parametry segmentów.", StylOkien.BladTekst)
             UstawWidok()
             Exit Sub
         End If
@@ -112,14 +130,14 @@ Public Class FormEksportCad
 
         If uklad.Geograficzny Then
             Komunikat("Sesja pobrana w układzie WGS84 - współrzędne rysunku będą w stopniach. Do programu CAD lepiej pobrać mapę " &
-                      "w układzie PL-2000 lub PL-1992 (jednostką rysunku jest wtedy metr).", Color.Red)
+                      "w układzie PL-2000 lub PL-1992 (jednostką rysunku jest wtedy metr).", StylOkien.BladTekst)
         ElseIf istniejace = 0 Then
-            Komunikat("W folderze nie ma jeszcze pobranych segmentów - można wyeksportować sam obrys i siatkę segmentów.", Color.Black)
+            Komunikat("W folderze nie ma jeszcze pobranych segmentów - można wyeksportować sam obrys i siatkę segmentów.", StylOkien.TekstGlowny)
         ElseIf istniejace > EksportCad.ZalecanaLiczbaRastrow Then
             Komunikat("Segmentów jest " & istniejace & " - program CAD może działać wolno. Rozważ scalenie segmentów w jeden arkusz " &
-                      "(Narzędzia > Scalanie segmentów) i wstawienie arkusza.", Color.Black)
+                      "(przycisk Utwórz arkusz… lub Narzędzia > Eksport mapy… z formatem Arkusz) i wstawienie arkusza.", StylOkien.OstrzezenieTekst)
         Else
-            Komunikat("Wybierz elementy mapy i kliknij Eksportuj.", Color.Black)
+            Komunikat("Wybierz elementy mapy i kliknij Eksportuj.", StylOkien.TekstGlowny)
         End If
         'po zmianie folderu - segmenty, gdy są (wcześniej mogła zostać wybrana opcja "bez rastrów" dla pustego folderu)
         If istniejace > 0 Then rbSegmenty.Checked = True Else rbBezRastrow.Checked = True
@@ -201,7 +219,7 @@ Public Class FormEksportCad
         If _konfiguracja Is Nothing OrElse Form1.PobieranieTrwa("Scalanie segmentów") Then Exit Sub
         Dim plik As String = ""
         'okno Eksport mapy z formatem Arkusz (dawne okno scalania)
-        Using f As New FormEksport() With {.FolderPoczatkowy = _folder, .ArkuszDomyslnie = True}
+        Using f As New FormEksport() With {.FolderPoczatkowy = _folder, .ArkuszDomyslnie = True, .DlaCad = True}
             f.ShowDialog(Me)
             plik = f.PlikArkusza
         End Using
@@ -232,10 +250,10 @@ Public Class FormEksportCad
             End If
             txtArkusz.Text = sciezka
             Komunikat("Arkusz " & a.SzerokoscPx & " x " & a.WysokoscPx & " px." & If(uwagi.Count > 0, vbCrLf & String.Join(vbCrLf, uwagi), ""),
-                      If(uwagi.Any(Function(u) u.StartsWith("Uwaga")), Color.Red, Color.Black))
+                      If(uwagi.Any(Function(u) u.StartsWith("Uwaga")), StylOkien.BladTekst, StylOkien.TekstGlowny))
         Catch ex As Exception
             txtArkusz.Text = ""
-            Komunikat("Nie można wstawić arkusza " & Path.GetFileName(sciezka) & ": " & OpisBledu.Z(ex), Color.Red)
+            Komunikat("Nie można wstawić arkusza " & Path.GetFileName(sciezka) & ": " & OpisBledu.Z(ex), StylOkien.BladTekst)
         End Try
         UstawWidok()
     End Sub
@@ -246,6 +264,7 @@ Public Class FormEksportCad
         dlgPlik.FileName = Path.GetFileName(biezacy)
         If dlgPlik.ShowDialog(Me) = DialogResult.OK Then
             _plik = dlgPlik.FileName
+            _potwierdzoneNadpisanie = _plik
             UstawWidok()
         End If
     End Sub
@@ -279,7 +298,22 @@ Public Class FormEksportCad
             End If
         End If
 
-        Komunikat("Tworzenie plików...", Color.Black)
+        If Not String.Equals(_potwierdzoneNadpisanie, plikDxf, StringComparison.OrdinalIgnoreCase) Then
+            Dim istniejaceWyniki As New List(Of String)
+            If dxf AndAlso File.Exists(plikDxf) Then istniejaceWyniki.Add(Path.GetFileName(plikDxf))
+            If scr AndAlso File.Exists(plikScr) Then istniejaceWyniki.Add(Path.GetFileName(plikScr))
+            If lsp AndAlso File.Exists(plikLsp) Then istniejaceWyniki.Add(Path.GetFileName(plikLsp))
+            If istniejaceWyniki.Count > 0 Then
+                Dim odpNadpisz = MessageBox.Show("Następujące pliki już istnieją w folderze docelowym:" & vbCrLf &
+                                                 String.Join(", ", istniejaceWyniki) & vbCrLf & vbCrLf &
+                                                 "Czy chcesz je nadpisać?", "Pliki już istnieją",
+                                                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+                If odpNadpisz <> DialogResult.Yes Then Exit Sub
+            End If
+        End If
+        _potwierdzoneNadpisanie = ""
+
+        Komunikat("Tworzenie plików...", StylOkien.TekstGlowny)
         Enabled = False
         Cursor = Cursors.WaitCursor
         Try
@@ -294,25 +328,7 @@ Public Class FormEksportCad
                     zad.Opis = opis
                     zad.FolderRysunku = If(wzgledne, Path.GetDirectoryName(plikDxf), "")
                     'rysunek i skrypt w kodowaniu systemu (ANSI, bez BOM) - tak jak odczytują je programy CAD w tym samym systemie
-                    Dim kod As Encoding = EksportCad.KodowanieRysunku(KodowanieSystemowe())
-                    If dxf Then File.WriteAllText(plikDxf, EksportCad.Dxf(zad, kod), kod)
-                    If scr Then
-                        Dim skrypt As String = EksportCad.Skrypt(zad)
-                        'w skrypcie ścieżki rastrów muszą być zapisane dosłownie (rysunek DXF zapisuje inne znaki jako \U+XXXX)
-                        If EksportCad.ZnakiSpozaKodowania(skrypt, kod) Then
-                            zad.Uwagi.Add("Ścieżka rastrów zawiera znaki spoza strony kodowej " & kod.WebName & " - skrypt SCR nie znajdzie tych plików. " &
-                                          "Przenieś folder z mapą do ścieżki bez takich znaków albo użyj rysunku DXF.")
-                        End If
-                        File.WriteAllText(plikScr, skrypt, kod)
-                    End If
-                    If lsp Then
-                        Dim program As String = EksportCad.Lisp(zad)
-                        If EksportCad.ZnakiSpozaKodowania(program, kod) AndAlso Not zad.Uwagi.Any(Function(u) u.StartsWith("Ścieżka rastrów zawiera znaki spoza strony")) Then
-                            zad.Uwagi.Add("Ścieżka rastrów zawiera znaki spoza strony kodowej " & kod.WebName & " - program LISP nie znajdzie tych plików. " &
-                                          "Przenieś folder z mapą do ścieżki bez takich znaków albo użyj rysunku DXF.")
-                        End If
-                        File.WriteAllText(plikLsp, program, kod)
-                    End If
+                    EksportCad.ZapiszPliki(zad, plikDxf, dxf, scr, lsp, KodowanieSystemowe())
                     Return zad
                 End Function)
 
@@ -336,12 +352,12 @@ Public Class FormEksportCad
             For Each u In z.Uwagi
                 sb.Append(vbCrLf).Append(u)
             Next
-            Komunikat(sb.ToString(), Color.Green)
+            Komunikat(sb.ToString(), StylOkien.SukcesTekst)
             _folderWyniku = Path.GetDirectoryName(plikDxf)
             btnOtworzFolder.Enabled = True
         Catch ex As Exception
             If IsDisposed OrElse Disposing Then Exit Sub
-            Komunikat("Eksport nie powiódł się: " & OpisBledu.Z(ex), Color.Red)
+            Komunikat("Eksport nie powiódł się: " & OpisBledu.Z(ex), StylOkien.BladTekst)
         Finally
             If Not IsDisposed AndAlso Not Disposing Then
                 Cursor = Cursors.Default

@@ -61,7 +61,7 @@ Partial Class FormProfilNmt
         Me.btnPlik.Name = "btnPlik"
         Me.btnPlik.Size = New System.Drawing.Size(90, 23)
         Me.btnPlik.TabIndex = 2
-        Me.btnPlik.Text = "Wybierz..."
+        Me.btnPlik.Text = "Wybierz…"
         Me.ToolTip1.SetToolTip(Me.btnPlik, "Ślad lub trasa zapisana np. w Mapy.com, Komoot, Locus Map, OsmAnd albo Google Earth.")
         Me.btnPlik.UseVisualStyleBackColor = True
         '
@@ -91,7 +91,7 @@ Partial Class FormProfilNmt
         Me.btnZapiszGpx.Name = "btnZapiszGpx"
         Me.btnZapiszGpx.Size = New System.Drawing.Size(210, 24)
         Me.btnZapiszGpx.TabIndex = 5
-        Me.btnZapiszGpx.Text = "Zapisz GPX z wysokościami..."
+        Me.btnZapiszGpx.Text = "Zapisz GPX z wysokościami…"
         Me.ToolTip1.SetToolTip(Me.btnZapiszGpx, "Zapisuje ślad GPX z wysokościami terenu dla odbiorników Garmin i zegarków sportowych.")
         Me.btnZapiszGpx.UseVisualStyleBackColor = True
         '

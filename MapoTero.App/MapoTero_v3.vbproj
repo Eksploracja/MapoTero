@@ -71,7 +71,7 @@
   <ItemGroup>
     <!-- okno mapy (podkład OpenStreetMap / Google / Bing) oraz silnik SQLite kafelków i MBTiles -->
     <PackageReference Include="GMap.NET.WinForms" Version="2.1.7" />
-    <!-- SQLite (zapis MBTiles, SQLiteDB, OruxMaps; odczyt w FormImportOzi) - jawny wpis w MapoTero.Silnik.vbproj,
+    <!-- SQLite (zapis MBTiles, SQLiteDB, OruxMaps; konwertery w MapoTero.Silnik) - jawny wpis w MapoTero.Silnik.vbproj,
          program dostaje go przez odwołanie do projektu Silnika -->
     <!-- wykluczenie zbędnego Entity Framework 6 ciągniętego przez zależność SQLite z GMap.NET -->
     <PackageReference Include="EntityFramework" Version="6.4.4" ExcludeAssets="all" />

@@ -1,4 +1,11 @@
 ﻿Imports System.Drawing
+Imports System.Drawing.Imaging
+Imports System.IO
+Imports System.Net
+Imports System.Net.Sockets
+Imports System.Text
+Imports System.Threading
+Imports System.Threading.Tasks
 Imports MapoTero.Core
 Imports Xunit
 
@@ -216,5 +223,84 @@ Public Class PodgladWarstwSilnikTesty
             End Using
         End Using
     End Sub
+
+    <Fact>
+    Public Async Function PobierzPodgladAsync_RozpoznajeStanPoprawnyPustyBialyIBlad() As Task
+        Dim pngTresc = ObrazPngJednolity(Color.FromArgb(40, 120, 60))
+        Dim pngBialy = ObrazPngJednolity(Color.White)
+
+        Using serwer As New TcpListener(IPAddress.Loopback, 0)
+            serwer.Start()
+            Dim port = DirectCast(serwer.LocalEndpoint, IPEndPoint).Port
+            Dim petla = Task.Run(Async Function()
+                                     Do
+                                         Try
+                                             Using klient = Await serwer.AcceptTcpClientAsync()
+                                                 Using strumien = klient.GetStream()
+                                                     Dim bufor(4095) As Byte
+                                                     Dim n = Await strumien.ReadAsync(bufor, 0, bufor.Length)
+                                                     Dim zadanieTxt = Encoding.ASCII.GetString(bufor, 0, n)
+                                                     Dim pierwsze = zadanieTxt.Split(vbLf)(0)
+                                                     Dim cialo As Byte()
+                                                     Dim status As String
+                                                     Dim typ As String
+                                                     If pierwsze.Contains("warstwa_blad") Then
+                                                         status = "500 Internal Server Error"
+                                                         typ = "text/plain"
+                                                         cialo = Encoding.UTF8.GetBytes("Awaria serwera WMS")
+                                                     ElseIf pierwsze.Contains("warstwa_pusta") Then
+                                                         status = "200 OK"
+                                                         typ = "image/png"
+                                                         cialo = pngBialy
+                                                     Else
+                                                         status = "200 OK"
+                                                         typ = "image/png"
+                                                         cialo = pngTresc
+                                                     End If
+                                                     Dim nagl = $"HTTP/1.1 {status}{vbCrLf}Content-Type: {typ}{vbCrLf}Content-Length: {cialo.Length}{vbCrLf}Connection: close{vbCrLf}{vbCrLf}"
+                                                     Dim naglBajty = Encoding.ASCII.GetBytes(nagl)
+                                                     Await strumien.WriteAsync(naglBajty, 0, naglBajty.Length)
+                                                     Await strumien.WriteAsync(cialo, 0, cialo.Length)
+                                                 End Using
+                                             End Using
+                                         Catch
+                                             Exit Do
+                                         End Try
+                                     Loop
+                                 End Function)
+
+            Dim adresWms = $"http://127.0.0.1:{port}/wms?"
+            Dim zestaw As New ZestawWarstw()
+            zestaw.Dodaj("warstwa_ok", adres:=adresWms, zbior:="z1")
+            zestaw.Dodaj("warstwa_pusta", adres:=adresWms, zbior:="z2")
+            zestaw.Dodaj("warstwa_blad", adres:=adresWms, zbior:="z3")
+
+            Using silnik As New PodgladWarstwSilnik()
+                silnik.SprawdzIZaktualizujParametry(New PunktXY(500000, 500000), 1.0, UkladWspolrzednych.PL1992)
+                Dim wynik = Await silnik.PobierzPodgladAsync(New ZadaniePobierania() With {.Uklad = UkladWspolrzednych.PL1992, .LimitCzasuSekundy = 5},
+                                                             zestaw, CancellationToken.None)
+                wynik.Item1?.Dispose()
+
+                Assert.Equal(StanPodgladuWarstwy.Poprawny, silnik.StanWarstwy(zestaw(0)).Stan)
+                Assert.Equal(StanPodgladuWarstwy.PustyObraz, silnik.StanWarstwy(zestaw(1)).Stan)
+                Assert.Equal(StanPodgladuWarstwy.Blad, silnik.StanWarstwy(zestaw(2)).Stan)
+                Assert.Single(wynik.Item2)
+            End Using
+            serwer.Stop()
+            Await petla
+        End Using
+    End Function
+
+    Private Shared Function ObrazPngJednolity(kolor As Color) As Byte()
+        Using bmp As New Bitmap(16, 16, PixelFormat.Format32bppArgb)
+            Using g = Graphics.FromImage(bmp)
+                g.Clear(kolor)
+            End Using
+            Using ms As New MemoryStream()
+                bmp.Save(ms, ImageFormat.Png)
+                Return ms.ToArray()
+            End Using
+        End Using
+    End Function
 
 End Class

@@ -186,7 +186,7 @@ Partial Class FormZaawansowanyMbtiles
         Me.btnDodajSesje.Name = "btnDodajSesje"
         Me.btnDodajSesje.Size = New System.Drawing.Size(130, 26)
         Me.btnDodajSesje.TabIndex = 1
-        Me.btnDodajSesje.Text = "Dodaj folder sesji..."
+        Me.btnDodajSesje.Text = "Dodaj folder sesji…"
         Me.ToolTip1.SetToolTip(Me.btnDodajSesje, "Wskaż folder z mapą pobraną wcześniej w oknie głównym (zawierający plik conf.txt) lub folder nadrzędny z kilkoma sesjami.")
         Me.btnDodajSesje.UseVisualStyleBackColor = True
         '
@@ -275,7 +275,7 @@ Partial Class FormZaawansowanyMbtiles
         '
         'lblZoomWartosc
         '
-        Me.lblZoomWartosc.Font = New System.Drawing.Font("Microsoft Sans Serif", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+        Me.lblZoomWartosc.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
         Me.lblZoomWartosc.Location = New System.Drawing.Point(260, 26)
         Me.lblZoomWartosc.Name = "lblZoomWartosc"
         Me.lblZoomWartosc.Size = New System.Drawing.Size(45, 23)
@@ -360,7 +360,7 @@ Partial Class FormZaawansowanyMbtiles
         Me.btnWybierzPlik.Name = "btnWybierzPlik"
         Me.btnWybierzPlik.Size = New System.Drawing.Size(75, 23)
         Me.btnWybierzPlik.TabIndex = 2
-        Me.btnWybierzPlik.Text = "Zmień..."
+        Me.btnWybierzPlik.Text = "Zmień…"
         Me.btnWybierzPlik.UseVisualStyleBackColor = True
         '
         'btnPokazWFolderze
@@ -544,7 +544,7 @@ Partial Class FormZaawansowanyMbtiles
         '
         'lblSzacunekPodsumowanie
         '
-        Me.lblSzacunekPodsumowanie.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+        Me.lblSzacunekPodsumowanie.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
         Me.lblSzacunekPodsumowanie.Location = New System.Drawing.Point(670, 60)
         Me.lblSzacunekPodsumowanie.Name = "lblSzacunekPodsumowanie"
         Me.lblSzacunekPodsumowanie.Size = New System.Drawing.Size(255, 35)
@@ -570,17 +570,17 @@ Partial Class FormZaawansowanyMbtiles
         '
         'prgPostep
         '
-        Me.prgPostep.Location = New System.Drawing.Point(12, 672)
+        Me.prgPostep.Location = New System.Drawing.Point(100, 671)
         Me.prgPostep.Name = "prgPostep"
-        Me.prgPostep.Size = New System.Drawing.Size(555, 26)
+        Me.prgPostep.Size = New System.Drawing.Size(548, 26)
         Me.prgPostep.TabIndex = 5
         '
         'btnPomoc
         '
-        Me.btnPomoc.Font = New System.Drawing.Font("Segoe UI", 8.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
-        Me.btnPomoc.Location = New System.Drawing.Point(580, 670)
+        Me.btnPomoc.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
+        Me.btnPomoc.Location = New System.Drawing.Point(12, 670)
         Me.btnPomoc.Name = "btnPomoc"
-        Me.btnPomoc.Size = New System.Drawing.Size(85, 28)
+        Me.btnPomoc.Size = New System.Drawing.Size(80, 28)
         Me.btnPomoc.TabIndex = 9
         Me.btnPomoc.Text = "Pomoc"
         Me.ToolTip1.SetToolTip(Me.btnPomoc, "Instrukcja obsługi MBTiles wieloskalowego (F1)")
@@ -588,10 +588,10 @@ Partial Class FormZaawansowanyMbtiles
         '
         'btnKompiluj
         '
-        Me.btnKompiluj.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
-        Me.btnKompiluj.Location = New System.Drawing.Point(675, 670)
+        Me.btnKompiluj.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+        Me.btnKompiluj.Location = New System.Drawing.Point(656, 670)
         Me.btnKompiluj.Name = "btnKompiluj"
-        Me.btnKompiluj.Size = New System.Drawing.Size(120, 28)
+        Me.btnKompiluj.Size = New System.Drawing.Size(140, 28)
         Me.btnKompiluj.TabIndex = 6
         Me.btnKompiluj.Text = "Utwórz plik mapy"
         Me.btnKompiluj.UseVisualStyleBackColor = True
@@ -599,16 +599,16 @@ Partial Class FormZaawansowanyMbtiles
         'btnPrzerwij
         '
         Me.btnPrzerwij.Enabled = False
-        Me.btnPrzerwij.Location = New System.Drawing.Point(805, 670)
+        Me.btnPrzerwij.Location = New System.Drawing.Point(802, 670)
         Me.btnPrzerwij.Name = "btnPrzerwij"
-        Me.btnPrzerwij.Size = New System.Drawing.Size(70, 28)
+        Me.btnPrzerwij.Size = New System.Drawing.Size(72, 28)
         Me.btnPrzerwij.TabIndex = 7
         Me.btnPrzerwij.Text = "Przerwij"
         Me.btnPrzerwij.UseVisualStyleBackColor = True
         '
         'btnZastosujKreator
         '
-        Me.btnZastosujKreator.Location = New System.Drawing.Point(375, 670)
+        Me.btnZastosujKreator.Location = New System.Drawing.Point(667, 670)
         Me.btnZastosujKreator.Name = "btnZastosujKreator"
         Me.btnZastosujKreator.Size = New System.Drawing.Size(205, 28)
         Me.btnZastosujKreator.TabIndex = 6
@@ -618,9 +618,9 @@ Partial Class FormZaawansowanyMbtiles
         '
         'btnZamknij
         '
-        Me.btnZamknij.Location = New System.Drawing.Point(882, 670)
+        Me.btnZamknij.Location = New System.Drawing.Point(880, 670)
         Me.btnZamknij.Name = "btnZamknij"
-        Me.btnZamknij.Size = New System.Drawing.Size(70, 28)
+        Me.btnZamknij.Size = New System.Drawing.Size(72, 28)
         Me.btnZamknij.TabIndex = 8
         Me.btnZamknij.Text = "Zamknij"
         Me.btnZamknij.UseVisualStyleBackColor = True

@@ -64,6 +64,7 @@ Public Class PanelKatalogSerwerow
 
     Public Sub New()
         InitializeComponent()
+        StylOkien.StylGlownegoPrzycisku(btnWybierz)
         'włączenie podwójnego buforowania ListView ogranicza migotanie podczas filtrowania
         GetType(ListView).GetProperty("DoubleBuffered", BindingFlags.Instance Or BindingFlags.NonPublic)?.SetValue(lvUslugi, True)
         InicjalizujFiltry()
@@ -166,7 +167,12 @@ Public Class PanelKatalogSerwerow
             lblStatus.ForeColor = Color.DarkBlue
             lblStatus.Text = "Wykryto adres URL — naciśnij Enter lub kliknij przycisk po lewej, aby połączyć się bezpośrednio z tym serwerem."
         Else
-            btnWlasnyAdres.Text = "+ Wpisz własny adres URL (WMS / WMTS / XYZ)..."
+            btnWlasnyAdres.Text = "+ Wpisz własny adres URL (WMS / WMTS / XYZ)…"
+            If cmbZrodlo.SelectedIndex <> TrybEziudpLokalne AndAlso _biezaceWpisy.Count > 0 AndAlso
+               lblStatus.Text.StartsWith("Wykryto adres URL", StringComparison.Ordinal) Then
+                lblStatus.ForeColor = Color.DarkGreen
+                lblStatus.Text = "Wyświetlono " & lvUslugi.Items.Count & " z " & _biezaceWpisy.Count & " usług."
+            End If
         End If
     End Sub
 
@@ -202,7 +208,7 @@ Public Class PanelKatalogSerwerow
         If czyLokalne Then
             txtSzukaj.PlaceholderText = "np. Kraków, Zielonki, 1206 (Enter)"
         Else
-            txtSzukaj.PlaceholderText = "szukaj po nazwie, instytucji lub wklej własny URL..."
+            txtSzukaj.PlaceholderText = "szukaj po nazwie, instytucji lub wklej własny URL…"
         End If
     End Sub
 
@@ -256,8 +262,8 @@ Public Class PanelKatalogSerwerow
         UstawStanLadowania(True)
         lblStatus.ForeColor = Color.Black
         lblStatus.Text = If(tryb = TrybGeoportal,
-                            "Pobieranie oficjalnego wykazu usług z Geoportal.gov.pl...",
-                            "Pobieranie wykazu usług z rejestru EZiUDP...")
+                            "Pobieranie oficjalnego wykazu usług z Geoportal.gov.pl…",
+                            "Pobieranie wykazu usług z rejestru EZiUDP…")
 
         Try
             Dim res As WynikPobraniaKatalogu
@@ -333,7 +339,7 @@ Public Class PanelKatalogSerwerow
         WyczyscSzczegoly()
         UstawStanLadowania(True)
         lblStatus.ForeColor = Color.Black
-        lblStatus.Text = "Wyszukiwanie w rejestrze EZiUDP dla """ & fraza & """..."
+        lblStatus.Text = "Wyszukiwanie w rejestrze EZiUDP dla """ & fraza & """…"
 
         Try
             Dim res = Await KlientKataloguSerwerow.SzukajEziudpLokalneAsync(

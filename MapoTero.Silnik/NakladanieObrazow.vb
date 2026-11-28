@@ -107,4 +107,67 @@ Public NotInheritable Class NakladanieObrazow
         End Try
     End Sub
 
+    ''' <summary>
+    ''' Przelicza i próbkuje dwuliniowo obraz pobrany w układzie źródłowym (<paramref name="ukladZrodla"/>) do siatki
+    ''' segmentu w układzie docelowym (<paramref name="ukladCelu"/>). Używane m.in. gdy serwer WMS (np. TrueOrtho lub
+    ''' HighResolution GUGiK) nie obsługuje PL-2000 i zwraca obraz w PL-1992 / WGS84.
+    ''' </summary>
+    Public Shared Function ReprojektujPiksele(dane() As Byte, ukladZrodla As UkladWspolrzednych, zasiegZrodla As Zasieg,
+                                              ukladCelu As UkladWspolrzednych, zasiegCelu As Zasieg,
+                                              szerCelu As Integer, wysCelu As Integer) As Integer()
+        If dane Is Nothing OrElse dane.Length = 0 OrElse szerCelu <= 0 OrElse wysCelu <= 0 Then Return Nothing
+        Using ms As New MemoryStream(dane)
+            Using bmp As New Bitmap(ms)
+                Dim srcW = bmp.Width, srcH = bmp.Height
+                If srcW <= 0 OrElse srcH <= 0 Then Return Nothing
+                Dim srcPx = PikseleBitmapy(bmp)
+                Dim wynik(szerCelu * wysCelu - 1) As Integer
+                Dim krokYCel = zasiegCelu.Wysokosc / wysCelu
+                Dim krokXCel = zasiegCelu.Szerokosc / szerCelu
+                Dim siatka As New SiatkaPrzeliczen(
+                    szerCelu, wysCelu, 16,
+                    Function(px, py) ukladCelu.PrzeliczDo(ukladZrodla, New PunktXY(zasiegCelu.XGora - py * krokYCel, zasiegCelu.YLewy + px * krokXCel)))
+                Dim srcSzer = zasiegZrodla.Szerokosc
+                Dim srcWys = zasiegZrodla.Wysokosc
+                If srcSzer <= 0 OrElse srcWys <= 0 Then Return wynik
+
+                For py = 0 To wysCelu - 1
+                    Dim rowBase = py * szerCelu
+                    For px = 0 To szerCelu - 1
+                        Dim p = siatka.Punkt(px + 0.5, py + 0.5)
+                        Dim fx = (p.Y - zasiegZrodla.YLewy) / srcSzer * srcW - 0.5
+                        Dim fy = (zasiegZrodla.XGora - p.X) / srcWys * srcH - 0.5
+                        If fx < -1.0 OrElse fx > srcW OrElse fy < -1.0 OrElse fy > srcH Then Continue For
+                        If fx < 0 Then fx = 0 Else If fx > srcW - 1 Then fx = srcW - 1
+                        If fy < 0 Then fy = 0 Else If fy > srcH - 1 Then fy = srcH - 1
+
+                        Dim x0 = CInt(Math.Floor(fx))
+                        Dim y0 = CInt(Math.Floor(fy))
+                        Dim x1 = Math.Min(srcW - 1, x0 + 1)
+                        Dim y1 = Math.Min(srcH - 1, y0 + 1)
+                        Dim tx = fx - x0
+                        Dim ty = fy - y0
+
+                        Dim c00 = srcPx(y0 * srcW + x0)
+                        Dim c10 = srcPx(y0 * srcW + x1)
+                        Dim c01 = srcPx(y1 * srcW + x0)
+                        Dim c11 = srcPx(y1 * srcW + x1)
+
+                        Dim w00 = (1.0 - tx) * (1.0 - ty)
+                        Dim w10 = tx * (1.0 - ty)
+                        Dim w01 = (1.0 - tx) * ty
+                        Dim w11 = tx * ty
+
+                        Dim a = CInt(Math.Round(((c00 >> 24) And &HFF) * w00 + ((c10 >> 24) And &HFF) * w10 + ((c01 >> 24) And &HFF) * w01 + ((c11 >> 24) And &HFF) * w11))
+                        Dim r = CInt(Math.Round(((c00 >> 16) And &HFF) * w00 + ((c10 >> 16) And &HFF) * w10 + ((c01 >> 16) And &HFF) * w01 + ((c11 >> 16) And &HFF) * w11))
+                        Dim g = CInt(Math.Round(((c00 >> 8) And &HFF) * w00 + ((c10 >> 8) And &HFF) * w10 + ((c01 >> 8) And &HFF) * w01 + ((c11 >> 8) And &HFF) * w11))
+                        Dim b = CInt(Math.Round((c00 And &HFF) * w00 + (c10 And &HFF) * w10 + (c01 And &HFF) * w01 + (c11 And &HFF) * w11))
+                        wynik(rowBase + px) = (Math.Clamp(a, 0, 255) << 24) Or (Math.Clamp(r, 0, 255) << 16) Or (Math.Clamp(g, 0, 255) << 8) Or Math.Clamp(b, 0, 255)
+                    Next
+                Next
+                Return wynik
+            End Using
+        End Using
+    End Function
+
 End Class

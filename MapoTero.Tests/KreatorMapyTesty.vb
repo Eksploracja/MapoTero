@@ -32,10 +32,10 @@ Public Class KreatorMapyTesty
                     Assert.NotEmpty(btn)
                     Assert.True(btn(0).Visible)
 
-                    ' Pozycja w menu Narzędzia
-                    Dim menuNarzedzia = DirectCast(f.MainMenuStrip.Items("NarzedziaToolStripMenuItem"), ToolStripMenuItem)
-                    Assert.NotNull(menuNarzedzia)
-                    Dim menuKreator = menuNarzedzia.DropDownItems("KreatorMapyToolStripMenuItem")
+                    ' Pozycja w menu Eksport (sekcja bez wcześniejszego pobierania)
+                    Dim menuEksport = DirectCast(f.MainMenuStrip.Items("EksportMenuToolStripMenuItem"), ToolStripMenuItem)
+                    Assert.NotNull(menuEksport)
+                    Dim menuKreator = menuEksport.DropDownItems("KreatorMapyToolStripMenuItem")
                     Assert.NotNull(menuKreator)
                     Assert.Equal(Keys.Control Or Keys.K, DirectCast(menuKreator, ToolStripMenuItem).ShortcutKeys)
 

@@ -347,7 +347,7 @@ Public Class AudytKliknijWszystkoTesty
                         ZbadajOkno("FormZaawansowanyMbtiles", Function() New Global.MapoTero.FormZaawansowanyMbtiles())
                         ZbadajOkno("FormPomocMbtiles", Function() New Global.MapoTero.FormPomocMbtiles())
                         ZbadajOkno("FormDodajSerwer", Function() New Global.MapoTero.FormDodajSerwer())
-                        ZbadajOkno("FormImportOzi", Function() New Global.MapoTero.FormImportOzi())
+                        ZbadajOkno("FormKonwerterMapy", Function() New Global.MapoTero.FormKonwerterMapy())
                         ZbadajOkno("FormKorektaFolderu", Function() New Global.MapoTero.FormKorektaFolderu())
                         ZbadajOkno("FormKorytarz", Function() New Global.MapoTero.FormKorytarz(New Korytarz()))
                         ZbadajOkno("FormProfilNmt", Function() New Global.MapoTero.FormProfilNmt())

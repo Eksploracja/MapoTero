@@ -154,7 +154,7 @@ Partial Class AboutBox1
         Me.OKButton.Name = "OKButton"
         Me.OKButton.Size = New System.Drawing.Size(75, 23)
         Me.OKButton.TabIndex = 0
-        Me.OKButton.Text = "&OK"
+        Me.OKButton.Text = "Zamknij"
         '
         'LogoPictureBox
         '
@@ -182,8 +182,9 @@ Partial Class AboutBox1
         Me.Padding = New System.Windows.Forms.Padding(9)
         Me.ShowInTaskbar = False
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent
-        Me.Text = "AboutBox1"
-        Me.TopMost = True
+        Me.AcceptButton = Me.OKButton
+        Me.Text = "O programie MapoTero"
+        Me.TopMost = False
         Me.TableLayoutPanel.ResumeLayout(False)
         Me.TableLayoutPanel.PerformLayout()
         CType(Me.LogoPictureBox, System.ComponentModel.ISupportInitialize).EndInit()

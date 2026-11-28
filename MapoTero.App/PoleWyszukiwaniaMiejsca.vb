@@ -205,14 +205,10 @@ Friend Class PoleWyszukiwaniaMiejsca
         OdswiezIkone()
         _zegar.Stop()
         Dim fraza = _pole.Text.Trim()
-        If fraza.Length = 0 Then
-            _cts?.Cancel()
-            ZamknijListe()
-        ElseIf fraza.Length < 3 Then
-            _cts?.Cancel()
-        Else
-            _zegar.Start()
-        End If
+        'Poprzednia odpowiedź może nadejść podczas 400 ms oczekiwania na następną frazę.
+        _cts?.Cancel()
+        ZamknijListe()
+        If fraza.Length >= 3 Then _zegar.Start()
     End Sub
 
     Private Sub PoleKeyDown(sender As Object, e As KeyEventArgs)
@@ -233,6 +229,8 @@ Friend Class PoleWyszukiwaniaMiejsca
                 End If
             Case Keys.Escape
                 e.SuppressKeyPress = True
+                _zegar.Stop()
+                _cts?.Cancel()
                 If _lista.Visible OrElse _stan.Visible Then ZamknijListe() Else _pole.Clear()
         End Select
     End Sub

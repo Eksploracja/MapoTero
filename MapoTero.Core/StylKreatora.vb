@@ -480,9 +480,10 @@ Public Class StylKreatora
         Return New Zasieg(srodek.X - pol, srodek.Y - pol, srodek.X + pol, srodek.Y + pol)
     End Function
 
-    ''' <summary>Profil korekty podpowiadany użytkownikowi: Garmin MIP dla odbiorników Garmin, inaczej profil stylu.</summary>
+    ''' <summary>Profil korekty podpowiadany użytkownikowi: Garmin MIP dla odbiorników Garmin, podkład CAD dla projektów CAD, inaczej profil stylu.</summary>
     Public Function ProfilSugerowany(cel As CelMapy) As ProfilKorektyRastra
         If cel = CelMapy.OdbiornikGarmin Then Return ProfilKorektyRastra.GarminMip
+        If cel = CelMapy.ProjektCad Then Return ProfilKorektyRastra.PodkladCadStonowany
         Return If(Szablon IsNot Nothing, Szablon.ProfilKorekty, ProfilKorektyRastra.Brak)
     End Function
 

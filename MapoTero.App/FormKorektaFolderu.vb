@@ -31,6 +31,8 @@ Public Class FormKorektaFolderu
     Private _cts As CancellationTokenSource
     'zamknięcie okna w trakcie przetwarzania: najpierw przerwanie, a okno zamyka się po zakończeniu zadania
     Private _zamknijPoZakonczeniu As Boolean
+    Private _celZmienionyRecznie As Boolean
+    Private _ustawiamCel As Boolean
 
     ''' <summary>
     ''' Folder źródłowy zamiast folderu bieżącej sesji (okno otwarte z eksportu do CAD). Ustawiany przed ShowDialog -
@@ -40,7 +42,9 @@ Public Class FormKorektaFolderu
     Public Property FolderPoczatkowy As String = ""
 
     Private Sub FormKorektaFolderu_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Me.AcceptButton = btnStart
         Me.CancelButton = btnZamknij
+        StylOkien.StylDialogu(Me, btnStart)
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.KorektaFolderu, 15, 287)
         _opcjeKorekty = Ustawienia.OpcjeKorekty(ProfilKorektyRastra.GarminMip)
         'w tym oknie korekta jest celem - zawsze włączona (profil „Brak” dałby kopie bez zmian)
@@ -51,18 +55,32 @@ Public Class FormKorektaFolderu
         ' Inicjalizacja domyślnego folderu źródłowego
         Dim zrodlo = If(Not String.IsNullOrEmpty(FolderPoczatkowy) AndAlso Directory.Exists(FolderPoczatkowy), FolderPoczatkowy,
                         If(Not String.IsNullOrEmpty(Form1.FolderSesji) AndAlso Directory.Exists(Form1.FolderSesji), Form1.FolderSesji, FolderDownload))
+        _celZmienionyRecznie = False
         txtFolderZrodlo.Text = zrodlo
         UstawDomyslnyFolderCel(zrodlo)
     End Sub
 
+    Friend Shared Function CzyAktualizowacDomyslnyCel(celZmienionyRecznie As Boolean, folderZrodloIstnieje As Boolean) As Boolean
+        Return Not celZmienionyRecznie AndAlso folderZrodloIstnieje
+    End Function
+
     Private Sub UstawDomyslnyFolderCel(zrodlo As String)
         If Not String.IsNullOrEmpty(zrodlo) Then
-            txtFolderCel.Text = Path.Combine(zrodlo.TrimEnd("\"c, "/"c), "korekta")
+            _ustawiamCel = True
+            Try
+                txtFolderCel.Text = Path.Combine(zrodlo.TrimEnd("\"c, "/"c), "korekta")
+            Finally
+                _ustawiamCel = False
+            End Try
         End If
     End Sub
 
+    Private Sub txtFolderCel_TextChanged(sender As Object, e As EventArgs) Handles txtFolderCel.TextChanged
+        If Not _ustawiamCel Then _celZmienionyRecznie = True
+    End Sub
+
     Private Sub txtFolderZrodlo_TextChanged(sender As Object, e As EventArgs) Handles txtFolderZrodlo.TextChanged
-        If Directory.Exists(txtFolderZrodlo.Text) Then
+        If CzyAktualizowacDomyslnyCel(_celZmienionyRecznie, Directory.Exists(txtFolderZrodlo.Text)) Then
             UstawDomyslnyFolderCel(txtFolderZrodlo.Text)
         End If
     End Sub
@@ -78,6 +96,7 @@ Public Class FormKorektaFolderu
         dlgFolder.SelectedPath = txtFolderCel.Text
         If dlgFolder.ShowDialog(Me) = DialogResult.OK Then
             txtFolderCel.Text = dlgFolder.SelectedPath
+            _celZmienionyRecznie = True
         End If
     End Sub
 
@@ -158,7 +177,7 @@ Public Class FormKorektaFolderu
         Dim plikiObrazow = PlikiDoKorekty(zrodlo, pominieteArkusze)
 
         If Not _opcjeKorekty.Wlaczona OrElse _opcjeKorekty.Profil = ProfilKorektyRastra.Brak Then
-            MessageBox.Show("Wybierz profil korekty przyciskiem ""Korekta obrazu..."".", "Korekta obrazów", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            MessageBox.Show("Wybierz profil korekty przyciskiem ""Profil: …"".", "Korekta obrazów", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return
         End If
 

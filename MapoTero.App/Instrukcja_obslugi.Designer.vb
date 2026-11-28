@@ -28,8 +28,10 @@ Partial Class Instrukcja_Obslugi
         '
         'RichTextBox1
         '
+        Me.RichTextBox1.Dock = System.Windows.Forms.DockStyle.Fill
         Me.RichTextBox1.Location = New System.Drawing.Point(12, 12)
         Me.RichTextBox1.Name = "RichTextBox1"
+        Me.RichTextBox1.ReadOnly = True
         Me.RichTextBox1.Size = New System.Drawing.Size(492, 356)
         Me.RichTextBox1.TabIndex = 1
         Me.RichTextBox1.Text = resources.GetString("RichTextBox1.Text")
@@ -42,6 +44,8 @@ Partial Class Instrukcja_Obslugi
         Me.Controls.Add(Me.RichTextBox1)
         Me.Icon = CType(resources.GetObject("$this.Icon"), System.Drawing.Icon)
         Me.Name = "Instrukcja_Obslugi"
+        Me.Padding = New System.Windows.Forms.Padding(12)
+        Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent
         Me.Text = "Skrócona instrukcja obsługi programu"
         Me.ResumeLayout(False)
 

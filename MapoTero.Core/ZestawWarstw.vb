@@ -248,7 +248,8 @@ Public Class ZestawWarstw
                           Optional nakladka As Boolean = False,
                           Optional umiescPodNakladkami As Boolean = False,
                           Optional ignorujSsl As Boolean = False,
-                          Optional trybMieszania As TrybMieszania = TrybMieszania.Zwykly) As WynikDodania
+                          Optional trybMieszania As TrybMieszania = TrybMieszania.Zwykly,
+                          Optional maksRozmiarSegmentu As Integer = 0) As WynikDodania
         If String.IsNullOrEmpty(nazwa) Then Return WynikDodania.JuzWybrana
         'ta sama warstwa dwa razy - serwer narysowałby ją podwójnie, a pomyłkowe kliknięcie trudno było cofnąć
         If Zawiera(If(adres, ""), nazwa) Then Return WynikDodania.JuzWybrana
@@ -262,7 +263,8 @@ Public Class ZestawWarstw
             .TypZrodla = typZrodla,
             .Nakladka = nakladka,
             .IgnorujSsl = ignorujSsl,
-            .TrybMieszania = trybMieszania
+            .TrybMieszania = trybMieszania,
+            .MaksRozmiarSegmentu = Math.Max(0, maksRozmiarSegmentu)
         }
         If umiescPodNakladkami AndAlso RozpoznajRole(nowa) = RolaWarstwy.Podklad AndAlso _warstwy.Count > 0 Then
             'podkład dodany po wybraniu nakładki lub cieniowania wsuwany jest pod nie, żeby nie zakrył ich sobą

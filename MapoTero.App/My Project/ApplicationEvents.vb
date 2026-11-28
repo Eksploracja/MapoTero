@@ -73,10 +73,10 @@ Namespace My
             _komunikatAwarii = True
             Try
                 If ostatnia Then
-                    MsgBox(tekst, MsgBoxStyle.Critical, "MapoTero - błąd programu")
+                    MessageBox.Show(tekst, "MapoTero - błąd programu", MessageBoxButtons.OK, MessageBoxIcon.Error)
                     e.ExitApplication = True
                 Else
-                    e.ExitApplication = MsgBox(tekst, MsgBoxStyle.Critical Or MsgBoxStyle.YesNo, "MapoTero - błąd programu") <> MsgBoxResult.Yes
+                    e.ExitApplication = MessageBox.Show(tekst, "MapoTero - błąd programu", MessageBoxButtons.YesNo, MessageBoxIcon.Error) <> DialogResult.Yes
                 End If
             Finally
                 _komunikatAwarii = False

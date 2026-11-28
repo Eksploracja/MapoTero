@@ -1,10 +1,54 @@
 Option Strict On
 Option Explicit On
 
+Imports System.IO
+Imports BitMiracle.LibTiff.Classic
 Imports MapoTero.Core
 Imports Xunit
 
 Public Class CzytnikGeoTiffTesty
+
+    <Theory>
+    <InlineData(1, 500000.0, 400000.0)>
+    <InlineData(2, 499998.5, 400001.875)>
+    Public Sub GeoreferencjaGeoTiff_ModelTransformationUwzgledniaTypPiksela(typRastra As Integer, wschod As Double, polnoc As Double)
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-typ-piksela-")
+        Try
+            Dim plik = Path.Combine(folder.FullName, "mapa.tif")
+            Const tagMacierzy As TiffTag = CType(34264, TiffTag)
+            Const tagKluczy As TiffTag = CType(34735, TiffTag)
+            Using t = Tiff.Open(plik, "w")
+                Dim pola = {
+                    New TiffFieldInfo(tagMacierzy, -1, -1, TiffType.DOUBLE, FieldBit.Custom, True, True, "ModelTransformationTag"),
+                    New TiffFieldInfo(tagKluczy, -1, -1, TiffType.SHORT, FieldBit.Custom, True, True, "GeoKeyDirectoryTag")}
+                t.MergeFieldInfo(pola, pola.Length)
+                t.SetField(TiffTag.IMAGEWIDTH, 2)
+                t.SetField(TiffTag.IMAGELENGTH, 2)
+                t.SetField(TiffTag.BITSPERSAMPLE, 8)
+                t.SetField(TiffTag.SAMPLESPERPIXEL, 1)
+                t.SetField(TiffTag.ROWSPERSTRIP, 2)
+                t.SetField(TiffTag.PHOTOMETRIC, Photometric.MINISBLACK)
+                t.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG)
+                Dim macierz As Double() = {2, 1, 0, 500000,
+                                           0.25, -4, 0, 400000,
+                                           0, 0, 0, 0,
+                                           0, 0, 0, 1}
+                Assert.True(t.SetField(tagMacierzy, macierz.Length, macierz))
+                Dim klucze As Short() = {1, 1, 0, 1, 1025, 0, 1, CShort(typRastra)}
+                Assert.True(t.SetField(tagKluczy, klucze.Length, klucze))
+                Assert.True(t.WriteScanline(New Byte() {0, 255}, 0))
+                Assert.True(t.WriteScanline(New Byte() {0, 255}, 1))
+            End Using
+
+            Using czytnik As New CzytnikGeoTiff(plik)
+                Dim rog = czytnik.Georeferencja.PikselNaWspolrzedne(0, 0)
+                Assert.Equal(wschod, rog.X, 8)
+                Assert.Equal(polnoc, rog.Y, 8)
+            End Using
+        Finally
+            folder.Delete(recursive:=True)
+        End Try
+    End Sub
 
     <Theory>
     <InlineData("PROJCS[""Poland_CS92"",GEOGCS[""GCS_WGS_1984"",DATUM[""D_WGS_1984"",SPHEROID[""WGS_1984"",6378137,298.257223563]],PRIMEM[""Greenwich"",0],UNIT[""Degree"",0.017453292519943295]],PROJECTION[""Transverse_Mercator""],PARAMETER[""latitude_of_origin"",0],PARAMETER[""central_meridian"",19],PARAMETER[""scale_factor"",0.9993],PARAMETER[""false_easting"",500000],PARAMETER[""false_northing"",-5300000],UNIT[""Meter"",1]]", 2180)>

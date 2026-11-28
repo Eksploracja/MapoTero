@@ -40,19 +40,24 @@ Public Enum TematPomocy
     EksportCad
     DodajSerwer
     Szukaj
-    ImportOzi
     Korytarz
     ProfilNmt
     Ustawienia
     KorektaFolderu
+    ''' <summary>Podgląd korekty obrazu (kontrast, gamma, nasycenie, wyostrzanie).</summary>
+    KorektaObrazu
     Kreator
     WarstwyZaawansowane
-    ''' <summary>Konwerter map GeoTIFF (audyt ER-33: okno nie miało pomocy).</summary>
-    KonwerterGeoTiff
     ''' <summary>Przesyłanie mapy na telefon (Wi-Fi) i kopiowanie do Garmina (USB).</summary>
     PrzeslijMape
     ''' <summary>Okno współrzędnych zasięgu pobierania.</summary>
     Wspolrzedne
+    ''' <summary>Narzędzie wyboru historycznych ortofotomap z Geoportalu (WFS + WMS-T).</summary>
+    OrtoArchiwalne
+    ''' <summary>Zunifikowany konwerter map z dysku (OziExplorer .map oraz GeoTIFF .tif).</summary>
+    KonwerterMapy
+    ''' <summary>Atlas PDF do druku wielostronicowego.</summary>
+    AtlasPdf
 End Enum
 
 ''' <summary>
@@ -81,6 +86,7 @@ Public Class FormPomocMbtiles
     End Sub
 
     Private Sub FormPomocMbtiles_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        StylOkien.StylDialogu(Me)
         rtbTresc.Clear()
         GenerujTrescPomocy()
         rtbTresc.SelectionStart = 0
@@ -119,16 +125,18 @@ Public Class FormPomocMbtiles
             Case TematPomocy.EksportCad : PomocEksportCad()
             Case TematPomocy.DodajSerwer : PomocDodajSerwer()
             Case TematPomocy.Szukaj : PomocSzukaj()
-            Case TematPomocy.ImportOzi : PomocImportOzi()
             Case TematPomocy.Korytarz : PomocKorytarz()
             Case TematPomocy.ProfilNmt : PomocProfilNmt()
             Case TematPomocy.Ustawienia : PomocUstawienia()
             Case TematPomocy.KorektaFolderu : PomocKorektaFolderu()
+            Case TematPomocy.KorektaObrazu : PomocKorektaObrazu()
             Case TematPomocy.Kreator : PomocKreator()
             Case TematPomocy.WarstwyZaawansowane : PomocWarstwyZaawansowane()
-            Case TematPomocy.KonwerterGeoTiff : PomocKonwerterGeoTiff()
             Case TematPomocy.PrzeslijMape : PomocPrzeslijMape()
             Case TematPomocy.Wspolrzedne : PomocWspolrzedne()
+            Case TematPomocy.OrtoArchiwalne : PomocOrtoArchiwalne()
+            Case TematPomocy.KonwerterMapy : PomocKonwerterMapy()
+            Case TematPomocy.AtlasPdf : PomocAtlasPdf()
             Case Else : PomocMbtiles()
         End Select
     End Sub
@@ -140,7 +148,7 @@ Public Class FormPomocMbtiles
         _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/scalanie/"
 
         DodajTytul("Scalanie pobranych segmentów w jeden arkusz mapy")
-        DodajAkapit("Scalanie łączy segmenty z folderu sesji w jeden arkusz mapy. Polecenie Scalanie segmentów otwiera okno Eksport mapy " &
+        DodajAkapit("Scalanie łączy segmenty z folderu sesji w jeden arkusz mapy. Polecenie Zapisz jako jeden arkusz (Ctrl+L) w menu Eksport otwiera okno Eksport mapy " &
                     "z formatem Arkusz; parametry siatki program wczytuje z pliku conf.txt w folderze sesji.")
 
         DodajNaglowek1("1. Formaty wynikowe arkusza")
@@ -175,7 +183,7 @@ Public Class FormPomocMbtiles
         DodajPunktor("MBTiles / SQLiteDB: kafelkowa baza SQLite w standardzie Web Mercator, dedykowana dla aplikacji mobilnych (Locus Map, OsmAnd, OruxMaps).")
         DodajPunktor("GeoPackage (.gpkg): otwarty standard OGC kafelkowej mapy rastrowej dla mobilnego GIS (QField, Mergin Maps, SW Maps) i QGIS.")
         DodajPunktor("OruxMaps: folder z bazą kafli i plikiem XML gotowy do wrzucenia do katalogu map OruxMaps.")
-        DodajPunktor("Arkusz (scalanie segmentów): jeden plik GeoTIFF, JPEG albo PNG z georeferencją dla Avenza Maps, QGIS i programów CAD, z plikami world file i .prj, .map, .tab, .kml.")
+        DodajPunktor("Arkusz (scalanie segmentów): jeden plik GeoTIFF, JPEG albo PNG z georeferencją (QGIS, Avenza Maps, QField, druk). Rysunek DXF, skrypt SCR i program LISP dla programów CAD tworzy przycisk Eksport do CAD... (lub menu Eksport > Eksport do CAD).")
         DodajPunktor("TrekBuddy / Locus Map: archiwum .tar z kaflami 512 px, plikiem .map i listą .set - z dowolnej pobranej sesji.")
 
         DodajNaglowek1("2. Piramida powiększeń (powiększenie od - do)")
@@ -205,12 +213,13 @@ Public Class FormPomocMbtiles
         DodajPunktor("W środowiskach CAD konwencja matematyczna jest odwrotna: X to oś pozioma (wschód), a Y to oś pionowa (północ). Program automatycznie przelicza i zamienia osie przy eksporcie do CAD!")
 
         DodajNaglowek1("2. Typy eksportu")
-        DodajPunktor("Scalony arkusz (zalecany): wstawia pojedynczy połączony arkusz GeoTIFF/JPEG wrysowany precyzyjnie w punkcie wstawienia. Najbardziej wydajny dla CAD.")
+        DodajPunktor("Scalony arkusz (zalecany): wstawia pojedynczy połączony arkusz JPEG/PNG z plikiem world file lub GeoTIFF wrysowany precyzyjnie w punkcie wstawienia. Przycisk 'Utwórz arkusz...' domyślnie podpowiada format JPEG z plikiem world file. Najbardziej wydajny dla CAD.")
         DodajPunktor("Siatka segmentów: wstawia poszczególne segmenty kafli na dedykowanej warstwie CAD.")
         DodajPunktor("Tylko siatka wektorowa: rysuje same ramki arkuszy, numery segmentów i zasięg bez dołączania plików rastrowych.")
 
         DodajNaglowek1("3. Uruchomienie w programie CAD")
-        DodajPunktor("W AutoCAD / BricsCAD wpisz polecenie SCRIPT (lub _SCRIPT) i wskaż wygenerowany plik .scr.")
+        DodajPunktor("Otwórz zapisany plik .dxf bezpośrednio w programie CAD (do istniejącego rysunku obiekty wkleisz poleceniem PASTEORIG na właściwych współrzędnych).")
+        DodajPunktor("W AutoCAD / BricsCAD / ZWCAD możesz też wpisać polecenie SCRIPT (lub _SCRIPT) i wskazać wygenerowany plik .scr.")
         DodajPunktor("Alternatywnie załaduj plik .lsp poleceniem APPLOAD i wpisz polecenie MAPOTERO_WSTAW.")
 
         DodajStopkeOnline(_urlOnline)
@@ -320,19 +329,18 @@ Public Class FormPomocMbtiles
         DodajStopkeOnline(_urlOnline)
     End Sub
 
-    Private Sub PomocKonwerterGeoTiff()
-        Me.Text = "Pomoc i instrukcja - Konwerter map GeoTIFF"
-        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/narzedzia/#konwerter-map-geotiff"
+    Private Sub PomocKorektaObrazu()
+        Me.Text = "Pomoc i instrukcja - Korekta obrazu (profil i podgląd)"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/narzedzia/#korekta-obrazów-mip"
 
-        DodajTytul("Konwerter map GeoTIFF")
-        DodajAkapit("Zamienia jeden plik GeoTIFF (.tif, .tiff) - np. arkusz wyeksportowany z MapoTero albo mapę z QGIS - na mapę dla " &
-                    "telefonu albo odbiornika Garmin.")
-        DodajPunktor("Program odczytuje zasięg, rozdzielczość i układ współrzędnych z pliku (albo z plików .tfw i .prj). " &
-                     "Gdy plik nie ma kodu układu, wybierz układ z listy.")
-        DodajPunktor("Formaty wynikowe: KMZ (Garmin Custom Maps, z podziałem na tomy po 100 kafli), JNX (Garmin BirdsEye), " &
-                     "MBTiles, GeoPackage, SQLiteDB i OruxMaps.")
-        DodajPunktor("Zakres powiększeń (od-do) decyduje o tym, przy jakim przybliżeniu mapa jest widoczna; więcej poziomów to większy plik.")
-        DodajPunktor("Skan z plikiem kalibracji OziExplorer (.map) konwertuje drugie okno z tego samego podmenu: Narzędzia > Konwertuj gotową mapę.")
+        DodajTytul("Korekta obrazu - profil, kontrast, nasycenie i ostrość")
+        DodajAkapit("Okno pozwala dobrać parametry obrazu wyjściowego i natychmiast porównać efekt na próbce z bieżącej mapy (Po korekcji / Oryginał).")
+
+        DodajNaglowek1("Profile i suwaki")
+        DodajPunktor("Garmin MIP (Fenix/Enduro/Instinct): zwiększa kontrast i nasycenie oraz delikatnie wyostrza, poprawiając czytelność w pełnym słońcu na ekranach transreflektywnych.")
+        DodajPunktor("Gamma i Kontrast: regulują jasność tonów średnich i dynamikę (szczególnie pomocne przy wyblakłych skanach map).")
+        DodajPunktor("Nasycenie i Wyostrzanie: wzmacniają kolory i kontury dróg/napisów przed zapisem kafli lub arkuszy.")
+        DodajPunktor("Resetuj korektę wyłącza modyfikacje i przywraca neutralne parametry (obraz oryginalny).")
 
         DodajStopkeOnline(_urlOnline)
     End Sub
@@ -491,7 +499,7 @@ Public Class FormPomocMbtiles
                     "przez gotowy zestaw warstw i wskazanie obszaru, po automatyczne pobranie i zapisanie pliku wynikowego.")
 
         DodajNaglowek1("1. Krok po kroku")
-        DodajPunktor("Krok 1: Cel. Wybierz, gdzie będziesz używać mapy: telefon lub tablet (MBTiles, SQLiteDB), odbiornik Garmin, wydruk albo projekt CAD/GIS. Program dobierze format pliku i parametry.")
+        DodajPunktor("Krok 1: Cel. Wybierz, gdzie będziesz używać mapy: telefon lub tablet (MBTiles, SQLiteDB), odbiornik Garmin, wydruk, program GIS albo projekt CAD (gotowy rysunek DXF, skrypt SCR / LISP i podkład JPEG, PNG lub GeoTIFF z world file i .prj w wybranej strefie PL-2000 5–8 lub PL-1992). Program dobierze format pliku i parametry.")
         DodajPunktor("Krok 2: Obszar. Gdy przed otwarciem kreatora zaznaczysz obszar na mapie prawym przyciskiem myszy, kreator pominie ten krok (wrócisz do niego, klikając Obszar na pasku kroków). Wyszukaj miejscowość i wybierz promień, zaznacz prostokąt na mapie albo wskaż plik trasy GPX/KML/KMZ (program pobierze tylko pas wzdłuż trasy). Plik trasy można przeciągnąć myszą na okno. W polu wyszukiwania można wkleić współrzędne punktu, np. 50.0614, 19.9366 (WGS84) albo X Y w PL-1992 lub PL-2000, albo działkę: identyfikator TERYT lub 'działka Wieliczka 123/4' (obszar to działka z pasem 150 m). Pozycja wg granic na liście promieni bierze prostokąt miejscowości z wyszukiwarki. Przycisk Profil... pokazuje profil wysokościowy wczytanej trasy.")
         DodajPunktor("Krok 3: Styl. Gotowe zestawy warstw z podglądem: turystyka piesza, góry z poziomicami (także za granicą), rower i MTB, dziedzictwo kulturowe z zabytkami NID (rejestr i ewidencja), mapy WIG 1918–1939, mapy niemieckie do 1945, działki EGiB albo własne warstwy z okna głównego. Suwaki regulują krycie cieniowania, szlaków, mapy topograficznej i zabytków (krycie z okna zaawansowanego jest nadrzędne); w dziedzictwie kulturowym pola wyboru włączają zabytki archeologiczne i nieruchome; pod treścią kroku widać ograniczenia pokrycia map historycznych. Przycisk w rogu podglądu otwiera duży podgląd w skali 1:1. Zapisz jako mój styl zapisuje bieżącą kompozycję pod własną nazwą (kategoria Moje style), Usuń mój styl ją usuwa.")
         DodajPunktor("Krok 4: Zapis. Wybierz format (zalecany jest zaznaczony), sprawdź szacowany rozmiar i czas, a potem kliknij Generuj mapę. Korekta obrazu jest domyślnie wyłączona: zaznacz pole Korekta obrazu albo kliknij Profil / Podgląd, żeby ją ustawić (okno podpowiada profil, np. Garmin MIP; przycisk Resetuj korektę przywraca obraz bez zmian).")
@@ -504,7 +512,7 @@ Public Class FormPomocMbtiles
         DodajPunktor("Mapa wieloskalowa (MBTiles, SQLiteDB i Garmin JNX): style topograficzne i historyczne przy oddalaniu przełączają się na mapy w mniejszej skali, np. 1:10 000, 1:50 000, 1:100 000. Kreator pobiera każdą skalę osobno. Przycisk Ustawienia skal... (lub Dodaj skale... dla stylów jednoskalowych i własnych warstw) pozwala dodać lub wyłączyć skalę, zmienić jej piksel, powiększenia i warstwy.")
         DodajPunktor("Opcje zaawansowane (korekta obrazu, zakres powiększeń, ustawienia Garmin, MBTiles wieloskalowy) są zwinięte - zwykle nie trzeba ich zmieniać.")
         DodajPunktor("Podczas pobierania kreator pokazuje pozostały czas liczony z rzeczywistej prędkości pobierania.")
-        DodajPunktor("Gdy części fragmentów nie uda się pobrać, przycisk Ponów pobieranie pobierze tylko brakujące i zapisze plik ponownie. Wstecz wraca do ustawień bez utraty wyborów.")
+        DodajPunktor("Gdy części fragmentów nie uda się pobrać, program najpierw automatycznie próbuje uzupełnić braki (wolniej i mniejszą liczbą wątków), a potem pokazuje dokładną liczbę brakujących segmentów, przyczynę błędów oraz przycisk Ponów pobieranie (informujący, ile braków udało się uzupełnić). Wstecz wraca do ustawień bez utraty wyborów.")
         DodajPunktor("Pobrane segmenty kreator zapisuje w folderze download (podfolder Kreator_...). Przycisk Przejdź do mapy w oknie głównym wczytuje je jako sesję.")
         DodajPunktor("Po zakończeniu kreator podpowiada, do którego folderu w telefonie lub odbiorniku skopiować plik.")
 
@@ -536,6 +544,76 @@ Public Class FormPomocMbtiles
         DodajStopkeOnline(_urlOnline)
     End Sub
 
+    Private Sub PomocOrtoArchiwalne()
+        Me.Text = "Pomoc i instrukcja - Historyczne ortofotomapy (Geoportal)"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/"
+
+        DodajTytul("Historyczne ortofotomapy z Geoportalu (GUGiK)")
+        DodajAkapit("Narzędzie sprawdza w skorowidzu WFS Geoportalu, z których lat dostępne są zdjęcia lotnicze dla wybranego obszaru, pokazuje podgląd wycinka i dodaje wybrane roczniki do listy warstw w oknie głównym.")
+
+        DodajNaglowek1("1. Lista nalotów i pokrycie obszaru")
+        DodajPunktor("Dla bardzo dużych zasięgów badanie obejmuje wycinek 20 × 20 km wokół środka obszaru.")
+        DodajPunktor("Kolumna Pokrycie mówi, jaką część zaznaczonego prostokąta obejmują arkusze z danego roku. Gdy pokrycie wynosi mniej niż 100%, usługa WMS-T uzupełnia brakujące fragmenty najnowszym starszym zdjęciem.")
+        DodajPunktor("Zaznacz pola wyboru przy kilku latach, aby dodać całą serię do wybranych warstw (np. do porównania zmian przez zmianę krycia), albo wybierz jeden wiersz i kliknij Dodaj do wybranych warstw.")
+
+        DodajNaglowek1("2. Podgląd i porównywanie lat (Przed / Po)")
+        DodajPunktor("Lista Zakres ustawia stałą skalę podglądu (Cały obszar z ramką zasięgu, ~300 m, ~150 m, ~75 m albo Natywny). Dzięki stałej skali przełączanie lat nie zmienia kadru i korzysta z pamięci podręcznej.")
+        DodajPunktor("Podgląd możesz przesuwać lewym przyciskiem myszy oraz przybliżać przyciskami lupy (100%, 200%, 400%) lub kółkiem myszy; przycisk 100% przywraca też środek kadru.")
+        DodajPunktor("Przycisk Przypnij do porównania utrwala wybrany rocznik. Po kliknięciu innego roku suwak podziału przesuwa kurtynę między oboma zdjęciami, a przytrzymanie prawego przycisku myszy na podglądzie chwilowo pokazuje przypięty rok.")
+
+        DodajNaglowek1("3. Usługi WMS-T i układy współrzędnych")
+        DodajPunktor("Zdjęcia od 1995 r. w standardowej rozdzielczości korzystają z usługi StandardResolutionTime (obsługuje PL-1992, PL-2000 oraz WGS84).")
+        DodajPunktor("Zdjęcia od 2012 r. o rozdzielczości 5–10 cm korzystają z usługi HighResolutionTime, która działa wyłącznie w układach PL-1992 i WGS84. Przy innym układzie sesji program zaproponuje przełączenie na PL-1992.")
+
+        DodajNaglowek1("4. Zdjęcia sprzed 1995 r., CIR i oryginalne pliki GeoTIFF")
+        DodajPunktor("Archiwalia sprzed 1995 r. oraz zdjęcia w podczerwieni (CIR) nie są udostępniane w usługach WMS-T. Możesz pobrać ich oryginalne arkusze GeoTIFF przez przycisk Linki GeoTIFF…, a następnie przygotować z nich mapę konwerterem map z dysku w menu Eksport.")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
+    Private Sub PomocKonwerterMapy()
+        Me.Text = "Pomoc i instrukcja - Konwerter map z dysku (OziExplorer, GeoTIFF)"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/narzedzia/"
+
+        DodajTytul("Konwerter map z dysku (OziExplorer i GeoTIFF)")
+        DodajAkapit("Narzędzie zamienia gotowe, skalibrowane mapy zapisane na dysku na paczki kafelków dla smartfonów i odbiorników Garmin.")
+
+        DodajNaglowek1("1. Obsługiwane źródła wejściowe")
+        DodajPunktor("OziExplorer (.map + obraz JPG/PNG/TIF): pojedynczy skan mapy albo cały folder z wieloma plikami .map (tryb hurtowy). Program automatycznie przelicza historyczne układy odniesienia (Borowa Góra, Potsdam, Pulkovo 1942).")
+        DodajPunktor("GeoTIFF (.tif, .tiff): arkusz z MapoTero albo mapa z programu GIS (np. QGIS). Jeśli plik nie zawiera tagu EPSG ani pliku .prj, wybierz układ współrzędnych ręcznie z listy.")
+        DodajPunktor("Plik .map, .tif albo cały folder możesz po prostu przeciągnąć na okno konwertera albo na główne okno mapy.")
+
+        DodajNaglowek1("2. Formaty docelowe i korekta obrazu")
+        DodajPunktor("Formaty wynikowe: MBTiles (Locus Map, OsmAnd, OruxMaps), GeoPackage (.gpkg dla QField i QGIS), SQLiteDB (RMaps), OruxMaps (folder), Garmin KMZ (z podziałem na tomy po 100 kafli) oraz Garmin BirdsEye JNX.")
+        DodajPunktor("Dla plików GeoTIFF (poza KMZ) możesz ustawić zakres poziomów powiększenia od-do; dla formatów Garmin KMZ i JNX ustawisz kolejność rysowania (drawOrder).")
+        DodajPunktor("Pole Korekta obrazu z przyciskiem Korekta obrazu… pozwala poprawić kontrast, gammę, nasycenie i ostrość zarówno dla skanów OziExplorer, jak i GeoTIFF.")
+
+        DodajNaglowek1("3. Przesłanie na telefon lub Garmina")
+        DodajPunktor("Po konwersji możesz od razu otworzyć folder z wynikiem przyciskiem Pokaż w folderze albo przesłać plik na telefon (Wi-Fi / kod QR) czy skopiować na podłączony odbiornik Garmin (USB).")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
+    Private Sub PomocAtlasPdf()
+        Me.Text = "Pomoc i instrukcja - Atlas PDF do druku"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/eksport/"
+
+        DodajTytul("Atlas PDF do druku wielostronicowego")
+        DodajAkapit("Tworzy gotowy do druku wielostronicowy atlas PDF (lub serię plików JPEG/PNG) z pobranej sesji mapy i opcjonalnego śladu GPX/KML/GPKG.")
+
+        DodajNaglowek1("1. Źródło mapy i układ arkuszy")
+        DodajPunktor("Wskaż folder pobranej sesji (z plikiem conf.txt). Opcjonalnie dodaj trasę GPX/KML/KMZ albo warstwę liniową GeoPackage, aby wygenerować tylko arkusze wzdłuż szlaku.")
+        DodajPunktor("Przycisk Warstwy i korekta… pozwala nałożyć dodatkowe sesje (np. szlaki lub cieniowanie rzeźby), ustawić krycie, tryby mieszania i korektę obrazu.")
+        DodajPunktor("Wybierz rozmiar papieru (A5–A1 lub własny), orientację i skalę (automatyczną, z listy lub własny mianownik).")
+
+        DodajNaglowek1("2. Skorowidz, siatka współrzędnych i podgląd")
+        DodajPunktor("Możesz włączyć stronę skorowidza z obrysami arkuszy, podziałkę liniową, zakładkę między stronami, margines na oprawę oraz siatkę PL-1992, PL-2000 lub UTM.")
+        DodajPunktor("Opcja Wypełnij puste obszary mapą (przycisk Dopełnij…) dociąga brakujące fragmenty wokół trasy lub prostokąta obszaru, aby brzegi kartek nie były białe.")
+        DodajPunktor("Przy drukowaniu w przeglądarce PDF wybierz skalowanie 100% (rozmiar rzeczywisty), aby zachować dokładną skalę mapy.")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
 #End Region
 
 #Region "Formatowanie tekstu RichTextBox"
@@ -543,7 +621,7 @@ Public Class FormPomocMbtiles
     Private Sub DodajTytul(tekst As String)
         Using f As New Font("Segoe UI", 13.0!, FontStyle.Bold)
             rtbTresc.SelectionFont = f
-            rtbTresc.SelectionColor = Color.DarkBlue
+            rtbTresc.SelectionColor = StylOkien.Akcent
             rtbTresc.AppendText(tekst & vbCrLf & vbCrLf)
         End Using
     End Sub
@@ -551,7 +629,7 @@ Public Class FormPomocMbtiles
     Private Sub DodajNaglowek1(tekst As String)
         Using f As New Font("Segoe UI", 10.5!, FontStyle.Bold)
             rtbTresc.SelectionFont = f
-            rtbTresc.SelectionColor = Color.FromArgb(0, 70, 140)
+            rtbTresc.SelectionColor = StylOkien.TekstNaglowka
             rtbTresc.AppendText(vbCrLf & tekst & vbCrLf)
         End Using
     End Sub
@@ -559,7 +637,7 @@ Public Class FormPomocMbtiles
     Private Sub DodajAkapit(tekst As String)
         Using f As New Font("Segoe UI", 9.5!, FontStyle.Regular)
             rtbTresc.SelectionFont = f
-            rtbTresc.SelectionColor = Color.FromArgb(30, 30, 30)
+            rtbTresc.SelectionColor = StylOkien.TekstGlowny
             rtbTresc.AppendText(tekst & vbCrLf)
         End Using
     End Sub
@@ -567,7 +645,7 @@ Public Class FormPomocMbtiles
     Private Sub DodajPunktor(tekst As String)
         Using f As New Font("Segoe UI", 9.5!, FontStyle.Regular)
             rtbTresc.SelectionFont = f
-            rtbTresc.SelectionColor = Color.Black
+            rtbTresc.SelectionColor = StylOkien.TekstGlowny
             rtbTresc.AppendText(" • " & tekst & vbCrLf)
         End Using
     End Sub
@@ -576,7 +654,7 @@ Public Class FormPomocMbtiles
         rtbTresc.AppendText(vbCrLf)
         Using fNaglowek As New Font("Segoe UI", 10.0!, FontStyle.Bold)
             rtbTresc.SelectionFont = fNaglowek
-            rtbTresc.SelectionColor = Color.FromArgb(0, 100, 0)
+            rtbTresc.SelectionColor = StylOkien.SukcesTekst
             rtbTresc.AppendText("Szczegółowy podręcznik online:" & vbCrLf)
         End Using
 

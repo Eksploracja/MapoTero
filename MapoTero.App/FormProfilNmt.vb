@@ -31,6 +31,8 @@ Public Class FormProfilNmt
     ''' <param name="plikTrasy">Plik trasy wczytywany od razu (np. trasa korytarza bieżącej sesji) albo pusty.</param>
     Public Sub New(Optional plikTrasy As String = "")
         InitializeComponent()
+        StylOkien.StylDialogu(Me, btnNmt)
+        Me.AcceptButton = btnNmt
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.ProfilNmt)
         PomocProgramu.ZamykanieKlawiszemEsc(Me)
         If Not String.IsNullOrEmpty(plikTrasy) AndAlso IO.File.Exists(plikTrasy) Then WczytajPlikTrasy(plikTrasy)
@@ -99,8 +101,10 @@ Public Class FormProfilNmt
             Dim h = Await ProfilNmt.PobierzWysokosciAsync(punkty, token, postep)
             If token.IsCancellationRequested OrElse IsDisposed OrElse trasa IsNot _trasa Then Exit Sub
             _linieWysokosci.Clear()
+            Dim poczatki As New HashSet(Of Integer)
             Dim offset = 0
             For Each l In trasa.Linie
+                If l.Count > 0 Then poczatki.Add(offset)
                 Dim subH As New List(Of Double)()
                 For i = 0 To l.Count - 1
                     subH.Add(h(offset + i))
@@ -109,7 +113,7 @@ Public Class FormProfilNmt
                 _linieWysokosci.Add(subH)
             Next
 
-            _statystyki = ProfilNmt.ObliczStatystyki(punkty, h)
+            _statystyki = ProfilNmt.ObliczStatystyki(punkty, h, poczatki)
             btnZapiszGpx.Enabled = True
             picProfil.Invalidate()
         Catch ex As OperationCanceledException
@@ -145,9 +149,9 @@ Public Class FormProfilNmt
                 Else
                     Korytarz.ZapiszGpxZWysokosciami(dlgZapiszGpx.FileName, _trasa.Nazwa, _trasa.Linie, _linieWysokosci)
                 End If
-                MsgBox("Zapisano ślad GPX z wysokościami NMT do:" & vbCrLf & dlgZapiszGpx.FileName, MsgBoxStyle.Information, "Profil wysokościowy trasy")
+                MessageBox.Show(Me, "Zapisano ślad GPX z wysokościami NMT do:" & vbCrLf & dlgZapiszGpx.FileName, "Profil wysokościowy trasy", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Catch ex As Exception
-                MsgBox("Błąd zapisu pliku GPX: " & OpisBledu.Z(ex), MsgBoxStyle.Critical, "Profil wysokościowy trasy")
+                MessageBox.Show(Me, "Błąd zapisu pliku GPX: " & OpisBledu.Z(ex), "Profil wysokościowy trasy", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
         End If
     End Sub
@@ -186,28 +190,22 @@ Public Class FormProfilNmt
             g.DrawLine(pSiatka, padLeft, padTop + h, padLeft + w, padTop + h)
         End Using
 
-        ' Budowanie punktów wielokąta (punkty bez danych NMT - NaN, np. za granicą - są pomijane)
-        Dim punktyPoly As New List(Of PointF)()
-        Dim pts = _statystyki.Punkty
-        For i = 0 To pts.Count - 1
-            If Double.IsNaN(pts(i).Wysokosc) Then Continue For
-            Dim x = CSng(padLeft + (pts(i).DystansMetry / totalDist) * w)
-            Dim y = CSng(padTop + h - ((pts(i).Wysokosc - minH) / diffH) * h)
-            y = Math.Max(padTop, Math.Min(padTop + h, y))
-            punktyPoly.Add(New PointF(x, y))
-        Next
-        If punktyPoly.Count < 2 Then Return
-        punktyPoly.Insert(0, New PointF(punktyPoly(0).X, padTop + h))
-        punktyPoly.Add(New PointF(punktyPoly(punktyPoly.Count - 1).X, padTop + h))
-
-        ' Wypełnienie gradientem i obrys
-        Using bFill As New SolidBrush(Color.FromArgb(40, 0, 102, 204))
-            g.FillPolygon(bFill, punktyPoly.ToArray())
-        End Using
-
-        Dim liniaPts = punktyPoly.Skip(1).Take(punktyPoly.Count - 2).ToArray()
-        Using pLinia As New Pen(Color.FromArgb(0, 102, 204), 1.5!)
-            g.DrawLines(pLinia, liniaPts)
+        Dim odcinek As New List(Of PointF)
+        Using wypelnienie As New SolidBrush(Color.FromArgb(40, 0, 102, 204)),
+              linia As New Pen(Color.FromArgb(0, 102, 204), 1.5!),
+              przerwa As New Pen(Color.DimGray) With {.DashStyle = Drawing2D.DashStyle.Dash}
+            For Each punkt In _statystyki.Punkty
+                Dim x = CSng(padLeft + punkt.DystansMetry / totalDist * w)
+                If punkt.PoczatekOdcinka OrElse Double.IsNaN(punkt.Wysokosc) Then
+                    RysujOdcinekProfilu(g, odcinek, padTop + h, wypelnienie, linia)
+                    odcinek.Clear()
+                End If
+                If punkt.PoczatekOdcinka Then g.DrawLine(przerwa, x, padTop, x, padTop + h)
+                If Double.IsNaN(punkt.Wysokosc) Then Continue For
+                Dim y = CSng(padTop + h - (punkt.Wysokosc - minH) / diffH * h)
+                odcinek.Add(New PointF(x, y))
+            Next
+            RysujOdcinekProfilu(g, odcinek, padTop + h, wypelnienie, linia)
         End Using
 
         ' Etykiety wysokości
@@ -225,6 +223,19 @@ Public Class FormProfilNmt
                 g.DrawString(tytul, fSmall, bTytul, padLeft, 2)
             End Using
         End Using
+    End Sub
+
+    Private Shared Sub RysujOdcinekProfilu(g As Graphics, odcinek As List(Of PointF), dol As Integer, wypelnienie As Brush, linia As Pen)
+        If odcinek.Count = 0 Then Return
+        If odcinek.Count = 1 Then
+            g.FillEllipse(linia.Brush, odcinek(0).X - 2, odcinek(0).Y - 2, 4, 4)
+            Return
+        End If
+        Dim pole As New List(Of PointF)(odcinek)
+        pole.Insert(0, New PointF(odcinek(0).X, dol))
+        pole.Add(New PointF(odcinek(odcinek.Count - 1).X, dol))
+        g.FillPolygon(wypelnienie, pole.ToArray())
+        g.DrawLines(linia, odcinek.ToArray())
     End Sub
 
     Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)

@@ -57,34 +57,27 @@ Friend NotInheritable Class AdapterSesjiCli
         Return (conf, siatka, uklad)
     End Function
 
-    Private Shared Function PrzygotujZrodloMap(conf As KonfiguracjaSesji) As Dictionary(Of String, PlikWarstw)
+    Friend Shared Function PrzygotujZrodloMap(conf As KonfiguracjaSesji) As Dictionary(Of String, PlikWarstw)
         Dim zrodla As New Dictionary(Of String, PlikWarstw)(StringComparer.OrdinalIgnoreCase)
-        Dim folderyWarstw As New List(Of String) From {
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "warstwy"),
-            Program.FolderWarstwProgramu,
-            If(Not String.IsNullOrEmpty(Program.FolderDanych), Program.FolderWarstwDanych, Nothing),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapoTero", "warstwy")
-        }
+        If String.IsNullOrEmpty(Program.FolderDanych) Then Program.UstalFolderyProgramu()
 
         Dim zbioryList = conf.WybranyZestaw().Zbiory()
         For Each zb In zbioryList
             If String.IsNullOrWhiteSpace(zb) OrElse zrodla.ContainsKey(zb) Then Continue For
-            For Each folderWarstw In folderyWarstw
-                If String.IsNullOrWhiteSpace(folderWarstw) Then Continue For
-                Dim plik = Path.Combine(folderWarstw, zb & ".txt")
-                If File.Exists(plik) Then
-                    Try
-                        zrodla(zb) = PlikWarstw.Wczytaj(plik)
-                        Exit For
-                    Catch
-                    End Try
-                End If
+            For Each folder In {Program.FolderWarstwDanych, Program.FolderWarstwProgramu}
+                Dim plik = Path.Combine(folder, zb & ".txt")
+                If Not File.Exists(plik) Then Continue For
+                Try
+                    zrodla(zb) = PlikWarstw.Wczytaj(plik)
+                    Exit For
+                Catch
+                    'Dawne sesje mogą korzystać z adresu w conf.txt także przy nieczytelnym pliku zbioru.
+                End Try
             Next
         Next
 
         If zrodla.Count = 0 AndAlso Not String.IsNullOrEmpty(conf.AdresSerwera) Then
             Dim pw As New PlikWarstw With {
-                .Typ = TypUslugiMapowej.Wms,
                 .Adres = conf.AdresSerwera,
                 .FormatObrazu = conf.Format
             }
@@ -98,13 +91,24 @@ Friend NotInheritable Class AdapterSesjiCli
         Return zrodla
     End Function
 
+    Friend Shared Function ZestawDoPobrania(conf As KonfiguracjaSesji, zrodla As Dictionary(Of String, PlikWarstw)) As ZestawWarstw
+        Dim zestaw = conf.WybranyZestaw()
+        For Each warstwa In zestaw.Warstwy
+            Dim zrodlo As PlikWarstw = Nothing
+            If String.IsNullOrWhiteSpace(warstwa.Adres) AndAlso zrodla.TryGetValue(warstwa.Zbior, zrodlo) Then
+                warstwa.Adres = zrodlo.Adres
+            End If
+        Next
+        Return zestaw
+    End Function
+
     Public Async Function PobierzSesjeAsync(opcje As OpcjeCli, postep As IProgress(Of PostepCli), ct As CancellationToken) As Task _
         Implements IWykonawcaSesjiCli.PobierzSesjeAsync
 
         Dim folder = WyznaczFolderSesji(opcje.SciezkaSesji)
         Dim sesja = WczytajSesje(folder)
         Dim zrodla = PrzygotujZrodloMap(sesja.Conf)
-        Dim zestaw = sesja.Conf.WybranyZestaw()
+        Dim zestaw = ZestawDoPobrania(sesja.Conf, zrodla)
 
         Dim zadanie As New ZadaniePobierania With {
             .Folder = folder,
@@ -121,10 +125,11 @@ Friend NotInheritable Class AdapterSesjiCli
             .AdresSerwera = sesja.Conf.AdresSerwera,
             .Format = sesja.Conf.Format,
             .Prefiks = sesja.Conf.Prefiks,
+            .TrekBuddy = sesja.Conf.TrekBuddy,
             .Numeracja = Siatka.StylZTekstu(If(String.IsNullOrEmpty(sesja.Conf.Numeracja), "y_x", sesja.Conf.Numeracja)),
-            .LiczbaWatkow = 4,
-            .LimitCzasuSekundy = 30,
-            .IloscProb = 3,
+            .LiczbaWatkow = Math.Max(1, Ustawienia.LiczbaWatkow),
+            .LimitCzasuSekundy = Math.Max(30, Ustawienia.LimitCzasuSekundy),
+            .IloscProb = Math.Max(1, Ustawienia.IloscProbPobrania),
             .PrzerwaSekundy = 1
         }
 
@@ -139,6 +144,7 @@ Friend NotInheritable Class AdapterSesjiCli
             End Sub)
 
         Dim wynik = Await PobieranieSegmentow.PobierzAsync(zadanie, postepPobierania, ct).ConfigureAwait(False)
+        If wynik.Przerwano Then Throw New OperationCanceledException(ct)
         If wynik.Nieudane > 0 Then
             Throw New IOException($"Nie pobrano wszystkich segmentów ({wynik.Nieudane} błędów z {wynik.Wszystkie}).")
         End If
@@ -214,9 +220,9 @@ Friend NotInheritable Class AdapterSesjiCli
             End If
         End If
 
-        Dim zrodlo As New ZrodloSegmentow(folder, sesja.Conf.Prefiks,
+        Dim zrodlo = ZrodloSegmentow.ZSesji(folder, sesja.Conf,
                                           Siatka.StylZTekstu(If(String.IsNullOrEmpty(sesja.Conf.Numeracja), "y_x", sesja.Conf.Numeracja)),
-                                          Wms.RozszerzeniePliku(sesja.Conf.Format), sesja.Siatka, przytnij, maska)
+                                          sesja.Siatka, przytnij, maska)
 
         Dim zadanie As New ZadanieEksportu With {
             .Rodzaj = rodzaj,
@@ -246,7 +252,7 @@ Friend NotInheritable Class AdapterSesjiCli
                 })
             End Sub)
 
-        Await Task.Run(Sub() EksportMapy.Eksportuj(zadanie, postepEksportu, ct), ct).ConfigureAwait(False)
+        Await Task.Run(Function() EksportMapy.EksportujBezpiecznie(zadanie, postepEksportu, ct), ct).ConfigureAwait(False)
         Return plikWyjsciowy
     End Function
 

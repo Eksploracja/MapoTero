@@ -22,7 +22,7 @@ Public Module WspolrzedneTekstu
     Private ReadOnly ZnakMinut As String = "['" & ChrW(&H2032) & ChrW(&H2019) & "]"
     Private ReadOnly ZnakSekund As String = "(?:""|''|" & ChrW(&H2033) & "|" & ChrW(&H201D) & ")"
     Private ReadOnly WzorStopni As New Regex(
-        "(?<![\d.,\p{L}])(?:(?<kierPrzed>[NSEW])\s*)?(?<st>\d{1,3}(?:[.,]\d+)?)\s*[" & ChrW(&HB0) & ChrW(&HBA) & ChrW(&H2DA) & "]\s*" &
+        "(?<![\d.,\p{L}])(?:(?<kierPrzed>[NSEW])\s*)?(?<znak>[-+])?(?<st>\d{1,3}(?:[.,]\d+)?)\s*[" & ChrW(&HB0) & ChrW(&HBA) & ChrW(&H2DA) & "]\s*" &
         "(?:(?<min>\d{1,2}(?:[.,]\d+)?)\s*" & ZnakMinut & "\s*)?" &
         "(?:(?<sek>\d{1,2}(?:[.,]\d+)?)\s*" & ZnakSekund & "\s*)?" &
         "(?(kierPrzed)|(?:(?<kierPo>[NSEW])(?![\p{L}]))?)",
@@ -55,8 +55,8 @@ Public Module WspolrzedneTekstu
                 ' kolejność długość, szerokość (np. GeoJSON) - w Polsce długość 14-24°, szerokość 49-55°
                 Dim tmp = a : a = b : b = tmp
             End If
-            If Regex.IsMatch(t, "[Ss](?=\s|$|[,;])|\b[Ss]\b") Then a = -Math.Abs(a)
-            If Regex.IsMatch(t, "[Ww](?=\s|$|[,;])|\b[Ww]\b") Then b = -Math.Abs(b)
+            If Regex.IsMatch(t, "[Ss](?=[-+\d\s,;]|$)") Then a = -Math.Abs(a)
+            If Regex.IsMatch(t, "[Ww](?=[-+\d\s,;]|$)") Then b = -Math.Abs(b)
             ' tylko okolice Polski: mapy kreatora są w PL-1992, a para małych liczb poza tym zakresem to raczej nie punkt
             If Not WOkolicyPolski(a, b) Then Return Nothing
             Return New PunktZTekstu With {.Punkt = New PunktGeo(a, b), .Uklad = "WGS84"}
@@ -86,7 +86,7 @@ Public Module WspolrzedneTekstu
                           If m.Groups("min").Success Then v += Liczba(m.Groups("min").Value) / 60.0
                           If m.Groups("sek").Success Then v += Liczba(m.Groups("sek").Value) / 3600.0
                           Dim k = kierunek(m)
-                          If k = "S" OrElse k = "W" Then v = -v
+                          If m.Groups("znak").Value = "-" OrElse k = "S" OrElse k = "W" Then v = -v
                           Return v
                       End Function
         Dim a = wartosc(m1), b = wartosc(m2)

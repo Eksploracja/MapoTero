@@ -27,9 +27,11 @@ Public Class MapaTrekBuddy
     Public Const BokSegmentu As Integer = 512
 
     Private ReadOnly _z As ZadaniePobierania
+    Private ReadOnly _istniejacyFolderMapy As String
 
     Public Sub New(zadanie As ZadaniePobierania)
         _z = zadanie
+        _istniejacyFolderMapy = ZnajdzFolderMapy(zadanie.Folder, zadanie.Prefiks, zadanie.Rozszerzenie, zadanie.Siatka)
     End Sub
 
     ''' <summary>Usuwa lub zastępuje znaki niedozwolone w nazwach plików i folderów systemu Windows.</summary>
@@ -41,12 +43,45 @@ Public Class MapaTrekBuddy
     ''' <summary>Nazwa używana, gdy przedrostek (i dopisek) są puste.</summary>
     Private Const NazwaDomyslna As String = "mapa"
 
+    ''' <summary>Dopisek nie był częścią conf.txt. Pierwszeństwo ma jednoznacznie rozpoznany folder zapisanej mapy.</summary>
+    Friend Shared Function ZnajdzFolderMapy(folder As String, prefiks As String, rozszerzenie As String, siatka As Siatka) As String
+        If Not Directory.Exists(folder) Then Return Nothing
+        Dim pref As String = If(prefiks, "")
+        Dim nazwa = If(pref = "", NazwaDomyslna, pref)
+        Dim rozsz = If(rozszerzenie, "").Trim().TrimStart("."c)
+        Dim sprawdzSegmenty = (rozsz <> "" AndAlso siatka IsNot Nothing AndAlso siatka.Poprawna AndAlso siatka.BokSegmentuPx > 0)
+        Dim wzorzec As New System.Text.RegularExpressions.Regex(
+            "^" & System.Text.RegularExpressions.Regex.Escape(pref) & "_([0-9]+)_([0-9]+)$")
+        Dim pasujace As New List(Of String)
+        For Each kandydat In Directory.EnumerateDirectories(folder).Prepend(folder)
+            Dim setFolder = Path.Combine(kandydat, "set")
+            If Not Directory.Exists(setFolder) Then Continue For
+            Dim maPliki = File.Exists(Path.Combine(kandydat, nazwa & ".map")) OrElse
+                          File.Exists(Path.Combine(kandydat, nazwa & ".set"))
+            If Not maPliki AndAlso sprawdzSegmenty Then
+                maPliki = Directory.EnumerateFiles(setFolder, "*." & rozsz).Any(
+                    Function(plik)
+                        Dim m = wzorzec.Match(Path.GetFileNameWithoutExtension(plik))
+                        Dim x As Long, y As Long
+                        Return m.Success AndAlso Long.TryParse(m.Groups(1).Value, x) AndAlso Long.TryParse(m.Groups(2).Value, y) AndAlso
+                            x < siatka.SzerokoscPx AndAlso y < siatka.WysokoscPx AndAlso x Mod siatka.BokSegmentuPx = 0 AndAlso y Mod siatka.BokSegmentuPx = 0
+                    End Function)
+            End If
+            If maPliki Then pasujace.Add(kandydat)
+        Next
+        If pasujace.Count > 1 Then
+            Throw New IOException("W folderze sesji znaleziono kilka folderów pasujących do mapy TrekBuddy: " & String.Join(", ", pasujace))
+        End If
+        Return pasujace.SingleOrDefault()
+    End Function
+
     ''' <summary>
     ''' Nazwa folderu i archiwum mapy: przedrostek z dopiskiem. Przy pustym przedrostku i dopisku folderem mapy był sam
     ''' folder sesji, a archiwum TAR całego folderu sesji powstawało w nim samym.
     ''' </summary>
     Private ReadOnly Property NazwaMapy As String
         Get
+            If _istniejacyFolderMapy IsNot Nothing Then Return Path.GetFileName(Path.TrimEndingDirectorySeparator(_istniejacyFolderMapy))
             Dim nazwa As String = _z.Prefiks & BezpiecznaNazwa(_z.NazwaTrekBuddy)
             Return If(nazwa.Trim() = "", NazwaDomyslna, nazwa)
         End Get
@@ -62,7 +97,9 @@ Public Class MapaTrekBuddy
     ''' <summary>Główny folder mapy.</summary>
     Public ReadOnly Property FolderMapy As String
         Get
-            Return Path.Combine(_z.Folder, NazwaMapy) & Path.DirectorySeparatorChar
+            Dim sciezka = If(_istniejacyFolderMapy, Path.Combine(_z.Folder, NazwaMapy))
+            If String.IsNullOrEmpty(sciezka) Then Return ""
+            Return Path.TrimEndingDirectorySeparator(sciezka) & Path.DirectorySeparatorChar
         End Get
     End Property
 
@@ -102,7 +139,17 @@ Public Class MapaTrekBuddy
         Dim plikTmp As String = plikTar & ".tmp"
         Try
             If File.Exists(plikTmp) Then File.Delete(plikTmp)
-            UtworzTar(FolderMapy, plikTmp)
+            If String.Equals(Path.GetFullPath(Path.TrimEndingDirectorySeparator(FolderMapy)),
+                             Path.GetFullPath(Path.TrimEndingDirectorySeparator(_z.Folder)), StringComparison.OrdinalIgnoreCase) Then
+                'W najstarszym układzie folder mapy mógł być folderem sesji. Nie pakuj conf.txt ani tworzonego TAR.
+                Using fs = File.Create(plikTmp), w As New TarWriter(fs, TarEntryFormat.Ustar, leaveOpen:=False)
+                    w.WriteEntry(PlikSet, Path.GetFileName(PlikSet))
+                    w.WriteEntry(Path.Combine(FolderMapy, NazwaPlikow & ".map"), NazwaPlikow & ".map")
+                    DodajFolderDoTar(w, FolderSet, "set/")
+                End Using
+            Else
+                UtworzTar(FolderMapy, plikTmp)
+            End If
             File.Move(plikTmp, plikTar, overwrite:=True)
         Catch ex As Exception
             Try

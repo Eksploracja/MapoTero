@@ -349,6 +349,11 @@ Public NotInheritable Class CzytnikGeoTiff
             geo.D = trans(4)
             geo.E = trans(5)
             geo.F = trans(7)
+            ' PixelIsPoint umieszcza (0,0) w środku piksela; przy obrocie oba wektory przesuwają narożnik.
+            If OdczytajGeoKeyWartosc(KeyRasterType).GetValueOrDefault() = RasterPixelIsPoint Then
+                geo.C -= 0.5 * (geo.A + geo.B)
+                geo.F -= 0.5 * (geo.D + geo.E)
+            End If
             geo.ZrodloGeoreferencji = "GeoTIFF (ModelTransformationTag)"
         Else
             Dim skala As Double() = PobierzDoubleArrayTag(TagModelPixelScale)

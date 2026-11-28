@@ -24,10 +24,11 @@ Public Class PrzyciskPomocyTesty
             ("FormDodajSerwer - warstwy", Function() New MapoTero.FormDodajSerwer("https://example.invalid/wms")),
             ("FormKorytarz", Function() New MapoTero.FormKorytarz(Nothing)),
             ("FormProfilNmt", Function() New MapoTero.FormProfilNmt()),
-            ("FormImportOzi", Function() New MapoTero.FormImportOzi()),
+            ("FormKonwerterMapy", Function() New MapoTero.FormKonwerterMapy()),
             ("FormSzukajDzialki - miejscowości", Function() New MapoTero.FormSzukajDzialki()),
             ("FormSzukajDzialki - działki", Function() New MapoTero.FormSzukajDzialki(1)),
-            ("FormKorektaFolderu", Function() New MapoTero.FormKorektaFolderu())}
+            ("FormKorektaFolderu", Function() New MapoTero.FormKorektaFolderu()),
+            ("FormOrtoArchiwalne", Function() New MapoTero.FormOrtoArchiwalne(New MapoTero.Core.Zasieg(486000, 636000, 487000, 637000), "obszar testowy"))}
     End Function
 
     ''' <summary>Widoczne kontrolki okna bez pojemników (panele, kontrolki użytkownika), z ramkami GroupBox.</summary>

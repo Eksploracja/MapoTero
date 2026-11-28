@@ -83,7 +83,7 @@ Imports MapoTero.Core
             Dim panelMtp As New Panel() With {
                 .Location = New Point(16, 230),
                 .Size = New Size(528, 66),
-                .BackColor = Color.FromArgb(245, 248, 255),
+                .BackColor = StylOkien.InfoTlo,
                 .BorderStyle = BorderStyle.FixedSingle
             }
             _lblMtpInfo.SetBounds(8, 6, 510, 54)
@@ -99,14 +99,15 @@ Imports MapoTero.Core
             _pasekPostepu.Maximum = 100
 
             _lblStatus.SetBounds(16, 328, 528, 18)
-            _lblStatus.ForeColor = Color.DimGray
+            _lblStatus.ForeColor = StylOkien.TekstPomocniczy
 
             _btnPokazWFolderze.Text = "Pokaż w folderze"
-            _btnPokazWFolderze.SetBounds(16, 352, 140, 28)
+            _btnPokazWFolderze.SetBounds(106, 352, 140, 28)
             AddHandler _btnPokazWFolderze.Click, Sub(s, e) MenadzerGarminUsb.PokazWFolderze(_sciezkaZrodlowa)
 
             _btnKopiuj.Text = "Kopiuj na Garmin"
             _btnKopiuj.SetBounds(324, 352, 130, 28)
+            StylOkien.StylDialogu(Me, _btnKopiuj)
             AddHandler _btnKopiuj.Click, AddressOf BtnKopiuj_Click
 
             _btnZamknij.Text = "Zamknij"
@@ -115,6 +116,7 @@ Imports MapoTero.Core
                                               If _cts IsNot Nothing Then _cts.Cancel()
                                               Me.Close()
                                           End Sub
+            Me.AcceptButton = _btnKopiuj
             Me.CancelButton = _btnZamknij
 
             Me.Controls.AddRange(New Control() {
@@ -125,7 +127,7 @@ Imports MapoTero.Core
             'przycisk Pomoc i F1 (audyt ER-33); okno budowane w kodzie, więc położenie ustawiane wprost
             Dim pomoc = PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.PrzeslijMape)
             pomoc.Anchor = AnchorStyles.Top Or AnchorStyles.Left
-            pomoc.SetBounds(164, 352, 82, 28)
+            pomoc.SetBounds(16, 352, 82, 28)
         End Sub
 
         Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
@@ -157,7 +159,7 @@ Imports MapoTero.Core
 
         Private Sub AktualizujStanPrzyciskuKopiuj()
             Dim wybrany As DyskGarmina = TryCast(_lstDyski.SelectedItem, DyskGarmina)
-            If wybrany Is Nothing Then
+            If _cts IsNot Nothing OrElse wybrany Is Nothing Then
                 _btnKopiuj.Enabled = False
                 Return
             End If
@@ -172,13 +174,13 @@ Imports MapoTero.Core
 
         Private Async Sub BtnKopiuj_Click(sender As Object, e As EventArgs)
             Dim wybrany As DyskGarmina = TryCast(_lstDyski.SelectedItem, DyskGarmina)
-            If wybrany Is Nothing Then Return
+            If _cts IsNot Nothing OrElse wybrany Is Nothing Then Return
 
             _btnKopiuj.Enabled = False
             _btnOdswiez.Enabled = False
             _pasekPostepu.Value = 0
             _lblStatus.ForeColor = Color.DimGray
-            _lblStatus.Text = "Kopiowanie mapy na urządzenie..."
+            _lblStatus.Text = "Kopiowanie mapy na urządzenie…"
 
             _cts = New CancellationTokenSource()
             Dim postep As New Progress(Of Double)(Sub(procent)

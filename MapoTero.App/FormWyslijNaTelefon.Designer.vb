@@ -76,7 +76,7 @@ Partial Class FormWyslijNaTelefon
         Me.lblPlikInfo.Name = "lblPlikInfo"
         Me.lblPlikInfo.Size = New System.Drawing.Size(434, 20)
         Me.lblPlikInfo.TabIndex = 2
-        Me.lblPlikInfo.Text = "Plik: ..."
+        Me.lblPlikInfo.Text = "Plik: …"
         '
         'picQr
         '
@@ -139,7 +139,7 @@ Partial Class FormWyslijNaTelefon
         Me.lblStatus.Name = "lblStatus"
         Me.lblStatus.Size = New System.Drawing.Size(434, 56)
         Me.lblStatus.TabIndex = 8
-        Me.lblStatus.Text = "Gotowy do pobrania (oczekiwanie na telefon...)"
+        Me.lblStatus.Text = "Gotowy do pobrania (oczekiwanie na telefon…)"
         '
         'btnZamknij
         '

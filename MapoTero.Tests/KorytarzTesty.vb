@@ -252,6 +252,7 @@ Public Class MetadaneTesty
         Assert.Equal("Bank Danych o Lasach", MetadaneMapy.ZrodloDanych("https://mapserver.bdl.lasy.gov.pl/x"))
         Assert.Equal("© autorzy OpenStreetMap", MetadaneMapy.ZrodloDanych("https://ows.terrestris.de/osm/service?"))
         Assert.Equal("serwer.example.com", MetadaneMapy.ZrodloDanych("""https://serwer.example.com:8080/wms?a=b"""))
+        Assert.Equal("notgeoportal.gov.pl", MetadaneMapy.ZrodloDanych("https://notgeoportal.gov.pl/wms"))
         Assert.Equal("", MetadaneMapy.ZrodloDanych(""))
         Assert.Equal("mapy.geoportal.gov.pl", MetadaneMapy.Serwer("http://mapy.geoportal.gov.pl:80/wss"))
     End Sub

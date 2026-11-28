@@ -56,21 +56,20 @@ Public NotInheritable Class CzytnikGeoPackage
         Using p = Polacz(plik)
             If Not TabelaIstnieje(p, "gpkg_geometry_columns") Then Return wynik
             Using k As New SQLiteCommand(
-                "SELECT g.table_name, g.column_name, g.geometry_type_name, g.srs_id, COALESCE(NULLIF(c.identifier, ''), g.table_name), " &
+                "SELECT g.table_name, g.column_name, g.geometry_type_name, COALESCE(NULLIF(c.identifier, ''), g.table_name), " &
                 "s.organization, s.organization_coordsys_id " &
                 "FROM gpkg_geometry_columns g LEFT JOIN gpkg_contents c ON c.table_name = g.table_name " &
                 "LEFT JOIN gpkg_spatial_ref_sys s ON s.srs_id = g.srs_id ORDER BY g.table_name", p)
                 Using r = k.ExecuteReader()
                     While r.Read()
-                        Dim srs = If(r.IsDBNull(3), 0, Convert.ToInt32(r.GetValue(3)))
-                        Dim organizacja = If(r.IsDBNull(5), "", Convert.ToString(r.GetValue(5)))
-                        ' srs_id w GeoPackage to numer wewnętrzny; zwykle równy EPSG, ale kod EPSG podaje gpkg_spatial_ref_sys
-                        Dim epsg = If(organizacja.Equals("EPSG", StringComparison.OrdinalIgnoreCase) AndAlso Not r.IsDBNull(6),
-                                      Convert.ToInt32(r.GetValue(6)), srs)
+                        Dim organizacja = If(r.IsDBNull(4), "", Convert.ToString(r.GetValue(4)))
+                        ' Lokalny srs_id może pokrywać się z kodem EPSG mimo zupełnie innego układu.
+                        Dim epsg = If(organizacja.Equals("EPSG", StringComparison.OrdinalIgnoreCase) AndAlso Not r.IsDBNull(5),
+                                      Convert.ToInt32(r.GetValue(5)), 0)
                         wynik.Add(New WarstwaGeoPackage With {
                             .Tabela = r.GetString(0), .Kolumna = r.GetString(1),
                             .TypGeometrii = Convert.ToString(r.GetValue(2)).ToUpperInvariant(), .Epsg = epsg,
-                            .Nazwa = Convert.ToString(r.GetValue(4))})
+                            .Nazwa = Convert.ToString(r.GetValue(3))})
                     End While
                 End Using
             End Using

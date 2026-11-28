@@ -198,12 +198,23 @@ Public Class FormWybierzDodatkowaWarstwe
         _lblInfo.Text = "Rozwiń gałąź serwera i zaznacz warstwę, którą chcesz dodać do kompozycji mapy."
         Controls.Add(_lblInfo)
 
+        Dim btnPomoc As New Button With {
+            .Name = "btnPomoc",
+            .Location = New Point(12, 518),
+            .Size = New Size(80, 30),
+            .Text = "Pomoc",
+            .UseVisualStyleBackColor = True
+        }
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.WarstwyZaawansowane)
+        Controls.Add(btnPomoc)
+
         _btnDodaj.Name = "btnDodaj"
         _btnDodaj.Location = New Point(386, 518)
         _btnDodaj.Size = New Size(130, 30)
         _btnDodaj.Text = "Dodaj warstwę"
         _btnDodaj.Enabled = False
         _btnDodaj.Font = New Font("Segoe UI", 9.0!, FontStyle.Bold)
+        StylOkien.StylDialogu(Me, _btnDodaj)
         AddHandler _btnDodaj.Click, AddressOf btnDodaj_Click
         Controls.Add(_btnDodaj)
 
@@ -213,6 +224,14 @@ Public Class FormWybierzDodatkowaWarstwe
         _btnAnuluj.Text = "Anuluj"
         _btnAnuluj.DialogResult = DialogResult.Cancel
         Controls.Add(_btnAnuluj)
+
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.WarstwyZaawansowane)
+                                End If
+                            End Sub
 
         AcceptButton = _btnDodaj
         CancelButton = _btnAnuluj

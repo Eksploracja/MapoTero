@@ -61,6 +61,8 @@ Public Class ZadaniePobierania
     Public Property PonawiajBialeSegmenty As Boolean = True
     ''' <summary>Obszar wzdłuż trasy: pobierane są tylko segmenty przecinające korytarz; Nothing - cały prostokąt.</summary>
     Public Property Korytarz As Korytarz
+    ''' <summary>Opcjonalny filtr pomijający wybrane segmenty siatki (wiersz, kolumna od 1).</summary>
+    Public Property PominSegment As Func(Of Integer, Integer, Boolean)
     ''' <summary>
     ''' Odświeżenie mapy: wszystkie segmenty pobierane są ponownie (istniejący plik zastępowany jest dopiero po
     ''' udanym pobraniu nowego), a kafle WMTS zachowane w folderze sesji - usuwane przed pobieraniem.
@@ -70,6 +72,10 @@ Public Class ZadaniePobierania
     Public Property IgnorujSsl As Boolean
     ''' <summary>Po ilu sekundach buforowany na dysku kafel sprawdza na serwerze aktualizację przez ETag / Last-Modified (domyślnie 15 min).</summary>
     Public Property WiekWalidacjiCacheSekundy As Integer = 900
+
+    ''' <summary>Ogranicza zapytanie przy ponawianiu: nie nadpisuje pliku koordynaty.txt (przydatne dla sondy 1 segmentu i automatycznego uzupełniania).</summary>
+    Public Property PomijajZapisKoordynatow As Boolean
+    Public Property ZapisujStanSegmentow As Boolean
 
     Public ReadOnly Property Rozszerzenie As String
         Get
@@ -124,6 +130,7 @@ Public Class WynikPobierania
     ''' <summary>Liczba segmentów, których nie udało się pobrać (wykaz w error.txt).</summary>
     Public Property Nieudane As Integer
     Public Property PierwszyBlad As String = ""
+    Public Property StanSegmentow As StanSegmentowSesji
     Public Property Przerwano As Boolean
 End Class
 
@@ -199,11 +206,118 @@ Public NotInheritable Class PobieranieSegmentow
     ''' <summary>Odstęp raportów postępu [ms] - przy setkach segmentów na sekundę okno nie nadążało z ich obsługą.</summary>
     Private Const OdstepRaportuMs As Long = 100
 
+    Private Shared Function DodajUkosnikKoncowy(folder As String) As String
+        If String.IsNullOrEmpty(folder) Then Return ""
+        Return If(folder.EndsWith("\") OrElse folder.EndsWith("/"), folder, folder & Path.DirectorySeparatorChar)
+    End Function
+
+    Private Shared Function FolderDocelowySegmentow(z As ZadaniePobierania) As String
+        If z.TrekBuddy Then Return New MapaTrekBuddy(z).FolderSet
+        Return DodajUkosnikKoncowy(z.Folder)
+    End Function
+
+    Private Shared Function ZbudujSegmentyZadania(z As ZadaniePobierania) As List(Of OpisSegmentu)
+        Dim s As Siatka = z.Siatka
+        Dim wKorytarzu As HashSet(Of Integer) = Nothing
+        If z.Korytarz IsNot Nothing AndAlso z.Korytarz.Poprawny Then wKorytarzu = z.Korytarz.Segmenty(s, z.Uklad)
+        Dim segmenty As New List(Of OpisSegmentu)
+        For w = 1 To s.LiczbaWierszy
+            For k = 1 To s.LiczbaKolumn
+                If wKorytarzu IsNot Nothing AndAlso Not wKorytarzu.Contains(s.NumerKolejny(w, k) - 1) Then Continue For
+                If z.PominSegment IsNot Nothing AndAlso z.PominSegment(w, k) Then Continue For
+                segmenty.Add(New OpisSegmentu With {.Indeks = segmenty.Count, .Wiersz = w, .Kolumna = k})
+            Next
+        Next
+        Return segmenty
+    End Function
+
+    Private Shared Function NazwaSegmentuZadania(z As ZadaniePobierania, sg As OpisSegmentu) As String
+        If z.TrekBuddy Then Return z.Siatka.NazwaSegmentuTrekBuddy(z.Prefiks, sg.Wiersz, sg.Kolumna)
+        Return z.Siatka.NazwaSegmentu(z.Prefiks, z.Numeracja, sg.Wiersz, sg.Kolumna)
+    End Function
+
+    Private Shared Function CzySegmentBrakuje(z As ZadaniePobierania, folderDocelowy As String, sg As OpisSegmentu) As Boolean
+        Dim sciezka = Path.Combine(folderDocelowy, NazwaSegmentuZadania(z, sg) & "." & z.Rozszerzenie)
+        Dim fi As New FileInfo(sciezka)
+        Return Not fi.Exists OrElse fi.Length = 0
+    End Function
+
+    ''' <summary>Liczba segmentów z zadania <paramref name="z"/>, których jeszcze nie ma na dysku (brak pliku lub plik 0 B).</summary>
+    Public Shared Function PoliczBrakujace(z As ZadaniePobierania) As Integer
+        If z Is Nothing OrElse z.Siatka Is Nothing OrElse Not z.Siatka.Poprawna Then Return 0
+        Dim folderDocelowy = FolderDocelowySegmentow(z)
+        Dim segmenty = ZbudujSegmentyZadania(z)
+        Dim brakujace = 0
+        For Each sg In segmenty
+            If CzySegmentBrakuje(z, folderDocelowy, sg) Then brakujace += 1
+        Next
+        Return brakujace
+    End Function
+
+    ''' <summary>Współrzędne siatki (Wiersz, Kolumna od 1) pierwszego brakującego segmentu zadania lub Nothing, gdy komplet jest na dysku.</summary>
+    Public Shared Function PierwszyBrakujacySegment(z As ZadaniePobierania) As Tuple(Of Integer, Integer)
+        If z Is Nothing OrElse z.Siatka Is Nothing OrElse Not z.Siatka.Poprawna Then Return Nothing
+        Dim folderDocelowy = FolderDocelowySegmentow(z)
+        For Each sg In ZbudujSegmentyZadania(z)
+            If CzySegmentBrakuje(z, folderDocelowy, sg) Then Return Tuple.Create(sg.Wiersz, sg.Kolumna)
+        Next
+        Return Nothing
+    End Function
+
+    ''' <summary>Tworzy kopię zadania na potrzeby automatycznego uzupełniania braków bez nadpisywania istniejących plików i koordynaty.txt.</summary>
+    Public Shared Function KopiaDoUzupelnienia(z As ZadaniePobierania, liczbaWatkow As Integer, limitCzasuSekundy As Integer,
+                                               iloscProb As Integer, przerwaSekundy As Integer,
+                                               Optional pominSegment As Func(Of Integer, Integer, Boolean) = Nothing) As ZadaniePobierania
+        Return New ZadaniePobierania With {
+            .AdresSerwera = z.AdresSerwera,
+            .Warstwy = New List(Of String)(z.Warstwy),
+            .Krycia = New List(Of Integer)(z.Krycia),
+            .TrybyMieszania = z.TrybyMieszania,
+            .Adresy = New List(Of String)(z.Adresy),
+            .Zbiory = New List(Of String)(z.Zbiory),
+            .ZrodlaMap = z.ZrodlaMap,
+            .Uklad = z.Uklad,
+            .Siatka = z.Siatka,
+            .Format = z.Format,
+            .Prefiks = z.Prefiks,
+            .Numeracja = z.Numeracja,
+            .Folder = z.Folder,
+            .ZamienOsie = z.ZamienOsie,
+            .IloscProb = Math.Max(1, iloscProb),
+            .PrzerwaSekundy = Math.Max(0, przerwaSekundy),
+            .LiczbaWatkow = Math.Max(1, liczbaWatkow),
+            .LimitCzasuSekundy = Math.Max(5, limitCzasuSekundy),
+            .ZachowajKafleWmts = z.ZachowajKafleWmts,
+            .JakoscJpegWmts = z.JakoscJpegWmts,
+            .Georeferencja = z.Georeferencja,
+            .TrekBuddy = z.TrekBuddy,
+            .NazwaTrekBuddy = z.NazwaTrekBuddy,
+            .Przezroczystosc = z.Przezroczystosc,
+            .PonawiajBialeSegmenty = z.PonawiajBialeSegmenty,
+            .Korytarz = z.Korytarz,
+            .PominSegment = If(pominSegment, z.PominSegment),
+            .Odswiez = False,
+            .IgnorujSsl = z.IgnorujSsl,
+            .WiekWalidacjiCacheSekundy = z.WiekWalidacjiCacheSekundy,
+            .PomijajZapisKoordynatow = True
+        }
+    End Function
+
     Public Shared Async Function PobierzAsync(z As ZadaniePobierania, postep As IProgress(Of PostepPobierania),
                                               token As CancellationToken) As Task(Of WynikPobierania)
         Dim s As Siatka = z.Siatka
         Dim ext As String = z.Rozszerzenie
         Dim wynik As New WynikPobierania()
+        Dim plikStanu = Path.Combine(z.Folder, StanSegmentowSesji.NazwaPliku)
+        If File.Exists(plikStanu) Then
+            Try
+                File.Delete(plikStanu)
+            Catch ex As IOException
+                Debug.WriteLine(ex)
+            Catch ex As UnauthorizedAccessException
+                Debug.WriteLine(ex)
+            End Try
+        End If
 
         'łącznie (segmenty WMS i kafle WMTS) najwyżej tyle jednoczesnych zapytań do serwera, ile wątków; hamowanie przy przeciążeniu
         RegulatorZapytan.Pobieranie.Rozpocznij(z.LiczbaWatkow, Sub(tekst) postep?.Report(New PostepPobierania With {.Komunikat = tekst}))
@@ -246,8 +360,7 @@ Public NotInheritable Class PobieranieSegmentow
         'w pozostałych przypadkach segment składany jest z grup w programie
         Dim skladanie As Boolean = grupy.Count > 1 OrElse grupy(0).CzyKafelkowa OrElse grupy(0).Krycie < ZestawWarstw.PelneKrycie OrElse grupy(0).TrybMieszania <> TrybMieszania.Zwykly
 
-        Dim nazwa As Func(Of OpisSegmentu, String) =
-            Function(sg) If(z.TrekBuddy, s.NazwaSegmentuTrekBuddy(z.Prefiks, sg.Wiersz, sg.Kolumna), s.NazwaSegmentu(z.Prefiks, z.Numeracja, sg.Wiersz, sg.Kolumna))
+        Dim nazwa As Func(Of OpisSegmentu, String) = Function(sg) NazwaSegmentuZadania(z, sg)
         'adres do wykazów koordynaty.txt i error.txt - zapytanie (lub kafel) pierwszej grupy
         Dim adres As Func(Of OpisSegmentu, String) =
             Function(sg)
@@ -258,19 +371,9 @@ Public NotInheritable Class PobieranieSegmentow
                                            z.Przezroczystosc)
             End Function
 
-        'segmenty przecinające korytarz trasy (Nothing - wszystkie segmenty prostokąta)
-        Dim wKorytarzu As HashSet(Of Integer) = Nothing
-        If z.Korytarz IsNot Nothing AndAlso z.Korytarz.Poprawny Then wKorytarzu = z.Korytarz.Segmenty(s, z.Uklad)
-
         'lista segmentów w kolejności wierszami od góry
-        Dim segmenty As New List(Of OpisSegmentu)
-        For w = 1 To s.LiczbaWierszy
-            For k = 1 To s.LiczbaKolumn
-                If wKorytarzu IsNot Nothing AndAlso Not wKorytarzu.Contains(s.NumerKolejny(w, k) - 1) Then Continue For
-                segmenty.Add(New OpisSegmentu With {.Indeks = segmenty.Count, .Wiersz = w, .Kolumna = k})
-            Next
-        Next
-        wKorytarzu = Nothing
+        Dim segmenty As List(Of OpisSegmentu) = ZbudujSegmentyZadania(z)
+        Dim ukladyZastepcze As New ConcurrentDictionary(Of String, UkladWspolrzednych)(StringComparer.OrdinalIgnoreCase)
         wynik.Wszystkie = segmenty.Count
         If uslugiWmts.Count > 0 Then
             postep?.Report(New PostepPobierania With {.Komunikat = "Trwa pobieranie segmentów (" & segmenty.Count & "); kafle: " &
@@ -278,7 +381,7 @@ Public NotInheritable Class PobieranieSegmentow
         End If
 
         'foldery mapy TrekBuddy / Locus Map
-        Dim folderDocelowy As String = If(z.Folder.EndsWith("\") OrElse z.Folder.EndsWith("/"), z.Folder, z.Folder & Path.DirectorySeparatorChar)
+        Dim folderDocelowy As String = DodajUkosnikKoncowy(z.Folder)
         Dim tb As MapaTrekBuddy = Nothing
         If z.TrekBuddy Then
             tb = New MapaTrekBuddy(z)
@@ -288,7 +391,7 @@ Public NotInheritable Class PobieranieSegmentow
 
         'pliki tymczasowe segmentów po przerwanym pobieraniu (np. zamknięciu programu w trakcie zapisu)
         UsunPlikiTymczasowe(folderDocelowy, z.Prefiks & "*." & ext & "*.tmp")
-        ZapiszKoordynaty(z, segmenty, nazwa, adres)
+        If Not z.PomijajZapisKoordynatow Then ZapiszKoordynaty(z, segmenty, nazwa, adres)
 
         'brakujące segmenty są zawsze pobierane, istniejące pliki pomijane - wznowienie i uzupełnienie sesji nie wymaga opcji;
         'dawna opcja „pobieraj tylko powyżej ostatniego” (z czasów, gdy program pobierał wszystko od nowa) pomijała luki
@@ -299,6 +402,11 @@ Public NotInheritable Class PobieranieSegmentow
         Dim przyczyny As New ConcurrentDictionary(Of Integer, String)
         'odświeżanie: segmenty już pobrane ponownie (kolejne próby pomijają je); każdy wątek zapisuje inne pozycje
         Dim odswiezone(Math.Max(0, segmenty.Count - 1)) As Boolean
+        Dim rozpoczete As Boolean() = Nothing, zapisane As Boolean() = Nothing
+        If z.ZapisujStanSegmentow Then
+            ReDim rozpoczete(odswiezone.Length - 1)
+            ReDim zapisane(odswiezone.Length - 1)
+        End If
 
         Try
             For proba = 1 To Math.Max(1, z.IloscProb)
@@ -312,18 +420,22 @@ Public NotInheritable Class PobieranieSegmentow
 
                 Dim pobierzSegment =
                     Async Function(sg As OpisSegmentu) As Task
+                        If rozpoczete IsNot Nothing Then rozpoczete(sg.Indeks) = True
                         Dim nazwaSegmentu As String = nazwa(sg)
                         Dim plik As String = Path.Combine(folderDocelowy, nazwaSegmentu & "." & ext)
                         Try
                             Dim blad As String = ""
                             Dim zasieg = s.Segment(sg.Wiersz, sg.Kolumna)
-                            Dim pobierz As Boolean = Not File.Exists(plik) OrElse (z.Odswiez AndAlso Not odswiezone(sg.Indeks))
+                            Dim plikNaDysku As New FileInfo(plik)
+                            Dim pobierz As Boolean = Not plikNaDysku.Exists OrElse plikNaDysku.Length = 0 OrElse
+                                (z.Odswiez AndAlso Not odswiezone(sg.Indeks))
                             If pobierz Then
                                 If skladanie Then
-                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token).ConfigureAwait(False)
+                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze).ConfigureAwait(False)
                                 Else
-                                    blad = Await PobierzSegmentAsync(adres(sg), plik, z.LimitCzasuSekundy, token, z.IgnorujSsl OrElse grupy(0).IgnorujSsl).ConfigureAwait(False)
+                                    blad = Await PobierzPojedynczySegmentWmsAsync(z, grupy(0), zasieg, s.BokSegmentuPx, plik, ukladyZastepcze, token).ConfigureAwait(False)
                                 End If
+                                If blad = "" AndAlso zapisane IsNot Nothing Then zapisane(sg.Indeks) = True
                             End If
                             'biały kadr: jedno natychmiastowe ponowienie zapytania; drugi biały wynik to obszar naprawdę biały
                             '(np. poza zasięgiem danych) i zostaje przyjęty. Dawniej biały segment liczył się jako błąd, więc każdy
@@ -332,9 +444,9 @@ Public NotInheritable Class PobieranieSegmentow
                             If pobierz AndAlso blad = "" AndAlso z.PonawiajBialeSegmenty AndAlso Not z.Przezroczystosc AndAlso Not maKafelkowe AndAlso
                                CzyPustyBialyPlik(plik) Then
                                 If skladanie Then
-                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token).ConfigureAwait(False)
+                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze).ConfigureAwait(False)
                                 Else
-                                    blad = Await PobierzSegmentAsync(adres(sg), plik, z.LimitCzasuSekundy, token, z.IgnorujSsl OrElse grupy(0).IgnorujSsl).ConfigureAwait(False)
+                                    blad = Await PobierzPojedynczySegmentWmsAsync(z, grupy(0), zasieg, s.BokSegmentuPx, plik, ukladyZastepcze, token).ConfigureAwait(False)
                                 End If
                             End If
                             If pobierz AndAlso blad = "" Then odswiezone(sg.Indeks) = True
@@ -405,7 +517,7 @@ Public NotInheritable Class PobieranieSegmentow
         'którego nie udało się pobrać ponownie (pozostał stary plik)
         Dim brakujace As New List(Of OpisSegmentu)
         For Each sg In doPobrania
-            If Not File.Exists(Path.Combine(folderDocelowy, nazwa(sg) & "." & ext)) OrElse przyczyny.ContainsKey(sg.Indeks) OrElse
+            If CzySegmentBrakuje(z, folderDocelowy, sg) OrElse przyczyny.ContainsKey(sg.Indeks) OrElse
                (z.Odswiez AndAlso Not odswiezone(sg.Indeks)) Then
                 brakujace.Add(sg)
             End If
@@ -416,6 +528,7 @@ Public NotInheritable Class PobieranieSegmentow
             'komplet segmentów - pobrane kafle WMTS nie są już potrzebne
             If uslugiWmts.Count > 0 AndAlso Not wynik.Przerwano AndAlso Not z.ZachowajKafleWmts Then uslugiWmts.Values.First().UsunKafle()
         Else
+            Dim stan = If(z.ZapisujStanSegmentow, New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie}, Nothing)
             Using plik As New StreamWriter(plikBledow, False, KodowanieSystemowe())
                 For Each sg In brakujace
                     plik.WriteLine(nazwa(sg))
@@ -428,8 +541,39 @@ Public NotInheritable Class PobieranieSegmentow
                     ElseIf wynik.Przerwano Then
                         plik.WriteLine("przyczyna: przerwano pobieranie")
                     End If
+                    If stan IsNot Nothing Then
+                        Dim brakObrazu = CzySegmentBrakuje(z, folderDocelowy, sg)
+                        Dim poprzedni = Not brakObrazu AndAlso z.Odswiez AndAlso Not zapisane(sg.Indeks)
+                        If brakObrazu Then
+                            stan.BrakObrazu += 1
+                        Else
+                            stan.ZObrazemIProblemem += 1
+                            If poprzedni Then stan.PoprzednieObrazy += 1
+                        End If
+                        Dim opisStanu = If(String.IsNullOrEmpty(przyczyna),
+                            If(wynik.Przerwano, If(rozpoczete(sg.Indeks), "Przerwano pobieranie.", "Nie rozpoczęto przed przerwaniem."), "Nie ukończono pobierania segmentu."),
+                            MetadaneMapy.MaskujSekrety(przyczyna))
+                        opisStanu = opisStanu.Substring(0, Math.Min(opisStanu.Length, 400))
+                        If stan.PierwszaPrzyczyna = "" Then stan.PierwszaPrzyczyna = opisStanu
+                        If brakujace.Count <= StanSegmentowSesji.MaksymalnaLiczbaLokalizacji Then
+                            stan.Problemy.Add(New ProblemSegmentuSesji With {
+                                .Wiersz = sg.Wiersz, .Kolumna = sg.Kolumna, .Nazwa = nazwa(sg) & "." & ext,
+                                .BrakObrazu = brakObrazu, .PoprzedniObraz = poprzedni, .Przyczyna = opisStanu})
+                        End If
+                    End If
                 Next
             End Using
+            If stan IsNot Nothing Then
+                If stan.BrakObrazu = stan.Wszystkie Then stan.Problemy.Clear()
+                wynik.StanSegmentow = stan
+                Try
+                    stan.Zapisz(z.Folder)
+                Catch ex As IOException
+                    postep?.Report(New PostepPobierania With {.Komunikat = "Nie udało się zapisać stanu segmentów: " & OpisBledu.Z(ex)})
+                Catch ex As UnauthorizedAccessException
+                    postep?.Report(New PostepPobierania With {.Komunikat = "Nie udało się zapisać stanu segmentów: " & OpisBledu.Z(ex)})
+                End Try
+            End If
         End If
 
         If tb IsNot Nothing Then
@@ -488,17 +632,31 @@ Public NotInheritable Class PobieranieSegmentow
     ''' <summary>
     ''' Pobiera obraz z serwera WMS. Wynik: (dane obrazu, pusty tekst) albo (Nothing, opis błędu - np. komunikat serwera).
     ''' </summary>
-    Friend Shared Async Function PobierzObrazAsync(adres As String, limitCzasuSekundy As Integer,
-                                                   token As CancellationToken, Optional ignorujSsl As Boolean = False) As Task(Of Tuple(Of Byte(), String))
+    Friend Shared Function PobierzObrazAsync(adres As String, limitCzasuSekundy As Integer,
+                                             token As CancellationToken, Optional ignorujSsl As Boolean = False) As Task(Of Tuple(Of Byte(), String))
+        Return PobierzObrazInternalAsync(adres, limitCzasuSekundy, token, ignorujSsl, uzyjRegulatora:=True)
+    End Function
+
+    ''' <summary>
+    ''' Pobiera obraz z serwera WMS bezpośrednio (bez kolejki regulatora pobierania). Używane dla interaktywnego podglądu.
+    ''' </summary>
+    Friend Shared Function PobierzObrazBezRegulatoraAsync(adres As String, limitCzasuSekundy As Integer,
+                                                         token As CancellationToken, Optional ignorujSsl As Boolean = False) As Task(Of Tuple(Of Byte(), String))
+        Return PobierzObrazInternalAsync(adres, limitCzasuSekundy, token, ignorujSsl, uzyjRegulatora:=False)
+    End Function
+
+    Private Shared Async Function PobierzObrazInternalAsync(adres As String, limitCzasuSekundy As Integer,
+                                                            token As CancellationToken, ignorujSsl As Boolean,
+                                                            uzyjRegulatora As Boolean) As Task(Of Tuple(Of Byte(), String))
         'regulacja obciążenia serwera - limit czasu odpowiedzi liczony od wysłania zapytania, bez oczekiwania na przepustkę
         Dim przepustka As RegulatorZapytan.Przepustka = Nothing
         Try
-            przepustka = Await RegulatorZapytan.Pobieranie.WejdzAsync(adres, token).ConfigureAwait(False)
+            If uzyjRegulatora Then przepustka = Await RegulatorZapytan.Pobieranie.WejdzAsync(adres, token).ConfigureAwait(False)
             Using limit = LimitCzasu(limitCzasuSekundy, token),
                   odpowiedz = Await WybierzKlienta(ignorujSsl).GetAsync(adres, HttpCompletionOption.ResponseContentRead, limit.Token).ConfigureAwait(False)
-                przepustka.Odpowiedz(odpowiedz)
+                przepustka?.Odpowiedz(odpowiedz)
                 Dim dane() As Byte = Await odpowiedz.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(False)
-                przepustka.Dispose()
+                przepustka?.Dispose()
                 Dim typ As String = If(odpowiedz.Content.Headers.ContentType?.MediaType, "")
 
                 If Not odpowiedz.IsSuccessStatusCode Then
@@ -508,9 +666,7 @@ Public NotInheritable Class PobieranieSegmentow
                 If Not CzyObraz(dane) Then
                     'serwer WMS w razie błędu zwraca zwykle dokument XML (ServiceException) zamiast obrazka
                     Dim tekst As String = Text.Encoding.UTF8.GetString(dane, 0, Math.Min(dane.Length, 500)).Replace(vbCr, " ").Replace(vbLf, " ")
-                    If tekst.IndexOf("InvalidCRS", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-                       tekst.IndexOf("CRS not supported", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-                       tekst.IndexOf("SRS not supported", StringComparison.OrdinalIgnoreCase) >= 0 Then
+                    If CzyOdrzuconyUkladWms(tekst) Then
                         Return Blad("brak obsługi układu współrzędnych przez serwer WMS: " & tekst)
                     End If
                     Return Blad("serwer nie zwrócił obrazka (" & typ & "): " & tekst)
@@ -532,6 +688,25 @@ Public NotInheritable Class PobieranieSegmentow
         End Try
     End Function
 
+    ''' <summary>Czy odpowiedź XML / tekst serwera WMS oznacza odrzucenie żądanego układu współrzędnych (CRS/SRS).</summary>
+    Public Shared Function CzyOdrzuconyUkladWms(tekst As String) As Boolean
+        If String.IsNullOrEmpty(tekst) Then Return False
+        Dim wzorce As String() = {
+            "InvalidCRS", "InvalidSRS", "Invalid CRS", "Invalid SRS",
+            "CRS not supported", "SRS not supported", "unsupported CRS", "unsupported SRS"
+        }
+        For Each w In wzorce
+            If tekst.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    Private Shared Function CzyBladNieobslugiwanegoUkladu(bladOpis As String) As Boolean
+        If String.IsNullOrEmpty(bladOpis) Then Return False
+        Return bladOpis.IndexOf("brak obsługi układu współrzędnych", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+               bladOpis.IndexOf("odrzucić układ", StringComparison.OrdinalIgnoreCase) >= 0
+    End Function
+
     ''' <summary>
     ''' Podpowiedź do błędu 5xx zapytania GetMap: część serwerów (np. MapProxy Brandenburgii) na nieobsługiwany układ
     ''' odpowiada błędem HTTP 500 zamiast komunikatu InvalidCRS, więc sam kod błędu nie mówił użytkownikowi, co zmienić.
@@ -543,45 +718,114 @@ Public NotInheritable Class PobieranieSegmentow
         Return " (serwer mógł odrzucić układ " & Uri.UnescapeDataString(m.Groups(2).Value) & " - spróbuj innego układu, np. WGS84)"
     End Function
 
-    ''' <summary>
-    ''' Pobiera obraz z serwera WMS bezpośrednio (bez kolejki regulatora pobierania). Używane dla interaktywnego podglądu.
-    ''' </summary>
-    Friend Shared Async Function PobierzObrazBezRegulatoraAsync(adres As String, limitCzasuSekundy As Integer,
-                                                               token As CancellationToken, Optional ignorujSsl As Boolean = False) As Task(Of Tuple(Of Byte(), String))
-        Try
-            Using limit = LimitCzasu(limitCzasuSekundy, token),
-                  odpowiedz = Await WybierzKlienta(ignorujSsl).GetAsync(adres, HttpCompletionOption.ResponseContentRead, limit.Token).ConfigureAwait(False)
-                Dim dane() As Byte = Await odpowiedz.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(False)
-                Dim typ As String = If(odpowiedz.Content.Headers.ContentType?.MediaType, "")
-
-                If Not odpowiedz.IsSuccessStatusCode Then
-                    Dim tekstBledu As String = Text.Encoding.UTF8.GetString(dane, 0, Math.Min(dane.Length, 500)).Replace(vbCr, " ").Replace(vbLf, " ")
-                    Return Blad("HTTP " & CInt(odpowiedz.StatusCode) & " " & odpowiedz.ReasonPhrase & PodpowiedzUkladu(adres, CInt(odpowiedz.StatusCode)) & ": " & tekstBledu)
-                End If
-                If Not CzyObraz(dane) Then
-                    Dim tekst As String = Text.Encoding.UTF8.GetString(dane, 0, Math.Min(dane.Length, 500)).Replace(vbCr, " ").Replace(vbLf, " ")
-                    If tekst.IndexOf("InvalidCRS", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-                       tekst.IndexOf("CRS not supported", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-                       tekst.IndexOf("SRS not supported", StringComparison.OrdinalIgnoreCase) >= 0 Then
-                        Return Blad("brak obsługi układu współrzędnych przez serwer WMS: " & tekst)
-                    End If
-                    Return Blad("serwer nie zwrócił obrazka (" & typ & "): " & tekst)
-                End If
-                Return Tuple.Create(dane, "")
-            End Using
-        Catch ex As OperationCanceledException When token.IsCancellationRequested
-            Throw
-        Catch ex As OperationCanceledException
-            Return Blad(OpisLimituCzasu(limitCzasuSekundy))
-        Catch ex As Exception
-            Dim opis As String = OpisBledu.Z(ex)
-            If ex.InnerException IsNot Nothing AndAlso Not TypeOf ex Is HttpRequestException Then opis &= " (" & ex.InnerException.Message & ")"
-            Return Blad(opis.Replace(vbCr, " ").Replace(vbLf, " "))
-        End Try
-    End Function
-
     Private Shared Function Blad(opis As String) As Tuple(Of Byte(), String)
         Return Tuple.Create(CType(Nothing, Byte()), opis)
+    End Function
+
+    Private Shared Async Function PobierzIPrzeliczWmsAsync(z As ZadaniePobierania, g As GrupaZapytania, ukladZrodla As UkladWspolrzednych,
+                                                           zasiegCelu As Zasieg, bok As Integer, format As String, przezroczyste As Boolean,
+                                                           token As CancellationToken, Optional uzyjRegulatora As Boolean = True) As Task(Of Tuple(Of Integer(), String))
+        Dim zasiegZrodla = z.Uklad.PrzeliczZasieg(ukladZrodla, zasiegCelu)
+        If zasiegZrodla.Szerokosc <= 0 OrElse zasiegZrodla.Wysokosc <= 0 Then
+            Return Tuple.Create(CType(Nothing, Integer()), "niepoprawny zasięg układu zastępczego")
+        End If
+        Dim szerZrodla As Integer = bok, wysZrodla As Integer = bok
+        If ukladZrodla.Geograficzny <> z.Uklad.Geograficzny Then
+            Dim mSz As Double, mDl As Double
+            Georeferencja.MetrowNaStopien(zasiegZrodla.Srodek.X, mSz, mDl)
+            Dim pikselCelu = Math.Max(0.0001, zasiegCelu.Wysokosc / bok)
+            If mDl > 0 Then szerZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(zasiegZrodla.Szerokosc * mDl / pikselCelu))))
+            If mSz > 0 Then wysZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(zasiegZrodla.Wysokosc * mSz / pikselCelu))))
+        ElseIf zasiegCelu.Szerokosc > 0 AndAlso zasiegCelu.Wysokosc > 0 Then
+            szerZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(bok * Math.Max(1.0, zasiegZrodla.Szerokosc / zasiegCelu.Szerokosc)))))
+            wysZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(bok * Math.Max(1.0, zasiegZrodla.Wysokosc / zasiegCelu.Wysokosc)))))
+        End If
+        Dim adres = Wms.ZapytanieGetMap(g.Adres, g.Warstwy, ukladZrodla, zasiegZrodla, format, szerZrodla, wysZrodla, z.ZamienOsie, przezroczyste)
+        Dim obraz = Await PobierzObrazInternalAsync(adres, z.LimitCzasuSekundy, token, z.IgnorujSsl OrElse g.IgnorujSsl, uzyjRegulatora).ConfigureAwait(False)
+        If obraz.Item2 <> "" Then Return Tuple.Create(CType(Nothing, Integer()), obraz.Item2)
+        Dim px = Await Task.Run(Function() NakladanieObrazow.ReprojektujPiksele(obraz.Item1, ukladZrodla, zasiegZrodla, z.Uklad, zasiegCelu, bok, bok), token).ConfigureAwait(False)
+        Return Tuple.Create(px, "")
+    End Function
+
+    ''' <summary>Wspólne pobieranie WMS z automatycznym fallbackiem układu CRS (PL-1992 / WGS84) i reprojekcją dwuliniową; wykorzystywane także w podglądzie.</summary>
+    Friend Shared Function PobierzGrupeWmsPodgladuAsync(adresSerwera As String, nazwaWarstwy As String, uklad As UkladWspolrzednych,
+                                                       zasieg As Zasieg, format As String, bok As Integer, zamienOsie As Boolean,
+                                                       przezroczystosc As Boolean, limitCzasuSekundy As Integer, ignorujSsl As Boolean,
+                                                       ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych),
+                                                       token As CancellationToken) As Task(Of Tuple(Of Byte(), Integer(), String))
+        Dim z As New ZadaniePobierania With {
+            .AdresSerwera = adresSerwera,
+            .Uklad = uklad,
+            .Format = format,
+            .ZamienOsie = zamienOsie,
+            .Przezroczystosc = przezroczystosc,
+            .LimitCzasuSekundy = Math.Max(5, limitCzasuSekundy),
+            .IgnorujSsl = ignorujSsl
+        }
+        Dim g As New GrupaZapytania With {
+            .Adres = adresSerwera,
+            .IgnorujSsl = ignorujSsl,
+            .Krycie = ZestawWarstw.PelneKrycie,
+            .TrybMieszania = TrybMieszania.Zwykly
+        }
+        g.Warstwy.Add(nazwaWarstwy)
+        Return PobierzGrupeWmsAsync(z, g, zasieg, bok, format, przezroczystosc, ukladyZastepcze, token, uzyjRegulatora:=False)
+    End Function
+
+    ''' <summary>
+    ''' Pobiera grupę WMS: przy bezpośredniej zgodności układu zwraca surowe bajty obrazu bez ponownego kodowania,
+    ''' a gdy serwer odrzuci układ docelowy (np. PL-2000 dla TrueOrtho / HighResolution GUGiK) – automatycznie
+    ''' pobiera w układzie obsługiwanym (PL-1992 lub WGS84) i przelicza piksele dwuliniowo na siatkę docelową.
+    ''' </summary>
+    Private Shared Async Function PobierzGrupeWmsAsync(z As ZadaniePobierania, g As GrupaZapytania, zasieg As Zasieg, bok As Integer,
+                                                       format As String, przezroczyste As Boolean,
+                                                       ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych),
+                                                       token As CancellationToken, Optional uzyjRegulatora As Boolean = True) As Task(Of Tuple(Of Byte(), Integer(), String))
+        Dim klucz = g.Adres & "|" & String.Join(",", g.Warstwy) & "|" & z.Uklad.Epsg
+        Dim ukladZastepczy As UkladWspolrzednych = Nothing
+        If ukladyZastepcze IsNot Nothing AndAlso ukladyZastepcze.TryGetValue(klucz, ukladZastepczy) Then
+            Dim przel = Await PobierzIPrzeliczWmsAsync(z, g, ukladZastepczy, zasieg, bok, format, przezroczyste, token, uzyjRegulatora).ConfigureAwait(False)
+            Return Tuple.Create(CType(Nothing, Byte()), przel.Item1, przel.Item2)
+        End If
+
+        Dim adres = Wms.ZapytanieGetMap(g.Adres, g.Warstwy, z.Uklad, zasieg, format, bok, bok, z.ZamienOsie, przezroczyste)
+        Dim obraz = Await PobierzObrazInternalAsync(adres, z.LimitCzasuSekundy, token, z.IgnorujSsl OrElse g.IgnorujSsl, uzyjRegulatora).ConfigureAwait(False)
+        If obraz.Item2 = "" Then Return Tuple.Create(obraz.Item1, CType(Nothing, Integer()), "")
+
+        If CzyBladNieobslugiwanegoUkladu(obraz.Item2) Then
+            Dim kandydaci As New List(Of UkladWspolrzednych)()
+            If z.Uklad.Epsg <> UkladWspolrzednych.PL1992.Epsg Then kandydaci.Add(UkladWspolrzednych.PL1992)
+            If z.Uklad.Epsg <> UkladWspolrzednych.Wgs84.Epsg Then kandydaci.Add(UkladWspolrzednych.Wgs84)
+            For Each kandydat In kandydaci
+                Dim alt = Await PobierzIPrzeliczWmsAsync(z, g, kandydat, zasieg, bok, format, przezroczyste, token, uzyjRegulatora).ConfigureAwait(False)
+                If alt.Item2 = "" Then
+                    ukladyZastepcze?.TryAdd(klucz, kandydat)
+                    Return Tuple.Create(CType(Nothing, Byte()), alt.Item1, "")
+                End If
+            Next
+        End If
+        Return Tuple.Create(CType(Nothing, Byte()), CType(Nothing, Integer()), obraz.Item2)
+    End Function
+
+    Private Shared Async Function PobierzPojedynczySegmentWmsAsync(z As ZadaniePobierania, g As GrupaZapytania, zasieg As Zasieg,
+                                                                   bok As Integer, plikDocelowy As String,
+                                                                   ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych),
+                                                                   token As CancellationToken) As Task(Of String)
+        Dim res = Await PobierzGrupeWmsAsync(z, g, zasieg, bok, z.Format, z.Przezroczystosc, ukladyZastepcze, token).ConfigureAwait(False)
+        If res.Item3 <> "" Then Return res.Item3
+        Try
+            If res.Item1 IsNot Nothing Then
+                ZapiszPlik(plikDocelowy, res.Item1)
+            ElseIf res.Item2 IsNot Nothing Then
+                Dim dane() As Byte = Await Task.Run(Function() ZrodloWmts.Koduj(NakladanieObrazow.DoBitmapy(res.Item2, bok, bok), z.Format, z.JakoscJpegWmts), token).ConfigureAwait(False)
+                ZapiszPlik(plikDocelowy, dane)
+            End If
+            Return ""
+        Catch ex As OperationCanceledException When token.IsCancellationRequested
+            Throw
+        Catch ex As Exception
+            Return OpisBledu.Z(ex).Replace(vbCr, " ").Replace(vbLf, " ")
+        End Try
     End Function
 
     ''' <summary>
@@ -591,8 +835,9 @@ Public NotInheritable Class PobieranieSegmentow
     ''' </summary>
     Private Shared Async Function ZlozSegmentAsync(z As ZadaniePobierania, grupy As List(Of GrupaZapytania),
                                                    uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg,
-                                                   bok As Integer, plikDocelowy As String, token As CancellationToken) As Task(Of String)
-        Dim wynik = Await ZlozWarstwyAsync(z, grupy, uslugiWmts, zasieg, bok, token).ConfigureAwait(False)
+                                                   bok As Integer, plikDocelowy As String, token As CancellationToken,
+                                                   Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing) As Task(Of String)
+        Dim wynik = Await ZlozWarstwyAsync(z, grupy, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
         If wynik.Item2 <> "" Then Return wynik.Item2
         Try
             Dim dane() As Byte = Await Task.Run(Function() ZrodloWmts.Koduj(NakladanieObrazow.DoBitmapy(wynik.Item1, bok, bok), z.Format, z.JakoscJpegWmts), token).ConfigureAwait(False)
@@ -610,7 +855,8 @@ Public NotInheritable Class PobieranieSegmentow
     ''' </summary>
     Friend Shared Async Function ZlozWarstwyAsync(z As ZadaniePobierania, grupy As List(Of GrupaZapytania),
                                                   uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg, bok As Integer,
-                                                  token As CancellationToken) As Task(Of Tuple(Of Integer(), String))
+                                                  token As CancellationToken,
+                                                  Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing) As Task(Of Tuple(Of Integer(), String))
         Dim szerokosc As Integer = bok, wysokosc As Integer = bok
         Dim piksele(szerokosc * wysokosc - 1) As Integer
         For i = 0 To grupy.Count - 1
@@ -625,10 +871,10 @@ Public NotInheritable Class PobieranieSegmentow
             'warstwy nad podkładem, z innym trybem mieszania i warstwa częściowo przezroczysta - PNG z przezroczystym tłem (JPEG przykryłby niższe warstwy bielą)
             Dim przezroczyste As Boolean = i > 0 OrElse g.Krycie < ZestawWarstw.PelneKrycie OrElse g.TrybMieszania <> TrybMieszania.Zwykly OrElse z.Przezroczystosc
             Dim format As String = If(przezroczyste, "png", z.Format)
-            Dim adres As String = Wms.ZapytanieGetMap(g.Adres, g.Warstwy, z.Uklad, zasieg, format, szerokosc, wysokosc, z.ZamienOsie, przezroczyste)
-            Dim obraz = Await PobierzObrazAsync(adres, z.LimitCzasuSekundy, token, z.IgnorujSsl OrElse g.IgnorujSsl).ConfigureAwait(False)
-            If obraz.Item2 <> "" Then Return Tuple.Create(CType(Nothing, Integer()), "warstwa " & String.Join(",", g.Warstwy) & ": " & obraz.Item2)
-            NakladanieWarstw.Naloz(piksele, NakladanieObrazow.Piksele(obraz.Item1, szerokosc, wysokosc), g.Krycie, g.TrybMieszania)
+            Dim res = Await PobierzGrupeWmsAsync(z, g, zasieg, bok, format, przezroczyste, ukladyZastepcze, token).ConfigureAwait(False)
+            If res.Item3 <> "" Then Return Tuple.Create(CType(Nothing, Integer()), "warstwa " & String.Join(",", g.Warstwy) & ": " & res.Item3)
+            Dim px = If(res.Item2, NakladanieObrazow.Piksele(res.Item1, szerokosc, wysokosc))
+            NakladanieWarstw.Naloz(piksele, px, g.Krycie, g.TrybMieszania)
         Next
         Return Tuple.Create(piksele, "")
     End Function

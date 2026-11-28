@@ -166,6 +166,30 @@ Public Class UstawieniaProgramu
     Public Property CadLsp As Boolean
 #End Region
 
+#Region "Atlas PDF"
+    Public Property AtlasFormat As Integer = 1
+    Public Property AtlasOrientacja As Integer
+    Public Property AtlasDpi As Integer = 150
+    Public Property AtlasSkorowidz As Boolean = True
+    Public Property AtlasAutoobrotSkorowidza As Boolean = True
+    Public Property AtlasOpisy As Boolean
+    Public Property AtlasPodzialka As Boolean
+    Public Property AtlasRamka As Boolean
+    Public Property AtlasZakladka As Boolean
+    Public Property AtlasZakladkaProcent As Integer = PlanAtlasu.DomyslnaZakladkaProcent
+    Public Property AtlasMarginesOprawy As Boolean
+    Public Property AtlasMarginesOprawyMm As Integer = CInt(PlanAtlasu.DomyslnyMarginesOprawyMm)
+    Public Property AtlasPominPuste As Boolean = True
+    Public Property AtlasWypelnijPuste As Boolean
+    Public Property AtlasUkladSiatki As Integer
+    Public Property AtlasFormaSiatki As Integer
+    Public Property AtlasKrokSiatki As Integer
+    Public Property AtlasOtworzPoZapisie As Boolean = True
+    Public Property AtlasFormatZapisu As Integer
+    Public Property AtlasPapierSzerMm As Integer = 210
+    Public Property AtlasPapierWysMm As Integer = 297
+#End Region
+
 #Region "Korekta obrazu"
     ''' <summary>Czy optymalizacja czytelności obrazu jest domyślnie włączona.</summary>
     Public Property KorektaWlaczona As Boolean = False
@@ -273,6 +297,27 @@ Public Class UstawieniaProgramu
         KorektaKontrast = u.Liczba("korekta_kontrast", KorektaKontrast)
         KorektaNasycenie = u.Liczba("korekta_nasycenie", KorektaNasycenie)
         KorektaWyostrzanie = u.Liczba("korekta_wyostrzanie", KorektaWyostrzanie)
+        AtlasFormat = Math.Max(0, Math.Min(5, u.Calkowita("atlas_format", AtlasFormat)))
+        AtlasPapierSzerMm = Math.Max(50, Math.Min(2000, u.Calkowita("atlas_papier_szer_mm", AtlasPapierSzerMm)))
+        AtlasPapierWysMm = Math.Max(50, Math.Min(2000, u.Calkowita("atlas_papier_wys_mm", AtlasPapierWysMm)))
+        AtlasOrientacja = Math.Max(0, Math.Min(2, u.Calkowita("atlas_orientacja", AtlasOrientacja)))
+        AtlasDpi = If(u.Calkowita("atlas_dpi", AtlasDpi) >= 300, 300, 150)
+        AtlasSkorowidz = u.Logiczna("atlas_skorowidz", AtlasSkorowidz)
+        AtlasAutoobrotSkorowidza = u.Logiczna("atlas_autoobrot_skorowidza", AtlasAutoobrotSkorowidza)
+        AtlasOpisy = u.Logiczna("atlas_opisy", AtlasOpisy)
+        AtlasPodzialka = u.Logiczna("atlas_podzialka", AtlasPodzialka)
+        AtlasRamka = u.Logiczna("atlas_ramka", AtlasRamka)
+        AtlasZakladka = u.Logiczna("atlas_zakladka", AtlasZakladka)
+        AtlasZakladkaProcent = Math.Max(1, Math.Min(PlanAtlasu.MaksZakladkaProcent, u.Calkowita("atlas_zakladka_procent", AtlasZakladkaProcent)))
+        AtlasMarginesOprawy = u.Logiczna("atlas_margines_oprawy", AtlasMarginesOprawy)
+        AtlasMarginesOprawyMm = Math.Max(1, Math.Min(CInt(PlanAtlasu.MaksMarginesOprawyMm), u.Calkowita("atlas_margines_oprawy_mm", AtlasMarginesOprawyMm)))
+        AtlasPominPuste = u.Logiczna("atlas_pomin_puste", AtlasPominPuste)
+        AtlasWypelnijPuste = u.Logiczna("atlas_wypelnij_puste", AtlasWypelnijPuste)
+        AtlasUkladSiatki = Math.Max(0, Math.Min(10, u.Calkowita("atlas_uklad_siatki", AtlasUkladSiatki)))
+        AtlasFormaSiatki = Math.Max(0, Math.Min(1, u.Calkowita("atlas_forma_siatki", AtlasFormaSiatki)))
+        AtlasKrokSiatki = Math.Max(0, Math.Min(PlanAtlasu.KrokiSiatki.Count, u.Calkowita("atlas_krok_siatki", AtlasKrokSiatki)))
+        AtlasOtworzPoZapisie = u.Logiczna("atlas_otworz_po_zapisie", AtlasOtworzPoZapisie)
+        AtlasFormatZapisu = Math.Max(0, Math.Min(2, u.Calkowita("atlas_format_zapisu", AtlasFormatZapisu)))
         'co najmniej jeden plik wynikowy - inaczej przycisk Eksportuj byłby nieaktywny bez widocznej przyczyny
         If Not CadDxf AndAlso Not CadScr AndAlso Not CadLsp Then CadDxf = True
         If parametryNowejSesji Then
@@ -351,6 +396,27 @@ Public Class UstawieniaProgramu
         u.Ustaw("korekta_wyostrzanie", KorektaWyostrzanie)
         u.Ustaw("wysokosc_wybranych", WysokoscWybranych)
         u.Ustaw("wysokosc_zakladek", WysokoscZakladek)
+        u.Ustaw("atlas_format", AtlasFormat)
+        u.Ustaw("atlas_orientacja", AtlasOrientacja)
+        u.Ustaw("atlas_dpi", AtlasDpi)
+        u.Ustaw("atlas_skorowidz", AtlasSkorowidz)
+        u.Ustaw("atlas_autoobrot_skorowidza", AtlasAutoobrotSkorowidza)
+        u.Ustaw("atlas_opisy", AtlasOpisy)
+        u.Ustaw("atlas_podzialka", AtlasPodzialka)
+        u.Ustaw("atlas_ramka", AtlasRamka)
+        u.Ustaw("atlas_zakladka", AtlasZakladka)
+        u.Ustaw("atlas_zakladka_procent", AtlasZakladkaProcent)
+        u.Ustaw("atlas_margines_oprawy", AtlasMarginesOprawy)
+        u.Ustaw("atlas_margines_oprawy_mm", AtlasMarginesOprawyMm)
+        u.Ustaw("atlas_pomin_puste", AtlasPominPuste)
+        u.Ustaw("atlas_wypelnij_puste", AtlasWypelnijPuste)
+        u.Ustaw("atlas_uklad_siatki", AtlasUkladSiatki)
+        u.Ustaw("atlas_forma_siatki", AtlasFormaSiatki)
+        u.Ustaw("atlas_krok_siatki", AtlasKrokSiatki)
+        u.Ustaw("atlas_otworz_po_zapisie", AtlasOtworzPoZapisie)
+        u.Ustaw("atlas_format_zapisu", AtlasFormatZapisu)
+        u.Ustaw("atlas_papier_szer_mm", AtlasPapierSzerMm)
+        u.Ustaw("atlas_papier_wys_mm", AtlasPapierWysMm)
         u.Zapisz(sciezka, KodowanieSystemowe())
     End Sub
 
@@ -395,6 +461,27 @@ Public Class UstawieniaProgramu
         CadSciezkiWzgledne = True
         CadScr = True
         CadLsp = False
+        AtlasFormat = 1
+        AtlasOrientacja = 0
+        AtlasDpi = 150
+        AtlasSkorowidz = True
+        AtlasAutoobrotSkorowidza = True
+        AtlasOpisy = False
+        AtlasPodzialka = False
+        AtlasRamka = False
+        AtlasZakladka = False
+        AtlasZakladkaProcent = PlanAtlasu.DomyslnaZakladkaProcent
+        AtlasMarginesOprawy = False
+        AtlasMarginesOprawyMm = CInt(PlanAtlasu.DomyslnyMarginesOprawyMm)
+        AtlasPominPuste = True
+        AtlasWypelnijPuste = False
+        AtlasUkladSiatki = 0
+        AtlasFormaSiatki = 0
+        AtlasKrokSiatki = 0
+        AtlasOtworzPoZapisie = True
+        AtlasFormatZapisu = 0
+        AtlasPapierSzerMm = 210
+        AtlasPapierWysMm = 297
     End Sub
 
 End Class

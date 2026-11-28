@@ -1,233 +1,89 @@
+'Copyright (C) <2026>  pajakt
+'
+'This program is free software: you can redistribute it and/or modify
+'it under the terms of the GNU General Public License as published by
+'the Free Software Foundation, either version 3 of the License, or
+'(at your option) any later version.
+
 Option Strict On
 Option Explicit On
+Option Infer On
 
-Imports System.Diagnostics
 Imports System.Drawing
 Imports System.Drawing.Imaging
-Imports System.Globalization
 Imports System.IO
 Imports System.Threading
-Imports System.Threading.Tasks
-Imports System.Windows.Forms
 Imports MapoTero.Core
 
-Public Class FormKonwerterGeoTiff
+''' <summary>
+''' Silnik konwersji i kafelkowania plików GeoTIFF (.tif/.tiff) do formatów kafelkowych
+''' (MBTiles, GeoPackage, KMZ, JNX, SQLiteDB, OruxMaps).
+''' </summary>
+Public NotInheritable Class KonwerterGeoTiff
 
-    Private _sciezkaTif As String = String.Empty
-    Private _ostatniWynik As String = String.Empty
-    Private _przerwanie As CancellationTokenSource
-    Private _zamknijPoZakonczeniu As Boolean
-
-    Public Sub New()
-        InitializeComponent()
-        PomocProgramu.ZamykanieKlawiszemEsc(Me)
+    Private Sub New()
     End Sub
 
-    Private Sub FormKonwerterGeoTiff_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        'przycisk Pomoc i F1 - okno ich nie miało (audyt ER-33)
-        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.KonwerterGeoTiff, 12, 385)
-        WyborUkladuGeoTiff.WypelnijListeCrs(cmbUkladCrs, Nothing, lblCrsStatus)
-    End Sub
-
-    Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
-        If _przerwanie IsNot Nothing Then
-            _przerwanie.Cancel()
-            _zamknijPoZakonczeniu = True
-            btnZamknij.Enabled = False
-            lblStatus.Text = "Trwa przerywanie operacji..."
-            e.Cancel = True
-            Return
+    ''' <summary>Wyszukuje pliki GeoTIFF w podanym folderze.</summary>
+    Public Shared Function ZnajdzPlikiGeoTiffWFolderze(sciezkaFolderu As String) As List(Of String)
+        If String.IsNullOrWhiteSpace(sciezkaFolderu) OrElse Not Directory.Exists(sciezkaFolderu) Then
+            Return New List(Of String)()
         End If
-        MyBase.OnFormClosing(e)
-    End Sub
-
-    Private Sub FormKonwerterGeoTiff_DragEnter(sender As Object, e As DragEventArgs) Handles MyBase.DragEnter
-        If _przerwanie IsNot Nothing Then
-            e.Effect = DragDropEffects.None
-            Return
-        End If
-        If e.Data.GetDataPresent(DataFormats.FileDrop) Then
-            Dim pliki = CType(e.Data.GetData(DataFormats.FileDrop), String())
-            If pliki IsNot Nothing AndAlso pliki.Length > 0 Then
-                Dim ext = Path.GetExtension(pliki(0)).ToLowerInvariant()
-                If ext = ".tif" OrElse ext = ".tiff" OrElse ext = ".geotiff" Then
-                    e.Effect = DragDropEffects.Copy
-                    Return
-                End If
-            End If
-        End If
-        e.Effect = DragDropEffects.None
-    End Sub
-
-    Private Sub FormKonwerterGeoTiff_DragDrop(sender As Object, e As DragEventArgs) Handles MyBase.DragDrop
-        If _przerwanie IsNot Nothing Then Return
-        If e.Data.GetDataPresent(DataFormats.FileDrop) Then
-            Dim pliki = CType(e.Data.GetData(DataFormats.FileDrop), String())
-            If pliki IsNot Nothing AndAlso pliki.Length > 0 Then
-                OtworzPlik(pliki(0))
-            End If
-        End If
-    End Sub
-
-    Private Sub btnWybierzTif_Click(sender As Object, e As EventArgs) Handles btnWybierzTif.Click
-        If dlgOtworz.ShowDialog(Me) = DialogResult.OK Then
-            OtworzPlik(dlgOtworz.FileName)
-        End If
-    End Sub
-
-    Private Sub OtworzPlik(sciezka As String)
         Try
-            Using czytnik As New CzytnikGeoTiff(sciezka)
-                _sciezkaTif = sciezka
-                txtPlikTif.Text = sciezka
-                lblInfoWymiary.Text = String.Format("Wymiary: {0} x {1} px ({2})", czytnik.Szerokosc, czytnik.Wysokosc,
-                                                    If(czytnik.CzyKafelkowany, "kafelkowany", "pasy"))
+            Dim opcje As New EnumerationOptions With {.IgnoreInaccessible = True, .RecurseSubdirectories = False, .MatchCasing = MatchCasing.CaseInsensitive}
+            Return Directory.GetFiles(sciezkaFolderu, "*.*", opcje).
+                Where(AddressOf OpcjeKonwerteraMapy.CzyRozszerzenieGeoTiff).
+                OrderBy(Function(f) f).ToList()
+        Catch
+            Return New List(Of String)()
+        End Try
+    End Function
 
-                Dim geo = czytnik.Georeferencja
-                Dim mPerPx = Math.Sqrt(geo.A * geo.A + geo.D * geo.D)
-
-                WyborUkladuGeoTiff.WypelnijListeCrs(cmbUkladCrs, geo.KodEpsg, lblCrsStatus)
-                Dim wybranyCrs = TryCast(cmbUkladCrs.SelectedItem, WyborUkladuGeoTiff.PozycjaCrs)
-                Dim epsg = If(wybranyCrs IsNot Nothing, wybranyCrs.Epsg, If(geo.KodEpsg > 0, geo.KodEpsg, 2180))
-
-                Dim p0 = geo.PikselNaWspolrzedne(0, 0)
-                Dim p1 = geo.PikselNaWspolrzedne(czytnik.Szerokosc, czytnik.Wysokosc)
-                lblInfoZasieg.Text = String.Format(CultureInfo.InvariantCulture, "Zasięg: ({0:0.0}, {1:0.0}) do ({2:0.0}, {3:0.0})", p0.X, p0.Y, p1.X, p1.Y)
-
-                Dim mPerPxMetry As Double = mPerPx
-                If epsg = 4326 Then
-                    Dim mSz As Double, mDl As Double
-                    Georeferencja.MetrowNaStopien((p0.Y + p1.Y) / 2.0, mSz, mDl)
-                    mPerPxMetry = Math.Sqrt((geo.A * mDl) ^ 2 + (geo.D * mSz) ^ 2)
-                End If
-                If mPerPxMetry > 0 Then
-                    lblInfoRozdzielczosc.Text = String.Format(CultureInfo.InvariantCulture, "Rozdzielczość terenowa: ~{0:0.##} m/px", mPerPxMetry)
-                Else
-                    lblInfoRozdzielczosc.Text = "Rozdzielczość terenowa: nieokreślona"
-                End If
-
-                ' Dobór poziomów zoom
-                If mPerPxMetry <= 0.01 OrElse mPerPxMetry >= 50000.0 Then mPerPxMetry = 2.5
-                Dim zMax = CInt(Math.Round(Math.Log(156543.03392 / mPerPxMetry) / Math.Log(2)))
-                nudZoomDo.Value = Math.Max(1, Math.Min(20, zMax))
-                nudZoomOd.Value = Math.Max(1, Math.Min(zMax, Math.Max(1, zMax - 4)))
-
-                btnKonwertuj.Enabled = True
-                lblStatus.Text = "Plik GeoTIFF gotowy do konwersji."
+    ''' <summary>Pobiera środkowy wycinek GeoTIFF do podglądu korekty obrazu.</summary>
+    Public Shared Function PobierzProbkeGeoTiff(sciezkaTif As String, Optional rozmiar As Integer = 240) As Bitmap
+        If String.IsNullOrWhiteSpace(sciezkaTif) OrElse Not File.Exists(sciezkaTif) Then Return Nothing
+        Try
+            Using czytnik As New CzytnikGeoTiff(sciezkaTif)
+                Dim w = Math.Min(rozmiar, czytnik.Szerokosc)
+                Dim h = Math.Min(rozmiar, czytnik.Wysokosc)
+                If w <= 0 OrElse h <= 0 Then Return Nothing
+                Dim x0 = (czytnik.Szerokosc - w) \ 2
+                Dim y0 = (czytnik.Wysokosc - h) \ 2
+                Dim piksele(w * h - 1) As Integer
+                For py = 0 To h - 1
+                    Dim rowOff = py * w
+                    For px = 0 To w - 1
+                        Dim cb As Byte, cg As Byte, cr As Byte, ca As Byte
+                        Dim bOut As Byte = 255, gOut As Byte = 255, rOut As Byte = 255
+                        If czytnik.PobierzPikselBgra(x0 + px, y0 + py, cb, cg, cr, ca) AndAlso ca > 0 Then
+                            If ca = 255 Then
+                                bOut = cb : gOut = cg : rOut = cr
+                            Else
+                                Dim k As Double = ca / 255.0
+                                bOut = CByte(Math.Round(cb * k + 255.0 * (1.0 - k)))
+                                gOut = CByte(Math.Round(cg * k + 255.0 * (1.0 - k)))
+                                rOut = CByte(Math.Round(cr * k + 255.0 * (1.0 - k)))
+                            End If
+                        End If
+                        piksele(rowOff + px) = (&HFF << 24) Or (CInt(rOut) << 16) Or (CInt(gOut) << 8) Or CInt(bOut)
+                    Next
+                Next
+                Dim bmp As New Bitmap(w, h, PixelFormat.Format32bppArgb)
+                Dim bd = bmp.LockBits(New Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb)
+                Try
+                    System.Runtime.InteropServices.Marshal.Copy(piksele, 0, bd.Scan0, piksele.Length)
+                Finally
+                    bmp.UnlockBits(bd)
+                End Try
+                Return bmp
             End Using
-        Catch ex As GeoTiffWysokosciowyException
-            MessageBox.Show(Me, "Wskazany plik GeoTIFF to numeryczny model terenu (NMT/DEM), a nie mapa rastrowa." & vbCrLf & ex.Message,
-                            "Plik NMT/DEM", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-        Catch ex As Exception
-            MessageBox.Show(Me, "Nie udało się odczytać pliku GeoTIFF:" & vbCrLf & OpisBledu.Z(ex),
-                            "Błąd odczytu", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        Catch
+            Return Nothing
         End Try
-    End Sub
+    End Function
 
-    Private Sub rbFormat_CheckedChanged(sender As Object, e As EventArgs) Handles rbMbtiles.CheckedChanged, rbGeoPackage.CheckedChanged,
-                                                                                  rbKmz.CheckedChanged, rbJnx.CheckedChanged,
-                                                                                  rbSqlitedb.CheckedChanged, rbOruxMaps.CheckedChanged
-        chkPodzialKmz.Visible = rbKmz.Checked
-    End Sub
-
-    Private Async Sub btnKonwertuj_Click(sender As Object, e As EventArgs) Handles btnKonwertuj.Click
-        If String.IsNullOrEmpty(_sciezkaTif) OrElse Not File.Exists(_sciezkaTif) Then Return
-
-        Dim wybranyCrs = TryCast(cmbUkladCrs.SelectedItem, WyborUkladuGeoTiff.PozycjaCrs)
-        Dim epsg = If(wybranyCrs IsNot Nothing, wybranyCrs.Epsg, 2180)
-
-        Dim ext As String = ".mbtiles"
-        Dim rodzaj As RodzajEksportu = RodzajEksportu.MBTiles
-        If rbGeoPackage.Checked Then
-            ext = ".gpkg"
-            rodzaj = RodzajEksportu.GeoPackage
-        ElseIf rbKmz.Checked Then
-            ext = ".kmz"
-            rodzaj = RodzajEksportu.Kmz
-        ElseIf rbJnx.Checked Then
-            ext = ".jnx"
-            rodzaj = RodzajEksportu.Jnx
-        ElseIf rbSqlitedb.Checked Then
-            ext = ".sqlitedb"
-            rodzaj = RodzajEksportu.SQLiteDB
-        ElseIf rbOruxMaps.Checked Then
-            ext = "_oruxmaps"
-            rodzaj = RodzajEksportu.OruxMaps
-        End If
-
-        Dim folder = Path.GetDirectoryName(_sciezkaTif)
-        Dim nazwaBazy = Path.GetFileNameWithoutExtension(_sciezkaTif)
-        Dim plikWyjsciowy = Path.Combine(folder, nazwaBazy & ext)
-
-        _przerwanie = New CancellationTokenSource()
-        Dim token = _przerwanie.Token
-
-        btnKonwertuj.Enabled = False
-        btnWybierzTif.Enabled = False
-        grpFormat.Enabled = False
-        grpOpcje.Enabled = False
-        btnPokazWFolderze.Enabled = False
-        btnZamknij.Enabled = True
-        btnZamknij.Text = "Przerwij"
-        prgPostep.Value = 0
-
-        Dim z1 = CInt(nudZoomOd.Value)
-        Dim z2 = CInt(nudZoomDo.Value)
-        Dim zOd = Math.Min(z1, z2)
-        Dim zDo = Math.Max(z1, z2)
-        Dim jakosc = CInt(nudJakosc.Value)
-        Dim podzialKmz = chkPodzialKmz.Checked
-
-        Dim postep As New Progress(Of Integer)(
-            Sub(p)
-                If IsDisposed OrElse Disposing Then Return
-                prgPostep.Value = Math.Max(0, Math.Min(100, p))
-                lblStatus.Text = String.Format("Trwa konwersja... {0}%", prgPostep.Value)
-            End Sub)
-
-        Try
-            Await Task.Run(
-                Sub()
-                    KonwertujPlikGeoTiff(_sciezkaTif, plikWyjsciowy, rodzaj, epsg, zOd, zDo, jakosc, podzialKmz, postep, token)
-                End Sub, token)
-
-            If IsDisposed OrElse Disposing Then Return
-            _ostatniWynik = plikWyjsciowy
-            lblStatus.Text = "Konwersja zakończona sukcesem!"
-            prgPostep.Value = 100
-            btnPokazWFolderze.Enabled = True
-            If Not _zamknijPoZakonczeniu Then
-                MessageBox.Show(Me, "Konwersja pliku GeoTIFF została pomyślnie zakończona." & vbCrLf & vbCrLf & "Plik wynikowy:" & vbCrLf & plikWyjsciowy,
-                                "Konwersja zakończona", MessageBoxButtons.OK, MessageBoxIcon.Information)
-            End If
-        Catch ex As OperationCanceledException
-            If Not IsDisposed AndAlso Not Disposing Then lblStatus.Text = "Konwersja została przerwana przez użytkownika."
-        Catch ex As Exception
-            If Not IsDisposed AndAlso Not Disposing Then
-                lblStatus.Text = "Błąd: " & OpisBledu.Z(ex)
-                If Not _zamknijPoZakonczeniu Then
-                    MessageBox.Show(Me, "Wystąpił błąd podczas konwersji:" & vbCrLf & OpisBledu.Z(ex),
-                                    "Błąd konwersji", MessageBoxButtons.OK, MessageBoxIcon.Error)
-                End If
-            End If
-        Finally
-            If _przerwanie IsNot Nothing Then
-                _przerwanie.Dispose()
-                _przerwanie = Nothing
-            End If
-            If Not IsDisposed AndAlso Not Disposing Then
-                btnKonwertuj.Enabled = True
-                btnWybierzTif.Enabled = True
-                grpFormat.Enabled = True
-                grpOpcje.Enabled = True
-                btnZamknij.Enabled = True
-                btnZamknij.Text = "Zamknij"
-                If _zamknijPoZakonczeniu Then Close()
-            End If
-        End Try
-    End Sub
-
-    Private Shared Sub KonwertujPlikGeoTiff(
+    ''' <summary>Konwertuje pojedynczy plik GeoTIFF do wybranego formatu kafelkowego.</summary>
+    Public Shared Sub KonwertujPlikGeoTiff(
         sciezkaWejscia As String,
         sciezkaWyjscia As String,
         rodzaj As RodzajEksportu,
@@ -237,7 +93,9 @@ Public Class FormKonwerterGeoTiff
         jakosc As Integer,
         podzialKmz As Boolean,
         postep As IProgress(Of Integer),
-        token As CancellationToken)
+        token As CancellationToken,
+        Optional korekta As OpcjeKorekcjiMip = Nothing,
+        Optional kolejnoscGarmin As Integer = 50)
 
         Const ZasiegMercatorM As Double = 20037508.342789244
 
@@ -311,6 +169,7 @@ Public Class FormKonwerterGeoTiff
                 .PoziomMax = zoomMax,
                 .PodzialNaTomy = podzialKmz,
                 .MaksKafli = 100,
+                .KolejnoscRysowania = kolejnoscGarmin,
                 .Nazwa = Path.GetFileNameWithoutExtension(sciezkaWyjscia)
             }
 
@@ -337,7 +196,7 @@ Public Class FormKonwerterGeoTiff
                         For Each tom In tomy
                             Dim plikTomu = EksportMapy.NazwaPlikuTomu(sciezkaWyjscia, tom.Numer, tomy.Count)
                             Dim nazwaTomu = zadanie.Nazwa & " (Tom " & tom.Numer & " z " & tomy.Count & ")"
-                            Using kmz As New ZapisKmz(plikTomu, nazwaTomu, 50)
+                            Using kmz As New ZapisKmz(plikTomu, nazwaTomu, kolejnoscGarmin)
                                 For Each kfl In tom.Kafle
                                     token.ThrowIfCancellationRequested()
                                     Dim w = kfl.Item1, k = kfl.Item2
@@ -345,7 +204,7 @@ Public Class FormKonwerterGeoTiff
                                     Dim siatka As New SiatkaPrzeliczen(px.Item3, px.Item4, 16,
                                                                        Function(x, y) geoDoPx(New PunktGeo(plan.Obszar.Polnoc - (px.Item2 + y) * plan.PikselSzerokosc,
                                                                                                            plan.Obszar.Zachod + (px.Item1 + x) * plan.PikselDlugosc)))
-                                    Dim bajty = RenderujKafelGeoTiff(px.Item3, px.Item4, siatka, czytnik, sz, wys, jakosc)
+                                    Dim bajty = RenderujKafelGeoTiff(px.Item3, px.Item4, siatka, czytnik, sz, wys, jakosc, korekta)
                                     If bajty IsNot Nothing Then
                                         kmz.DodajKafel("kafel_" & (w + 1).ToString("D2") & "_" & (k + 1).ToString("D2") & ".jpg",
                                                        bajty, plan.ZasiegKafla(w, k))
@@ -359,7 +218,7 @@ Public Class FormKonwerterGeoTiff
                         Next
                     Else
                         Dim lacznie = Math.Max(1, plan.Wiersze * plan.Kolumny)
-                        Using kmz As New ZapisKmz(sciezkaWyjscia, zadanie.Nazwa, 50)
+                        Using kmz As New ZapisKmz(sciezkaWyjscia, zadanie.Nazwa, kolejnoscGarmin)
                             For w = 0 To plan.Wiersze - 1
                                 For k = 0 To plan.Kolumny - 1
                                     token.ThrowIfCancellationRequested()
@@ -367,7 +226,7 @@ Public Class FormKonwerterGeoTiff
                                     Dim siatka As New SiatkaPrzeliczen(px.Item3, px.Item4, 16,
                                                                        Function(x, y) geoDoPx(New PunktGeo(plan.Obszar.Polnoc - (px.Item2 + y) * plan.PikselSzerokosc,
                                                                                                            plan.Obszar.Zachod + (px.Item1 + x) * plan.PikselDlugosc)))
-                                    Dim bajty = RenderujKafelGeoTiff(px.Item3, px.Item4, siatka, czytnik, sz, wys, jakosc)
+                                    Dim bajty = RenderujKafelGeoTiff(px.Item3, px.Item4, siatka, czytnik, sz, wys, jakosc, korekta)
                                     If bajty IsNot Nothing Then
                                         kmz.DodajKafel("kafel_" & (w + 1).ToString("D2") & "_" & (k + 1).ToString("D2") & ".jpg",
                                                        bajty, plan.ZasiegKafla(w, k))
@@ -402,6 +261,10 @@ Public Class FormKonwerterGeoTiff
                     Throw New InvalidOperationException("Brak kafli w wybranym zakresie powiększeń.")
                 End If
 
+                Dim zKorekta As Boolean = korekta IsNot Nothing AndAlso korekta.Wlaczona
+                Dim margines As Integer = If(zKorekta AndAlso korekta.Wyostrza, 1, 0)
+                Dim bokKafla As Integer = 256 + 2 * margines
+
                 Try
                     Using magazyn = EksportMapy.UtworzMagazyn(zadanie, zasiegWgs84)
                         Dim gotowe = 0
@@ -414,10 +277,10 @@ Public Class FormKonwerterGeoTiff
                                 token.ThrowIfCancellationRequested()
                                 Dim xBaz = k.X * 256.0
                                 Dim yBaz = k.Y * 256.0
-                                Dim siatka As New SiatkaPrzeliczen(256, 256, 16,
-                                                                   Function(x, y) geoDoPx(New PunktGeo(WebMercator.Szerokosc(yBaz + y, poziom),
-                                                                                                       WebMercator.Dlugosc(xBaz + x, poziom))))
-                                Dim bajtyJpeg = RenderujKafelGeoTiff(256, 256, siatka, czytnik, sz, wys, jakosc)
+                                Dim siatka As New SiatkaPrzeliczen(bokKafla, bokKafla, 16,
+                                                                   Function(x, y) geoDoPx(New PunktGeo(WebMercator.Szerokosc(yBaz + y - margines, poziom),
+                                                                                                       WebMercator.Dlugosc(xBaz + x - margines, poziom))))
+                                Dim bajtyJpeg = RenderujKafelGeoTiff(256, 256, siatka, czytnik, sz, wys, jakosc, korekta, margines)
                                 If bajtyJpeg IsNot Nothing Then
                                     magazyn.Zapisz(k, bajtyJpeg)
                                 End If
@@ -449,26 +312,29 @@ Public Class FormKonwerterGeoTiff
 
     Private Shared Function RenderujKafelGeoTiff(wPx As Integer, hPx As Integer, siatka As SiatkaPrzeliczen,
                                                  czytnik As CzytnikGeoTiff, sz As Integer, wys As Integer,
-                                                 jakosc As Integer) As Byte()
+                                                 jakosc As Integer, Optional korekta As OpcjeKorekcjiMip = Nothing,
+                                                 Optional margines As Integer = 0) As Byte()
         Dim obs = siatka.Obszar
         If obs.XGora < 0 OrElse obs.XDol >= sz OrElse obs.YPrawy < 0 OrElse obs.YLewy >= wys Then Return Nothing
 
-        Dim dane(wPx * hPx * 4 - 1) As Byte
+        Dim bokW = wPx + 2 * margines
+        Dim bokH = hPx + 2 * margines
+        Dim dane(bokW * bokH - 1) As Integer
         Dim maPiksel As Boolean = False
 
-        For py = 0 To hPx - 1
-            Dim rowOff = py * wPx * 4
-            For px = 0 To wPx - 1
+        For py = 0 To bokH - 1
+            Dim rowOff = py * bokW
+            Dim weWnetrzuY = py >= margines AndAlso py < bokH - margines
+            For px = 0 To bokW - 1
                 Dim pt = siatka.Punkt(px + 0.5, py + 0.5)
                 Dim gx = CInt(Math.Floor(pt.X))
                 Dim gy = CInt(Math.Floor(pt.Y))
-                Dim off = rowOff + px * 4
                 Dim bOut As Byte = 255, gOut As Byte = 255, rOut As Byte = 255
 
                 If gx >= 0 AndAlso gx < sz AndAlso gy >= 0 AndAlso gy < wys Then
                     Dim cb As Byte, cg As Byte, cr As Byte, ca As Byte
                     If czytnik.PobierzPikselBgra(gx, gy, cb, cg, cr, ca) AndAlso ca > 0 Then
-                        maPiksel = True
+                        If weWnetrzuY AndAlso px >= margines AndAlso px < bokW - margines Then maPiksel = True
                         If ca = 255 Then
                             bOut = cb : gOut = cg : rOut = cr
                         Else
@@ -480,14 +346,19 @@ Public Class FormKonwerterGeoTiff
                     End If
                 End If
 
-                dane(off) = bOut
-                dane(off + 1) = gOut
-                dane(off + 2) = rOut
-                dane(off + 3) = 255
+                dane(rowOff + px) = (&HFF << 24) Or (CInt(rOut) << 16) Or (CInt(gOut) << 8) Or CInt(bOut)
             Next
         Next
 
         If Not maPiksel Then Return Nothing
+
+        If korekta IsNot Nothing AndAlso korekta.Wlaczona Then
+            KorekcjaMip.Zastosuj(dane, bokW, bokH, korekta)
+        End If
+        If margines > 0 Then
+            dane = KorekcjaMip.Wytnij(dane, bokW, bokH, margines)
+            If dane Is Nothing Then Return Nothing
+        End If
 
         Using kafelBmp As New Bitmap(wPx, hPx, PixelFormat.Format32bppArgb)
             Dim bd = kafelBmp.LockBits(New Rectangle(0, 0, wPx, hPx), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb)
@@ -499,25 +370,5 @@ Public Class FormKonwerterGeoTiff
             Return EksportMapy.Koduj(kafelBmp, False, jakosc)
         End Using
     End Function
-
-    Private Sub btnPokazWFolderze_Click(sender As Object, e As EventArgs) Handles btnPokazWFolderze.Click
-        If Not String.IsNullOrEmpty(_ostatniWynik) AndAlso (File.Exists(_ostatniWynik) OrElse Directory.Exists(_ostatniWynik)) Then
-            Try
-                Process.Start("explorer.exe", "/select,""" & _ostatniWynik & """")
-            Catch ex As Exception
-                MessageBox.Show(Me, "Nie udało się otworzyć folderu:" & vbCrLf & OpisBledu.Z(ex), "Błąd", MessageBoxButtons.OK, MessageBoxIcon.Error)
-            End Try
-        End If
-    End Sub
-
-    Private Sub btnZamknij_Click(sender As Object, e As EventArgs) Handles btnZamknij.Click
-        If _przerwanie IsNot Nothing Then
-            _przerwanie.Cancel()
-            btnZamknij.Enabled = False
-            lblStatus.Text = "Trwa przerywanie operacji..."
-        Else
-            Close()
-        End If
-    End Sub
 
 End Class

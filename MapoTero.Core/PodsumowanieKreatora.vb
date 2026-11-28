@@ -103,6 +103,98 @@ Public Module PodsumowanieKreatora
         Return Nothing
     End Function
 
+    ''' <summary>Liczba poprawnie pobranych segmentów.</summary>
+    Public Function IlePobrano(wszystkie As Integer, nieudane As Integer) As Integer
+        If wszystkie <= 0 Then Return 0
+        Return Math.Max(0, wszystkie - Math.Max(0, nieudane))
+    End Function
+
+    ''' <summary>Procent ukończenia według rzeczywiście pobranych segmentów (0–100), bez zaliczania błędów jako postępu.</summary>
+    Public Function ProcentPobranych(wszystkie As Integer, nieudane As Integer) As Integer
+        If wszystkie <= 0 Then Return 0
+        Return Math.Max(0, Math.Min(100, CInt(IlePobrano(wszystkie, nieudane) * 100L \ wszystkie)))
+    End Function
+
+    ''' <summary>
+    ''' Czy błąd pierwszego nieudanego segmentu rokuje poprawę przy automatycznym ponowieniu (przekroczenie czasu,
+    ''' przeciążenie HTTP 429/502/503/504, chwilowy problem sieci). Błędy konfiguracji (HTTP 400/401/403/404,
+    ''' odrzucony układ współrzędnych) przy kolejnej próbie powtórzą się tak samo.
+    ''' </summary>
+    Public Function CzyBladRokujePonowienie(opisBledu As String) As Boolean
+        If String.IsNullOrWhiteSpace(opisBledu) Then Return True
+        Dim tekst = opisBledu.Trim()
+        Dim stale As String() = {
+            "HTTP 400", "HTTP 401", "HTTP 403", "HTTP 404", "HTTP 405", "HTTP 410",
+            "invalidcrs", "invalidsrs", "invalid crs", "invalid srs",
+            "crs not supported", "srs not supported", "unsupported crs", "unsupported srs",
+            "invalidlayer", "layer not defined",
+            "brak obsługi układu", "odrzucić układ",
+            "nie wybrano żadnej warstwy", "niepoprawny adres"
+        }
+        For Each wzor In stale
+            If tekst.IndexOf(wzor, StringComparison.OrdinalIgnoreCase) >= 0 Then Return False
+        Next
+        Return True
+    End Function
+
+    ''' <summary>Czytelny opis braków jednej skali: np. „1:10 000: brakuje 12 z 64”.</summary>
+    Public Function FormatujBrakSkali(nazwa As String, nieudane As Integer, wszystkie As Integer) As String
+        Return $"{nazwa}: brakuje {Math.Max(0, nieudane):N0} z {Math.Max(0, wszystkie):N0}"
+    End Function
+
+    ''' <summary>
+    ''' Zbiorczy opis liczby pobranych i brakujących segmentów oraz porównanie z poprzednim podejściem,
+    ''' aby użytkownik od razu widział, czy ponowne pobieranie albo automat przyniosły poprawę.
+    ''' </summary>
+    Public Function OpisBrakowSegmentow(wszystkie As Integer, nieudane As Integer,
+                                         Optional poprzednieBraki As Integer? = Nothing,
+                                         Optional brakujaceSkale As IEnumerable(Of String) = Nothing,
+                                         Optional uzupelnilAutomat As Boolean = False) As String
+        If wszystkie <= 0 Then Return ""
+        If nieudane <= 0 Then
+            If poprzednieBraki.HasValue AndAlso poprzednieBraki.Value > 0 Then
+                Dim naglowek = If(uzupelnilAutomat,
+                                  "Automat uzupełnił wszystkie brakujące segmenty",
+                                  "Ponowne pobieranie uzupełniło wszystkie brakujące segmenty")
+                Return $"{naglowek} (+{poprzednieBraki.Value:N0}, komplet {wszystkie:N0}/{wszystkie:N0})."
+            End If
+            Return $"Pobrano wszystkie segmenty ({wszystkie:N0}/{wszystkie:N0})."
+        End If
+
+        Dim pobrano = IlePobrano(wszystkie, nieudane)
+        Dim wynik = $"Pobrano {pobrano:N0} z {wszystkie:N0} segmentów (brakuje {nieudane:N0})"
+        If poprzednieBraki.HasValue Then
+            Dim poprawa = poprzednieBraki.Value - nieudane
+            If poprawa > 0 Then
+                wynik &= If(uzupelnilAutomat,
+                            $" · automat uzupełnił +{poprawa:N0} (z {poprzednieBraki.Value:N0} brakujących)",
+                            $" · w tej próbie uzupełniono +{poprawa:N0} (poprzednio brakowało {poprzednieBraki.Value:N0})")
+            ElseIf poprawa = 0 Then
+                wynik &= If(uzupelnilAutomat,
+                            " · automat nie zmniejszył liczby braków",
+                            " · ponowne pobieranie bez poprawy")
+            Else
+                wynik &= $" · poprzednio brakowało {poprzednieBraki.Value:N0}"
+            End If
+        End If
+
+        If brakujaceSkale IsNot Nothing Then
+            Dim lista = brakujaceSkale.Where(Function(s) Not String.IsNullOrWhiteSpace(s)).ToList()
+            If lista.Count > 0 Then
+                wynik &= ". " & String.Join(", ", lista)
+            End If
+        End If
+        Return wynik & "."
+    End Function
+
+    ''' <summary>Skraca pierwszą przyczynę błędu do czytelnego komunikatu widocznego w oknie postępu.</summary>
+    Public Function SkrotPrzyczynyBledu(przyczyna As String, Optional maksZnakow As Integer = 150) As String
+        If String.IsNullOrWhiteSpace(przyczyna) Then Return ""
+        Dim pojedynczaLinia = String.Join(" ", przyczyna.Split({" "c, vbTab, vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries))
+        If pojedynczaLinia.Length <= maksZnakow OrElse maksZnakow < 4 Then Return pojedynczaLinia
+        Return pojedynczaLinia.Substring(0, maksZnakow - 1).TrimEnd() & "…"
+    End Function
+
 #End Region
 
 #Region "Opisy kroku 4 i wyniku"
@@ -119,6 +211,39 @@ Public Module PodsumowanieKreatora
     Public Function OpisFormatu(format As RodzajEksportu, wieloskalowa As Boolean, poziomMin As Integer, poziomMax As Integer) As String
         Return "Format: " & ZarzadcaSzablonow.NazwaFormatu(format) & If(wieloskalowa, " wieloskalowy", "") &
                If(ZarzadcaSzablonow.CzyFormatWielopoziomowy(format), $", powiększenia {poziomMin}-{poziomMax}", ", jeden poziom szczegółowości")
+    End Function
+
+    ''' <summary>
+    ''' Zaokrągla zasięg w górę i w prawo do całkowitej liczby pikseli o zadanym rozmiarze, aby piksele podkładu CAD
+    ''' były dokładnie kwadratowe (wymóg skryptów SCR / LISP polecenia -IMAGE).
+    ''' </summary>
+    Public Function ZasiegKwadratowychPikseli(zasieg As Zasieg, piksel As Double) As Zasieg
+        If Not zasieg.Poprawny OrElse piksel <= 0 Then Return zasieg
+        Dim szerPx = Math.Max(1L, CLng(Math.Ceiling(zasieg.Szerokosc / piksel - 0.000000001)))
+        Dim wysPx = Math.Max(1L, CLng(Math.Ceiling(zasieg.Wysokosc / piksel - 0.000000001)))
+        Return New Zasieg(zasieg.XDol, zasieg.YLewy, zasieg.XDol + wysPx * piksel, zasieg.YLewy + szerPx * piksel)
+    End Function
+
+    ''' <summary>Opis plików wynikowych dla celu Projekt CAD.</summary>
+    Public Function OpisFormatuCad(formatRastra As FormatArkusza, zLisp As Boolean) As String
+        Dim plikiCad = "Pliki: .dxf, .scr" & If(zLisp, ", .lsp", "")
+        Select Case formatRastra
+            Case FormatArkusza.Jpeg
+                Return plikiCad & " + raster .jpg (.jpgw, .prj)"
+            Case FormatArkusza.Png
+                Return plikiCad & " + raster .png (.pngw, .prj)"
+            Case Else
+                Return plikiCad & " + raster .tif (.tfw, .prj)"
+        End Select
+    End Function
+
+    ''' <summary>Krótka wskazówka otwarcia lub wstawienia projektu CAD po wygenerowaniu w kreatorze.</summary>
+    Public Function WskazowkaCad(plikDxf As String, zLisp As Boolean) As String
+        Dim nazwaDxf = Path.GetFileName(plikDxf)
+        Dim nazwaScr = Path.GetFileName(Path.ChangeExtension(plikDxf, ".scr"))
+        Dim nazwaLsp = Path.GetFileName(Path.ChangeExtension(plikDxf, ".lsp"))
+        Return "Otwórz " & nazwaDxf & " w programie CAD (do istniejącego rysunku wklej przez PASTEORIG), albo uruchom _SCRIPT dla " &
+               nazwaScr & If(zLisp, " lub APPLOAD dla " & nazwaLsp, "") & "."
     End Function
 
     ''' <summary>Opis piksela obok pola: skala wydruku o tej samej rozdzielczości i szczegółowość.</summary>

@@ -31,7 +31,7 @@ Friend Module WyborWarstwyGeoPackage
         End If
         ' Najpierw warstwy szukanego rodzaju, potem pozostałe.
         warstwy = warstwy.OrderByDescending(Function(w) If(linie, w.MozeLinie, w.MozePoligony)).ToList()
-        Dim warstwa = If(warstwy.Count = 1, warstwy(0), WybierzWarstwe(rodzic, plik, warstwy, tytul))
+        Dim warstwa = If(warstwy.Count = 1, warstwy(0), WybierzWarstwe(rodzic, plik, warstwy, tytul, linie))
         If warstwa Is Nothing Then Return Nothing
         If Not GeometriaWektorowa.ObslugiwanyUklad(warstwa.Epsg) Then
             MessageBox.Show(rodzic, GeometriaWektorowa.OpisNieobslugiwanegoUkladu(warstwa.Epsg), tytul, MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
@@ -50,19 +50,30 @@ Friend Module WyborWarstwyGeoPackage
         End Try
     End Function
 
-    Private Function WybierzWarstwe(rodzic As IWin32Window, plik As String, warstwy As List(Of WarstwaGeoPackage), tytul As String) As WarstwaGeoPackage
+    Private Function WybierzWarstwe(rodzic As IWin32Window, plik As String, warstwy As List(Of WarstwaGeoPackage), tytul As String,
+                                    Optional linie As Boolean = False) As WarstwaGeoPackage
         Using okno As New Form With {.Text = tytul, .FormBorderStyle = FormBorderStyle.FixedDialog, .MaximizeBox = False, .MinimizeBox = False,
                                      .ShowInTaskbar = False, .StartPosition = FormStartPosition.CenterParent, .ClientSize = New Size(460, 260),
-                                     .Font = New Font("Segoe UI", 9.0F), .AutoScaleMode = AutoScaleMode.Font}
-            Dim opis As New Label With {.Text = "Plik " & IO.Path.GetFileName(plik) & " ma kilka warstw. Wybierz warstwę, która wyznaczy obszar pobierania:",
+                                     .Font = New Font("Segoe UI", 9.0F), .AutoScaleMode = AutoScaleMode.Font, .KeyPreview = True}
+            Dim opis As New Label With {.Text = "Plik " & IO.Path.GetFileName(plik) & " ma kilka warstw. Wybierz warstwę, która wyznaczy " &
+                                                If(linie, "trasę:", "obszar pobierania:"),
                                         .Location = New Point(12, 10), .Size = New Size(436, 36)}
             Dim lista As New ListBox With {.Location = New Point(12, 50), .Size = New Size(436, 160), .IntegralHeight = False, .Name = "lstWarstwyGpkg"}
             lista.Items.AddRange(warstwy.Cast(Of Object)().ToArray())
             lista.SelectedIndex = 0
+            Dim pomoc As New Button With {.Name = "btnPomoc", .Text = "Pomoc", .Size = New Size(80, 28), .Location = New Point(12, 220), .UseVisualStyleBackColor = True}
             Dim ok As New Button With {.Text = "OK", .DialogResult = DialogResult.OK, .Size = New Size(80, 28), .Location = New Point(282, 220)}
             Dim anuluj As New Button With {.Text = "Anuluj", .DialogResult = DialogResult.Cancel, .Size = New Size(80, 28), .Location = New Point(368, 220)}
+            AddHandler pomoc.Click, Sub() FormPomocMbtiles.Pokaz(okno, TematPomocy.Korytarz)
+            AddHandler okno.KeyDown, Sub(s, e)
+                                         If e.KeyCode = Keys.F1 Then
+                                             e.Handled = True
+                                             FormPomocMbtiles.Pokaz(okno, TematPomocy.Korytarz)
+                                         End If
+                                     End Sub
             AddHandler lista.DoubleClick, Sub() If lista.SelectedIndex >= 0 Then okno.DialogResult = DialogResult.OK
-            okno.Controls.AddRange({opis, lista, ok, anuluj})
+            StylOkien.StylDialogu(okno, ok)
+            okno.Controls.AddRange({opis, lista, pomoc, ok, anuluj})
             okno.AcceptButton = ok
             okno.CancelButton = anuluj
             If okno.ShowDialog(rodzic) <> DialogResult.OK Then Return Nothing

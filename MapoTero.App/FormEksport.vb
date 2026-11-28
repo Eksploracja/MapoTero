@@ -27,40 +27,9 @@ Imports MapoTero.Core
 ''' </summary>
 Public Class FormEksport
 
-    ''' <summary>Segmenty i parametry sesji pobierania odczytane z folderu z plikiem conf.txt.</summary>
-    Private Class Sesja
-        Public Folder As String = ""
-        Public Konfiguracja As KonfiguracjaSesji
-        Public Siatka As Siatka
-        Public Uklad As UkladWspolrzednych = UkladWspolrzednych.PL1992
-        Public Zrodlo As ZrodloSegmentow
-
-        ''' <summary>Zbiór map i pierwsza warstwa, np. "ortofotomapa Raster".</summary>
-        Public ReadOnly Property Opis As String
-            Get
-                Return (Konfiguracja.RodzajMapy & " " & Konfiguracja.Warstwy(0)).Trim()
-            End Get
-        End Property
-
-        ''' <summary>
-        ''' Adres serwera: z conf.txt, a w sesjach z poprzednich wersji programu - z pliku zbioru map w katalogu "warstwy".
-        ''' </summary>
-        Public ReadOnly Property AdresSerwera As String
-            Get
-                If Konfiguracja.AdresSerwera <> "" Then Return Konfiguracja.AdresSerwera
-                Try
-                    Dim plik As String = Path.Combine(FolderProgramu, "warstwy", Konfiguracja.RodzajMapy & ".txt")
-                    If File.Exists(plik) Then Return PlikWarstw.Wczytaj(plik).Adres
-                Catch
-                End Try
-                Return ""
-            End Get
-        End Property
-    End Class
-
     ''' <summary>Warstwa nakładana na mapę - pozycja listy.</summary>
     Private Class PozycjaNakladki
-        Public Sesja As Sesja
+        Public Sesja As SesjaEksportu
         Public Warstwa As WarstwaEksportu
 
         Public Overrides Function ToString() As String
@@ -70,11 +39,14 @@ Public Class FormEksport
     End Class
 
     Private _folder As String = ""
-    Private _sesja As Sesja
+    Private _sesja As SesjaEksportu
     Private _przerwanie As CancellationTokenSource
     Private Shared _ostatniPlikEksportu As String = ""
+    Private _wyeksportowanyPlikSesji As String = ""
     Private _opcjeMip As New OpcjeKorekcjiMip()
     Private _plikSladuArkusza As String = ""
+    Private _btnAtlasZArkusza As Button
+    Private _btnCadZArkusza As Button
 
     ''' <summary>Ścieżka do ostatnio wyeksportowanego pliku mapy (dla wysyłki Wi-Fi / eksploratora).</summary>
     Public Shared Property OstatniPlik As String
@@ -108,124 +80,154 @@ Public Class FormEksport
     ''' <summary>Ostatni zapisany arkusz (pusty - nie zapisano) - okno CAD wstawia go do rysunku.</summary>
     <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public ReadOnly Property PlikArkusza As String = ""
+
+    ''' <summary>Okno otwarte z Eksportu do CAD („Utwórz arkusz…”) — domyślnie JPEG z world file, bez powrotnego przycisku CAD.</summary>
+    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    Public Property DlaCad As Boolean
+
     ''' <summary>Programowe ustawianie kontrolek warstwy (bez reakcji na zdarzenia).</summary>
     Private _ustawianie As Boolean
 
-    ''' <summary>Rozmiar obszaru roboczego formularza w projekcie (jednostki projektanta, przed skalowaniem czcionki).</summary>
-    Private Const ProjektSzerokoscKlienta As Integer = 510
-    Private Const ProjektWysokoscKlienta As Integer = 872
+    ''' <summary>Blokada przeliczania układu podczas hurtowej inicjalizacji kontrolek w FormEksport_Load.</summary>
+    Private _ladowanie As Boolean
 
-    ''' <summary>
-    ''' Rozmiar obszaru roboczego po skalowaniu okna do bieżącej czcionki. Dawniej używano wprost wartości z projektu,
-    ''' a okno było już powiększone (Segoe UI 9: ok. 595 x 909 px przy 100% DPI) - ustawienie 510 x 788 obcinało
-    ''' prawą i dolną część okna razem z przyciskami.
-    ''' </summary>
+    ''' <summary>Rozmiar obszaru roboczego formularza w układzie dwukolumnowym przy 100% DPI.</summary>
+    Private Const ProjektSzerokoscKlienta As Integer = 860
+    Private Const ProjektWysokoscKlienta As Integer = 600
+    Private _bazowyRozmiarKlienta As New Size(ProjektSzerokoscKlienta, ProjektWysokoscKlienta)
+
+    Public Sub New()
+        InitializeComponent()
+        ZbudujUkladOkna()
+    End Sub
+
+    Protected Overrides Sub ScaleControl(factor As SizeF, specified As BoundsSpecified)
+        MyBase.ScaleControl(factor, specified)
+        If factor.Width > 0 AndAlso factor.Height > 0 Then
+            _skalaX *= factor.Width
+            _skalaY *= factor.Height
+            _bazowyRozmiarKlienta = New Size(
+                CInt(Math.Round(_bazowyRozmiarKlienta.Width * factor.Width)),
+                CInt(Math.Round(_bazowyRozmiarKlienta.Height * factor.Height)))
+        End If
+    End Sub
+
     Private ReadOnly Property BazowaSzerokoscKlienta As Integer
         Get
-            Return CInt(Math.Round(ProjektSzerokoscKlienta * PomocProgramu.SkalaProjektanta(Me).Width))
+            Return _bazowyRozmiarKlienta.Width
         End Get
     End Property
 
     Private ReadOnly Property BazowaWysokoscKlienta As Integer
         Get
-            Return CInt(Math.Round(ProjektWysokoscKlienta * PomocProgramu.SkalaProjektanta(Me).Height))
+            Return _bazowyRozmiarKlienta.Height
         End Get
     End Property
 
     Private Sub FormEksport_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Me.AcceptButton = btnEksportuj
         PomocProgramu.ZamykanieKlawiszemEsc(Me)
-        'okno otwarte jako scalanie segmentów - pomoc o arkuszu
-        PomocProgramu.DodajPrzyciskPomocy(Me, If(ArkuszDomyslnie, TematPomocy.Scalanie, TematPomocy.Eksport), 12, 832)
+        _wyeksportowanyPlikSesji = ""
+        PomocProgramu.DodajPrzyciskPomocy(Me, If(ArkuszDomyslnie, TematPomocy.Scalanie, TematPomocy.Eksport), 12)
+
+        _ladowanie = True
+        Me.SuspendLayout()
+        Try
+            If cboKolejnoscGarmin.Items.Count > 0 AndAlso cboKolejnoscGarmin.SelectedIndex < 0 Then
+                cboKolejnoscGarmin.SelectedIndex = 0
+            End If
+            Dim uwagaFolderu As String = ""
+            If FolderPoczatkowy <> "" AndAlso Directory.Exists(FolderPoczatkowy) Then
+                _folder = If(FolderPoczatkowy.EndsWith("\"), FolderPoczatkowy, FolderPoczatkowy & "\")
+            Else
+                _folder = FolderSesjiDlaNarzedzia(Form1.FolderSesji, uwagaFolderu)
+            End If
+            'opcje arkusza zapamiętane jak dawniej w oknie scalania
+            If FormatArkuszaPoczatkowy.HasValue Then
+                cmbFormatArkusza.SelectedIndex = Math.Max(0, Math.Min(cmbFormatArkusza.Items.Count - 1, CInt(FormatArkuszaPoczatkowy.Value)))
+            ElseIf DlaCad Then
+                cmbFormatArkusza.SelectedIndex = CInt(FormatArkusza.Jpeg)
+            Else
+                cmbFormatArkusza.SelectedIndex = Math.Max(0, Math.Min(cmbFormatArkusza.Items.Count - 1, CInt(Ustawienia.FormatArkusza)))
+            End If
+            If cmbUkladSiatki.SelectedIndex < 0 Then cmbUkladSiatki.SelectedIndex = 0
+            If cmbKrokSiatki.SelectedIndex < 0 Then cmbKrokSiatki.SelectedIndex = 0
+            chkArkuszWorldFile.Checked = If(DlaCad, True, Ustawienia.ScalanieWorldFile)
+            chkArkuszMap.Checked = Ustawienia.ScalanieMap
+            chkArkuszTab.Checked = Ustawienia.ScalanieTab
+            chkArkuszKml.Checked = Ustawienia.ScalanieKml
+
+            Dim poczatkowyRodzaj As RodzajEksportu
+            If FormatPoczatkowy.HasValue Then
+                poczatkowyRodzaj = FormatPoczatkowy.Value
+            ElseIf ArkuszDomyslnie Then
+                poczatkowyRodzaj = RodzajEksportu.GeoTiff
+            Else
+                'ostatnio używany format (dawniej wybierany polem „Format docelowy” w oknie głównym, bez zapamiętywania)
+                poczatkowyRodzaj = Ustawienia.OstatniEksport
+            End If
+            RadioDlaRodzaju(poczatkowyRodzaj).Checked = True
+
+            WczytajSesje(uwagaFolderu)
+            UsunNiepasujaceNakladki()
+            'UstawWgProfilu włącza korektę, więc dawniej po odczycie stanu „wyłączona” korekta znów była zaznaczona
+            _opcjeMip = Ustawienia.OpcjeKorekty()
+            chkKorekcjaMip.Checked = _opcjeMip.Wlaczona
+            AktualizujPrzyciskMip()
+
+            If uwagaFolderu <> "" AndAlso txtKomunikaty.Text <> "" Then
+                Komunikat(uwagaFolderu & vbCrLf & txtKomunikaty.Text, Color.OrangeRed)
+            ElseIf uwagaFolderu <> "" Then
+                Komunikat(uwagaFolderu, Color.OrangeRed)
+            End If
+        Finally
+            _ladowanie = False
+            UstawWidok()
+            Me.ResumeLayout(True)
+        End Try
         DopasujDoWysokosciEkranu()
-        If cboKolejnoscGarmin.Items.Count > 0 AndAlso cboKolejnoscGarmin.SelectedIndex < 0 Then
-            cboKolejnoscGarmin.SelectedIndex = 0
-        End If
-        Dim uwagaFolderu As String = ""
-        If FolderPoczatkowy <> "" AndAlso Directory.Exists(FolderPoczatkowy) Then
-            _folder = If(FolderPoczatkowy.EndsWith("\"), FolderPoczatkowy, FolderPoczatkowy & "\")
-        Else
-            _folder = FolderSesjiDlaNarzedzia(Form1.FolderSesji, uwagaFolderu)
-        End If
-        'opcje arkusza zapamiętane jak dawniej w oknie scalania
-        If FormatArkuszaPoczatkowy.HasValue Then
-            cmbFormatArkusza.SelectedIndex = Math.Max(0, Math.Min(cmbFormatArkusza.Items.Count - 1, CInt(FormatArkuszaPoczatkowy.Value)))
-        Else
-            cmbFormatArkusza.SelectedIndex = Math.Max(0, Math.Min(cmbFormatArkusza.Items.Count - 1, CInt(Ustawienia.FormatArkusza)))
-        End If
-        If cmbUkladSiatki.SelectedIndex < 0 Then cmbUkladSiatki.SelectedIndex = 0
-        If cmbKrokSiatki.SelectedIndex < 0 Then cmbKrokSiatki.SelectedIndex = 0
-        chkArkuszWorldFile.Checked = Ustawienia.ScalanieWorldFile
-        chkArkuszMap.Checked = Ustawienia.ScalanieMap
-        chkArkuszTab.Checked = Ustawienia.ScalanieTab
-        chkArkuszKml.Checked = Ustawienia.ScalanieKml
-        If FormatPoczatkowy.HasValue Then
-            Select Case FormatPoczatkowy.Value
-                Case RodzajEksportu.GeoTiff : rbGeoTiff.Checked = True
-                Case RodzajEksportu.MBTiles : rbMBTiles.Checked = True
-                Case RodzajEksportu.KmzGarmin : rbKmzGarmin.Checked = True
-                Case RodzajEksportu.Kmz : rbKmz.Checked = True
-                Case RodzajEksportu.SQLiteDB : rbSQLiteDB.Checked = True
-                Case RodzajEksportu.OruxMaps : rbOruxMaps.Checked = True
-                Case RodzajEksportu.Jnx : rbJnx.Checked = True
-                Case RodzajEksportu.GeoPackage : rbGeoPackage.Checked = True
-                Case RodzajEksportu.TrekBuddy : rbTrekBuddy.Checked = True
-            End Select
-        ElseIf ArkuszDomyslnie Then
-            rbGeoTiff.Checked = True
-        Else
-            'ostatnio używany format (dawniej wybierany polem „Format docelowy” w oknie głównym, bez zapamiętywania)
-            Select Case Ustawienia.OstatniEksport
-                Case RodzajEksportu.GeoTiff : rbGeoTiff.Checked = True
-                Case RodzajEksportu.MBTiles : rbMBTiles.Checked = True
-                Case RodzajEksportu.KmzGarmin : rbKmzGarmin.Checked = True
-                Case RodzajEksportu.Kmz : rbKmz.Checked = True
-                Case RodzajEksportu.SQLiteDB : rbSQLiteDB.Checked = True
-                Case RodzajEksportu.OruxMaps : rbOruxMaps.Checked = True
-                Case RodzajEksportu.Jnx : rbJnx.Checked = True
-                Case RodzajEksportu.GeoPackage : rbGeoPackage.Checked = True
-                Case RodzajEksportu.TrekBuddy : rbTrekBuddy.Checked = True
-            End Select
-        End If
-        WczytajSesje()
-        UsunNiepasujaceNakladki()
-        If File.Exists(_folder & "error.txt") Then
-            uwagaFolderu = If(uwagaFolderu = "", "", uwagaFolderu & vbCrLf) &
-                "Pobieranie lub odświeżanie nie zakończyło się w pełni. Mapa może zawierać puste fragmenty lub wcześniejsze wersje segmentów."
-        End If
-        'UstawWgProfilu włącza korektę, więc dawniej po odczycie stanu „wyłączona” korekta znów była zaznaczona
-        _opcjeMip = Ustawienia.OpcjeKorekty()
-        chkKorekcjaMip.Checked = _opcjeMip.Wlaczona
-        AktualizujPrzyciskMip()
-        UstawWidok()
-        If uwagaFolderu <> "" Then Komunikat(uwagaFolderu & vbCrLf & txtKomunikaty.Text, Color.OrangeRed)
     End Sub
 
     ''' <summary>
-    ''' Dopasowuje wysokość okna eksportu do wysokości ekranu roboczego (ekrany o niskiej rozdzielczości lub
-    ''' przy skalowaniu DPI 125-150%). Gdy ekran jest za niski, włącza pionowy pasek przewijania (AutoScroll)
-    ''' i poszerza okno o szerokość paska, aby zawartość i przyciski były w pełni dostępne.
+    ''' Dopasowuje rozmiar okna eksportu do obszaru roboczego ekranu. Przy bardzo niskich ekranach
+    ''' włącza przewijanie (AutoScroll), aby cały interfejs pozostał dostępny.
     ''' </summary>
     Public Sub DopasujDoWysokosciEkranu()
         Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
         Dim ramkaPionowa As Integer = Math.Max(0, Me.Height - Me.ClientSize.Height)
-        Dim wymaganaWysokoscOkna As Integer = BazowaWysokoscKlienta + ramkaPionowa
-        Dim maksDozwolonaWysokoscOkna As Integer = Math.Max(320, ekran.Height - 30)
+        Dim ramkaPozioma As Integer = Math.Max(0, Me.Width - Me.ClientSize.Width)
+        Dim wymaganyKlient As New Size(Math.Max(BazowaSzerokoscKlienta, Me.ClientSize.Width),
+                                       Math.Max(BazowaWysokoscKlienta, Me.ClientSize.Height))
+        Dim wymaganaWysokoscOkna As Integer = wymaganyKlient.Height + ramkaPionowa
+        Dim wymaganaSzerokoscOkna As Integer = wymaganyKlient.Width + ramkaPozioma
+        Dim maksDozwolonaWysokoscOkna As Integer = Math.Max(320, ekran.Height - 24)
+        Dim maksDozwolonaSzerokoscOkna As Integer = Math.Max(480, ekran.Width - 24)
 
-        If wymaganaWysokoscOkna > maksDozwolonaWysokoscOkna Then
+        Dim zaWysokie As Boolean = wymaganaWysokoscOkna > maksDozwolonaWysokoscOkna
+        Dim zaSzerokie As Boolean = wymaganaSzerokoscOkna > maksDozwolonaSzerokoscOkna
+
+        Dim btnPomoc = TryCast(Me.Controls("btnPomoc"), Button)
+        If zaWysokie OrElse zaSzerokie Then
             Me.AutoScroll = True
-            Me.AutoScrollMinSize = New Size(0, BazowaWysokoscKlienta)
-            Dim nowaWysokoscKlienta As Integer = Math.Max(260, maksDozwolonaWysokoscOkna - ramkaPionowa)
-            Dim pasek As Integer = SystemInformation.VerticalScrollBarWidth
-            Me.ClientSize = New Size(BazowaSzerokoscKlienta + pasek, nowaWysokoscKlienta)
+            Me.AutoScrollMinSize = wymaganyKlient
+            If btnPomoc IsNot Nothing Then btnPomoc.Anchor = AnchorStyles.Top Or AnchorStyles.Left
+            Dim nowaSzerokoscKlienta As Integer = If(zaSzerokie,
+                Math.Max(360, maksDozwolonaSzerokoscOkna - ramkaPozioma),
+                Math.Min(maksDozwolonaSzerokoscOkna - ramkaPozioma, wymaganyKlient.Width + If(zaWysokie, SystemInformation.VerticalScrollBarWidth, 0)))
+            Dim nowaWysokoscKlienta As Integer = If(zaWysokie,
+                Math.Max(260, maksDozwolonaWysokoscOkna - ramkaPionowa),
+                Math.Min(maksDozwolonaWysokoscOkna - ramkaPionowa, wymaganyKlient.Height + If(zaSzerokie, SystemInformation.HorizontalScrollBarHeight, 0)))
+            Me.ClientSize = New Size(nowaSzerokoscKlienta, nowaWysokoscKlienta)
         Else
             Me.AutoScroll = False
             Me.AutoScrollMinSize = Size.Empty
-            Me.ClientSize = New Size(BazowaSzerokoscKlienta, BazowaWysokoscKlienta)
+            If btnPomoc IsNot Nothing Then btnPomoc.Anchor = AnchorStyles.Bottom Or AnchorStyles.Left
+            Me.ClientSize = wymaganyKlient
         End If
 
         Me.StartPosition = FormStartPosition.Manual
-        Me.Top = Math.Max(ekran.Top + 5, ekran.Top + (ekran.Height - Me.Height) \ 2)
-        Me.Left = Math.Max(ekran.Left + 5, ekran.Left + (ekran.Width - Me.Width) \ 2)
+        Me.Top = Math.Max(ekran.Top + 4, ekran.Top + (ekran.Height - Me.Height) \ 2)
+        Me.Left = Math.Max(ekran.Left + 4, ekran.Left + (ekran.Width - Me.Width) \ 2)
         Me.AutoScrollPosition = New Point(0, 0)
     End Sub
 
@@ -245,54 +247,45 @@ Public Class FormEksport
     End Sub
 
     ''' <summary>Czy segmenty sesji b pokrywają choć część obszaru sesji a.</summary>
-    Private Shared Function Pokrywa(a As Sesja, b As Sesja) As Boolean
+    Private Shared Function Pokrywa(a As SesjaEksportu, b As SesjaEksportu) As Boolean
         Dim ga = ProstokatGeo.Opisany(a.Uklad, a.Siatka.ZasiegSiatki)
         Dim gb = ProstokatGeo.Opisany(b.Uklad, b.Siatka.ZasiegSiatki)
         Return Not (gb.Zachod >= ga.Wschod OrElse gb.Wschod <= ga.Zachod OrElse gb.Poludnie >= ga.Polnoc OrElse gb.Polnoc <= ga.Poludnie)
     End Function
 
     Private Sub Komunikat(tekst As String, kolor As Color)
-        txtKomunikaty.ForeColor = kolor
+        If kolor = Color.Green Then
+            txtKomunikaty.BackColor = TloSukcesu
+            txtKomunikaty.ForeColor = TekstSukcesu
+        ElseIf kolor = Color.Red Then
+            txtKomunikaty.BackColor = TloBledu
+            txtKomunikaty.ForeColor = TekstBledu
+        ElseIf kolor = Color.OrangeRed Then
+            txtKomunikaty.BackColor = TloOstrzezenia
+            txtKomunikaty.ForeColor = TekstOstrzezenia
+        Else
+            txtKomunikaty.BackColor = SystemColors.Window
+            txtKomunikaty.ForeColor = SystemColors.WindowText
+        End If
         txtKomunikaty.Text = tekst
     End Sub
 
-    ''' <summary>Odczyt sesji z folderu: conf.txt i lista istniejących segmentów. Nothing i opis błędu, gdy się nie udało.</summary>
-    Private Shared Function OdczytajSesje(folder As String, ByRef blad As String) As Sesja
-        blad = ""
-        Dim plik As String = folder & "conf.txt"
-        If File.Exists(plik) = False Then
-            blad = "W wybranym folderze nie ma pliku conf.txt z parametrami segmentów. Wskaż folder z pobranymi segmentami."
-            Return Nothing
-        End If
-        Dim s As New Sesja With {.Folder = folder}
-        Try
-            s.Konfiguracja = KonfiguracjaSesji.Wczytaj(plik, KodowanieSystemowe())
-            Dim c = s.Konfiguracja
-            s.Uklad = UkladWspolrzednych.ZKodu(c.UkladEpsg)
-            s.Siatka = New Siatka(New Zasieg(Wartosc(c.XDol), Wartosc(c.YLewy), Wartosc(c.XGora), Wartosc(c.YPrawy)),
-                                  Wartosc(c.RozmiarPiksela), WartoscCalkowita(c.BokSegmentuPx))
-        Catch ex As Exception
-            blad = "Nie udało się odczytać pliku conf.txt: " & OpisBledu.Z(ex)
-            Return Nothing
-        End Try
-        If Not s.Siatka.Poprawna Then
-            blad = "Plik conf.txt zawiera niepoprawne parametry segmentów."
-            Return Nothing
-        End If
-        Dim k = s.Konfiguracja
-        s.Zrodlo = New ZrodloSegmentow(folder, k.Prefiks, Siatka.StylZTekstu(If(k.Numeracja = "", Ustawienia.Numeracja, k.Numeracja)),
-                                       Wms.RozszerzeniePliku(k.Format), s.Siatka)
-        Return s
-    End Function
-
     ''' <summary>Parametry segmentów z conf.txt.</summary>
-    Private Sub WczytajSesje()
+    Private Sub WczytajSesje(Optional uwagaFolderu As String = "")
         txtFolder.Text = _folder
+        ToolTip1.SetToolTip(txtFolder, _folder)
         _sesja = Nothing
-        lblInfo.Text = ""
+        _lblNazwaSesji.Text = "Brak wczytanej sesji"
+        lblInfo.Text = "Wskaż folder pobranej mapy (zawierający plik conf.txt) lub upuść go na okno."
         lblRozmiar.Text = ""
+        _lblHintPoziomy.Text = ""
+        _pnlOstrzezenieSesji.Visible = False
+        _lblOstrzezenieSesji.Text = ""
+        prgEksport.Value = 0
+        prgEksport.Visible = False
+
         Dim blad As String = ""
-        Dim s = OdczytajSesje(_folder, blad)
+        Dim s = SesjaEksportu.Odczytaj(_folder, blad)
         If s Is Nothing Then
             Komunikat(blad, Color.Red)
             Exit Sub
@@ -300,11 +293,14 @@ Public Class FormEksport
         _sesja = s
         Dim c = s.Konfiguracja
 
+        _lblNazwaSesji.Text = If(String.IsNullOrWhiteSpace(s.Opis), "Sesja mapy", s.Opis)
         Dim zrodlo As String = MetadaneMapy.ZrodloDanych(s.AdresSerwera, Form1.AtrybucjaZbioru(c.RodzajMapy, s.AdresSerwera))
-        lblInfo.Text = "Segmenty: " & s.Siatka.LiczbaKolumn & " x " & s.Siatka.LiczbaWierszy & " po " & s.Siatka.BokSegmentuPx & " px (istniejące: " &
-                       s.Zrodlo.LiczbaSegmentow & "), piksel " & c.RozmiarPiksela & If(s.Uklad.Geograficzny, "°", " m") & ", układ " & s.Uklad.Nazwa & vbCrLf &
-                       "Mapa: " & s.Opis & vbCrLf &
-                       If(zrodlo <> "", "Źródło: " & zrodlo & ", ", "") & "pobrano: " & If(c.DataPobrania <> "", c.DataPobrania, "data nieznana")
+        Dim liczbaOczekiwana = CLng(s.Siatka.LiczbaKolumn) * CLng(s.Siatka.LiczbaWierszy)
+        lblInfo.Text = "Siatka: " & s.Siatka.LiczbaKolumn & " × " & s.Siatka.LiczbaWierszy & " segmentów po " & s.Siatka.BokSegmentuPx & " px (pobrano " &
+                       s.Zrodlo.LiczbaSegmentow & " z " & liczbaOczekiwana & "), piksel " & c.RozmiarPiksela & If(s.Uklad.Geograficzny, "°", " m") &
+                       ", układ " & s.Uklad.Nazwa &
+                       If(zrodlo <> "", "  •  Źródło: " & zrodlo, "") &
+                       If(c.DataPobrania <> "", "  •  " & c.DataPobrania, "")
 
         'mapa pobrana z przezroczystym tłem - domyślnie eksport jako nakładka
         chkNakladka.Checked = c.Przezroczystosc AndAlso Wms.CzyFormatZPrzezroczystoscia(c.Format)
@@ -314,10 +310,30 @@ Public Class FormEksport
         Dim zmax As Integer = PoziomNaturalny()
         nudPoziomMax.Value = Math.Min(nudPoziomMax.Maximum, zmax)
         nudPoziomMin.Value = Math.Max(nudPoziomMin.Minimum, Math.Min(zmax, Math.Max(8, zmax - 6)))
-        If File.Exists(_folder & "error.txt") Then
+        _lblHintPoziomy.Text = "(zalecane maks.: " & zmax & ")"
+
+        Dim maError = File.Exists(_folder & "error.txt")
+        Dim czyKorytarz = Korytarz.ZFolderu(_folder) IsNot Nothing
+        Dim brakiSegmentow = (Not czyKorytarz) AndAlso (s.Zrodlo.LiczbaSegmentow < liczbaOczekiwana)
+
+        Dim ostrzezenia As New List(Of String)()
+        If uwagaFolderu <> "" Then ostrzezenia.Add(uwagaFolderu)
+        If maError Then
+            ostrzezenia.Add("Pobieranie lub odświeżanie nie zakończyło się w pełni — mapa może zawierać puste fragmenty lub wcześniejsze wersje segmentów.")
+        ElseIf brakiSegmentow Then
+            ostrzezenia.Add("W folderze brakuje " & (liczbaOczekiwana - s.Zrodlo.LiczbaSegmentow) & " z " & liczbaOczekiwana & " segmentów — brakujące miejsca pozostaną białe.")
+        End If
+        If ostrzezenia.Count > 0 Then
+            _lblOstrzezenieSesji.Text = String.Join(" ", ostrzezenia)
+            _pnlOstrzezenieSesji.BackColor = If(maError, TloBledu, TloOstrzezenia)
+            _lblOstrzezenieSesji.ForeColor = If(maError, TekstBledu, TekstOstrzezenia)
+            _pnlOstrzezenieSesji.Visible = True
+        End If
+
+        If maError Then
             Komunikat("Pobieranie lub odświeżanie nie zakończyło się w pełni. Mapa może zawierać puste fragmenty lub wcześniejsze wersje segmentów.", Color.Red)
-        ElseIf Korytarz.ZFolderu(_folder) IsNot Nothing Then
-            Komunikat("Segmenty pobrane wzdłuż trasy (korytarz) - obszar poza korytarzem pozostanie pusty (przezroczysty w kaflach PNG).", Color.Black)
+        ElseIf czyKorytarz Then
+            Komunikat("Segmenty pobrane wzdłuż trasy (korytarz) — obszar poza korytarzem pozostanie pusty (przezroczysty w kaflach PNG).", Color.Black)
         Else
             Komunikat("Segmenty gotowe do eksportu.", Color.Black)
         End If
@@ -422,6 +438,7 @@ Public Class FormEksport
 
     Private Function UtworzZadanie() As ZadanieEksportu
         Dim rodzaj As RodzajEksportu = WybranyRodzaj
+        Dim formatArkusza = WybranyFormatArkusza
         _sesja.Zrodlo.BialePrzezroczyste = chkBialePodstawa.Checked
         Dim kOrder As Integer = 50
         If cboKolejnoscGarmin.SelectedIndex = 1 Then
@@ -434,11 +451,11 @@ Public Class FormEksport
             .JakoscJpeg = CInt(nudJakosc.Value), .MaksKafli = CInt(nudMaksKafli.Value), .PodzialNaTomy = chkPodzialNaTomy.Checked AndAlso rodzaj = RodzajEksportu.KmzGarmin,
             .KolejnoscRysowania = kOrder,
             .PoziomMin = CInt(Math.Min(nudPoziomMin.Value, nudPoziomMax.Value)), .PoziomMax = CInt(nudPoziomMax.Value), .KaflePng = chkPng.Checked,
-            .Nakladka = chkNakladka.Checked AndAlso rodzaj <> RodzajEksportu.Jnx, .Metadane = UtworzMetadane()}
+            .Nakladka = chkNakladka.Checked AndAlso OpcjeEksportuUi.CzyObslugujeNakladke(rodzaj, formatArkusza), .Metadane = UtworzMetadane()}
         Dim mip = _opcjeMip.Kopia()
         mip.Wlaczona = chkKorekcjaMip.Checked
         z.KorekcjaMip = mip
-        z.FormatArkusza = WybranyFormatArkusza
+        z.FormatArkusza = formatArkusza
         z.PiramidyGeoTiff = chkGeoTiffPiramidy.Checked
         z.Georeferencja = New OpcjeGeoreferencji With {.WorldFile = chkArkuszWorldFile.Checked, .Map = chkArkuszMap.Checked,
                                                        .Tab = chkArkuszTab.Checked, .Kml = chkArkuszKml.Checked}
@@ -494,106 +511,163 @@ Public Class FormEksport
     End Sub
 
     Private Function WynikDoOtwarcia() As String
-        If String.IsNullOrEmpty(_ostatniPlikEksportu) Then Return ""
-        If File.Exists(_ostatniPlikEksportu) OrElse Directory.Exists(_ostatniPlikEksportu) Then Return _ostatniPlikEksportu
-        If _ostatniPlikEksportu.EndsWith(".kmz", StringComparison.OrdinalIgnoreCase) Then
-            Dim pierwszyTom = EksportMapy.IstniejaceTomyKmz(_ostatniPlikEksportu).FirstOrDefault()
+        If String.IsNullOrEmpty(_wyeksportowanyPlikSesji) Then Return ""
+        If File.Exists(_wyeksportowanyPlikSesji) OrElse Directory.Exists(_wyeksportowanyPlikSesji) Then Return _wyeksportowanyPlikSesji
+        If _wyeksportowanyPlikSesji.EndsWith(".kmz", StringComparison.OrdinalIgnoreCase) Then
+            Dim pierwszyTom = EksportMapy.IstniejaceTomyKmz(_wyeksportowanyPlikSesji).FirstOrDefault()
             If Not String.IsNullOrEmpty(pierwszyTom) AndAlso File.Exists(pierwszyTom) Then Return pierwszyTom
         End If
-        Dim folderWyniku = Path.GetDirectoryName(_ostatniPlikEksportu)
+        Dim folderWyniku = Path.GetDirectoryName(_wyeksportowanyPlikSesji)
         If Not String.IsNullOrEmpty(folderWyniku) AndAlso Directory.Exists(folderWyniku) Then Return folderWyniku
         Return ""
     End Function
 
-    ''' <summary>Dostępność opcji i podsumowanie planu eksportu.</summary>
+    ''' <summary>Dostępność opcji, widoczność paneli wybranego formatu i podsumowanie planu eksportu.</summary>
     Private Sub UstawWidok()
         Dim wolny As Boolean = _przerwanie Is Nothing
         Dim celWyniku As String = If(wolny, WynikDoOtwarcia(), "")
         btnPokazPlik.Enabled = wolny AndAlso Not String.IsNullOrEmpty(celWyniku)
         btnWyslijNaTelefon.Enabled = wolny AndAlso File.Exists(celWyniku)
+
         Dim rodzaj = WybranyRodzaj
-        Dim piramida As Boolean = rodzaj = RodzajEksportu.MBTiles OrElse rodzaj = RodzajEksportu.SQLiteDB OrElse rodzaj = RodzajEksportu.OruxMaps OrElse rodzaj = RodzajEksportu.Jnx OrElse rodzaj = RodzajEksportu.GeoPackage
+        Dim opis = OpcjeEksportuUi.OpisFormatu(rodzaj)
+        Dim piramida As Boolean = OpcjeEksportuUi.CzyPiramida(rodzaj)
+        Dim obslugujePng As Boolean = OpcjeEksportuUi.CzyObslugujeKaflePng(rodzaj)
         Dim garmin As Boolean = rodzaj = RodzajEksportu.KmzGarmin OrElse rodzaj = RodzajEksportu.Jnx
         Dim geotiff As Boolean = rodzaj = RodzajEksportu.GeoTiff
+        Dim formatArkusza = WybranyFormatArkusza
+
+        _grpOpcjeFormatu.Text = "Opcje formatu: " & opis.Nazwa
+        _lblWskazowkaFormatu.Text = opis.Wskazowka
+
+        _pnlOpcjePiramidy.Visible = piramida
+        _pnlKaflePng.Visible = obslugujePng
+        _pnlOpcjeKmzGarmin.Visible = (rodzaj = RodzajEksportu.KmzGarmin)
+        _pnlOpcjeGarminKolejnosc.Visible = garmin
+        _pnlOpcjeArkusza.Visible = geotiff
+        _pnlDopasujLimit.Visible = piramida
+
+        'Opcje arkusza
         cmbFormatArkusza.Enabled = wolny AndAlso geotiff
         For Each c As CheckBox In {chkArkuszWorldFile, chkArkuszMap, chkArkuszTab, chkArkuszKml}
             c.Enabled = wolny AndAlso geotiff
         Next
         ' Piramidy są częścią pliku TIFF. Przy arkuszu JPEG lub PNG zaznaczone pole sugerowało, że powstanie GeoTIFF,
         ' więc jest wtedy odznaczone i wyłączone, a po powrocie do GeoTIFF wraca wybór użytkownika.
-        Dim tiff = WybranyFormatArkusza = FormatArkusza.GeoTiff OrElse WybranyFormatArkusza = FormatArkusza.GeoTiffJpeg
+        Dim tiff = formatArkusza = FormatArkusza.GeoTiff OrElse formatArkusza = FormatArkusza.GeoTiffJpeg
         _ustawianiePiramid = True
         chkGeoTiffPiramidy.Checked = tiff AndAlso _piramidyWybrane
         _ustawianiePiramid = False
         chkGeoTiffPiramidy.Enabled = wolny AndAlso geotiff AndAlso tiff
-        chkKorekcjaMip.Enabled = wolny
-        btnPodgladMip.Enabled = wolny AndAlso chkKorekcjaMip.Checked
-        btnWielowarstwowyMbtiles.Enabled = wolny
-        grpFormat.Enabled = wolny
-        grpWarstwy.Enabled = wolny
-        grpRozmiar.Enabled = wolny AndAlso _sesja IsNot Nothing
-        nudJakosc.Enabled = wolny
-        btnFolder.Enabled = wolny
-        nudMaksKafli.Enabled = rbKmzGarmin.Checked
-        chkPodzialNaTomy.Enabled = wolny AndAlso rbKmzGarmin.Checked
-        chkPodzialNaTomy.Visible = rbKmzGarmin.Checked
-        lblKolejnoscGarmin.Enabled = garmin
-        cboKolejnoscGarmin.Enabled = garmin AndAlso wolny
-        grpMBTiles.Enabled = wolny AndAlso piramida
-        grpArkuszOpcje.Visible = geotiff
-        grpMBTiles.Visible = Not geotiff
-        grpArkuszOpcje.Enabled = wolny
-        chkSiatkaKilometrowa.Enabled = wolny
-        cmbUkladSiatki.Enabled = wolny AndAlso chkSiatkaKilometrowa.Checked
-        cmbKrokSiatki.Enabled = wolny AndAlso chkSiatkaKilometrowa.Checked
-        btnSladWydruku.Enabled = wolny
-        btnUsunSlad.Enabled = wolny AndAlso Not String.IsNullOrEmpty(_plikSladuArkusza)
+        chkSiatkaKilometrowa.Enabled = wolny AndAlso geotiff
+        cmbUkladSiatki.Enabled = wolny AndAlso geotiff AndAlso chkSiatkaKilometrowa.Checked
+        cmbKrokSiatki.Enabled = wolny AndAlso geotiff AndAlso chkSiatkaKilometrowa.Checked
+        btnSladWydruku.Enabled = wolny AndAlso geotiff
+        btnUsunSlad.Enabled = wolny AndAlso geotiff AndAlso Not String.IsNullOrEmpty(_plikSladuArkusza)
         btnUsunSlad.Visible = Not String.IsNullOrEmpty(_plikSladuArkusza)
-        chkPng.Enabled = piramida AndAlso rodzaj <> RodzajEksportu.Jnx AndAlso Not (chkNakladka.Checked AndAlso chkNakladka.Enabled)
-        chkNakladka.Enabled = rodzaj <> RodzajEksportu.Jnx
-        btnDopasuj.Enabled = piramida
-        nudLimit.Enabled = piramida
+        If _btnAtlasZArkusza IsNot Nothing Then _btnAtlasZArkusza.Enabled = wolny AndAlso _sesja IsNot Nothing
+        If _btnCadZArkusza IsNot Nothing Then
+            _btnCadZArkusza.Visible = Not DlaCad
+            _btnCadZArkusza.Enabled = wolny AndAlso _sesja IsNot Nothing
+        End If
+
+        'Opcje piramidy i Garmina
+        nudPoziomMin.Enabled = wolny AndAlso piramida
+        nudPoziomMax.Enabled = wolny AndAlso piramida
+        nudMaksKafli.Enabled = wolny AndAlso (rodzaj = RodzajEksportu.KmzGarmin)
+        chkPodzialNaTomy.Enabled = wolny AndAlso (rodzaj = RodzajEksportu.KmzGarmin)
+        cboKolejnoscGarmin.Enabled = wolny AndAlso garmin
+        nudLimit.Enabled = wolny AndAlso _sesja IsNot Nothing AndAlso piramida
+        btnDopasuj.Enabled = wolny AndAlso _sesja IsNot Nothing AndAlso piramida
+
+        'Przezroczystość i nakładki
+        Dim obslugujeNakladke = OpcjeEksportuUi.CzyObslugujeNakladke(rodzaj, formatArkusza)
+        chkNakladka.Visible = (rodzaj <> RodzajEksportu.Jnx AndAlso rodzaj <> RodzajEksportu.TrekBuddy)
+        chkNakladka.Text = OpcjeEksportuUi.EtykietaNakladki(rodzaj)
+        chkNakladka.Enabled = wolny AndAlso obslugujeNakladke
+        chkPng.Enabled = wolny AndAlso obslugujePng AndAlso Not (chkNakladka.Checked AndAlso chkNakladka.Enabled)
+        chkBialePodstawa.Enabled = wolny
+
+        'Jakość JPEG
+        Dim uzywaJpeg = OpcjeEksportuUi.CzyUzywaJpeg(rodzaj, formatArkusza, chkPng.Checked, chkNakladka.Checked AndAlso chkNakladka.Enabled)
+        nudJakosc.Enabled = wolny AndAlso uzywaJpeg
+        _lblHintJakosc.Visible = wolny AndAlso Not uzywaJpeg
+
+        'Korekta obrazu
+        chkKorekcjaMip.Enabled = wolny
+        AktualizujPrzyciskMip()
+
+        'Nakładki z innych folderów
+        lstNakladki.Enabled = wolny
+        btnDodajNakladke.Enabled = wolny AndAlso _sesja IsNot Nothing
+        Dim zaznaczonyIdx = lstNakladki.SelectedIndex
         Dim zaznaczona = TryCast(lstNakladki.SelectedItem, PozycjaNakladki)
-        btnUsunNakladke.Enabled = zaznaczona IsNot Nothing
-        nudKrycie.Enabled = zaznaczona IsNot Nothing
-        chkBialeNakladka.Enabled = zaznaczona IsNot Nothing
-        btnEksportuj.Enabled = _sesja IsNot Nothing AndAlso wolny
-        btnPlikWyniku.Enabled = _sesja IsNot Nothing AndAlso wolny
+        btnUsunNakladke.Enabled = wolny AndAlso zaznaczona IsNot Nothing
+        _btnNakladkaGora.Enabled = wolny AndAlso zaznaczonyIdx > 0
+        _btnNakladkaDol.Enabled = wolny AndAlso zaznaczonyIdx >= 0 AndAlso zaznaczonyIdx < lstNakladki.Items.Count - 1
+        nudKrycie.Enabled = wolny AndAlso zaznaczona IsNot Nothing
+        chkBialeNakladka.Enabled = wolny AndAlso zaznaczona IsNot Nothing
+        AktualizujNaglowekNakladek()
+
+        'Panel formatów i główne akcje
+        If _grpFormat IsNot Nothing Then _grpFormat.Enabled = wolny
+        btnWielowarstwowyMbtiles.Enabled = wolny
+        btnFolder.Enabled = wolny
+        btnOszacuj.Enabled = wolny AndAlso _sesja IsNot Nothing
+        btnPlikWyniku.Enabled = wolny AndAlso _sesja IsNot Nothing
+        btnEksportuj.Enabled = wolny AndAlso _sesja IsNot Nothing
+        UstawStylPrzyciskuEksportuj(btnEksportuj.Enabled)
+        btnPrzerwij.Visible = Not wolny
+        btnPrzerwij.Enabled = Not wolny
+        If _btnZamknij IsNot Nothing Then _btnZamknij.Visible = wolny
+
+        Dim etykietaWysylki = If(Not String.IsNullOrEmpty(celWyniku),
+                                 OpcjeEksportuUi.EtykietaWysylki(celWyniku),
+                                 OpcjeEksportuUi.EtykietaWysylki(NazwaPlikuEksportu.Przyrostek(rodzaj, formatArkusza)))
+        btnWyslijNaTelefon.Text = etykietaWysylki
+
+        OdswiezStylFormatow()
         OdswiezPlikWyniku()
+        UlozPrawaKolumne()
+
         lblPlan.Text = ""
+        lblRozmiar.Visible = Not String.IsNullOrEmpty(lblRozmiar.Text)
         If _sesja Is Nothing Then Exit Sub
+
         Dim z = UtworzZadanie()
         If z.Rodzaj = RodzajEksportu.GeoTiff OrElse z.Rodzaj = RodzajEksportu.TrekBuddy Then
             Dim sz As Long = _sesja.Siatka.SzerokoscPx, wy As Long = _sesja.Siatka.WysokoscPx
             Dim bokTb As Integer = MapaTrekBuddy.BokSegmentu
             lblPlan.Text = If(z.Rodzaj = RodzajEksportu.GeoTiff,
-                              "Arkusz " & sz.ToString("N0") & " x " & wy.ToString("N0") & " px, " & cmbFormatArkusza.Text,
+                              "Arkusz " & sz.ToString("N0") & " × " & wy.ToString("N0") & " px, " & cmbFormatArkusza.Text,
                               "Kafle " & bokTb & " px: " & (((sz + bokTb - 1) \ bokTb) * ((wy + bokTb - 1) \ bokTb)).ToString("N0") & ", JPEG")
             Exit Sub
         End If
         If z.Piramida Then
-            lblPlan.Text = "Liczba kafli: do " & EksportMapy.LiczbaKafliMBTiles(z).ToString("N0") & " (poziomy " & z.PoziomMin & "-" & z.PoziomMax &
-                           "), kafle " & If(z.Png, "PNG", "JPEG")
+            lblPlan.Text = "Kafle: do " & EksportMapy.LiczbaKafliMBTiles(z).ToString("N0") & " (poziomy " & z.PoziomMin & "–" & z.PoziomMax &
+                           "), " & If(z.Png, "PNG", "JPEG")
         Else
             Dim plan = EksportMapy.PlanKmz(z)
             If z.PodzialNaTomy Then
                 Dim tomy = plan.WyznaczTomy(z.MaksKafli)
-                lblPlan.Text = "Kafle: " & plan.LiczbaKafli & " (podział na " & tomy.Count & " tomów po maks. " & z.MaksKafli & " kafli, pełna rozdzielczość)" &
-                               If(z.Png, ", kafle PNG", ", kafle JPEG")
+                lblPlan.Text = "Kafle: " & plan.LiczbaKafli & " (podział na " & tomy.Count & " tomów po maks. " & z.MaksKafli & " kafli)" &
+                               If(z.Png, ", PNG", ", JPEG")
             Else
-                lblPlan.Text = "Kafle: " & plan.Kolumny & " x " & plan.Wiersze & " = " & plan.LiczbaKafli &
-                               If(plan.Pomniejszenie > 1.001, ", rozdzielczość zmniejszona " & plan.Pomniejszenie.ToString("0.0") & "x (limit kafli)", ", pełna rozdzielczość") &
-                               If(z.Png, ", kafle PNG", ", kafle JPEG")
+                lblPlan.Text = "Kafle: " & plan.Kolumny & " × " & plan.Wiersze & " = " & plan.LiczbaKafli &
+                               If(plan.Pomniejszenie > 1.001, ", zmniejszone " & plan.Pomniejszenie.ToString("0.0") & "× (limit)", ", pełna rozdzielczość") &
+                               If(z.Png, ", PNG", ", JPEG")
             End If
         End If
     End Sub
 
-    Private Sub OpcjeZmienione(sender As Object, e As EventArgs) Handles rbKmzGarmin.CheckedChanged, rbKmz.CheckedChanged, rbMBTiles.CheckedChanged, rbGeoPackage.CheckedChanged,
-                                                                    rbSQLiteDB.CheckedChanged, rbOruxMaps.CheckedChanged, rbJnx.CheckedChanged, rbGeoTiff.CheckedChanged, rbTrekBuddy.CheckedChanged, cmbFormatArkusza.SelectedIndexChanged, chkArkuszWorldFile.CheckedChanged, chkArkuszMap.CheckedChanged, chkArkuszTab.CheckedChanged, chkArkuszKml.CheckedChanged, chkKorekcjaMip.CheckedChanged,
+    Private Sub OpcjeZmienione(sender As Object, e As EventArgs) Handles cmbFormatArkusza.SelectedIndexChanged, chkArkuszWorldFile.CheckedChanged, chkArkuszMap.CheckedChanged, chkArkuszTab.CheckedChanged, chkArkuszKml.CheckedChanged, chkKorekcjaMip.CheckedChanged,
                                                                     cboKolejnoscGarmin.SelectedIndexChanged, chkPodzialNaTomy.CheckedChanged, nudMaksKafli.ValueChanged,
                                                                     nudPoziomMin.ValueChanged, nudPoziomMax.ValueChanged, chkPng.CheckedChanged,
                                                                     chkNakladka.CheckedChanged, chkBialePodstawa.CheckedChanged, nudJakosc.ValueChanged,
                                                                     chkSiatkaKilometrowa.CheckedChanged, cmbUkladSiatki.SelectedIndexChanged, cmbKrokSiatki.SelectedIndexChanged
+        If _ladowanie Then Exit Sub
+        Dim rb = TryCast(sender, RadioButton)
+        If rb IsNot Nothing AndAlso Not rb.Checked Then Exit Sub
         If chkKorekcjaMip.Checked <> _opcjeMip.Wlaczona Then
             _opcjeMip.Wlaczona = chkKorekcjaMip.Checked
             If chkKorekcjaMip.Checked AndAlso _opcjeMip.Profil = ProfilKorektyRastra.Brak Then
@@ -628,17 +702,58 @@ Public Class FormEksport
     Private Sub btnFolder_Click(sender As Object, e As EventArgs) Handles btnFolder.Click
         dlgFolder.SelectedPath = _folder
         If dlgFolder.ShowDialog = DialogResult.OK Then
-            _folder = dlgFolder.SelectedPath & "\"
-            'inna sesja - nazwa i folder wyniku znów domyślne (z nowej sesji)
-            _folderWyniku = ""
-            _podstawaWyniku = ""
-            WczytajSesje()
-            UsunNiepasujaceNakladki()
-            UstawWidok()
+            ZmienFolderSesji(dlgFolder.SelectedPath)
+        End If
+    End Sub
+
+    Private Sub ZmienFolderSesji(sciezka As String)
+        If String.IsNullOrWhiteSpace(sciezka) Then Return
+        _folder = If(sciezka.EndsWith("\"), sciezka, sciezka & "\")
+        'inna sesja - nazwa, folder wyniku i stan ostatniego eksportu znów domyślne
+        _folderWyniku = ""
+        _podstawaWyniku = ""
+        _wyeksportowanyPlikSesji = ""
+        WczytajSesje()
+        UsunNiepasujaceNakladki()
+        UstawWidok()
+    End Sub
+
+    Protected Overrides Sub OnDragEnter(drgevent As DragEventArgs)
+        MyBase.OnDragEnter(drgevent)
+        If _przerwanie Is Nothing AndAlso drgevent.Data.GetDataPresent(DataFormats.FileDrop) Then
+            Dim elementy = TryCast(drgevent.Data.GetData(DataFormats.FileDrop), String())
+            If elementy IsNot Nothing AndAlso elementy.Any(Function(p) Directory.Exists(p) AndAlso File.Exists(Path.Combine(p, "conf.txt"))) Then
+                drgevent.Effect = DragDropEffects.Copy
+                Exit Sub
+            End If
+        End If
+        drgevent.Effect = DragDropEffects.None
+    End Sub
+
+    Protected Overrides Sub OnDragDrop(drgevent As DragEventArgs)
+        MyBase.OnDragDrop(drgevent)
+        If _przerwanie IsNot Nothing OrElse Not drgevent.Data.GetDataPresent(DataFormats.FileDrop) Then Exit Sub
+        Dim elementy = TryCast(drgevent.Data.GetData(DataFormats.FileDrop), String())
+        If elementy Is Nothing Then Exit Sub
+        Dim folder = elementy.FirstOrDefault(Function(p) Directory.Exists(p) AndAlso File.Exists(Path.Combine(p, "conf.txt")))
+        If Not String.IsNullOrEmpty(folder) Then
+            ZmienFolderSesji(folder)
         End If
     End Sub
 
 #Region "Warstwy nakładane"
+
+    Private Sub AktualizujNaglowekNakladek()
+        If _btnRozwinNakladki Is Nothing Then Return
+        Dim strzalka = If(_pnlTrescNakladek.Visible, "▾", "▸")
+        _btnRozwinNakladki.Text = $"{strzalka} Nakładki z innych folderów ({lstNakladki.Items.Count})"
+    End Sub
+
+    Private Sub btnRozwinNakladki_Click(sender As Object, e As EventArgs)
+        _pnlTrescNakladek.Visible = Not _pnlTrescNakladek.Visible
+        AktualizujNaglowekNakladek()
+        UlozPrawaKolumne()
+    End Sub
 
     Private Sub btnDodajNakladke_Click(sender As Object, e As EventArgs) Handles btnDodajNakladke.Click
         If _sesja Is Nothing Then Exit Sub
@@ -646,22 +761,22 @@ Public Class FormEksport
         If dlgFolder.ShowDialog <> DialogResult.OK Then Exit Sub
         Dim folder As String = dlgFolder.SelectedPath & "\"
         If String.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase) Then
-            MsgBox("Wskaż folder innej sesji pobierania niż folder mapy podstawowej.", MsgBoxStyle.Exclamation, "Eksport mapy")
+            MessageBox.Show(Me, "Wskaż folder innej sesji pobierania niż folder mapy podstawowej.", "Eksport mapy", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             Exit Sub
         End If
         Dim blad As String = ""
-        Dim s = OdczytajSesje(folder, blad)
+        Dim s = SesjaEksportu.Odczytaj(folder, blad)
         If s Is Nothing Then
-            MsgBox(blad, MsgBoxStyle.Exclamation, "Eksport mapy")
+            MessageBox.Show(Me, blad, "Eksport mapy", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             Exit Sub
         End If
         If s.Zrodlo.LiczbaSegmentow = 0 Then
-            MsgBox("W folderze nie ma pobranych segmentów.", MsgBoxStyle.Exclamation, "Eksport mapy")
+            MessageBox.Show(Me, "W folderze nie ma pobranych segmentów.", "Eksport mapy", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             Exit Sub
         End If
         'warstwa musi pokrywać choć część mapy podstawowej
         If Not Pokrywa(_sesja, s) Then
-            MsgBox("Segmenty z tego folderu nie pokrywają obszaru mapy podstawowej.", MsgBoxStyle.Exclamation, "Eksport mapy")
+            MessageBox.Show(Me, "Segmenty z tego folderu nie pokrywają obszaru mapy podstawowej.", "Eksport mapy", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             Exit Sub
         End If
         'wypalanie białego tła tylko na wyraźne życzenie użytkownika (chkBialeNakladka), żeby nie niszczyć jasnych detali JPEG
@@ -670,6 +785,7 @@ Public Class FormEksport
             .Zrodlo = s.Zrodlo, .Uklad = s.Uklad, .Krycie = 1, .Opis = s.Opis, .AdresSerwera = s.AdresSerwera}}
         lstNakladki.Items.Add(p)
         lstNakladki.SelectedItem = p
+        _pnlTrescNakladek.Visible = True
         lblRozmiar.Text = ""
         UstawWidok()
     End Sub
@@ -677,6 +793,32 @@ Public Class FormEksport
     Private Sub btnUsunNakladke_Click(sender As Object, e As EventArgs) Handles btnUsunNakladke.Click
         If lstNakladki.SelectedIndex < 0 Then Exit Sub
         lstNakladki.Items.RemoveAt(lstNakladki.SelectedIndex)
+        lblRozmiar.Text = ""
+        UstawWidok()
+    End Sub
+
+    Private Sub btnNakladkaGora_Click(sender As Object, e As EventArgs)
+        PrzesunNakladke(-1)
+    End Sub
+
+    Private Sub btnNakladkaDol_Click(sender As Object, e As EventArgs)
+        PrzesunNakladke(1)
+    End Sub
+
+    Private Sub PrzesunNakladke(kierunek As Integer)
+        Dim i = lstNakladki.SelectedIndex
+        If i < 0 Then Exit Sub
+        Dim cel = i + kierunek
+        If cel < 0 OrElse cel >= lstNakladki.Items.Count Then Exit Sub
+        Dim element = lstNakladki.Items(i)
+        _ustawianie = True
+        Try
+            lstNakladki.Items.RemoveAt(i)
+            lstNakladki.Items.Insert(cel, element)
+            lstNakladki.SelectedIndex = cel
+        Finally
+            _ustawianie = False
+        End Try
         lblRozmiar.Text = ""
         UstawWidok()
     End Sub
@@ -720,7 +862,6 @@ Public Class FormEksport
     ''' <summary>Blokuje opcje na czas pracy w tle; zwraca token przerwania.</summary>
     Private Function RozpocznijPrace() As CancellationToken
         _przerwanie = New CancellationTokenSource()
-        btnPrzerwij.Enabled = True
         UstawWidok()
         Return _przerwanie.Token
     End Function
@@ -731,7 +872,6 @@ Public Class FormEksport
             _przerwanie = Nothing
         End If
         If Not Me.IsDisposed AndAlso Not Me.Disposing Then
-            btnPrzerwij.Enabled = False
             UstawWidok()
         End If
     End Sub
@@ -763,9 +903,9 @@ Public Class FormEksport
         lblRozmiar.Text = "ok. " & SzacunekRozmiaru.Tekst(s.Bajty) & " (" & s.LiczbaKafli.ToString("N0") & " kafli)"
         If s.Poziomy.Count > 0 Then
             Komunikat("Szacowany rozmiar poziomów: " & String.Join("; ", s.Poziomy.Select(Function(p) p.Key & ": " & SzacunekRozmiaru.Tekst(p.Value))) &
-                      ". Szacunek na podstawie " & s.Probki & " próbnych kafli - rzeczywisty rozmiar może się różnić o kilkadziesiąt procent.", Color.Black)
+                      ". Szacunek na podstawie " & s.Probki & " próbnych kafli — rzeczywisty rozmiar może się różnić o kilkadziesiąt procent.", Color.Black)
         Else
-            Komunikat("Szacunek na podstawie " & s.Probki & " próbnych kafli - rzeczywisty rozmiar może się różnić o kilkadziesiąt procent.", Color.Black)
+            Komunikat("Szacunek na podstawie " & s.Probki & " próbnych kafli — rzeczywisty rozmiar może się różnić o kilkadziesiąt procent.", Color.Black)
         End If
     End Sub
 
@@ -777,7 +917,7 @@ Public Class FormEksport
         Dim gora As Integer = Math.Max(z.PoziomMin, Math.Min(CInt(nudPoziomMax.Maximum), PoziomNaturalny()))
         Dim limit As Long = CLng(nudLimit.Value) * 1024L * 1024L
         Dim token = RozpocznijPrace()
-        Komunikat("Trwa szacowanie rozmiaru poziomów " & z.PoziomMin & "-" & gora & "...", Color.Black)
+        Komunikat("Trwa szacowanie rozmiaru poziomów " & z.PoziomMin & "–" & gora & "...", Color.Black)
         Try
             Dim s = Await Task.Run(Function() EksportMapy.SzacujRozmiar(z, gora, token))
             If Me.IsDisposed OrElse Me.Disposing Then Exit Sub
@@ -788,10 +928,10 @@ Public Class FormEksport
             Dim poziom As Integer = EksportMapy.PoziomDlaLimitu(s, limit)
             If poziom < 0 Then
                 Komunikat("Już sam poziom " & z.PoziomMin & " przekracza limit (" & SzacunekRozmiaru.Tekst(s.Poziomy.First().Value) &
-                          ") - zwiększ limit albo obniż najniższy poziom powiększenia.", Color.Red)
+                          ") — zwiększ limit albo obniż najniższy poziom powiększenia.", Color.Red)
                 Exit Sub
             End If
-            nudPoziomMax.Value = poziom
+            nudPoziomMax.Value = Math.Max(nudPoziomMax.Minimum, Math.Min(nudPoziomMax.Maximum, CDec(poziom)))
             Dim bajty As Long = s.Poziomy.Where(Function(p) p.Key <= poziom).Sum(Function(p) p.Value)
             lblRozmiar.Text = "ok. " & SzacunekRozmiaru.Tekst(bajty)
             Komunikat("Najwyższy poziom powiększenia mieszczący się w limicie " & nudLimit.Value & " MB: " & poziom &
@@ -814,7 +954,7 @@ Public Class FormEksport
         'ponowny eksport (np. po zmianie powiększeń) nadpisywał poprzedni plik bez pytania (audyt ER-10)
         If WynikIstnieje(z.Plik) Then
             If MessageBox.Show("Plik " & z.Plik & " już istnieje." & vbCrLf & vbCrLf &
-                               "Zastąpić go? Wybierz Nie, aby zmienić nazwę przyciskiem „Zmień...”” przy polu Plik wynikowy.",
+                               "Zastąpić go? Wybierz Nie, aby zmienić nazwę przyciskiem 'Zmień…' przy polu Plik wynikowy.",
                                "Eksport mapy", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then
                 btnPlikWyniku.Focus()
                 Exit Sub
@@ -828,6 +968,8 @@ Public Class FormEksport
         Dim token = RozpocznijPrace()
         _trwaEksport = True
         prgEksport.Value = 0
+        prgEksport.Visible = True
+        UlozPrawaKolumne()
         Komunikat("Trwa eksport do " & Path.GetFileName(z.Plik) & "...", Color.Black)
 
         Dim postep As New Progress(Of Integer)(Sub(p)
@@ -836,13 +978,17 @@ Public Class FormEksport
                                                    End If
                                                End Sub)
         Try
-            Await Task.Run(Sub() EksportMapy.Eksportuj(z, postep, token))
+            Await Task.Run(Sub()
+                               If z.Rodzaj = RodzajEksportu.GeoTiff Then
+                                   EksportMapy.Eksportuj(z, postep, token)
+                               Else
+                                   EksportMapy.EksportujBezpiecznie(z, postep, token)
+                               End If
+                           End Sub)
             If Not Me.IsDisposed AndAlso Not Me.Disposing Then
                 prgEksport.Value = 100
+                _wyeksportowanyPlikSesji = z.Plik
                 _ostatniPlikEksportu = z.Plik
-                Dim celWyniku = WynikDoOtwarcia()
-                btnPokazPlik.Enabled = Not String.IsNullOrEmpty(celWyniku)
-                btnWyslijNaTelefon.Enabled = File.Exists(celWyniku)
                 Select Case z.Rodzaj
                     Case RodzajEksportu.GeoTiff
                         Dim rozmiar As Long = If(File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0)
@@ -852,7 +998,7 @@ Public Class FormEksport
                             Komunikat("Zapisano arkusz " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "), ale brakowało " & brakujace.Count &
                                       If(brakujace.Count = 1, " segmentu", " segmentów") & " (białe pola), m.in.: " & String.Join(", ", brakujace.Take(5)), Color.Red)
                         Else
-                            Komunikat("Zapisano arkusz " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "). Plik z georeferencją gotowy do użycia w Avenza Maps, QField, QGIS lub programach CAD.", Color.Green)
+                            Komunikat("Zapisano arkusz " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "). Plik z georeferencją gotowy dla QGIS, Avenza Maps i QField. Do rysunku CAD (DXF / SCR) kliknij 'Eksport do CAD…'.", Color.Green)
                         End If
                     Case RodzajEksportu.TrekBuddy
                         Dim rozmiar As Long = If(File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0)
@@ -888,10 +1034,12 @@ Public Class FormEksport
             End If
         Catch ex As OperationCanceledException
             If Not Me.IsDisposed AndAlso Not Me.Disposing Then
+                prgEksport.Visible = False
                 Komunikat("Przerwano eksport", Color.Red)
             End If
         Catch ex As Exception
             If Not Me.IsDisposed AndAlso Not Me.Disposing Then
+                prgEksport.Visible = False
                 Komunikat("Błąd eksportu: " & OpisBledu.Z(ex), Color.Red)
             End If
         Finally
@@ -908,12 +1056,10 @@ Public Class FormEksport
         Dim lista = z.BrakujaceSegmenty.ToList()
         Dim korytarz = Core.Korytarz.ZFolderu(_folder)
         If korytarz Is Nothing OrElse lista.Count = 0 Then Return lista
-        Dim k = _sesja.Konfiguracja
         Dim s = _sesja.Siatka
         Dim wKorytarzu As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         For Each klucz In korytarz.Segmenty(s, _sesja.Uklad)
-            wKorytarzu.Add(s.NazwaSegmentu(k.Prefiks, Siatka.StylZTekstu(k.Numeracja), klucz \ s.LiczbaKolumn + 1, klucz Mod s.LiczbaKolumn + 1) &
-                           "." & Wms.RozszerzeniePliku(k.Format))
+            wKorytarzu.Add(z.Zrodlo.NazwaPliku(klucz \ s.LiczbaKolumn + 1, klucz Mod s.LiczbaKolumn + 1))
         Next
         lista.RemoveAll(Function(n) Not wKorytarzu.Contains(n))
         Return lista
@@ -929,7 +1075,7 @@ Public Class FormEksport
                     Process.Start(New ProcessStartInfo("explorer.exe", "/select,""" & cel & """") With {.UseShellExecute = True})
                 End If
             Catch ex As Exception
-                MsgBox("Nie udało się otworzyć folderu: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Eksport mapy")
+                MessageBox.Show(Me, "Nie udało się otworzyć folderu: " & OpisBledu.Z(ex), "Eksport mapy", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             End Try
         End If
     End Sub
@@ -1000,7 +1146,7 @@ Public Class FormEksport
         Return ""
     End Function
 
-    Private Shared Function ProbkaZSesji(s As Sesja) As String
+    Private Shared Function ProbkaZSesji(s As SesjaEksportu) As String
         If s Is Nothing Then Return ""
         If s.Zrodlo IsNot Nothing Then
             Dim segment = s.Zrodlo.ZnajdzIstniejacySegmentSrodkowy()
@@ -1024,9 +1170,9 @@ Public Class FormEksport
         Next
         If pliki.Count > 0 Then
             Dim segmenty = pliki.Where(Function(f)
-                Dim nazwa = Path.GetFileName(f).ToLowerInvariant()
-                Return Not nazwa.StartsWith("_eksport_") AndAlso Not nazwa.StartsWith("arkusz_")
-            End Function).ToList()
+                                           Dim nazwa = Path.GetFileName(f).ToLowerInvariant()
+                                           Return Not nazwa.StartsWith("_eksport_") AndAlso Not nazwa.StartsWith("arkusz_")
+                                       End Function).ToList()
             If segmenty.Count > 0 Then
                 Return segmenty.OrderBy(Function(p) p, StringComparer.OrdinalIgnoreCase).ElementAt(segmenty.Count \ 2)
             End If
@@ -1038,6 +1184,44 @@ Public Class FormEksport
     Private Sub AktualizujPrzyciskMip()
         btnPodgladMip.Text = "Korekta obrazu..."
         btnPodgladMip.Enabled = (_przerwanie Is Nothing) AndAlso chkKorekcjaMip.Checked
+        If _lblProfilMip IsNot Nothing Then
+            If chkKorekcjaMip.Checked Then
+                _lblProfilMip.Text = "Profil: " & OpcjeKorekcjiMip.KrotkaNazwaProfilu(_opcjeMip.Profil)
+                _lblProfilMip.ForeColor = KolorRozmiaru
+            Else
+                _lblProfilMip.Text = "Wyłączona"
+                _lblProfilMip.ForeColor = SystemColors.ControlDarkDark
+            End If
+        End If
+    End Sub
+
+    Private Sub OtworzAtlasZArkusza(sender As Object, e As EventArgs)
+        If _sesja Is Nothing OrElse _przerwanie IsNot Nothing Then Return
+        Dim warstwy As New List(Of WarstwaAtlasu)
+        Dim podklad As New WarstwaAtlasu(_sesja) With {
+            .Korekta = If(chkKorekcjaMip.Checked, _opcjeMip.Kopia(), New OpcjeKorekcjiMip()),
+            .BialePrzezroczyste = chkBialePodstawa.Checked
+        }
+        warstwy.Add(podklad)
+        For Each p In lstNakladki.Items.Cast(Of PozycjaNakladki)()
+            warstwy.Add(New WarstwaAtlasu(p.Sesja) With {
+                .Krycie = CInt(Math.Round(p.Warstwa.Krycie * 100)),
+                .Tryb = p.Warstwa.TrybMieszania,
+                .Korekta = If(p.Warstwa.Korekta IsNot Nothing, p.Warstwa.Korekta.Kopia(), New OpcjeKorekcjiMip()),
+                .BialePrzezroczyste = p.Warstwa.Zrodlo.BialePrzezroczyste
+            })
+        Next
+        Using atlas As New FormAtlasPdf(_folder, warstwy, _plikSladuArkusza)
+            atlas.ShowDialog(Me)
+        End Using
+    End Sub
+
+    Private Sub OtworzCadZArkusza(sender As Object, e As EventArgs)
+        If _sesja Is Nothing OrElse _przerwanie IsNot Nothing Then Return
+        Dim arkusz = If(Not String.IsNullOrEmpty(_PlikArkusza) AndAlso File.Exists(_PlikArkusza), _PlikArkusza, "")
+        Using cad As New FormEksportCad() With {.FolderPoczatkowy = _folder, .ArkuszPoczatkowy = arkusz}
+            cad.ShowDialog(Me)
+        End Using
     End Sub
 
     Private Sub btnWielowarstwowyMbtiles_Click(sender As Object, e As EventArgs) Handles btnWielowarstwowyMbtiles.Click
@@ -1050,6 +1234,10 @@ Public Class FormEksport
     Private Sub btnPrzerwij_Click(sender As Object, e As EventArgs) Handles btnPrzerwij.Click
         btnPrzerwij.Enabled = False
         _przerwanie?.Cancel()
+    End Sub
+
+    Private Sub btnZamknij_Click(sender As Object, e As EventArgs)
+        Me.Close()
     End Sub
 
     ''' <summary>Trwa eksport (nie szacowanie rozmiaru) - zamknięcie okna wymaga potwierdzenia.</summary>

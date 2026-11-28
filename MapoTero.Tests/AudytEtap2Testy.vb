@@ -192,22 +192,22 @@ Public Class AudytEtap2Testy
         End Try
     End Sub
 
-    ''' <summary>E2-04: zamknięcie okna importu OziExplorer w trakcie konwersji przerywa ją; okno zamyka się po jej zakończeniu.</summary>
+    ''' <summary>E2-04: zamknięcie okna konwertera map w trakcie konwersji przerywa ją; okno zamyka się po jej zakończeniu.</summary>
     <Fact>
-    Public Sub OknoOzi_ZamkniecieWTrakcieKonwersjiPrzerywaJa()
+    Public Sub OknoKonwertera_ZamkniecieWTrakcieKonwersjiPrzerywaJa()
         WWatkuSta(
             Sub()
-                Using f As New MapoTero.FormImportOzi()
+                Using f As New MapoTero.FormKonwerterMapy()
                     f.Show()
                     Application.DoEvents()
                     Using cts As New CancellationTokenSource()
-                        UstawPole(f, "_anulowanie", cts)
+                        UstawPole(f, "_cts", cts)
                         f.Close()
                         Assert.True(cts.IsCancellationRequested, "zamknięcie nie przerwało konwersji")
                         Assert.True(f.Visible, "okno zamknęło się przed zakończeniem konwersji")
                         Assert.True(Pole(Of Boolean)(f, "_zamknijPoZakonczeniu"))
                     End Using
-                    UstawPole(f, "_anulowanie", Nothing)
+                    UstawPole(f, "_cts", Nothing)
                     f.Close()
                     Assert.False(f.Visible)
                 End Using

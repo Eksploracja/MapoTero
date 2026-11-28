@@ -52,15 +52,58 @@ Public Class KreatorMapyPoprawkiTesty
     End Sub
 
     <Fact>
-    Public Sub Wydruk_WariantWielopoziomowy_DajeMBTiles()
+    Public Sub Wydruk_WariantPojedynczy_DomyslnieJpegIUkrywaOpcjeKaflowe()
         Sta(Sub()
                 Using f As New Global.MapoTero.Form1()
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
                         k.Show() : Application.DoEvents()
                         DoKroku4(k, "rbCelWydruk", "piesza_gory")
-                        Kt(Of RadioButton)(k, "rbWariantWielopoziomowy").Checked = True
+                        Assert.False(Kt(Of RadioButton)(k, "rbWariantWielopoziomowy").Visible)
+                        Assert.True(Kt(Of ComboBox)(k, "cboFormatWydruku").Visible)
+                        Assert.EndsWith(".jpg", Kt(Of TextBox)(k, "txtSciezkaDocelowa").Text, StringComparison.OrdinalIgnoreCase)
+                        Assert.False(Kt(Of CheckBox)(k, "chkWlasnyZoom").Visible)
+                        Kt(Of ComboBox)(k, "cboFormatWydruku").SelectedIndex = 1
                         Application.DoEvents()
-                        Assert.Contains("MBTiles", Kt(Of Label)(k, "lblFormatInfo").Text)
+                        Assert.EndsWith(".png", Kt(Of TextBox)(k, "txtSciezkaDocelowa").Text, StringComparison.OrdinalIgnoreCase)
+                    End Using
+                End Using
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub Wydruk_Krok3_WylaczaEdycjeSkal()
+        Sta(Sub()
+                Using f As New Global.MapoTero.Form1()
+                    Using k As New Global.MapoTero.FormKreatorMapy(f)
+                        k.Show() : Application.DoEvents()
+                        Kt(Of RadioButton)(k, "rbCelWydruk").Checked = True
+                        Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
+                        Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
+                        Assert.False(Kt(Of Button)(k, "btnSkaleStylu").Enabled)
+                    End Using
+                End Using
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub Wydruk_WariantAtlas_PokazujeOpcjeFormatuIKomunikat()
+        Sta(Sub()
+                Using f As New Global.MapoTero.Form1()
+                    Using k As New Global.MapoTero.FormKreatorMapy(f)
+                        k.Show() : Application.DoEvents()
+                        DoKroku4(k, "rbCelWydruk", "piesza_gory")
+                        Dim rbAtlas = Kt(Of RadioButton)(k, "rbWariantAtlas")
+                        Assert.True(rbAtlas.Visible)
+                        rbAtlas.Checked = True
+                        Application.DoEvents()
+                        Assert.True(Kt(Of ComboBox)(k, "cboFormatAtlasu").Visible)
+                        Assert.False(Kt(Of TextBox)(k, "txtSciezkaDocelowa").Visible)
+                        Assert.Contains("Atlasu", Kt(Of Label)(k, "lblFormatInfo").Text)
+                        Assert.Equal("Konfiguruj Atlas…", Kt(Of Button)(k, "btnGeneruj").Text)
+                        Kt(Of RadioButton)(k, "rbWariantPojedynczy").Checked = True
+                        Application.DoEvents()
+                        Assert.False(Kt(Of ComboBox)(k, "cboFormatAtlasu").Visible)
+                        Assert.True(Kt(Of TextBox)(k, "txtSciezkaDocelowa").Visible)
                     End Using
                 End Using
             End Sub)
@@ -345,6 +388,29 @@ Public Class KreatorMapyPoprawkiTesty
         Assert.Equal(" · pozostało ok. 10 s", PomiarPostepu.OpisZProcentu(50, 10))
         Assert.Equal("...", PomiarPostepu.OpisZProcentu(1, 10))
         Assert.Equal("2 min 5 s", PomiarPostepu.Czas(124.2))
+    End Sub
+
+    <Fact>
+    Public Sub Cad_Krok4_DomyslnieDxfIJpegBezOpcjiKaflowych()
+        Sta(Sub()
+                Using f As New Global.MapoTero.Form1()
+                    Using k As New Global.MapoTero.FormKreatorMapy(f)
+                        k.Show() : Application.DoEvents()
+                        DoKroku4(k, "rbCelCad", "cad_dzialka")
+                        Assert.EndsWith(".dxf", Kt(Of TextBox)(k, "txtSciezkaDocelowa").Text, StringComparison.OrdinalIgnoreCase)
+                        Dim cboCad = Kt(Of ComboBox)(k, "cboFormatRastraCad")
+                        Assert.True(cboCad.Visible)
+                        Assert.Equal(0, cboCad.SelectedIndex)
+                        Assert.Contains("DXF", Kt(Of RadioButton)(k, "rbWariantPojedynczy").Text)
+                        Dim rbWielo = Kt(Of RadioButton)(k, "rbWariantWielopoziomowy")
+                        Assert.True(rbWielo.Visible)
+                        Assert.Contains("LISP", rbWielo.Text)
+                        Assert.DoesNotContain("kaflowy", rbWielo.Text, StringComparison.OrdinalIgnoreCase)
+                        Assert.False(Kt(Of CheckBox)(k, "chkWlasnyZoom").Visible)
+                        Assert.True(Kt(Of ComboBox)(k, "cboUkladCad").Visible)
+                    End Using
+                End Using
+            End Sub)
     End Sub
 
 End Class

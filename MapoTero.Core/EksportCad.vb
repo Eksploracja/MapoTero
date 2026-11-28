@@ -62,6 +62,12 @@ Public Class ZadanieCad
 
 End Class
 
+''' <summary>Wynik zapisu plików projektu CAD (DXF, SCR, LISP).</summary>
+Public NotInheritable Class WynikZapisuCad
+    Public ReadOnly Property Pliki As New List(Of String)
+    Public ReadOnly Property Uwagi As New List(Of String)
+End Class
+
 ''' <summary>
 ''' Eksport mapy do programów CAD:
 '''  - rysunek DXF (wersja R2000, AutoCAD 2000 i nowsze, BricsCAD, ZWCAD, GstarCAD, progeCAD i inne) z odnośnikami
@@ -226,6 +232,79 @@ Public NotInheritable Class EksportCad
     End Function
 
     ''' <summary>
+    ''' Zadanie CAD dla pojedynczego scalonego arkusza (np. z szybkiego kreatora mapy): wstawia raster na właściwych
+    ''' współrzędnych oraz rysuje obrys zasięgu, trasę korytarza (jeśli jest) i opis mapy.
+    ''' </summary>
+    Public Shared Function ZArkusza(sciezkaArkusza As String, uklad As UkladWspolrzednych,
+                                    Optional folderRysunku As String = "",
+                                    Optional opis As String = "",
+                                    Optional korytarz As Korytarz = Nothing) As ZadanieCad
+        Dim ukladEfektywny = If(uklad, UkladWspolrzednych.PL1992)
+        Dim bazaPrzedrostka = If(String.IsNullOrEmpty(folderRysunku), Path.GetDirectoryName(sciezkaArkusza), folderRysunku)
+        Dim z As New ZadanieCad With {
+            .Uklad = ukladEfektywny,
+            .FolderRysunku = If(folderRysunku, ""),
+            .PrzedrostekNazwObrazow = PrzedrostekDlaFolderu(bazaPrzedrostka),
+            .RysujObrys = True,
+            .RysujSiatke = False,
+            .RysujNumery = False,
+            .RysujTrase = (korytarz IsNot Nothing),
+            .Opis = If(opis, "")
+        }
+        z.Rastry.Add(Arkusz(sciezkaArkusza, z.Uklad, z.Uwagi))
+        If korytarz IsNot Nothing Then
+            For Each odcinek In korytarz.Linie
+                Dim linia As New List(Of PunktXY)(odcinek.Count)
+                For Each p In odcinek
+                    linia.Add(z.Uklad.ZWgs84(p))
+                Next
+                If linia.Count >= 2 Then z.Trasa.Add(linia)
+            Next
+        End If
+        Return z
+    End Function
+
+    ''' <summary>
+    ''' Zapisuje wybrane pliki CAD (DXF, SCR, LISP) we właściwym kodowaniu ANSI bez BOM i zbiera uwagi.
+    ''' </summary>
+    Public Shared Function ZapiszPliki(zadanie As ZadanieCad, sciezkaBazowaDxf As String,
+                                       zapiszDxf As Boolean, zapiszScr As Boolean, zapiszLsp As Boolean,
+                                       kodowanieSystemowe As Encoding) As WynikZapisuCad
+        If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
+        Dim wynik As New WynikZapisuCad()
+        Dim plikDxf As String = sciezkaBazowaDxf
+        Dim plikScr As String = Path.ChangeExtension(plikDxf, ".scr")
+        Dim plikLsp As String = Path.ChangeExtension(plikDxf, ".lsp")
+        Dim kod As Encoding = KodowanieRysunku(kodowanieSystemowe)
+
+        If zapiszDxf Then
+            File.WriteAllText(plikDxf, Dxf(zadanie, kod), kod)
+            wynik.Pliki.Add(plikDxf)
+        End If
+        If zapiszScr Then
+            Dim skryptTekst As String = Skrypt(zadanie)
+            'w skrypcie ścieżki rastrów muszą być zapisane dosłownie (rysunek DXF zapisuje inne znaki jako \U+XXXX)
+            If ZnakiSpozaKodowania(skryptTekst, kod) Then
+                zadanie.Uwagi.Add("Ścieżka rastrów zawiera znaki spoza strony kodowej " & kod.WebName & " - skrypt SCR nie znajdzie tych plików. " &
+                                  "Przenieś folder z mapą do ścieżki bez takich znaków albo użyj rysunku DXF.")
+            End If
+            File.WriteAllText(plikScr, skryptTekst, kod)
+            wynik.Pliki.Add(plikScr)
+        End If
+        If zapiszLsp Then
+            Dim program As String = Lisp(zadanie)
+            If ZnakiSpozaKodowania(program, kod) AndAlso Not zadanie.Uwagi.Any(Function(u) u.StartsWith("Ścieżka rastrów zawiera znaki spoza strony")) Then
+                zadanie.Uwagi.Add("Ścieżka rastrów zawiera znaki spoza strony kodowej " & kod.WebName & " - program LISP nie znajdzie tych plików. " &
+                                  "Przenieś folder z mapą do ścieżki bez takich znaków albo użyj rysunku DXF.")
+            End If
+            File.WriteAllText(plikLsp, program, kod)
+            wynik.Pliki.Add(plikLsp)
+        End If
+        wynik.Uwagi.AddRange(zadanie.Uwagi)
+        Return wynik
+    End Function
+
+    ''' <summary>
     ''' Przedrostek nazw obrazów dla folderu sesji: nazwa folderu i skrót jego ścieżki - te same segmenty (np. _01_01)
     ''' z różnych sesji mają w rysunku różne nazwy, a ponowne wstawienie tej samej sesji używa tych samych nazw.
     ''' </summary>
@@ -383,6 +462,8 @@ Public NotInheritable Class EksportCad
         Dim hModel = d.Uchwyt(), hPapier = d.Uchwyt()
         Dim hStyleStandard = d.Uchwyt()
         Dim hSlownikObrazow = d.Uchwyt(), hZmienneRastrow = d.Uchwyt()
+        Dim hSlownikPlotStyle = d.Uchwyt(), hPlotStyleNormal = d.Uchwyt()
+        Dim hSlownikLayoutow = d.Uchwyt(), hLayoutModel = d.Uchwyt(), hLayoutPapier = d.Uchwyt()
 
         Dim tresc As New PisarzDxf(kodowanie, d)
 
@@ -415,7 +496,8 @@ Public NotInheritable Class EksportCad
         tresc.Tablica("LAYER", hLayer, warstwy.Count)
         For Each w In warstwy
             tresc.K(0, "LAYER").K(5, tresc.Uchwyt()).K(330, hLayer).K(100, "AcDbSymbolTableRecord").K(100, "AcDbLayerTableRecord")
-            tresc.K(2, w.Item1).K(70, "0").K(62, w.Item2.ToString(Ci)).K(6, "Continuous")
+            'w AC1015 AutoCAD (m.in. LT 2008) wymaga uchwytu stylu wydruku (390) w każdym rekordzie LAYER
+            tresc.K(2, w.Item1).K(70, "0").K(62, w.Item2.ToString(Ci)).K(6, "Continuous").K(290, "1").K(370, "-3").K(390, hPlotStyleNormal)
         Next
         tresc.K(0, "ENDTAB")
 
@@ -449,9 +531,9 @@ Public NotInheritable Class EksportCad
 
         tresc.Tablica("BLOCK_RECORD", hBlockRecord, 2)
         tresc.K(0, "BLOCK_RECORD").K(5, hModel).K(330, hBlockRecord).K(100, "AcDbSymbolTableRecord").K(100, "AcDbBlockTableRecord")
-        tresc.K(2, "*Model_Space")
+        tresc.K(2, "*Model_Space").K(340, hLayoutModel)
         tresc.K(0, "BLOCK_RECORD").K(5, hPapier).K(330, hBlockRecord).K(100, "AcDbSymbolTableRecord").K(100, "AcDbBlockTableRecord")
-        tresc.K(2, "*Paper_Space")
+        tresc.K(2, "*Paper_Space").K(340, hLayoutPapier)
         tresc.K(0, "ENDTAB")
         tresc.K(0, "ENDSEC")
 
@@ -518,6 +600,12 @@ Public NotInheritable Class EksportCad
                     tresc.Polilinia(hModel, WarstwaZaznaczenia, {o.LewyDolny, o.PrawyDolny, o.PrawyGorny, o.LewyGorny}, True)
                 End If
             End If
+        ElseIf z.RysujObrys AndAlso z.Rastry.Count > 0 Then
+            tresc.Polilinia(hModel, WarstwaObrysu, {zr.LewyDolny, zr.PrawyDolny, zr.PrawyGorny, zr.LewyGorny}, True)
+            If z.ObszarZaznaczenia.HasValue Then
+                Dim o = z.ObszarZaznaczenia.Value
+                tresc.Polilinia(hModel, WarstwaZaznaczenia, {o.LewyDolny, o.PrawyDolny, o.PrawyGorny, o.LewyGorny}, True)
+            End If
         End If
         If z.RysujTrase Then
             For Each linia In z.Trasa
@@ -540,8 +628,18 @@ Public NotInheritable Class EksportCad
         tresc.K(3, "ACAD_GROUP").K(350, hGrupy)
         tresc.K(3, "ACAD_IMAGE_DICT").K(350, hSlownikObrazow)
         tresc.K(3, "ACAD_IMAGE_VARS").K(350, hZmienneRastrow)
+        tresc.K(3, "ACAD_LAYOUT").K(350, hSlownikLayoutow)
+        tresc.K(3, "ACAD_PLOTSTYLENAME").K(350, hSlownikPlotStyle)
         tresc.K(0, "DICTIONARY").K(5, hGrupy).K(102, "{ACAD_REACTORS").K(330, hSlownik).K(102, "}").K(330, hSlownik)
         tresc.K(100, "AcDbDictionary").K(281, "1")
+        tresc.K(0, "ACDBDICTIONARYWDFLT").K(5, hSlownikPlotStyle).K(102, "{ACAD_REACTORS").K(330, hSlownik).K(102, "}").K(330, hSlownik)
+        tresc.K(100, "AcDbDictionary").K(281, "1").K(3, "Normal").K(350, hPlotStyleNormal)
+        tresc.K(100, "AcDbDictionaryWithDefault").K(340, hPlotStyleNormal)
+        tresc.K(0, "ACDBPLACEHOLDER").K(5, hPlotStyleNormal).K(102, "{ACAD_REACTORS").K(330, hSlownikPlotStyle).K(102, "}").K(330, hSlownikPlotStyle)
+        tresc.K(0, "DICTIONARY").K(5, hSlownikLayoutow).K(102, "{ACAD_REACTORS").K(330, hSlownik).K(102, "}").K(330, hSlownik)
+        tresc.K(100, "AcDbDictionary").K(281, "1").K(3, "Layout1").K(350, hLayoutPapier).K(3, "Model").K(350, hLayoutModel)
+        tresc.Layout(hLayoutPapier, hSlownikLayoutow, "Layout1", hPapier, 1, New PunktXY(0, 0), New PunktXY(0, 0))
+        tresc.Layout(hLayoutModel, hSlownikLayoutow, "Model", hModel, 0, New PunktXY(zr.XDol, zr.YLewy), New PunktXY(zr.XGora, zr.YPrawy))
         tresc.K(0, "DICTIONARY").K(5, hSlownikObrazow).K(102, "{ACAD_REACTORS").K(330, hSlownik).K(102, "}").K(330, hSlownik)
         tresc.K(100, "AcDbDictionary").K(281, "1")
         For Each df In definicje
@@ -572,9 +670,13 @@ Public NotInheritable Class EksportCad
         d.K(9, "$LUPREC").K(70, If(metry, "3", "8"))
         d.K(9, "$MEASUREMENT").K(70, "1")
         d.K(9, "$INSUNITS").K(70, If(metry, "6", "0"))
+        d.K(9, "$PSTYLEMODE").K(290, "1")
         d.K(9, "$HANDSEED").K(5, d.Uchwyt())
         d.K(0, "ENDSEC")
         d.Sekcja("CLASSES")
+        d.Klasa("ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 0, False, "ObjectDBX Classes")
+        d.Klasa("ACDBPLACEHOLDER", "AcDbPlaceHolder", 0, False, "ObjectDBX Classes")
+        d.Klasa("LAYOUT", "AcDbLayout", 0, False, "ObjectDBX Classes")
         d.Klasa("RASTERVARIABLES", "AcDbRasterVariables", 0, False)
         d.Klasa("IMAGEDEF", "AcDbRasterImageDef", 0, False)
         d.Klasa("IMAGEDEF_REACTOR", "AcDbRasterImageDefReactor", 1, False)
@@ -653,8 +755,25 @@ Public NotInheritable Class EksportCad
             K(0, "TABLE").K(2, nazwa).K(5, uchwyt).K(330, "0").K(100, "AcDbSymbolTable").K(70, liczba.ToString(Ci))
         End Sub
 
-        Public Sub Klasa(nazwa As String, klasa As String, flagi As Integer, encja As Boolean)
-            K(0, "CLASS").K(1, nazwa).K(2, klasa).K(3, "ISM").K(90, flagi.ToString(Ci)).K(280, "0").K(281, If(encja, "1", "0"))
+        Public Sub Klasa(nazwa As String, klasa As String, flagi As Integer, encja As Boolean, Optional aplikacja As String = "ISM")
+            K(0, "CLASS").K(1, nazwa).K(2, klasa).K(3, aplikacja).K(90, flagi.ToString(Ci)).K(280, "0").K(281, If(encja, "1", "0"))
+        End Sub
+
+        Public Sub Layout(uchwyt As String, wlasciciel As String, nazwa As String, blok As String, kolejnosc As Integer,
+                          zakresMin As PunktXY, zakresMax As PunktXY)
+            Dim model As Boolean = (kolejnosc = 0)
+            K(0, "LAYOUT").K(5, uchwyt).K(102, "{ACAD_REACTORS").K(330, wlasciciel).K(102, "}").K(330, wlasciciel)
+            K(100, "AcDbPlotSettings").K(1, "").K(2, "None").K(4, "").K(6, "")
+            K(40, "0").K(41, "0").K(42, "0").K(43, "0").K(44, "0").K(45, "0").K(46, "0").K(47, "0").K(48, "0").K(49, "0")
+            K(140, "0").K(141, "0").K(142, "1").K(143, "1")
+            K(70, If(model, "11952", "688")).K(72, "0").K(73, If(model, "1", "0")).K(74, If(model, "0", "5")).K(7, "").K(75, If(model, "0", "16"))
+            K(147, "1").K(148, "0").K(149, "0")
+            K(100, "AcDbLayout").K(1, nazwa).K(70, "1").K(71, kolejnosc.ToString(Ci))
+            K(10, "0").K(20, "0").K(11, "12").K(21, "9").K(12, "0").K(22, "0").K(32, "0")
+            K(14, L(zakresMin.Y)).K(24, L(zakresMin.X)).K(34, "0")
+            K(15, L(zakresMax.Y)).K(25, L(zakresMax.X)).K(35, "0").K(146, "0")
+            K(13, "0").K(23, "0").K(33, "0").K(16, "1").K(26, "0").K(36, "0").K(17, "0").K(27, "1").K(37, "0").K(76, "0")
+            K(330, blok)
         End Sub
 
         Public Sub Polilinia(wlasciciel As String, warstwa As String, punkty As IEnumerable(Of PunktXY), zamknieta As Boolean)
@@ -815,6 +934,14 @@ Public NotInheritable Class EksportCad
                     PoliliniaScr(sb, {o.LewyDolny, o.PrawyDolny, o.PrawyGorny, o.LewyGorny}, True)
                 End If
             End If
+        ElseIf z.RysujObrys AndAlso z.Rastry.Count > 0 Then
+            Warstwa(sb, WarstwaObrysu, 1)
+            PoliliniaScr(sb, {zr.LewyDolny, zr.PrawyDolny, zr.PrawyGorny, zr.LewyGorny}, True)
+            If z.ObszarZaznaczenia.HasValue Then
+                Warstwa(sb, WarstwaZaznaczenia, 3)
+                Dim o = z.ObszarZaznaczenia.Value
+                PoliliniaScr(sb, {o.LewyDolny, o.PrawyDolny, o.PrawyGorny, o.LewyGorny}, True)
+            End If
         End If
         If z.RysujTrase AndAlso z.Trasa.Count > 0 Then
             Warstwa(sb, WarstwaTrasy, 6)
@@ -964,6 +1091,12 @@ Public NotInheritable Class EksportCad
         If MaSiatke(z) AndAlso z.RysujObrys Then
             Dim q = z.Siatka.ZasiegSiatki
             w(" (" & TekstLisp(WarstwaObrysu, False) & " 1 " & PunktyLisp({q.LewyDolny, q.PrawyDolny, q.PrawyGorny, q.LewyGorny}) & ")")
+            If z.ObszarZaznaczenia.HasValue Then
+                Dim o = z.ObszarZaznaczenia.Value
+                w(" (" & TekstLisp(WarstwaZaznaczenia, False) & " 3 " & PunktyLisp({o.LewyDolny, o.PrawyDolny, o.PrawyGorny, o.LewyGorny}) & ")")
+            End If
+        ElseIf z.RysujObrys AndAlso z.Rastry.Count > 0 Then
+            w(" (" & TekstLisp(WarstwaObrysu, False) & " 1 " & PunktyLisp({zr.LewyDolny, zr.PrawyDolny, zr.PrawyGorny, zr.LewyGorny}) & ")")
             If z.ObszarZaznaczenia.HasValue Then
                 Dim o = z.ObszarZaznaczenia.Value
                 w(" (" & TekstLisp(WarstwaZaznaczenia, False) & " 3 " & PunktyLisp({o.LewyDolny, o.PrawyDolny, o.PrawyGorny, o.LewyGorny}) & ")")

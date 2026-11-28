@@ -104,19 +104,22 @@ Public Class AdrUlepszeniaTesty
     End Sub
 
     <Fact>
-    Public Sub SprawdzZgodnoscUkladu_WykrywaNieobslugiwaneWmtsIXyzDlaPl2000()
+    Public Sub SprawdzZgodnoscUkladu_PozwalaNaWmtsIXyzWPl2000ZInformacjaOPrzeliczaniu()
         Dim zestaw As New ZestawWarstw()
-        ' Warstwa WMS - obsługuje PL-2000
+        ' Warstwa WMS - obsługuje PL-2000 (lub ma automatyczną reprojekcję w PobieranieSegmentow)
         zestaw.Dodaj("dzialki", 100, "https://egib/wms", "dzialki_ewid_EGIB", 0.5, typZrodla:=TypUslugiMapowej.Wms)
         Assert.Equal("", ZarzadcaSzablonow.SprawdzZgodnoscUkladu(zestaw, UkladWspolrzednych.PL2000Strefa7))
+        Assert.False(ZarzadcaSzablonow.CzyWymagaPrzeliczaniaKafli(zestaw, UkladWspolrzednych.PL2000Strefa7))
 
-        ' Warstwa WMTS (np. TOPO_WMTS) w PL-1992 - nie obsługuje stref PL-2000
+        ' Warstwa WMTS (np. TOPO_WMTS) w PL-1992 - dozwolona także w PL-2000 dzięki reprojekcji w PlanWmts/ZrodloWmts
         zestaw.Dodaj("topo", 100, "https://geoportal/wmts", "TOPO_WMTS", 1.0, typZrodla:=TypUslugiMapowej.Wmts)
-        Dim bladWmts = ZarzadcaSzablonow.SprawdzZgodnoscUkladu(zestaw, UkladWspolrzednych.PL2000Strefa7)
-        Assert.Contains("WMTS", bladWmts)
+        Assert.Equal("", ZarzadcaSzablonow.SprawdzZgodnoscUkladu(zestaw, UkladWspolrzednych.PL2000Strefa7))
+        Assert.True(ZarzadcaSzablonow.CzyWymagaPrzeliczaniaKafli(zestaw, UkladWspolrzednych.PL2000Strefa7))
+        Assert.Contains("przeliczone", ZarzadcaSzablonow.InformacjaOPrzeliczaniuUkladu(zestaw, UkladWspolrzednych.PL2000Strefa7))
 
-        ' Dla PL-1992 (EPSG:2180) obie warstwy są dozwolone
+        ' Dla PL-1992 (EPSG:2180) przeliczanie kafli nie jest sygnalizowane
         Assert.Equal("", ZarzadcaSzablonow.SprawdzZgodnoscUkladu(zestaw, UkladWspolrzednych.PL1992))
+        Assert.False(ZarzadcaSzablonow.CzyWymagaPrzeliczaniaKafli(zestaw, UkladWspolrzednych.PL1992))
     End Sub
 
     <Fact>

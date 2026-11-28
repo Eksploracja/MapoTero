@@ -295,10 +295,18 @@ Public Class EksportTesty
         Try
             UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.Yellow))
             Dim z = Zadanie(RodzajEksportu.OruxMaps, Zrodlo(folder, "png"), folder & "_eksport_2x2_oruxmaps")
-            EksportMapy.Eksportuj(z, Nothing, CancellationToken.None)
-
-            Assert.True(File.Exists(Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)))
+            Directory.CreateDirectory(z.Plik)
+            Dim baza = Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)
             Dim xmlPlik = Path.Combine(z.Plik, "_eksport_2x2_oruxmaps" & MapaOruxMaps.RozszerzenieKalibracji)
+            Dim notatki = Path.Combine(z.Plik, "notatki.txt")
+            File.WriteAllText(notatki, "własne pliki")
+            File.WriteAllText(baza, "poprzednia baza")
+            File.WriteAllText(xmlPlik, "poprzednia kalibracja")
+
+            EksportMapy.EksportujBezpiecznie(z, Nothing, CancellationToken.None)
+
+            Assert.Equal("własne pliki", File.ReadAllText(notatki))
+            Assert.True(File.Exists(baza))
             Assert.True(File.Exists(xmlPlik))
             Dim doc = XDocument.Load(xmlPlik)
             Dim ns As XNamespace = "http://oruxtracker.com/app/res/calibration"

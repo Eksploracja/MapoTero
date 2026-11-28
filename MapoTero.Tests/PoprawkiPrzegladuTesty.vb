@@ -96,6 +96,23 @@ Public Class PoprawkiPrzegladuTesty
         Assert.Equal(Path.Combine(folder, "_orto") & Path.DirectorySeparatorChar, zPrzedrostkiem.FolderMapy)
     End Sub
 
+    <Fact>
+    Public Sub TrekBuddy_ZnajdzFolderMapy_BezSiatkiIPrefiksu_NieRzucaWyjatku()
+        Dim tempDir = Path.Combine(Path.GetTempPath(), "tb_test_" & Guid.NewGuid().ToString("N"))
+        Try
+            Dim setDir = Path.Combine(tempDir, "mapa", "set")
+            Directory.CreateDirectory(setDir)
+            File.WriteAllText(Path.Combine(tempDir, "mapa", "mapa.set"), "")
+            Dim wynik = MapoTero.MapaTrekBuddy.ZnajdzFolderMapy(tempDir, Nothing, Nothing, Nothing)
+            Assert.Equal(Path.Combine(tempDir, "mapa"), wynik)
+
+            Dim tb As New MapoTero.MapaTrekBuddy(New MapoTero.ZadaniePobierania With {.Folder = tempDir, .Prefiks = "", .NazwaTrekBuddy = "inna"})
+            Assert.Equal(Path.Combine(tempDir, "mapa") & Path.DirectorySeparatorChar, tb.FolderMapy)
+        Finally
+            If Directory.Exists(tempDir) Then Directory.Delete(tempDir, True)
+        End Try
+    End Sub
+
     <Theory>
     <InlineData("image/png; mode=8bit", "png")>
     <InlineData("image/png;mode=24bit", "png")>

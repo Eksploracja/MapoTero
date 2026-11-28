@@ -55,15 +55,20 @@ Partial Public Class Form1
     Private _lnkParametry As LinkLabel
     Private _poleSzukaniaMiejsca As PoleWyszukiwaniaMiejsca
     Private _kartaStanu As Control
+    Private _btnAtlasSesji As Button
     Private _stUklad As ToolStripStatusLabel
     Private _stSkala As ToolStripStatusLabel
     Private _stSesja As ToolStripStatusLabel
+    Private _menuEksportGlowne As ToolStripMenuItem
+    Private _naglowekEksportSesja As ToolStripMenuItem
+    Private _menuKonwertujMape As ToolStripMenuItem
+    Private _menuAtlasPdf As ToolStripMenuItem
     Private _kursorUkladu As (X As Double, Y As Double)?
     'przeciąganie granicy między kartami prawego panelu: 1 - katalog/wybrane, 2 - wybrane/zakładki
     Private _przeciaganaGranica As Integer
     Private _poczatekPrzeciagania As Integer
     Private _wysokosciPrzedPrzeciaganiem As (Wybrane As Integer, Zakladki As Integer)
-    Private Shared ReadOnly Atrament As Color = Color.FromArgb(30, 45, 61)
+    Private Shared ReadOnly Atrament As Color = StylOkien.TekstGlowny
     Private Shared ReadOnly TloNieaktywne As Color = Color.FromArgb(228, 233, 239)
     ''' <summary>Odstęp zawartości sekcji panelu warstw od jej krawędzi (ten sam dla tytułu i kontrolek).</summary>
     Private ReadOnly Property WciecieSekcji As Integer
@@ -71,14 +76,14 @@ Partial Public Class Form1
             Return Px(8)
         End Get
     End Property
-    Private Shared ReadOnly KolorRamkiKarty As Color = Color.FromArgb(184, 198, 212)
+    Private Shared ReadOnly KolorRamkiKarty As Color = StylOkien.RamkaKarty
     Private Shared ReadOnly TloBelki As Color = Color.FromArgb(225, 232, 240)
-    Private Shared ReadOnly KolorPomocniczy As Color = Color.FromArgb(75, 94, 113)
-    Private Shared ReadOnly KolorLinii As Color = Color.FromArgb(207, 218, 229)
+    Private Shared ReadOnly KolorPomocniczy As Color = StylOkien.TekstPomocniczy
+    Private Shared ReadOnly KolorLinii As Color = StylOkien.LiniaSeparatora
     Private Shared ReadOnly TloPaneli As Color = Color.FromArgb(240, 245, 250)
-    Friend Shared ReadOnly KolorAkcjiOkna As Color = Color.FromArgb(25, 78, 128)
-    Private Shared ReadOnly KolorAkcjiHover As Color = Color.FromArgb(19, 62, 102)
-    Private Shared ReadOnly KolorAkcjiDown As Color = Color.FromArgb(14, 48, 80)
+    Friend Shared ReadOnly KolorAkcjiOkna As Color = StylOkien.Akcent
+    Private Shared ReadOnly KolorAkcjiHover As Color = StylOkien.AkcentHover
+    Private Shared ReadOnly KolorAkcjiDown As Color = StylOkien.AkcentDown
 
     Private Function Px(wartosc As Integer) As Integer
         Return CInt(wartosc * DeviceDpi / 96.0)
@@ -198,19 +203,19 @@ Partial Public Class Form1
     Private _menuOstatnie As ToolStripMenuItem
 
     ''' <summary>
-    ''' Menu „Sesja pobierania” w kolejności pracy: sesja (nowa, otwórz, ostatnie, zapisz) → obszar → pobieranie i eksport
-    ''' → pliki. Dawniej menu nie miało pobierania, zaznaczania ani eksportu (eksport był w Narzędziach obok konwerterów),
-    ''' a zapis i odczyt sesji miały skróty Alt+Z / Alt+W, które w Windows otwierają menu z klawiatury (audyt ER-06, ER-12).
+    ''' Menu główne w kolejności pracy: Sesja pobierania → Eksport → Narzędzia → Pomoc.
+    ''' Menu „Eksport” rozdziela wyraźnie narzędzia działające od razu po zaznaczeniu (Szybki kreator),
+    ''' narzędzia wymagające pobranych segmentów sesji oraz konwersję/wysyłkę gotowych plików z dysku.
     ''' </summary>
     Private Sub UlozMenuPracy()
         Dim sesja = SesjaToolStripMenuItem.DropDownItems
         ' Alt+S na pozycji głównej menu też kolidował z mnemonikami - menu otwiera Alt i klawisz podkreślonej litery.
         SesjaToolStripMenuItem.ShortcutKeys = Keys.None
         _menuNowaSesja.ShortcutKeys = Keys.Control Or Keys.N
-        WczytajToolStripMenuItem1.Text = "Otwórz sesję..."
+        WczytajToolStripMenuItem1.Text = "Otwórz sesję…"
         WczytajToolStripMenuItem1.ToolTipText = "Wczytaj sesję z jej folderu (plik conf.txt): warstwy, obszar i parametry pobierania"
         WczytajToolStripMenuItem1.ShortcutKeys = Keys.Control Or Keys.O
-        ZapiszToolStripMenuItem.Text = "Zapisz sesję w folderze..."
+        ZapiszToolStripMenuItem.Text = "Zapisz sesję w folderze…"
         ZapiszToolStripMenuItem.ToolTipText = "Zapisz warstwy, obszar i parametry bieżącej sesji (plik conf.txt) we wskazanym folderze"
         ZapiszToolStripMenuItem.ShortcutKeys = Keys.Control Or Keys.S
         _menuOstatnie = New ToolStripMenuItem("Ostatnie sesje") With {.Name = "OstatnieSesjeToolStripMenuItem"}
@@ -219,34 +224,30 @@ Partial Public Class Form1
 
         Dim zaznacz As New ToolStripMenuItem("Zaznacz obszar na mapie", ZarejestrujIkone(IkonaOkna.Obszar, KolorAkcjiOkna),
                                              Sub() PrzelaczZaznaczanieObszaru()) With {.Name = "ZaznaczObszarToolStripMenuItem"}
-        Dim wspolrzedne As New ToolStripMenuItem("Wpisz współrzędne obszaru...", Nothing,
+        Dim wspolrzedne As New ToolStripMenuItem("Wpisz współrzędne obszaru…", Nothing,
                                                  Sub() btnWpiszWspolrzedne_Click(btnWpiszWspolrzedne, EventArgs.Empty)) With {.Name = "WspolrzedneToolStripMenuItem"}
-        KorytarzToolStripMenuItem.Text = "Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)..."
+        KorytarzToolStripMenuItem.Text = "Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)…"
         ' Poligon tuż pod trasą - oba wyznaczają obszar pobierania z pliku (tak samo jak w menu „Zmień ▾” karty obszaru).
-        Dim poligon As New ToolStripMenuItem("Obszar pobierania z poligonu (KML, GeoJSON, GPKG)...", Nothing, Sub() WybierzPlikPoligonu()) With {
+        Dim poligon As New ToolStripMenuItem("Obszar pobierania z poligonu (KML, GeoJSON, GPKG)…", Nothing, Sub() WybierzPlikPoligonu()) With {
             .Name = "PoligonToolStripMenuItem",
             .ToolTipText = "Prostokąt obejmujący poligon z pliku, np. granicę gminy albo działki narysowaną w QGIS lub Google Earth"}
         Dim siatka As New ToolStripMenuItem("Pokaż obszar i siatkę na mapie", Nothing, Sub() PokazObszarNaMapie())
 
         _menuPobierz = New ToolStripMenuItem("Pobierz segmenty", Nothing, Sub() PobierzZMenu()) With {
             .Name = "PobierzToolStripMenuItem", .ShortcutKeys = Keys.F5}
-        OdswiezToolStripMenuItem.Text = "Pobierz ponownie wszystkie segmenty..."
-        ' Eksport należy do sesji (tworzy plik z jej segmentów), więc stoi tu, a nie w Narzędziach obok konwerterów.
-        NarzedziaToolStripMenuItem.DropDownItems.Remove(EksportToolStripMenuItem)
-        EksportToolStripMenuItem.Text = "Eksportuj mapę..."
-        EksportToolStripMenuItem.ToolTipText = "Utwórz plik mapy (MBTiles, KMZ, JNX, GeoTIFF…) z segmentów pobranych do folderu sesji"
+        OdswiezToolStripMenuItem.Text = "Pobierz ponownie wszystkie segmenty…"
 
         Dim folderSesji As New ToolStripMenuItem("Otwórz folder sesji", ZarejestrujIkone(IkonaOkna.Sesja, KolorAkcjiOkna),
                                                  Sub() btnOtworzFolder_Click(btnOtworzFolderDolny, EventArgs.Empty))
         Dim pobrane As New ToolStripMenuItem("Otwórz folder pobrań (wszystkie sesje)", ZarejestrujIkone(IkonaOkna.Pobrane, KolorAkcjiOkna),
                                              Sub() OtworzFolder(FolderDownload))
-        UsunPobraneToolStripMenuItem.Text = "Usuń pobrane pliki sesji... (do Kosza)"
+        UsunPobraneToolStripMenuItem.Text = "Usuń pobrane pliki sesji… (do Kosza)"
 
         sesja.Clear()
         sesja.AddRange(New ToolStripItem() {
             _menuNowaSesja, WczytajToolStripMenuItem1, _menuOstatnie, ZapiszToolStripMenuItem, New ToolStripSeparator(),
             zaznacz, wspolrzedne, KorytarzToolStripMenuItem, poligon, UsunKorytarzToolStripMenuItem, siatka, New ToolStripSeparator(),
-            _menuPobierz, OdswiezToolStripMenuItem, EksportToolStripMenuItem, New ToolStripSeparator(),
+            _menuPobierz, OdswiezToolStripMenuItem, New ToolStripSeparator(),
             folderSesji, pobrane, UsunPobraneToolStripMenuItem})
         AddHandler SesjaToolStripMenuItem.DropDownOpening,
             Sub()
@@ -256,25 +257,129 @@ Partial Public Class Form1
                 siatka.Enabled = BiezacaSiatka().Poprawna
             End Sub
 
-        ' Dwa konwertery robią to samo dla dwóch rodzajów kalibracji - jedno podmenu zamiast dwóch pozycji obok siebie (ER-28).
-        Dim narzedzia = NarzedziaToolStripMenuItem.DropDownItems
-        Dim miejsce = narzedzia.IndexOf(KonwertujOziToolStripMenuItem)
-        narzedzia.Remove(KonwertujOziToolStripMenuItem)
-        narzedzia.Remove(KonwertujGeoTiffToolStripMenuItem)
-        KonwertujOziToolStripMenuItem.Text = "Skan OziExplorer z plikiem kalibracji (.map)..."
-        KonwertujGeoTiffToolStripMenuItem.Text = "Mapa GeoTIFF (.tif)..."
-        Dim konwertery As New ToolStripMenuItem("Konwertuj gotową mapę") With {
-            .Name = "KonwertujMapeToolStripMenuItem",
-            .ToolTipText = "Zamienia gotową, skalibrowaną mapę (OziExplorer .map albo GeoTIFF) na JNX, KMZ, MBTiles, GeoPackage, SQLiteDB lub OruxMaps"}
-        konwertery.DropDownItems.AddRange({KonwertujOziToolStripMenuItem, KonwertujGeoTiffToolStripMenuItem})
-        narzedzia.Insert(Math.Max(0, miejsce), konwertery)
+        ' --- Nowe menu główne „Eksport” ---
+        Dim naglowekBezPobierania As New ToolStripMenuItem("Bez wcześniejszego pobierania") With {
+            .Name = "NaglowekBezPobieraniaToolStripMenuItem",
+            .Enabled = False
+        }
+        _menuKreator.Text = "Szybki kreator mapy (pobiera i zapisuje od razu)…"
+        _menuKreator.ToolTipText = "Prowadzi krok po kroku od celu do gotowej mapy: sam pobiera skale i zapisuje wynik (Ctrl+K)"
 
+        _naglowekEksportSesja = New ToolStripMenuItem("Z pobranych segmentów sesji") With {
+            .Name = "NaglowekZSesjiToolStripMenuItem",
+            .Enabled = False
+        }
+        EksportToolStripMenuItem.Text = "Eksportuj mapę (telefon, Garmin, GIS)…"
+        EksportToolStripMenuItem.ToolTipText = "Utwórz plik mapy (MBTiles, GeoPackage, KMZ, JNX, SQLiteDB, OruxMaps, TrekBuddy…) z pobranych segmentów"
+        ScalanieToolStripMenuItem.Text = "Zapisz jako jeden arkusz (GeoTIFF, JPEG, PNG)…"
+        ScalanieToolStripMenuItem.ToolTipText = "Scala pobrane segmenty sesji w jeden plik GeoTIFF, JPEG albo PNG z georeferencją"
+        _menuAtlasPdf = New ToolStripMenuItem("Atlas PDF do druku…") With {
+            .Name = "AtlasPdfToolStripMenuItem",
+            .ToolTipText = "Utwórz wielostronicowy atlas PDF do druku (A5/A4/A3) z siatką, podziałką i skorowidzem"}
+        AddHandler _menuAtlasPdf.Click, AddressOf OtworzAtlasPdf
+        MbtilesWieloskalowyToolStripMenuItem.Text = "Połącz kilka sesji w mapę wieloskalową (MBTiles / GPKG)…"
+        EksportCadToolStripMenuItem.Text = "Eksport do CAD (DXF, skrypt SCR, LISP)…"
+
+        Dim naglowekZPlikow As New ToolStripMenuItem("Z gotowych plików na dysku") With {
+            .Name = "NaglowekZPlikowToolStripMenuItem",
+            .Enabled = False
+        }
+        _menuKonwertujMape = New ToolStripMenuItem("Konwertuj mapę z dysku (OziExplorer, GeoTIFF)…", Nothing,
+                                                   Sub() OtworzKonwerterMapy()) With {
+            .Name = "KonwertujMapeToolStripMenuItem",
+            .ToolTipText = "Konwertuje gotowe skany OziExplorer (.map, także hurtowo) oraz pliki GeoTIFF (.tif) do MBTiles, GeoPackage, SQLiteDB, OruxMaps, KMZ lub JNX"
+        }
+        PrzeslijNaTelefonToolStripMenuItem.Text = "Prześlij mapę na telefon (Wi-Fi)…"
+        KopiujNaGarminaToolStripMenuItem.Text = "Kopiuj mapę na Garmina (USB)…"
+
+        _menuEksportGlowne = New ToolStripMenuItem("Eksport") With {
+            .Name = "EksportMenuToolStripMenuItem",
+            .ToolTipText = "Szybki kreator mapy, eksport pobranych segmentów oraz konwersja i wysyłka gotowych plików z dysku"
+        }
+        _menuEksportGlowne.DropDownItems.AddRange(New ToolStripItem() {
+            naglowekBezPobierania,
+            _menuKreator,
+            New ToolStripSeparator(),
+            _naglowekEksportSesja,
+            EksportToolStripMenuItem,
+            ScalanieToolStripMenuItem,
+            _menuAtlasPdf,
+            MbtilesWieloskalowyToolStripMenuItem,
+            EksportCadToolStripMenuItem,
+            New ToolStripSeparator(),
+            naglowekZPlikow,
+            _menuKonwertujMape,
+            PrzeslijNaTelefonToolStripMenuItem,
+            KopiujNaGarminaToolStripMenuItem
+        })
+        AddHandler _menuEksportGlowne.DropDownOpening,
+            Sub()
+                _naglowekEksportSesja.Text = If(CzyBiezacaSesjaMaSegmenty(),
+                                                "Z pobranych segmentów (bieżąca sesja gotowa)",
+                                                "Z pobranych segmentów (najpierw pobierz lub wskaż folder)")
+            End Sub
+
+        Dim pozycjaEksportu = MenuStrip1.Items.IndexOf(SesjaToolStripMenuItem) + 1
+        If pozycjaEksportu > 0 AndAlso pozycjaEksportu <= MenuStrip1.Items.Count Then
+            MenuStrip1.Items.Insert(pozycjaEksportu, _menuEksportGlowne)
+        Else
+            MenuStrip1.Items.Add(_menuEksportGlowne)
+        End If
+
+        ' --- Menu „Narzędzia” ---
         MenuStrip1.Items.Remove(UstawieniaToolStripMenuItem)
-        UstawieniaToolStripMenuItem.Text = "Ustawienia..."
+        UstawieniaToolStripMenuItem.Text = "Ustawienia…"
         UstawieniaToolStripMenuItem.ShortcutKeys = Keys.Control Or Keys.Oemcomma
         UstawieniaToolStripMenuItem.ShortcutKeyDisplayString = "Ctrl+,"
-        NarzedziaToolStripMenuItem.DropDownItems.Add(New ToolStripSeparator())
-        NarzedziaToolStripMenuItem.DropDownItems.Add(UstawieniaToolStripMenuItem)
+
+        Dim narzedzia = NarzedziaToolStripMenuItem.DropDownItems
+        narzedzia.Clear()
+        narzedzia.AddRange(New ToolStripItem() {
+            ZnajdzDzialkeToolStripMenuItem,
+            _menuOrtoArchiwalne,
+            ProfilNmtToolStripMenuItem,
+            New ToolStripSeparator(),
+            KorektaFolderuToolStripMenuItem,
+            New ToolStripSeparator(),
+            DodajSerwerToolStripMenuItem,
+            FolderWlasnychWarstwToolStripMenuItem,
+            New ToolStripSeparator(),
+            UstawieniaToolStripMenuItem
+        })
+    End Sub
+
+    Private Function CzyBiezacaSesjaMaSegmenty() As Boolean
+        If _podswietlEksport OrElse _czesciowoPobrana Then Return True
+        Dim folder = FolderSesji
+        If String.IsNullOrWhiteSpace(folder) Then Return False
+        Dim pelnyFolder = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+        Dim pelnyDownload = Path.GetFullPath(FolderDownload).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+        If String.Equals(pelnyFolder, pelnyDownload, StringComparison.OrdinalIgnoreCase) Then Return False
+        If Not Directory.Exists(pelnyFolder) OrElse Not File.Exists(Path.Combine(pelnyFolder, "conf.txt")) Then Return False
+        Try
+            For Each plik In Directory.EnumerateFiles(pelnyFolder)
+                Dim ext = Path.GetExtension(plik).ToLowerInvariant()
+                If ext = ".png" OrElse ext = ".jpg" OrElse ext = ".jpeg" OrElse ext = ".tif" OrElse ext = ".tiff" Then
+                    Return True
+                End If
+            Next
+        Catch
+        End Try
+        Return False
+    End Function
+
+    Friend Sub OtworzKonwerterMapy()
+        If PobieranieTrwa("Konwersja mapy z dysku") Then Return
+        Using frm As New FormKonwerterMapy()
+            frm.ShowDialog(Me)
+        End Using
+    End Sub
+
+    Private Sub OtworzAtlasPdf(sender As Object, e As EventArgs)
+        If PobieranieTrwa("Atlas PDF") Then Return
+        Using atlas As New FormAtlasPdf(FolderSesji)
+            atlas.ShowDialog(Me)
+        End Using
     End Sub
 
     ''' <summary>„Pobierz segmenty” z menu (F5): to samo co przycisk w karcie „Stan sesji”, a w trakcie pobierania - przerwanie.</summary>
@@ -896,12 +1001,13 @@ Partial Public Class Form1
         Dim poligon As New ToolStripMenuItem("Obszar z poligonu (KML, GeoJSON, GPKG)…", Nothing, Sub() WybierzPlikPoligonu())
         Dim bezTrasy As New ToolStripMenuItem("Usuń obszar wzdłuż trasy", Nothing,
                                               Sub() UsunKorytarzToolStripMenuItem_Click(UsunKorytarzToolStripMenuItem, EventArgs.Empty))
-        menu.Items.AddRange({pokaz, New ToolStripSeparator(), zaznacz, wspolrzedne, New ToolStripSeparator(), trasa, poligon, bezTrasy})
+        Dim moje = UtworzMenuMoichObszarow()
+        menu.Items.AddRange({pokaz, New ToolStripSeparator(), zaznacz, wspolrzedne, New ToolStripSeparator(), trasa, poligon, bezTrasy, New ToolStripSeparator(), moje})
         AddHandler menu.Opening,
             Sub()
                 Dim pobieranie = _przerwanie IsNot Nothing
                 pokaz.Enabled = BiezacaSiatka().Poprawna
-                For Each poz In {zaznacz, wspolrzedne, trasa, poligon, bezTrasy}
+                For Each poz In {zaznacz, wspolrzedne, trasa, poligon, bezTrasy, moje}
                     poz.Enabled = Not pobieranie
                 Next
                 trasa.Enabled = trasa.Enabled AndAlso KorytarzToolStripMenuItem.Enabled
@@ -919,7 +1025,7 @@ Partial Public Class Form1
             Try
                 WczytajObszarPoligonu(okno.FileName)
             Catch ex As Exception
-                MsgBox("Nie udało się odczytać poligonu: " & OpisBledu.Z(ex), MsgBoxStyle.Critical, "Obszar poligonu")
+                MessageBox.Show(Me, "Nie udało się odczytać poligonu: " & OpisBledu.Z(ex), "Obszar poligonu", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
         End Using
     End Sub
@@ -1380,7 +1486,9 @@ Partial Public Class Form1
                 Dim tekst = lblPodgladStan.Text
                 lblPodgladStan.Visible = _zestaw.Liczba > 0 AndAlso Not String.IsNullOrWhiteSpace(tekst)
                 lblPodgladStan.ForeColor = If(tekst.Contains("Błąd") OrElse tekst.StartsWith("Brak ", StringComparison.Ordinal),
-                                              Color.Firebrick, KolorPomocniczy)
+                                              Color.Firebrick,
+                                              If(tekst.StartsWith("Pusty obraz", StringComparison.Ordinal),
+                                                 Color.FromArgb(180, 83, 9), KolorPomocniczy))
             End Sub
 
         probka.Controls.Add(picPodglad)
@@ -1513,8 +1621,8 @@ Partial Public Class Form1
     End Sub
 
     Private Sub UlozBelkePracy()
-        ' Przyciski pobierania i eksportu są w karcie „Stan sesji” - osobny wiersz akcji pod kartami był prawie pusty.
-        Dim wysokoscDanych = Px(106)
+        ' Przyciski pobierania, eksportu i atlasu są w karcie „Stan sesji” - osobny wiersz akcji pod kartami był prawie pusty.
+        Dim wysokoscDanych = Px(118)
         Dim wysokoscParametrow = Px(104)
         _wysokoscDanychBelki = wysokoscDanych
         _wysokoscParametrowBelki = wysokoscParametrow
@@ -1575,7 +1683,7 @@ Partial Public Class Form1
         _wymiaryObszaru.Cursor = Cursors.Hand
         AddHandler _wymiaryObszaru.Click, Sub() If BiezacaSiatka().Poprawna Then PokazObszarNaMapie()
         ToolTip1.SetToolTip(_wymiaryObszaru, "Kliknij, aby pokazać obszar pobierania na mapie.")
-        _panelPobierania = New Panel With {.Width = Px(160), .Height = Px(28), .Margin = New Padding(0, 0, 0, Px(3))}
+        _panelPobierania = New Panel With {.Width = Px(160), .Height = Px(26), .Margin = New Padding(0, 0, 0, Px(2))}
         For Each b In {btnPobierz, btnPrzerwij}
             StylPrzycisku(b)
             b.Dock = DockStyle.Fill
@@ -1590,18 +1698,30 @@ Partial Public Class Form1
         ToolTip1.SetToolTip(btnPrzejdzDoEksportu, "Utwórz plik mapy z segmentów już pobranych do folderu sesji.")
         btnPrzejdzDoEksportu.AutoSize = False
         btnPrzejdzDoEksportu.MinimumSize = Size.Empty
-        btnPrzejdzDoEksportu.Size = New Size(Px(160), Px(28))
+        btnPrzejdzDoEksportu.Size = New Size(Px(160), Px(25))
         btnPrzejdzDoEksportu.Margin = Padding.Empty
         btnPrzejdzDoEksportu.FlatAppearance.BorderSize = 1
         StylPrzyciskuAkcji(btnPrzejdzDoEksportu, _podswietlEksport)
 
+        _btnAtlasSesji = New Button With {.Name = "btnAtlasSesji", .Text = "Atlas PDF…"}
+        StylPrzycisku(_btnAtlasSesji)
+        _btnAtlasSesji.AccessibleName = _btnAtlasSesji.Text
+        ToolTip1.SetToolTip(_btnAtlasSesji, "Utwórz wielostronicowy atlas PDF do druku (A5/A4/A3) z pobranych segmentów.")
+        _btnAtlasSesji.AutoSize = False
+        _btnAtlasSesji.MinimumSize = Size.Empty
+        _btnAtlasSesji.Size = New Size(Px(160), Px(24))
+        _btnAtlasSesji.Margin = New Padding(0, Px(2), 0, 0)
+        _btnAtlasSesji.Visible = False
+        AddHandler _btnAtlasSesji.Click, AddressOf OtworzAtlasPdf
+
         Dim wysNaglowka = Math.Max(Px(25), _czcionkaNaglowka.Height + Px(8))
         Dim bokIkony = Px(15)
-        Dim przyciski As New TableLayoutPanel With {.ColumnCount = 1, .RowCount = 2, .AutoSize = True,
+        Dim przyciski As New TableLayoutPanel With {.ColumnCount = 1, .RowCount = 3, .AutoSize = True,
                                                     .AutoSizeMode = AutoSizeMode.GrowAndShrink, .Margin = New Padding(Px(4), 0, Px(6), 0),
                                                     .Anchor = AnchorStyles.Right, .BackColor = Color.White}
         przyciski.Controls.Add(_panelPobierania, 0, 0)
         przyciski.Controls.Add(btnPrzejdzDoEksportu, 0, 1)
+        przyciski.Controls.Add(_btnAtlasSesji, 0, 2)
 
         Dim stan As New TableLayoutPanel With {.ColumnCount = 2, .RowCount = 2, .BackColor = Color.White,
                                                .Name = "kartaStanuSesji", .AccessibleName = "Stan sesji"}
@@ -1626,7 +1746,7 @@ Partial Public Class Form1
                                       TextFormatFlags.NoPrefix Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
             End Sub
 
-        Dim trescStanu As New TableLayoutPanel With {.ColumnCount = 1, .RowCount = 3, .Dock = DockStyle.Fill,
+        Dim trescStanu As New TableLayoutPanel With {.ColumnCount = 1, .RowCount = 4, .Dock = DockStyle.Fill,
                                                     .BackColor = Color.White, .Margin = Padding.Empty,
                                                     .Padding = New Padding(Px(8), Px(3), Px(4), Px(1))}
         trescStanu.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
@@ -1635,7 +1755,12 @@ Partial Public Class Form1
         trescStanu.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         DolozKomorke(trescStanu, _podpowiedzBelki, 0, 0)
         DolozKomorke(trescStanu, _szczegolyStanuBelki, 0, 1)
-        trescStanu.Controls.Add(_postepBelki, 0, 2)
+        trescStanu.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+        _lnkProblemySegmentow = New LinkLabel With {.Name = "lnkProblemySegmentow", .AutoSize = True, .Font = _czcionkaRobocza,
+                                                   .Margin = Padding.Empty, .Visible = False}
+        AddHandler _lnkProblemySegmentow.LinkClicked, Sub() PrzelaczProblemySegmentow()
+        trescStanu.Controls.Add(_lnkProblemySegmentow, 0, 2)
+        trescStanu.Controls.Add(_postepBelki, 0, 3)
         DolozKomorke(stan, trescStanu, 0, 1)
         stan.Controls.Add(przyciski, 1, 1)
         _kartaStanu = stan
@@ -1805,6 +1930,7 @@ Partial Public Class Form1
     End Function
 
     Private _poleFormatuSegmentow As ComboBox
+    Private _chkPrzezroczystoscSegmentow As CheckBox
 
     Private Sub UlozUstawieniaBelki()
         Dim uklad As New TableLayoutPanel With {.ColumnCount = 4, .RowCount = 3, .Dock = DockStyle.Fill, .BackColor = Color.White,
@@ -1830,7 +1956,11 @@ Partial Public Class Form1
         Next
         ToolTip1.SetToolTip(_poleFormatuSegmentow, "Format plików pobieranych segmentów. JPEG daje mniejsze pliki; PNG zachowuje przezroczystość nakładek. " &
                             "Format pliku mapy (MBTiles, KMZ, GeoTIFF…) wybierasz w oknie eksportu.")
+        _chkPrzezroczystoscSegmentow = New CheckBox With {.Name = "chkPrzezroczystoscSegmentow", .Text = "Przezroczyste tło",
+                                                          .AutoSize = True, .Font = New Font(_czcionkaRobocza.FontFamily, Math.Max(7.5!, _czcionkaRobocza.Size - 0.5!), FontStyle.Regular)}
+        ToolTip1.SetToolTip(_chkPrzezroczystoscSegmentow, "Segmenty PNG / GIF z przezroczystym tłem (TRANSPARENT=TRUE) — przydatne dla warstw nakładanych (działki, granice, mapy historyczne).")
         AddHandler _poleFormatuSegmentow.SelectedIndexChanged, AddressOf PoleFormatuSegmentow_Zmiana
+        AddHandler _chkPrzezroczystoscSegmentow.CheckedChanged, AddressOf ChkPrzezroczystoscSegmentow_Zmiana
         AddHandler stFormat.TextChanged, Sub() PokazFormatSegmentow()
         PokazFormatSegmentow()
         For Each kontrolka As Control In {CType(txtRozmiarPiksela, Control), cmbRozmiarPiksela, txtBokSegmentu, cmbUklad, _poleFormatuSegmentow}
@@ -1854,7 +1984,7 @@ Partial Public Class Form1
         DolozKomorke(uklad, _poleFormatuSegmentow, 3, 1)
         DolozKomorke(uklad, lblBokKm, 1, 2)
         DolozKomorke(uklad, _lnkOstrzezenieSegmentu, 2, 2)
-        uklad.SetColumnSpan(_lnkOstrzezenieSegmentu, 2)
+        DolozKomorke(uklad, _chkPrzezroczystoscSegmentow, 3, 2)
         lblTytulParametry.Visible = False
         lblJednostkaPiksela.Visible = False
         lblJednostkaSegmentu.Visible = False
@@ -1942,7 +2072,8 @@ Partial Public Class Form1
             End Try
         End If
         _dziennikSesji.SelectionStart = _dziennikSesji.TextLength
-        _dziennikSesji.SelectionColor = If(kolor = Color.Red, Color.Firebrick, SystemColors.WindowText)
+        _dziennikSesji.SelectionColor = If(kolor = Color.Red, Color.Firebrick,
+                                           If(kolor = Color.DarkOrange, Color.FromArgb(180, 83, 9), SystemColors.WindowText))
         _dziennikSesji.AppendText($"{Date.Now:HH:mm}  {tekst}{vbCrLf}")
         _dziennikSesji.ScrollToCaret()
         Dim maTekst = _dziennikSesji.TextLength > 0
@@ -2029,6 +2160,11 @@ Partial Public Class Form1
             tekst = _naglowekBleduSesji
             szczegoly = _bladSesji
         End If
+        If Not trwa AndAlso _stanSegmentow IsNot Nothing Then
+            If Not blad AndAlso Not _ostatniWynikPobierania.HasValue Then tekst = "Wynik ostatniego pobrania"
+            If Not blad Then szczegoly = PodsumowanieProblemowSegmentow()
+        End If
+        AktualizujLinkProblemowSegmentow(trwa)
         _podpowiedzBelki.Text = tekst.TrimEnd("."c)
         _podpowiedzBelki.ForeColor = If(blad, Color.Firebrick, If(lblStatusSesji.Text = "", Atrament, lblStatusSesji.ForeColor))
         _szczegolyStanuBelki.ForeColor = If(blad, Color.Firebrick, KolorPomocniczy)
@@ -2038,6 +2174,7 @@ Partial Public Class Form1
         btnPrzerwij.Visible = trwa
         btnPobierz.Visible = Not trwa
         btnPrzejdzDoEksportu.Visible = Not trwa AndAlso (_podswietlEksport OrElse _czesciowoPobrana)
+        If _btnAtlasSesji IsNot Nothing Then _btnAtlasSesji.Visible = btnPrzejdzDoEksportu.Visible
         btnPobierz.Enabled = Not trwa AndAlso _zestaw.Liczba > 0 AndAlso BiezacaSiatka().Poprawna
         OdswiezWygladPobierania()
         _szczegolyBledow.Visible = Not trwa AndAlso Not String.IsNullOrWhiteSpace(FolderSesji) AndAlso

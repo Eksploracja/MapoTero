@@ -75,6 +75,47 @@ Public Class PodsumowanieKreatoraTesty
     End Sub
 
     <Fact>
+    Public Sub CzyBladRokujePonowienie_RozrozniaBledyKonfiguracjiITymczasowe()
+        Assert.False(PodsumowanieKreatora.CzyBladRokujePonowienie("HTTP 404 Not Found"))
+        Assert.False(PodsumowanieKreatora.CzyBladRokujePonowienie("HTTP 403 Forbidden"))
+        Assert.False(PodsumowanieKreatora.CzyBladRokujePonowienie("brak obsługi układu współrzędnych przez serwer WMS"))
+        Assert.False(PodsumowanieKreatora.CzyBladRokujePonowienie("<ServiceException code=""InvalidSRS"">Invalid CRS given</ServiceException>"))
+        Assert.False(PodsumowanieKreatora.CzyBladRokujePonowienie("HTTP 500 (serwer mógł odrzucić układ EPSG:2177)"))
+
+        Assert.True(PodsumowanieKreatora.CzyBladRokujePonowienie("przekroczono czas oczekiwania na odpowiedź serwera (25 s)"))
+        Assert.True(PodsumowanieKreatora.CzyBladRokujePonowienie("HTTP 503 Service Unavailable"))
+        Assert.True(PodsumowanieKreatora.CzyBladRokujePonowienie("HTTP 429 Too Many Requests"))
+        Assert.True(PodsumowanieKreatora.CzyBladRokujePonowienie(""))
+    End Sub
+
+    <Fact>
+    Public Sub OpisBrakowSegmentow_PokazujeLiczbyIPorownaniePonowienia()
+        Assert.Equal(0, PodsumowanieKreatora.IlePobrano(64, 64))
+        Assert.Equal(0, PodsumowanieKreatora.ProcentPobranych(64, 64))
+        Assert.Equal(52, PodsumowanieKreatora.IlePobrano(64, 12))
+        Assert.Equal(81, PodsumowanieKreatora.ProcentPobranych(64, 12))
+
+        Assert.Equal("Moje warstwy: brakuje 64 z 64", PodsumowanieKreatora.FormatujBrakSkali("Moje warstwy", 64, 64))
+
+        Dim calkowityBrak = PodsumowanieKreatora.OpisBrakowSegmentow(64, 64)
+        Assert.Contains("Pobrano 0 z 64 segmentów (brakuje 64)", calkowityBrak)
+
+        Dim poprawaReczna = PodsumowanieKreatora.OpisBrakowSegmentow(64, 6, poprzednieBraki:=18)
+        Assert.Contains("Pobrano 58 z 64 segmentów (brakuje 6)", poprawaReczna)
+        Assert.Contains("uzupełniono +12 (poprzednio brakowało 18)", poprawaReczna)
+
+        Dim bezPoprawy = PodsumowanieKreatora.OpisBrakowSegmentow(64, 18, poprzednieBraki:=18)
+        Assert.Contains("ponowne pobieranie bez poprawy", bezPoprawy)
+
+        Dim uzupelnilAuto = PodsumowanieKreatora.OpisBrakowSegmentow(64, 0, poprzednieBraki:=12, uzupelnilAutomat:=True)
+        Assert.Contains("Automat uzupełnił wszystkie brakujące segmenty (+12, komplet 64/64)", uzupelnilAuto)
+
+        Dim skrot = PodsumowanieKreatora.SkrotPrzyczynyBledu("  linia 1  " & vbCrLf & New String("x"c, 200), 20)
+        Assert.Equal(20, skrot.Length)
+        Assert.EndsWith("…", skrot)
+    End Sub
+
+    <Fact>
     Public Sub PotrzebneMiejsce_DwaRazyRozmiarPliku()
         Dim sz As New SzacunekKreatora With {.SzacowanyRozmiarMbMax = 10, .Ostrzezenie = "Duży obszar."}
         Assert.Equal(20L * 1024 * 1024, PodsumowanieKreatora.PotrzebneMiejsceBajty(sz))
@@ -141,6 +182,31 @@ Public Class PodsumowanieKreatoraTesty
         Assert.Equal("Ortofotomapa przy zbliżeniu (zoom 16-18)", PodsumowanieKreatora.OpisOrtofotomapy(New PlanStopnia With {.PoziomMin = 16, .PoziomMax = 18}))
         Assert.Equal("Ortofotomapa przy zbliżeniu", PodsumowanieKreatora.OpisOrtofotomapy(Nothing))
         Assert.StartsWith("m/px  -  jak wydruk w skali 1:", PodsumowanieKreatora.OpisPiksela(1))
+    End Sub
+
+    <Fact>
+    Public Sub Cad_ZasiegKwadratowychPikseli_IOpisy()
+        Dim z As New Zasieg(500000, 600000, 500010.1, 600020.2)
+        Dim kw = PodsumowanieKreatora.ZasiegKwadratowychPikseli(z, 0.25)
+        Dim szerPx = CLng(Math.Round(kw.Szerokosc / 0.25))
+        Dim wysPx = CLng(Math.Round(kw.Wysokosc / 0.25))
+        Assert.Equal(kw.Szerokosc / szerPx, kw.Wysokosc / wysPx, 10)
+        Assert.True(kw.Szerokosc >= z.Szerokosc AndAlso kw.Wysokosc >= z.Wysokosc)
+
+        Dim z2 As New Zasieg(500000, 600000, 500010.05, 600020.03)
+        Dim kw2 = PodsumowanieKreatora.ZasiegKwadratowychPikseli(z2, 0.1)
+        Assert.Equal(0.1, kw2.Szerokosc / Math.Round(kw2.Szerokosc / 0.1), 10)
+        Assert.Equal(0.1, kw2.Wysokosc / Math.Round(kw2.Wysokosc / 0.1), 10)
+
+        Assert.Equal("Pliki: .dxf, .scr + raster .jpg (.jpgw, .prj)", PodsumowanieKreatora.OpisFormatuCad(FormatArkusza.Jpeg, False))
+        Assert.Equal("Pliki: .dxf, .scr, .lsp + raster .png (.pngw, .prj)", PodsumowanieKreatora.OpisFormatuCad(FormatArkusza.Png, True))
+        Assert.Equal("Pliki: .dxf, .scr + raster .tif (.tfw, .prj)", PodsumowanieKreatora.OpisFormatuCad(FormatArkusza.GeoTiff, False))
+
+        Dim wsk = PodsumowanieKreatora.WskazowkaCad("C:\mapy\projekt.dxf", True)
+        Assert.Contains("projekt.dxf", wsk)
+        Assert.Contains("PASTEORIG", wsk)
+        Assert.Contains("projekt.scr", wsk)
+        Assert.Contains("projekt.lsp", wsk)
     End Sub
 
     <Fact>

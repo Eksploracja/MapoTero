@@ -36,6 +36,8 @@ Public Class FormZaawansowanyMbtiles
     Private _zasiegKreatora As Zasieg
     Private _probkaBmpKreatora As Bitmap
     Private _wybranyFormat As RodzajEksportu = RodzajEksportu.MBTiles
+    Private _ostatniPlikWynikowy As String = ""
+    Private _btnWyslij As Button
 
     <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property WybranyFormat As RodzajEksportu
@@ -51,6 +53,38 @@ Public Class FormZaawansowanyMbtiles
         End Set
     End Property
 
+    Private Sub DodajPrzyciskWyslijNaTelefon()
+        If _btnWyslij IsNot Nothing Then Exit Sub
+        Dim odstep = Math.Max(6, btnPomoc.Height \ 4)
+        Dim szerWyslij = Math.Max(140, CInt(Math.Round(btnKompiluj.Width * 1.07)))
+        Dim nowaSzerPaska = btnKompiluj.Left - prgPostep.Left - szerWyslij - odstep * 2
+        If nowaSzerPaska < 100 Then Exit Sub
+        prgPostep.Width = nowaSzerPaska
+        _btnWyslij = New Button With {
+            .Name = "btnWyslijNaTelefon",
+            .Text = "Wyślij na telefon…",
+            .Location = New Point(prgPostep.Right + odstep, btnKompiluj.Top),
+            .Size = New Size(szerWyslij, btnKompiluj.Height),
+            .Enabled = False,
+            .UseVisualStyleBackColor = True
+        }
+        ToolTip1.SetToolTip(_btnWyslij, "Udostępnia utworzoną mapę przez Wi-Fi / kod QR na telefon lub tablet.")
+        AddHandler _btnWyslij.Click, Sub()
+                                         If Not String.IsNullOrEmpty(_ostatniPlikWynikowy) AndAlso File.Exists(_ostatniPlikWynikowy) Then
+                                             FormWyslijNaTelefon.PokazDlaPliku(Me, _ostatniPlikWynikowy)
+                                         End If
+                                     End Sub
+        Me.Controls.Add(_btnWyslij)
+    End Sub
+
+    Private Function NazwaFormatuWyjsciowego() As String
+        Return If(_wybranyFormat = RodzajEksportu.GeoPackage, "GeoPackage", "MBTiles")
+    End Function
+
+    Private Function RozszerzenieFormatuWyjsciowego() As String
+        Return If(_wybranyFormat = RodzajEksportu.GeoPackage, ".gpkg", ".mbtiles")
+    End Function
+
     Private Sub AktualizujTytulOkna()
         If Not _trybKreatora Then
             Dim nazwa = If(_wybranyFormat = RodzajEksportu.GeoPackage, "GeoPackage", "MBTiles")
@@ -61,6 +95,12 @@ Public Class FormZaawansowanyMbtiles
 
     Private Sub FormZaawansowanyMbtiles_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.CancelButton = btnZamknij
+        Me.AcceptButton = If(_trybKreatora, btnZastosujKreator, btnKompiluj)
+        StylOkien.StylDialogu(Me, btnKompiluj)
+        StylOkien.StylGlownegoPrzycisku(btnZastosujKreator)
+        If Not _trybKreatora Then DodajPrzyciskWyslijNaTelefon()
+        lblPodgladInfo.BackColor = StylOkien.TloNaglowka
+        lblPodgladInfo.ForeColor = StylOkien.TekstGlowny
         PomocProgramu.DopasujDoEkranu(Me)
         _wTrakcieLadowania = True
         Me.AllowDrop = True
@@ -98,7 +138,7 @@ Public Class FormZaawansowanyMbtiles
             ' Pobieranie i zapis robi kreator - przycisk tylko wracał do kreatora, dublował „Zastosuj i wróć” i miał ucięty
             ' napis („Pobierz i”)
             btnKompiluj.Visible = False
-            btnZastosujKreator.Left = btnPomoc.Left - btnZastosujKreator.Width - 8
+            btnZastosujKreator.Left = btnZamknij.Left - btnZastosujKreator.Width - 8
             AktualizujPrzyciskKorekty()
             PrzeliczKolejnoscWarstw()
             OdswiezTabeleWarstw()
@@ -742,8 +782,8 @@ Public Class FormZaawansowanyMbtiles
         End If
 
         btnOszacuj.Enabled = False
-        lblSzacunekPodsumowanie.Text = "Trwa szacowanie rozmiaru..."
-        lblStatusFat32.Text = "Próbkowanie poziomów powiększeń..."
+        lblSzacunekPodsumowanie.Text = "Trwa szacowanie rozmiaru…"
+        lblStatusFat32.Text = "Próbkowanie poziomów powiększeń…"
 
         _ctsOszacuj?.Cancel()
         _ctsOszacuj?.Dispose()
@@ -861,8 +901,11 @@ Public Class FormZaawansowanyMbtiles
 
         Dim opcje = PobierzOpcjeZFormularza()
 
+        Dim nazwaFormatu = NazwaFormatuWyjsciowego()
+        Dim rozszerzenie = RozszerzenieFormatuWyjsciowego()
+
         If String.IsNullOrWhiteSpace(opcje.PlikDocelowy) Then
-            MessageBox.Show("Podaj ścieżkę pliku wynikowego .mbtiles.", "Brak pliku docelowego", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            MessageBox.Show($"Podaj ścieżkę pliku wynikowego {rozszerzenie}.", "Brak pliku docelowego", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             txtPlikWynikowy.Focus()
             Exit Sub
         End If
@@ -870,6 +913,12 @@ Public Class FormZaawansowanyMbtiles
         If _warstwy.Where(Function(w) w.Wlaczona).Count() = 0 Then
             MessageBox.Show("Włącz co najmniej jedną warstwę do kompilacji.", "Brak aktywnych warstw", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Exit Sub
+        End If
+
+        If File.Exists(opcje.PlikDocelowy) Then
+            Dim odpNadpisz = MessageBox.Show($"Plik {nazwaFormatu} już istnieje:" & vbCrLf & opcje.PlikDocelowy & vbCrLf & vbCrLf &
+                                             "Czy chcesz go nadpisać?", "Plik istnieje", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+            If odpNadpisz <> DialogResult.Yes Then Exit Sub
         End If
 
         ' Sprawdzenie luk w zoomie
@@ -909,22 +958,24 @@ Public Class FormZaawansowanyMbtiles
                                                                    End If
                                                                End Sub)
 
-        Loguj("Rozpoczęto kompilację MBTiles wieloskalowego do: " & opcje.PlikDocelowy, Color.DarkGreen)
+        Loguj($"Rozpoczęto kompilację {nazwaFormatu} wieloskalowego do: " & opcje.PlikDocelowy, Color.DarkGreen)
         Dim st = Diagnostics.Stopwatch.StartNew()
 
         Try
             Dim plik As String = Await KompilatorMbtiles.KompilujAsync(KopiaWarstw(), opcje, postep, token)
             st.Stop()
             If Zamkniete Then Exit Sub
+            _ostatniPlikWynikowy = plik
             FormEksport.OstatniPlik = plik
-            Loguj("SUKCES: Utworzono plik " & If(_wybranyFormat = RodzajEksportu.GeoPackage, "GeoPackage", "MBTiles") & " w czasie: " & CzasTrwania(st.Elapsed), Color.DarkGreen)
+            If _btnWyslij IsNot Nothing Then _btnWyslij.Enabled = File.Exists(plik)
+            Loguj($"SUKCES: Utworzono plik {nazwaFormatu} w czasie: " & CzasTrwania(st.Elapsed), Color.DarkGreen)
             'plik docelowy otwarty w innym programie - wynik zapisany pod inną nazwą
             Dim innaNazwa As Boolean = Not String.Equals(plik, opcje.PlikDocelowy, StringComparison.OrdinalIgnoreCase)
             If innaNazwa Then txtPlikWynikowy.Text = plik
 
             Dim finInfo = New FileInfo(plik)
             Dim rozmiarMb = finInfo.Length / 1024.0 / 1024.0
-            Dim odp = MessageBox.Show("Plik MBTiles został pomyślnie utworzony!" & vbCrLf & vbCrLf &
+            Dim odp = MessageBox.Show($"Plik {nazwaFormatu} został pomyślnie utworzony!" & vbCrLf & vbCrLf &
                                       If(innaNazwa, "Plik " & opcje.PlikDocelowy & " jest otwarty w innym programie, dlatego mapę zapisano pod inną nazwą." & vbCrLf, "") &
                                       "Plik: " & plik & vbCrLf &
                                       "Rozmiar: " & rozmiarMb.ToString("0.0") & " MB" & vbCrLf &
@@ -939,7 +990,7 @@ Public Class FormZaawansowanyMbtiles
         Catch ex As Exception
             If Not Zamkniete Then
                 Loguj("BŁĄD podczas kompilacji: " & OpisBledu.Z(ex), Color.Red)
-                MessageBox.Show("Wystąpił błąd podczas tworzenia MBTiles:" & vbCrLf & OpisBledu.Z(ex), "Błąd kompilacji", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                MessageBox.Show($"Wystąpił błąd podczas tworzenia {nazwaFormatu}:" & vbCrLf & OpisBledu.Z(ex), "Błąd kompilacji", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End If
         Finally
             _cts?.Dispose()
@@ -971,7 +1022,7 @@ Public Class FormZaawansowanyMbtiles
         If _cts IsNot Nothing AndAlso Not _cts.IsCancellationRequested Then
             btnPrzerwij.Enabled = False
             _cts.Cancel()
-            Loguj("Żądanie przerwania kompilacji...")
+            Loguj("Żądanie przerwania kompilacji…")
         End If
     End Sub
 
@@ -1010,9 +1061,7 @@ Public Class FormZaawansowanyMbtiles
     End Sub
 
     Private Sub PokazPomoc()
-        Using dlg As New FormPomocMbtiles()
-            dlg.ShowDialog(Me)
-        End Using
+        FormPomocMbtiles.Pokaz(Me, TematPomocy.Mbtiles)
     End Sub
 
     Private Sub FormZaawansowanyMbtiles_KeyDown(sender As Object, e As KeyEventArgs) Handles MyBase.KeyDown
@@ -1334,7 +1383,7 @@ Public Class FormZaawansowanyMbtiles
                 g.DrawLine(p, 0, 0, 256, 256)
                 g.DrawLine(p, 0, 256, 256, 0)
             End Using
-            Using f As New Font("Microsoft Sans Serif", 9.0!, FontStyle.Regular)
+            Using f As New Font("Segoe UI", 9.0!, FontStyle.Regular)
                 g.DrawString(tekst, f, Brushes.Gray, New RectangleF(10, 110, 236, 40))
             End Using
         End Using

@@ -179,7 +179,7 @@ Public Class OziTesty
         Assert.True(ozi.Transformacja.BladRmsMetry < 2.0)
 
         ' 4. Konwersja do Garmin KMZ
-        FormImportOzi.KonwertujDoKmz(ozi, plikKmz, 50, 85, False, Nothing, CancellationToken.None)
+        KonwerterOzi.KonwertujDoKmz(ozi, plikKmz, 50, 85, False, Nothing, CancellationToken.None)
         Assert.True(File.Exists(plikKmz))
         Assert.True(New FileInfo(plikKmz).Length > 1000)
 
@@ -194,7 +194,7 @@ Public Class OziTesty
         Assert.True(New FileInfo(sciezkaZKmz).Length > 1000)
 
         ' 5. Konwersja do Garmin JNX
-        FormImportOzi.KonwertujDoJnx(ozi, plikJnx, 30, 85, Nothing, CancellationToken.None)
+        KonwerterOzi.KonwertujDoJnx(ozi, plikJnx, 30, 85, Nothing, CancellationToken.None)
         Assert.True(File.Exists(plikJnx))
         Assert.True(New FileInfo(plikJnx).Length > 2000)
 
@@ -240,7 +240,7 @@ Public Class OziTesty
         Assert.True(File.Exists(sciezkaZJnx))
 
         ' 6. Konwersja do MBTiles
-        FormImportOzi.KonwertujDoMbtiles(ozi, plikMbtiles, 85, Nothing, CancellationToken.None)
+        KonwerterOzi.KonwertujDoMbtiles(ozi, plikMbtiles, 85, Nothing, CancellationToken.None)
         Assert.True(File.Exists(plikMbtiles))
         Assert.True(New FileInfo(plikMbtiles).Length > 10000)
 
@@ -260,7 +260,7 @@ Public Class OziTesty
 
         Try
             ' 1. Pusty folder -> pusta lista
-            Dim brak = FormImportOzi.ZnajdzPlikiMapWFolderze(folderTestu)
+            Dim brak = KonwerterOzi.ZnajdzPlikiMapWFolderze(folderTestu)
             Assert.Empty(brak)
 
             ' 2. Pliki w podfolderze (brak w głównym) -> powinno znaleźć w podfolderze
@@ -269,12 +269,12 @@ Public Class OziTesty
             'mapa źródeł JavaScript z tym samym rozszerzeniem nie jest kalibracją mapy
             File.WriteAllText(Path.Combine(podfolder, "skrypt.js.map"), "{""version"":3,""file"":""skrypt.js""}")
             File.WriteAllText(Path.Combine(podfolder, "obraz.jpg"), "test")
-            Dim wPodfolderze = FormImportOzi.ZnajdzPlikiMapWFolderze(folderTestu)
+            Dim wPodfolderze = KonwerterOzi.ZnajdzPlikiMapWFolderze(folderTestu)
             Assert.Equal(2, wPodfolderze.Count)
 
             ' 3. Pliki w folderze głównym -> powinno preferować folder główny
             File.WriteAllText(Path.Combine(folderTestu, "glowna.map"), "OziExplorer Map Data File Version 2.2")
-            Dim wGlownym = FormImportOzi.ZnajdzPlikiMapWFolderze(folderTestu)
+            Dim wGlownym = KonwerterOzi.ZnajdzPlikiMapWFolderze(folderTestu)
             Assert.Single(wGlownym)
             Assert.EndsWith("glowna.map", wGlownym(0))
         Finally
@@ -333,11 +333,15 @@ Public Class OziTesty
             File.WriteAllLines(plikMap3, linie3Brak)
 
             Dim listaPlikow = {plikMap1, plikMap2, plikMap3}
+            Dim poprzedniKmz = Path.Combine(folderDocelowy, "arkusz_a.kmz")
+            Dim poprzedniTom = EksportMapy.NazwaPlikuTomu(Path.Combine(folderDocelowy, "arkusz_b.kmz"), 1, 2)
+            File.WriteAllText(poprzedniKmz, "poprzednia mapa")
+            File.WriteAllText(poprzedniTom, "poprzedni tom mapy")
             Dim raporty As New List(Of RaportPostepuWsadowego)()
             Dim postep = New Progress(Of RaportPostepuWsadowego)(Sub(r) raporty.Add(r))
 
             ' Wykonaj konwersję wsadową do KMZ
-            Dim wynik = FormImportOzi.KonwertujWsadowo(listaPlikow, folderDocelowy,
+            Dim wynik = KonwerterOzi.KonwertujWsadowo(listaPlikow, folderDocelowy,
                                                        FormatKonwersjiOzi.Kmz, 50, 80, False, postep, CancellationToken.None)
 
             Assert.Equal(3, wynik.LaczniePlikow)
@@ -347,15 +351,17 @@ Public Class OziTesty
             Assert.Contains("brakujacy.map", wynik.Bledy(0))
 
             ' Sprawdź czy pliki KMZ zostały fizycznie wygenerowane
-            Dim docelowyKmz1 = Path.Combine(folderDocelowy, "arkusz_a.kmz")
-            Dim docelowyKmz2 = Path.Combine(folderDocelowy, "arkusz_b.kmz")
+            Assert.Equal("poprzednia mapa", File.ReadAllText(poprzedniKmz))
+            Assert.Equal("poprzedni tom mapy", File.ReadAllText(poprzedniTom))
+            Dim docelowyKmz1 = Path.Combine(folderDocelowy, "arkusz_a_2.kmz")
+            Dim docelowyKmz2 = Path.Combine(folderDocelowy, "arkusz_b_2.kmz")
             Assert.True(File.Exists(docelowyKmz1))
             Assert.True(File.Exists(docelowyKmz2))
             Assert.True(New FileInfo(docelowyKmz1).Length > 500)
             Assert.True(New FileInfo(docelowyKmz2).Length > 500)
 
             ' Wykonaj konwersję wsadową do MBTiles dla pierwszego pliku
-            Dim wynikMbtiles = FormImportOzi.KonwertujWsadowo({plikMap1}, folderDocelowy,
+            Dim wynikMbtiles = KonwerterOzi.KonwertujWsadowo({plikMap1}, folderDocelowy,
                                                               FormatKonwersjiOzi.Mbtiles, 50, 80, False, Nothing, CancellationToken.None)
             Assert.Equal(1, wynikMbtiles.Sukcesy)
             Dim docelowyMbtiles = Path.Combine(folderDocelowy, "arkusz_a.mbtiles")
@@ -394,8 +400,8 @@ Public Class OziTesty
             File.WriteAllLines(plikMap, linie)
             Dim ozi = PlikKalibracjiOzi.Wczytaj(plikMap)
 
-            Dim plikSqlitedb = Path.Combine(folder, "mala" & FormImportOzi.RozszerzenieWyniku(FormatKonwersjiOzi.SQLiteDB))
-            FormImportOzi.Konwertuj(ozi, FormatKonwersjiOzi.SQLiteDB, plikSqlitedb, 50, 85, False, Nothing, Nothing, CancellationToken.None)
+            Dim plikSqlitedb = Path.Combine(folder, "mala" & KonwerterOzi.RozszerzenieWyniku(FormatKonwersjiOzi.SQLiteDB))
+            KonwerterOzi.Konwertuj(ozi, FormatKonwersjiOzi.SQLiteDB, plikSqlitedb, 50, 85, False, Nothing, Nothing, CancellationToken.None)
             Using pol As New System.Data.SQLite.SQLiteConnection("Data Source=" & plikSqlitedb & ";Pooling=False")
                 pol.Open()
                 Using cmd As New System.Data.SQLite.SQLiteCommand("SELECT count(*) FROM tiles", pol)
@@ -407,19 +413,19 @@ Public Class OziTesty
             End Using
 
             Dim folderOrux = Path.Combine(folder, "mala_orux")
-            FormImportOzi.Konwertuj(ozi, FormatKonwersjiOzi.OruxMaps, folderOrux, 50, 85, False, Nothing, Nothing, CancellationToken.None)
+            KonwerterOzi.Konwertuj(ozi, FormatKonwersjiOzi.OruxMaps, folderOrux, 50, 85, False, Nothing, Nothing, CancellationToken.None)
             Assert.True(File.Exists(Path.Combine(folderOrux, MapaOruxMaps.NazwaBazy)))
             Assert.Single(Directory.GetFiles(folderOrux, "*" & MapaOruxMaps.RozszerzenieKalibracji))
 
             'korekta (kontrast) zmienia kafel w porównaniu z kaflem bez korekty
-            Dim z = FormImportOzi.PoziomSzczegolowy(ozi)
+            Dim z = KonwerterOzi.PoziomSzczegolowy(ozi)
             Dim k = WebMercator.ZakresKafli(ozi.ZasiegWgs84, z)
             Dim kx = (k.Item1 + k.Item3) \ 2, ky = (k.Item2 + k.Item4) \ 2
             Dim korekta As New OpcjeKorekcjiMip()
             korekta.UstawWgProfilu(ProfilKorektyRastra.GarminMip)
             Using src As New System.Drawing.Bitmap(obraz)
-                Dim bez = FormImportOzi.KafelMercatora(src, ozi, kx, ky, z, 95)
-                Dim zKorekta = FormImportOzi.KafelMercatora(src, ozi, kx, ky, z, 95, korekta)
+                Dim bez = KonwerterOzi.KafelMercatora(src, ozi, kx, ky, z, 95)
+                Dim zKorekta = KonwerterOzi.KafelMercatora(src, ozi, kx, ky, z, 95, korekta)
                 Assert.NotNull(bez)
                 Assert.NotNull(zKorekta)
                 Assert.False(bez.SequenceEqual(zKorekta))
@@ -542,9 +548,9 @@ Public Class OziTesty
     <Fact>
     Public Sub UnikalneNazwyWynikowWsadu()
         Dim uzyte As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        Assert.Equal("arkusz", FormImportOzi.UnikalnaNazwaWyniku("C:\mapy\a\arkusz.map", uzyte))
-        Assert.Equal("b_arkusz", FormImportOzi.UnikalnaNazwaWyniku("C:\mapy\b\arkusz.map", uzyte))
-        Assert.Equal("b_ARKUSZ_2", FormImportOzi.UnikalnaNazwaWyniku("C:\mapy\b\ARKUSZ.map", uzyte))
+        Assert.Equal("arkusz", KonwerterOzi.UnikalnaNazwaWyniku("C:\mapy\a\arkusz.map", uzyte))
+        Assert.Equal("b_arkusz", KonwerterOzi.UnikalnaNazwaWyniku("C:\mapy\b\arkusz.map", uzyte))
+        Assert.Equal("b_ARKUSZ_2", KonwerterOzi.UnikalnaNazwaWyniku("C:\mapy\b\ARKUSZ.map", uzyte))
     End Sub
 
     <Fact>
@@ -579,10 +585,10 @@ Public Class OziTesty
             File.WriteAllLines(plikMap, linie)
             Dim ozi = PlikKalibracjiOzi.Wczytaj(plikMap)
             Dim plikMb = Path.Combine(folder, "obrocona.mbtiles")
-            FormImportOzi.KonwertujDoMbtiles(ozi, plikMb, 95, Nothing, CancellationToken.None)
+            KonwerterOzi.KonwertujDoMbtiles(ozi, plikMb, 95, Nothing, CancellationToken.None)
 
             Dim cel = geo(300, 200)
-            Dim z = FormImportOzi.PoziomSzczegolowy(ozi)
+            Dim z = KonwerterOzi.PoziomSzczegolowy(ozi)
             Dim swiat = 256.0 * Math.Pow(2, z)
             Dim gx = (cel.Dlugosc + 180) / 360 * swiat
             Dim fi = cel.Szerokosc * Math.PI / 180
@@ -666,9 +672,9 @@ Public Class OziTesty
             Assert.ThrowsAny(Of OperationCanceledException)(
                 Sub()
                     Select Case format
-                        Case "kmz" : FormImportOzi.KonwertujDoKmz(ozi, wynik, 30, 85, True, New PostepZAnulowaniem(cts), cts.Token)
-                        Case "jnx" : FormImportOzi.KonwertujDoJnx(ozi, wynik, 30, 85, New PostepZAnulowaniem(cts), cts.Token)
-                        Case Else : FormImportOzi.KonwertujDoMbtiles(ozi, wynik, 85, New PostepZAnulowaniem(cts), cts.Token)
+                        Case "kmz" : KonwerterOzi.KonwertujDoKmz(ozi, wynik, 30, 85, True, New PostepZAnulowaniem(cts), cts.Token)
+                        Case "jnx" : KonwerterOzi.KonwertujDoJnx(ozi, wynik, 30, 85, New PostepZAnulowaniem(cts), cts.Token)
+                        Case Else : KonwerterOzi.KonwertujDoMbtiles(ozi, wynik, 85, New PostepZAnulowaniem(cts), cts.Token)
                     End Select
                 End Sub)
             System.Data.SQLite.SQLiteConnection.ClearAllPools()

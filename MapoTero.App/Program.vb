@@ -97,14 +97,32 @@ Public Module Program
         End Get
     End Property
 
+    ''' <summary>Ścieżka pliku zbioru map (folder danych użytkownika ma pierwszeństwo, potem folder programu); pusty tekst - brak pliku.</summary>
+    Friend Function SciezkaZbioruMap(zbior As String) As String
+        Dim plik As String = Path.Combine(FolderWarstwDanych, zbior & ".txt")
+        If File.Exists(plik) Then Return plik
+        plik = Path.Combine(FolderWarstwProgramu, zbior & ".txt")
+        Return If(File.Exists(plik), plik, "")
+    End Function
+
+    Friend Sub UstalFolderyProgramu()
+        FolderProgramu = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)
+        FolderDanych = UstalFolderDanych(FolderProgramu)
+    End Sub
+
+    Private Sub SprawdzZapisWFolderze(folder As String)
+        'Próba zapisu nie może nadpisać pliku użytkownika ani kolidować z drugą instancją programu.
+        Using proba As New FileStream(Path.Combine(folder, Path.GetRandomFileName()), FileMode.CreateNew,
+                                      FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)
+        End Using
+    End Sub
+
     ''' <summary>Katalog zapisu nowych zbiorów map (zawsze katalog użytkownika, by aktualizacja programu nie nadpisywała własnych warstw).</summary>
     Public Function FolderZapisuWarstw() As String
         Dim katDanych = FolderWarstwDanych
         Try
             Directory.CreateDirectory(katDanych)
-            Dim test = Path.Combine(katDanych, "zapis_test.tmp")
-            File.WriteAllText(test, "")
-            File.Delete(test)
+            SprawdzZapisWFolderze(katDanych)
             Return katDanych
         Catch
             Dim katProg = FolderWarstwProgramu
@@ -116,9 +134,7 @@ Public Module Program
     ''' <summary>Ustala folder zapisu danych programu (sprawdza możliwość zapisu w katalogu programu).</summary>
     Public Function UstalFolderDanych(folderProgramu As String) As String
         Try
-            Dim plikTestowy As String = Path.Combine(folderProgramu, "zapis_test.tmp")
-            File.WriteAllText(plikTestowy, "")
-            File.Delete(plikTestowy)
+            SprawdzZapisWFolderze(folderProgramu)
             Return folderProgramu
         Catch
             Dim folderUzytkownika As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MapoTero")
@@ -289,7 +305,7 @@ Public Module Program
         Try
             Process.Start(New ProcessStartInfo(adres) With {.UseShellExecute = True})
         Catch ex As Exception
-            MsgBox("Nie można otworzyć strony " & adres & ": " & Global.MapoTero.Core.OpisBledu.Z(ex), MsgBoxStyle.Exclamation, tytul)
+            MessageBox.Show("Nie można otworzyć strony " & adres & ": " & Global.MapoTero.Core.OpisBledu.Z(ex), tytul, MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
     End Sub
 
@@ -297,7 +313,7 @@ Public Module Program
         Try
             Process.Start(New ProcessStartInfo(folder) With {.UseShellExecute = True})
         Catch ex As Exception
-            MsgBox("Nie można otworzyć folderu " & folder & ": " & Global.MapoTero.Core.OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Otwieranie folderu")
+            MessageBox.Show("Nie można otworzyć folderu " & folder & ": " & Global.MapoTero.Core.OpisBledu.Z(ex), "Otwieranie folderu", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
     End Sub
 

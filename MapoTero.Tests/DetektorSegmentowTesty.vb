@@ -71,4 +71,65 @@ Public Class DetektorSegmentowTesty
         Assert.Equal(3, powtorzenia)
     End Sub
 
+    <Fact>
+    Public Sub OcenObrazPodgladu_BladLubBrakPikseli_ZwracaBlad()
+        Dim w As New WarstwaWybrana With {.Nazwa = "Raster_25_1965", .Adres = "https://serwer/wms"}
+
+        Dim wynikBledu = DetektorSegmentow.OcenObrazPodgladu(w, Nothing, "HTTP 500")
+        Assert.Equal(StanPodgladuWarstwy.Blad, wynikBledu.Stan)
+        Assert.Equal("HTTP 500", wynikBledu.Komunikat)
+
+        Dim wynikBraku = DetektorSegmentow.OcenObrazPodgladu(w, Array.Empty(Of Integer)(), "")
+        Assert.Equal(StanPodgladuWarstwy.Blad, wynikBraku.Stan)
+        Assert.NotEmpty(wynikBraku.Komunikat)
+    End Sub
+
+    <Fact>
+    Public Sub OcenObrazPodgladu_BialyPodklad_ZwracaPustyObraz_ATrescLubNakladka_ZwracaPoprawny()
+        Dim biale(99) As Integer
+        Array.Fill(biale, &HFFFFFFFF)
+
+        Dim podklad As New WarstwaWybrana With {.Nazwa = "Raster_25_1965", .Zbior = "topo_1965", .Adres = "https://serwer/wms"}
+        Dim ocenaPustego = DetektorSegmentow.OcenObrazPodgladu(podklad, biale, "")
+        Assert.Equal(StanPodgladuWarstwy.PustyObraz, ocenaPustego.Stan)
+        Assert.Contains("pusty", ocenaPustego.Komunikat)
+
+        ' Nakładka z biało/przezroczystym wycinkiem nie powinna być oznaczana jako pusty błąd serwera
+        Dim nakladkaFlaga As New WarstwaWybrana With {.Nazwa = "szlaki", .Adres = "https://serwer/wms", .Nakladka = True}
+        Assert.Equal(StanPodgladuWarstwy.Poprawny, DetektorSegmentow.OcenObrazPodgladu(nakladkaFlaga, biale, "").Stan)
+
+        Dim nakladkaKatalog As New WarstwaWybrana With {.Nazwa = "dzialki", .Zbior = "dzialki_ewid_EGIB", .Adres = "https://serwer/wms"}
+        Assert.Equal(StanPodgladuWarstwy.Poprawny, DetektorSegmentow.OcenObrazPodgladu(nakladkaKatalog, biale, "").Stan)
+
+        ' Podkład z rzeczywistą treścią zwraca stan Poprawny
+        Dim zTrescia = CType(biale.Clone(), Integer())
+        For i = 0 To 9
+            zTrescia(i) = &HFF102030
+        Next
+        Assert.Equal(StanPodgladuWarstwy.Poprawny, DetektorSegmentow.OcenObrazPodgladu(podklad, zTrescia, "").Stan)
+    End Sub
+
+    <Fact>
+    Public Sub RejestrStanuPodgladuWarstw_KolorujeDrzewoIDeduplikujeKomunikaty()
+        Dim rejestr As New RejestrStanuPodgladuWarstw()
+        Dim adres = "https://serwer.test/wms"
+        Dim nazwa = "warstwa1"
+
+        ' Poprawna warstwa jest zielona w drzewie tylko wtedy, gdy ma zaznaczony haczyk
+        Assert.False(rejestr.Zarejestruj(adres, nazwa, New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Poprawny)))
+        Assert.Equal(StanPodgladuWarstwy.Poprawny, rejestr.StanDlaDrzewa(adres, nazwa, zaznaczona:=True).Stan)
+        Assert.Equal(StanPodgladuWarstwy.Nieznany, rejestr.StanDlaDrzewa(adres, nazwa, zaznaczona:=False).Stan)
+
+        ' Pierwszy błąd powinien trafić do dziennika komunikatów, powtórzenie tego samego błędu już nie
+        Assert.True(rejestr.Zarejestruj(adres, nazwa, New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Blad, "timeout")))
+        Assert.False(rejestr.Zarejestruj(adres, nazwa, New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Blad, "timeout")))
+        ' Po zdjęciu haczyka błąd w katalogu pozostaje widoczny
+        Assert.Equal(StanPodgladuWarstwy.Blad, rejestr.StanDlaDrzewa(adres, nazwa, zaznaczona:=False).Stan)
+
+        ' Po odzyskaniu łączności warstwa wraca do stanu Poprawny, a kolejny błąd w przyszłości znów się zaloguje
+        Assert.False(rejestr.Zarejestruj(adres, nazwa, New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Poprawny)))
+        Assert.Equal(StanPodgladuWarstwy.Poprawny, rejestr.Pobierz(adres, nazwa).Stan)
+        Assert.True(rejestr.Zarejestruj(adres, nazwa, New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Blad, "timeout")))
+    End Sub
+
 End Class

@@ -71,7 +71,6 @@ Partial Class FormDodajSerwer
         'pnlKatalog
         '
         Me.pnlKatalog.Dock = System.Windows.Forms.DockStyle.Fill
-        Me.pnlKatalog.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.pnlKatalog.Location = New System.Drawing.Point(0, 0)
         Me.pnlKatalog.Name = "pnlKatalog"
         Me.pnlKatalog.Size = New System.Drawing.Size(860, 585)
@@ -320,7 +319,7 @@ Partial Class FormDodajSerwer
         Me.btnPobierzProbke.Name = "btnPobierzProbke"
         Me.btnPobierzProbke.Size = New System.Drawing.Size(130, 24)
         Me.btnPobierzProbke.TabIndex = 14
-        Me.btnPobierzProbke.Text = "Sprawdź warstwę..."
+        Me.btnPobierzProbke.Text = "Sprawdź warstwę…"
         Me.ToolTip1.SetToolTip(Me.btnPobierzProbke, "Pobiera próbny kafelek z serwera, aby sprawdzić czy warstwa odpowiada i jak wygląda.")
         Me.btnPobierzProbke.UseVisualStyleBackColor = True
         '
@@ -387,7 +386,7 @@ Partial Class FormDodajSerwer
         Me.lblSkalaOpis.Name = "lblSkalaOpis"
         Me.lblSkalaOpis.Size = New System.Drawing.Size(107, 13)
         Me.lblSkalaOpis.TabIndex = 8
-        Me.lblSkalaOpis.Text = "Skala min/max (NMT):"
+        Me.lblSkalaOpis.Text = "Skala min/max:"
         '
         'lblUkladyWartosc
         '
@@ -433,7 +432,7 @@ Partial Class FormDodajSerwer
         'lblTytulWartosc
         '
         Me.lblTytulWartosc.AutoEllipsis = True
-        Me.lblTytulWartosc.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
+        Me.lblTytulWartosc.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.lblTytulWartosc.Location = New System.Drawing.Point(110, 44)
         Me.lblTytulWartosc.Name = "lblTytulWartosc"
         Me.lblTytulWartosc.Size = New System.Drawing.Size(252, 18)
@@ -452,7 +451,7 @@ Partial Class FormDodajSerwer
         'lblNazwaWartosc
         '
         Me.lblNazwaWartosc.AutoEllipsis = True
-        Me.lblNazwaWartosc.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
+        Me.lblNazwaWartosc.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.lblNazwaWartosc.Location = New System.Drawing.Point(110, 22)
         Me.lblNazwaWartosc.Name = "lblNazwaWartosc"
         Me.lblNazwaWartosc.Size = New System.Drawing.Size(252, 18)
@@ -490,7 +489,7 @@ Partial Class FormDodajSerwer
         '
         Me.lblLiczbaZaznaczonych.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.lblLiczbaZaznaczonych.AutoSize = True
-        Me.lblLiczbaZaznaczonych.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
+        Me.lblLiczbaZaznaczonych.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.lblLiczbaZaznaczonych.Location = New System.Drawing.Point(476, 501)
         Me.lblLiczbaZaznaczonych.Name = "lblLiczbaZaznaczonych"
         Me.lblLiczbaZaznaczonych.Size = New System.Drawing.Size(183, 13)
@@ -512,7 +511,7 @@ Partial Class FormDodajSerwer
         '
         Me.btnZapisz.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.btnZapisz.Enabled = False
-        Me.btnZapisz.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
+        Me.btnZapisz.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.btnZapisz.Location = New System.Drawing.Point(568, 544)
         Me.btnZapisz.Name = "btnZapisz"
         Me.btnZapisz.Size = New System.Drawing.Size(180, 28)
@@ -539,7 +538,6 @@ Partial Class FormDodajSerwer
         Me.ClientSize = New System.Drawing.Size(860, 585)
         Me.Controls.Add(Me.pnlKatalog)
         Me.Controls.Add(Me.pnlKrokWarstwy)
-        Me.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(238, Byte))
         Me.MinimumSize = New System.Drawing.Size(780, 590)
         Me.MinimizeBox = False
         Me.Name = "FormDodajSerwer"

@@ -55,6 +55,14 @@ Public Class FormPodgladDuzy
         StartPosition = FormStartPosition.CenterParent
         MinimizeBox = False
         ShowInTaskbar = False
+        StylOkien.StylDialogu(Me)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.Kreator)
+                                End If
+                            End Sub
         Dim ekran = Screen.FromPoint(Cursor.Position).WorkingArea
         ClientSize = New Size(Math.Min(BokProbki + 20, ekran.Width - 80), Math.Min(BokProbki + 44, ekran.Height - 80))
         _panel.Controls.Add(_pic)
@@ -87,7 +95,7 @@ Public Class FormPodgladDuzy
                 .Zbiory = _zestaw.Zbiory(),
                 .ZrodlaMap = _zrodla,
                 .Format = "png",
-                .LimitCzasuSekundy = 20,
+                .LimitCzasuSekundy = Math.Max(25, Math.Min(90, Ustawienia.LimitCzasuSekundy)),
                 .Folder = Path.Combine(Path.GetTempPath(), "MapoTero_kreator_duzy") & "\"}
             Dim postep As New Progress(Of String)(Sub(msg)
                                                       If Not token.IsCancellationRequested AndAlso Not IsDisposed Then _lblStan.Text = msg

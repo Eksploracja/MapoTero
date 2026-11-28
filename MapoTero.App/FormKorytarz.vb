@@ -23,6 +23,8 @@ Imports MapoTero.Core
 Public Class FormKorytarz
 
     Private _korytarz As Korytarz
+    Private _sciezkaPliku As String = ""
+    Private _btnProfilNmt As Button
 
     ''' <summary>Wybrany korytarz (po kliknięciu OK).</summary>
     <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
@@ -31,7 +33,19 @@ Public Class FormKorytarz
     ''' <param name="biezacy">Korytarz bieżącej sesji (zmiana szerokości pasa bez ponownego wskazywania pliku) albo Nothing.</param>
     Public Sub New(biezacy As Korytarz)
         InitializeComponent()
+        StylOkien.StylDialogu(Me, btnOK)
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Korytarz)
+        _btnProfilNmt = New Button With {
+            .Name = "btnProfilNmt",
+            .Text = "Profil NMT…",
+            .Size = New Size(Math.Max(110, btnOK.Width + 32), btnOK.Height),
+            .Location = New Point(btnOK.Left - Math.Max(110, btnOK.Width + 32) - 8, btnOK.Top),
+            .Enabled = False,
+            .UseVisualStyleBackColor = True
+        }
+        ToolTip1.SetToolTip(_btnProfilNmt, "Otwiera profil wysokościowy tej trasy (NMT / LIDAR).")
+        AddHandler _btnProfilNmt.Click, AddressOf btnProfilNmt_Click
+        Controls.Add(_btnProfilNmt)
         'bufor adaptacyjny ukryty: stan pola nie był nigdzie odczytywany, a eksport piramidy nie zna korytarza -
         'szerszy pas na małych powiększeniach wymagałby segmentów, których program nie pobrał (decyzje.md, 2026-11-16)
         chkBuforAdaptacyjny.Visible = False
@@ -54,7 +68,6 @@ Public Class FormKorytarz
 
     ''' <summary>Wczytuje trasę z pliku.</summary>
     Friend Sub WczytajPlikTrasy(plik As String)
-        txtPlik.Text = plik
         Try
             Dim k As Korytarz
             If IO.Path.GetExtension(plik).Equals(".gpkg", StringComparison.OrdinalIgnoreCase) Then
@@ -65,20 +78,33 @@ Public Class FormKorytarz
             Else
                 k = Korytarz.WczytajTrase(plik)
             End If
+            txtPlik.Text = plik
+            _sciezkaPliku = plik
             If Not k.Poprawny Then
                 _korytarz = Nothing
                 Opis("Plik nie zawiera śladu, trasy ani linii (GPX: trk, rte, wpt; KML: LineString, gx:Track; GPKG: warstwa linii).", Color.Red)
                 btnOK.Enabled = False
+                If _btnProfilNmt IsNot Nothing Then _btnProfilNmt.Enabled = False
                 Exit Sub
             End If
             _korytarz = k
         Catch ex As Exception
+            txtPlik.Text = plik
+            _sciezkaPliku = ""
             _korytarz = Nothing
             Opis("Nie udało się odczytać trasy: " & OpisBledu.Z(ex), Color.Red)
             btnOK.Enabled = False
+            If _btnProfilNmt IsNot Nothing Then _btnProfilNmt.Enabled = False
             Exit Sub
         End Try
         OdswiezOpis()
+    End Sub
+
+    Private Sub btnProfilNmt_Click(sender As Object, e As EventArgs)
+        If String.IsNullOrEmpty(_sciezkaPliku) OrElse Not IO.File.Exists(_sciezkaPliku) Then Exit Sub
+        Using okno As New FormProfilNmt(_sciezkaPliku)
+            okno.ShowDialog(Me)
+        End Using
     End Sub
 
     Private Sub nudSzerokosc_ValueChanged(sender As Object, e As EventArgs) Handles nudSzerokosc.ValueChanged
@@ -94,7 +120,11 @@ Public Class FormKorytarz
     Private Sub OdswiezOpis()
         If _korytarz Is Nothing Then
             btnOK.Enabled = False
+            If _btnProfilNmt IsNot Nothing Then _btnProfilNmt.Enabled = False
             Exit Sub
+        End If
+        If _btnProfilNmt IsNot Nothing Then
+            _btnProfilNmt.Enabled = (Not String.IsNullOrEmpty(_sciezkaPliku) AndAlso IO.File.Exists(_sciezkaPliku))
         End If
         _korytarz.SzerokoscMetry = CDbl(nudSzerokosc.Value)
         Dim uklad = Ustawienia.Uklad

@@ -1,32 +1,34 @@
-﻿'Copyright (C) <2026>  pajakt
+'Copyright (C) <2026>  pajakt
 '
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
 'the Free Software Foundation, either version 3 of the License, or
 '(at your option) any later version.
 
-Imports System.ComponentModel
-Imports System.Data
+Option Strict On
+Option Explicit On
+Option Infer On
+
 Imports System.Data.SQLite
 Imports System.Drawing
 Imports System.Drawing.Imaging
 Imports System.Globalization
 Imports System.IO
 Imports System.Threading
-Imports System.Threading.Tasks
-Imports System.Windows.Forms
 Imports MapoTero.Core
 
+''' <summary>Docelowy format eksportu dla konwertera map OziExplorer (.map).</summary>
 Public Enum FormatKonwersjiOzi
     Jnx
     Kmz
     Mbtiles
     SQLiteDB
     OruxMaps
-    ''' <summary>GeoPackage z kaflami (QField, Mergin Maps, QGIS) - jak w oknie eksportu (audyt ER-27).</summary>
+    ''' <summary>GeoPackage z kaflami (QField, Mergin Maps, QGIS).</summary>
     GeoPackage
 End Enum
 
+''' <summary>Postęp konwersji hurtowej wielu arkuszy OziExplorer.</summary>
 Public Class RaportPostepuWsadowego
     Public Property IndeksPliku As Integer
     Public Property LaczniePlikow As Integer
@@ -36,6 +38,7 @@ Public Class RaportPostepuWsadowego
     Public Property StatusTekst As String = ""
 End Class
 
+''' <summary>Podsumowanie konwersji hurtowej wielu arkuszy OziExplorer.</summary>
 Public Class WynikKonwersjiWsadowej
     Public Property LaczniePlikow As Integer
     Public Property Sukcesy As Integer
@@ -44,65 +47,20 @@ Public Class WynikKonwersjiWsadowej
     Public Property WygenerowanePliki As New List(Of String)()
 End Class
 
-Public Class FormImportOzi
+''' <summary>
+''' Silnik konwersji kalibrowanych map OziExplorer (.map) do formatów kafelkowych (KMZ, JNX, MBTiles, SQLiteDB, OruxMaps, GeoPackage).
+''' </summary>
+Public NotInheritable Class KonwerterOzi
 
-    Private _ozi As PlikKalibracjiOzi
-    Private _anulowanie As CancellationTokenSource
-    Private _plikiWsadowe As New List(Of String)()
-    Private _czyTrybWsadowy As Boolean = False
-    ''' <summary>Okno zamknięte w trakcie konwersji - zamyka się po jej przerwaniu, bez komunikatów o wyniku.</summary>
-    Private _zamknijPoZakonczeniu As Boolean
-    ''' <summary>Korekta obrazu kafli - ta sama co w oknie Eksport mapy (profil zapamiętany w ustawieniach).</summary>
-    Private _opcjeKorekty As OpcjeKorekcjiMip
-
-    Public Sub New()
-        InitializeComponent()
-        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.ImportOzi)
-        Me.AllowDrop = True
-        _opcjeKorekty = Ustawienia.OpcjeKorekty()
-        chkKorekta.Checked = _opcjeKorekty.Wlaczona
-        AktualizujPrzyciskKorekty()
+    Private Sub New()
     End Sub
 
-    Private Sub chkKorekta_CheckedChanged(sender As Object, e As EventArgs) Handles chkKorekta.CheckedChanged
-        If chkKorekta.Checked = _opcjeKorekty.Wlaczona Then Exit Sub
-        _opcjeKorekty.Wlaczona = chkKorekta.Checked
-        If chkKorekta.Checked AndAlso _opcjeKorekty.Profil = ProfilKorektyRastra.Brak Then _opcjeKorekty.UstawWgProfilu(ProfilKorektyRastra.GarminMip)
-        AktualizujPrzyciskKorekty()
-    End Sub
-
-    Private Sub btnKorekta_Click(sender As Object, e As EventArgs) Handles btnKorekta.Click
-        Dim probka As String = If(_ozi IsNot Nothing AndAlso _ozi.PlikObrazuIstnieje, _ozi.PlikObrazu, "")
-        Using dlg As New FormPodgladMip(_opcjeKorekty, probka)
-            If dlg.ShowDialog(Me) = DialogResult.OK Then
-                _opcjeKorekty = dlg.Opcje
-                chkKorekta.Checked = _opcjeKorekty.Wlaczona
-                AktualizujPrzyciskKorekty()
-            End If
-        End Using
-    End Sub
-
-    Private Sub AktualizujPrzyciskKorekty()
-        btnKorekta.Text = "Korekta obrazu..."
-        btnKorekta.Enabled = (_anulowanie Is Nothing) AndAlso chkKorekta.Checked
-    End Sub
-
-    ''' <summary>Korekta przekazywana do konwersji (Nothing - wyłączona).</summary>
-    Private Function KorektaKonwersji() As OpcjeKorekcjiMip
-        Return If(chkKorekta.Checked AndAlso _opcjeKorekty.Wlaczona, _opcjeKorekty.Kopia(), Nothing)
-    End Function
-
-    Private Function WybranyFormat() As FormatKonwersjiOzi
-        If rbJnx.Checked Then Return FormatKonwersjiOzi.Jnx
-        If rbKmz.Checked Then Return FormatKonwersjiOzi.Kmz
-        If rbSqlitedb.Checked Then Return FormatKonwersjiOzi.SQLiteDB
-        If rbOruxMaps.Checked Then Return FormatKonwersjiOzi.OruxMaps
-        If rbGeoPackage.Checked Then Return FormatKonwersjiOzi.GeoPackage
-        Return FormatKonwersjiOzi.Mbtiles
-    End Function
+    Friend Const PoziomyPrzegladowe As Integer = 4
+    ''' <summary>Limit kafli pliku JNX w odbiornikach Garmin.</summary>
+    Friend Const MaksKafliJnx As Integer = 50000
 
     ''' <summary>Rozszerzenie pliku wynikowego; OruxMaps - pusty (wynikiem jest folder mapy).</summary>
-    Friend Shared Function RozszerzenieWyniku(format As FormatKonwersjiOzi) As String
+    Public Shared Function RozszerzenieWyniku(format As FormatKonwersjiOzi) As String
         Select Case format
             Case FormatKonwersjiOzi.Jnx : Return ".jnx"
             Case FormatKonwersjiOzi.Kmz : Return ".kmz"
@@ -114,7 +72,7 @@ Public Class FormImportOzi
     End Function
 
     ''' <summary>Konwersja jednej mapy do wybranego formatu (okno i tryb wsadowy).</summary>
-    Friend Shared Sub Konwertuj(ozi As PlikKalibracjiOzi, format As FormatKonwersjiOzi, sciezka As String, kolejnosc As Integer,
+    Public Shared Sub Konwertuj(ozi As PlikKalibracjiOzi, format As FormatKonwersjiOzi, sciezka As String, kolejnosc As Integer,
                                 jakosc As Integer, podzialKmz As Boolean, korekta As OpcjeKorekcjiMip,
                                 postep As IProgress(Of Integer), token As CancellationToken)
         Select Case format
@@ -125,16 +83,6 @@ Public Class FormImportOzi
             Case FormatKonwersjiOzi.GeoPackage : KonwertujDoBazyKafli(ozi, RodzajEksportu.GeoPackage, sciezka, jakosc, postep, token, korekta)
             Case Else : KonwertujDoBazyKafli(ozi, RodzajEksportu.MBTiles, sciezka, jakosc, postep, token, korekta)
         End Select
-    End Sub
-
-    ''' <summary>Otwiera formularz i ładuje wskazany plik .map.</summary>
-    Public Sub OtworzZPlikiem(sciezkaPlikuMap As String)
-        ZaladujPlikMap(sciezkaPlikuMap)
-    End Sub
-
-    ''' <summary>Otwiera formularz w trybie wsadowym (hurtowym) z podaną listą plików .map.</summary>
-    Public Sub OtworzWsadowo(plikiMap As IEnumerable(Of String))
-        ZaladujWsadowo(plikiMap)
     End Sub
 
     ''' <summary>Wyszukuje wszystkie pliki kalibracji .map w podanym folderze (w bieżącym lub podfolderach).</summary>
@@ -171,406 +119,6 @@ Public Class FormImportOzi
         End Try
     End Function
 
-    Protected Overrides Sub OnDragEnter(drgevent As DragEventArgs)
-        MyBase.OnDragEnter(drgevent)
-        If drgevent.Data.GetDataPresent(DataFormats.FileDrop) Then
-            Dim pliki = DirectCast(drgevent.Data.GetData(DataFormats.FileDrop), String())
-            If pliki IsNot Nothing AndAlso pliki.Length > 0 Then
-                drgevent.Effect = DragDropEffects.Copy
-                Exit Sub
-            End If
-        End If
-        drgevent.Effect = DragDropEffects.None
-    End Sub
-
-    Protected Overrides Sub OnDragDrop(drgevent As DragEventArgs)
-        MyBase.OnDragDrop(drgevent)
-        'w trakcie konwersji przyciski wyboru plików są zablokowane - upuszczenie pliku podmieniało opis konwertowanej mapy
-        If _anulowanie IsNot Nothing Then Exit Sub
-        If drgevent.Data.GetDataPresent(DataFormats.FileDrop) Then
-            Dim pliki = DirectCast(drgevent.Data.GetData(DataFormats.FileDrop), String())
-            If pliki Is Nothing OrElse pliki.Length = 0 Then Exit Sub
-
-            Dim znalezioneMapy As New List(Of String)()
-            For Each p In pliki
-                If Directory.Exists(p) Then
-                    znalezioneMapy.AddRange(ZnajdzPlikiMapWFolderze(p))
-                ElseIf String.Equals(Path.GetExtension(p), ".map", StringComparison.OrdinalIgnoreCase) Then
-                    znalezioneMapy.Add(p)
-                End If
-            Next
-
-            If znalezioneMapy.Count > 1 Then
-                ZaladujWsadowo(znalezioneMapy)
-            ElseIf znalezioneMapy.Count = 1 Then
-                ZaladujPlikMap(znalezioneMapy(0))
-            ElseIf _ozi IsNot Nothing AndAlso Not _czyTrybWsadowy Then
-                Dim ext = Path.GetExtension(pliki(0)).ToLowerInvariant()
-                If ext = ".jpg" OrElse ext = ".png" OrElse ext = ".tif" OrElse ext = ".bmp" OrElse ext = ".jpeg" Then
-                    UstawPlikObrazu(pliki(0))
-                End If
-            End If
-        End If
-    End Sub
-
-    Private Sub btnWybierzMap_Click(sender As Object, e As EventArgs) Handles btnWybierzMap.Click
-        If dlgWybierzMap.ShowDialog(Me) = DialogResult.OK Then
-            If dlgWybierzMap.FileNames.Length > 1 Then
-                ZaladujWsadowo(dlgWybierzMap.FileNames)
-            ElseIf dlgWybierzMap.FileNames.Length = 1 Then
-                ZaladujPlikMap(dlgWybierzMap.FileNames(0))
-            End If
-        End If
-    End Sub
-
-    Private Sub btnWybierzFolder_Click(sender As Object, e As EventArgs) Handles btnWybierzFolder.Click
-        If dlgFolder.ShowDialog(Me) = DialogResult.OK Then
-            Dim pliki = ZnajdzPlikiMapWFolderze(dlgFolder.SelectedPath)
-            If pliki.Count = 0 Then
-                MessageBox.Show("W wybranym folderze nie znaleziono żadnych plików kalibracji OziExplorer (*.map).",
-                                "Brak plików kalibracji", MessageBoxButtons.OK, MessageBoxIcon.Information)
-            ElseIf pliki.Count = 1 Then
-                ZaladujPlikMap(pliki(0))
-            Else
-                ZaladujWsadowo(pliki)
-            End If
-        End If
-    End Sub
-
-    Private Sub btnWybierzObraz_Click(sender As Object, e As EventArgs) Handles btnWybierzObraz.Click
-        If dlgWybierzObraz.ShowDialog(Me) = DialogResult.OK Then
-            UstawPlikObrazu(dlgWybierzObraz.FileName)
-        End If
-    End Sub
-
-    Public Sub ZaladujWsadowo(pliki As IEnumerable(Of String))
-        _plikiWsadowe = pliki.Where(Function(p) Not String.IsNullOrWhiteSpace(p)).Distinct().ToList()
-        If _plikiWsadowe.Count = 0 Then Exit Sub
-        If _plikiWsadowe.Count = 1 Then
-            ZaladujPlikMap(_plikiWsadowe(0))
-            Exit Sub
-        End If
-
-        _czyTrybWsadowy = True
-        _ozi = Nothing
-
-        Dim zObrazem = 0
-        Dim datums As New HashSet(Of String)()
-        For Each p In _plikiWsadowe
-            Try
-                Dim o = PlikKalibracjiOzi.Wczytaj(p)
-                If o.PlikObrazuIstnieje Then zObrazem += 1
-                If Not String.IsNullOrEmpty(o.Datum) Then datums.Add(o.Datum)
-            Catch
-            End Try
-        Next
-
-        Dim folderGlowny = Path.GetDirectoryName(_plikiWsadowe(0))
-        txtPlikMap.Text = $"Kolejka wsadowa: {_plikiWsadowe.Count} plików .map ({folderGlowny})"
-        lblPlikObrazu.Text = "Dopasowanie skanów rastrowych:"
-        txtPlikObrazu.Text = $"{zObrazem} z {_plikiWsadowe.Count} plików posiada dopasowany obraz w folderze"
-        txtPlikObrazu.ForeColor = If(zObrazem = _plikiWsadowe.Count, SystemColors.WindowText, Color.DarkOrange)
-        btnWybierzObraz.Enabled = False
-
-        lblInfoTytul.Text = $"Tryb hurtowy: wybrano {_plikiWsadowe.Count} plików kalibracji .map"
-        lblInfoDatum.Text = $"Wykryte układy / datum: {If(datums.Count > 0, String.Join(", ", datums), "WGS 84")}"
-        lblInfoWymiary.Text = $"Mapy gotowe do przetworzenia: {zObrazem} (brakujące obrazy: {_plikiWsadowe.Count - zObrazem})"
-        lblInfoPunkty.Text = "Każda mapa zostanie automatycznie przekonwertowana z georeferencją"
-        lblInfoZasieg.Text = "Folder zapisu zostanie wskazany przed rozpoczęciem konwersji"
-
-        btnKonwertuj.Text = $"Konwertuj hurtowo ({zObrazem})..."
-        btnKonwertuj.Enabled = (zObrazem > 0)
-        lblStatus.Text = $"Gotowy do konwersji hurtowej {zObrazem} map."
-    End Sub
-
-    Public Sub ZaladujPlikMap(sciezka As String)
-        _czyTrybWsadowy = False
-        _plikiWsadowe.Clear()
-        _plikiWsadowe.Add(sciezka)
-        lblPlikObrazu.Text = "Plik obrazu (skan mapy JPG, PNG):"
-        btnWybierzObraz.Enabled = True
-        btnKonwertuj.Text = "Konwertuj i zapisz..."
-        Try
-            _ozi = PlikKalibracjiOzi.Wczytaj(sciezka)
-            txtPlikMap.Text = sciezka
-            txtPlikObrazu.Text = _ozi.PlikObrazu
-            OdswiezInformacje()
-        Catch ex As Exception
-            MessageBox.Show("Nie udało się odczytać pliku kalibracji: " & OpisBledu.Z(ex),
-                            "Błąd pliku kalibracji", MessageBoxButtons.OK, MessageBoxIcon.Error)
-        End Try
-    End Sub
-
-    Private Sub UstawPlikObrazu(sciezka As String)
-        If _ozi Is Nothing Then Exit Sub
-        Try
-            Dim oziNowy = PlikKalibracjiOzi.Wczytaj(_ozi.SciezkaMap, sciezka)
-            _ozi = oziNowy
-            txtPlikObrazu.Text = sciezka
-            OdswiezInformacje()
-        Catch ex As Exception
-            MessageBox.Show("Błąd odczytu pliku obrazu: " & OpisBledu.Z(ex), "Błąd obrazu", MessageBoxButtons.OK, MessageBoxIcon.Error)
-        End Try
-    End Sub
-
-    Private Sub OdswiezInformacje()
-        If _ozi Is Nothing Then
-            lblInfoTytul.Text = "Tytuł:"
-            lblInfoDatum.Text = "Datum:"
-            lblInfoWymiary.Text = "Wymiary:"
-            lblInfoPunkty.Text = "Punkty:"
-            lblInfoZasieg.Text = "Zasięg:"
-            btnKonwertuj.Enabled = False
-            Exit Sub
-        End If
-
-        Dim ci = CultureInfo.InvariantCulture
-        lblInfoTytul.Text = "Tytuł: " & If(String.IsNullOrEmpty(_ozi.Tytul), Path.GetFileNameWithoutExtension(_ozi.SciezkaMap), _ozi.Tytul)
-
-        Dim korektaTekst = ""
-        If Not _ozi.DatumObslugiwane Then
-            korektaTekst = " - NIEZNANY: brak korekty, mapa może być przesunięta nawet o kilkaset metrów"
-        ElseIf Not _ozi.Datum.ToUpperInvariant().Contains("WGS") Then
-            korektaTekst = " (automatyczna korekta Datum do WGS84)"
-        End If
-        lblInfoDatum.Text = "Układ / Datum: " & _ozi.Datum & korektaTekst
-        lblInfoDatum.ForeColor = If(_ozi.DatumObslugiwane, SystemColors.ControlText, Color.DarkRed)
-
-        If _ozi.PlikObrazuIstnieje Then
-            txtPlikObrazu.ForeColor = SystemColors.WindowText
-            lblInfoWymiary.Text = String.Format(ci, "Wymiary rastra: {0} x {1} px (~{2:0.0} m/pix)",
-                                                _ozi.SzerokoscPx, _ozi.WysokoscPx, _ozi.RozdzielczoscMetrowNaPiksel)
-            btnKonwertuj.Enabled = True
-            lblStatus.Text = If(_ozi.DuzyBladKalibracji,
-                                "Uwaga: punkty kalibracyjne nie pasują do siebie - mapa może być przesunięta (duży błąd RMS).",
-                                "Kalibracja poprawna. Gotowy do konwersji.")
-        Else
-            txtPlikObrazu.ForeColor = Color.Red
-            lblInfoWymiary.Text = "Wymiary: brak pliku obrazu na dysku (wskaż plik ręcznie przyciskiem Przeglądaj)"
-            btnKonwertuj.Enabled = False
-            lblStatus.Text = "Ostrzeżenie: wskaż plik obrazu mapy na dysku."
-        End If
-
-        lblInfoPunkty.Text = String.Format(ci, "Punkty kalibracyjne: {0} pkt{1}, błąd RMS: {2:0.0} m ({3})",
-                                           _ozi.Punkty.Count, If(_ozi.PunktyWSiatce > 0, " (w siatce: " & _ozi.PunktyWSiatce & ")", ""),
-                                           _ozi.Transformacja.BladRmsMetry, OpisModelu(_ozi.Transformacja.Model))
-        lblInfoPunkty.ForeColor = If(_ozi.DuzyBladKalibracji, Color.DarkRed, SystemColors.ControlText)
-
-        lblInfoZasieg.Text = String.Format(ci, "Zasięg WGS84: N {0:0.0000}° .. {1:0.0000}°, E {2:0.0000}° .. {3:0.0000}°",
-                                           _ozi.ZasiegWgs84.Poludnie, _ozi.ZasiegWgs84.Polnoc,
-                                           _ozi.ZasiegWgs84.Zachod, _ozi.ZasiegWgs84.Wschod)
-    End Sub
-
-    Private Shared Function OpisModelu(m As ModelKalibracji) As String
-        Select Case m
-            Case ModelKalibracji.Rzutowy : Return "model rzutowy"
-            Case ModelKalibracji.Wielomian2 : Return "wielomian 2. stopnia"
-            Case Else : Return "model afiniczny"
-        End Select
-    End Function
-
-    Private Sub rbFormat_CheckedChanged(sender As Object, e As EventArgs) Handles rbKmz.CheckedChanged, rbJnx.CheckedChanged, rbMbtiles.CheckedChanged, rbSqlitedb.CheckedChanged, rbOruxMaps.CheckedChanged, rbGeoPackage.CheckedChanged
-        chkPodzialKmz.Enabled = rbKmz.Checked
-    End Sub
-
-    Private Async Sub btnKonwertuj_Click(sender As Object, e As EventArgs) Handles btnKonwertuj.Click
-        If _czyTrybWsadowy Then
-            Await WykonajKonwersjeWsadowaAsync()
-        Else
-            Await WykonajKonwersjePojedynczaAsync()
-        End If
-    End Sub
-
-    ''' <summary>
-    ''' Zamknięcie krzyżykiem w trakcie konwersji przerywa ją, a okno zamyka się po zakończeniu zadania (jak w oknie
-    ''' korekty obrazów). Dawniej konwersja trwała w tle po zamknięciu okna, a na końcu pojawiał się jej komunikat.
-    ''' </summary>
-    Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
-        If _anulowanie IsNot Nothing Then
-            _anulowanie.Cancel()
-            _zamknijPoZakonczeniu = True
-            lblStatus.Text = "Trwa przerywanie operacji..."
-            e.Cancel = True
-            Return
-        End If
-        MyBase.OnFormClosing(e)
-    End Sub
-
-    Private Sub btnZamknij_Click(sender As Object, e As EventArgs) Handles btnZamknij.Click
-        If _anulowanie IsNot Nothing Then
-            _anulowanie.Cancel()
-            lblStatus.Text = "Trwa przerywanie operacji..."
-        Else
-            Me.Close()
-        End If
-    End Sub
-
-    Private Async Function WykonajKonwersjePojedynczaAsync() As Task
-        If _ozi Is Nothing OrElse Not _ozi.PlikObrazuIstnieje Then Exit Function
-
-        Dim domyslnaNazwa = Path.GetFileNameWithoutExtension(_ozi.SciezkaMap)
-        Dim format = WybranyFormat()
-        Dim sciezkaWyjsciowa As String
-        If format = FormatKonwersjiOzi.OruxMaps Then
-            'OruxMaps: wynikiem jest folder mapy (baza i kalibracja) w wybranym folderze map
-            dlgFolderWyjsciowy.SelectedPath = Path.GetDirectoryName(_ozi.SciezkaMap)
-            If dlgFolderWyjsciowy.ShowDialog(Me) <> DialogResult.OK Then Exit Function
-            sciezkaWyjsciowa = Path.Combine(dlgFolderWyjsciowy.SelectedPath, domyslnaNazwa)
-        Else
-            Dim rozszerzenie = RozszerzenieWyniku(format)
-            Select Case format
-                Case FormatKonwersjiOzi.Jnx : dlgZapisz.Filter = "Garmin BirdsEye (*.jnx)|*.jnx"
-                Case FormatKonwersjiOzi.Kmz : dlgZapisz.Filter = "Garmin Custom Maps (*.kmz)|*.kmz"
-                Case FormatKonwersjiOzi.SQLiteDB : dlgZapisz.Filter = "Baza SQLiteDB (*.sqlitedb)|*.sqlitedb"
-                Case FormatKonwersjiOzi.GeoPackage : dlgZapisz.Filter = "GeoPackage (*.gpkg)|*.gpkg"
-                Case Else : dlgZapisz.Filter = "Baza MBTiles (*.mbtiles)|*.mbtiles"
-            End Select
-            dlgZapisz.DefaultExt = rozszerzenie.TrimStart("."c)
-            dlgZapisz.FileName = domyslnaNazwa & rozszerzenie
-            If dlgZapisz.ShowDialog(Me) <> DialogResult.OK Then Exit Function
-            sciezkaWyjsciowa = dlgZapisz.FileName
-        End If
-
-        Dim kolejnosc = CInt(nudKolejnosc.Value)
-        Dim jakosc = CInt(nudJakosc.Value)
-        Dim podzial = chkPodzialKmz.Checked
-        Dim korekta = KorektaKonwersji()
-
-        btnKonwertuj.Enabled = False
-        btnWybierzMap.Enabled = False
-        btnWybierzFolder.Enabled = False
-        btnWybierzObraz.Enabled = False
-        grpFormat.Enabled = False
-        grpOpcje.Enabled = False
-        btnZamknij.Text = "Anuluj"
-        btnZamknij.DialogResult = DialogResult.None
-        prgPostep.Value = 0
-
-        _anulowanie = New CancellationTokenSource()
-        Dim postep = New Progress(Of Integer)(Sub(pct)
-                                                  prgPostep.Value = Math.Max(0, Math.Min(100, pct))
-                                                  lblStatus.Text = $"Trwa konwersja kafli... {pct}%"
-                                              End Sub)
-
-        Try
-            Dim token = _anulowanie.Token
-            Await Task.Run(Sub() Konwertuj(_ozi, format, sciezkaWyjsciowa, kolejnosc, jakosc, podzial, korekta, postep, token), token)
-
-            lblStatus.Text = "Konwersja zakończona pomyślnie!"
-            prgPostep.Value = 100
-            If Not _zamknijPoZakonczeniu Then MessageBox.Show("Pomyślnie utworzono mapę:" & vbCrLf & sciezkaWyjsciowa,
-                            "Konwersja zakończona", MessageBoxButtons.OK, MessageBoxIcon.Information)
-        Catch ex As OperationCanceledException
-            lblStatus.Text = "Konwersja została anulowana."
-            prgPostep.Value = 0
-            If Not _zamknijPoZakonczeniu Then MessageBox.Show("Konwersja została przerwana przez użytkownika.",
-                            "Anulowano", MessageBoxButtons.OK, MessageBoxIcon.Information)
-        Catch ex As Exception
-            lblStatus.Text = "Błąd: " & OpisBledu.Z(ex)
-            If Not _zamknijPoZakonczeniu Then MessageBox.Show("Wystąpił błąd podczas konwersji:" & vbCrLf & OpisBledu.Z(ex),
-                            "Błąd konwersji", MessageBoxButtons.OK, MessageBoxIcon.Error)
-        Finally
-            btnKonwertuj.Enabled = True
-            btnWybierzMap.Enabled = True
-            btnWybierzFolder.Enabled = True
-            btnWybierzObraz.Enabled = True
-            grpFormat.Enabled = True
-            grpOpcje.Enabled = True
-            btnZamknij.Text = "Zamknij"
-            btnZamknij.DialogResult = DialogResult.Cancel
-            If _anulowanie IsNot Nothing Then
-                _anulowanie.Dispose()
-                _anulowanie = Nothing
-            End If
-            If _zamknijPoZakonczeniu Then Close()
-        End Try
-    End Function
-
-    Private Async Function WykonajKonwersjeWsadowaAsync() As Task
-        If _plikiWsadowe Is Nothing OrElse _plikiWsadowe.Count = 0 Then Exit Function
-
-        If _plikiWsadowe.Count > 0 Then
-            dlgFolderWyjsciowy.SelectedPath = Path.GetDirectoryName(_plikiWsadowe(0))
-        End If
-        If dlgFolderWyjsciowy.ShowDialog(Me) <> DialogResult.OK Then Exit Function
-
-        Dim folderWyjsciowy = dlgFolderWyjsciowy.SelectedPath
-        Dim format = WybranyFormat()
-        Dim kolejnosc = CInt(nudKolejnosc.Value)
-        Dim jakosc = CInt(nudJakosc.Value)
-        Dim podzial = chkPodzialKmz.Checked
-        Dim korekta = KorektaKonwersji()
-
-        btnKonwertuj.Enabled = False
-        btnWybierzMap.Enabled = False
-        btnWybierzFolder.Enabled = False
-        btnWybierzObraz.Enabled = False
-        grpFormat.Enabled = False
-        grpOpcje.Enabled = False
-        btnZamknij.Text = "Anuluj"
-        btnZamknij.DialogResult = DialogResult.None
-        prgPostep.Value = 0
-
-        _anulowanie = New CancellationTokenSource()
-        Dim postep = New Progress(Of RaportPostepuWsadowego)(Sub(r)
-                                                                 prgPostep.Value = Math.Max(0, Math.Min(100, r.ProcentCalkowity))
-                                                                 lblStatus.Text = r.StatusTekst
-                                                             End Sub)
-
-        Try
-            Dim wynik As WynikKonwersjiWsadowej = Nothing
-            Await Task.Run(Function()
-                               wynik = KonwertujWsadowo(_plikiWsadowe, folderWyjsciowy, format, kolejnosc, jakosc, podzial, postep, _anulowanie.Token, korekta)
-                               Return wynik
-                           End Function, _anulowanie.Token)
-
-            prgPostep.Value = 100
-            lblStatus.Text = $"Konwersja wsadowa zakończona! Pomyślnie: {wynik.Sukcesy}/{wynik.LaczniePlikow}."
-
-            Dim msg = $"Konwersja wsadowa zakończona!" & vbCrLf & vbCrLf &
-                      $"Przetworzono pomyślnie: {wynik.Sukcesy} z {wynik.LaczniePlikow} map." & vbCrLf &
-                      $"Folder docelowy:" & vbCrLf & folderWyjsciowy
-            If wynik.Bledy.Count > 0 Then
-                msg &= vbCrLf & vbCrLf & $"Uwagi i pominięte pliki ({wynik.Bledy.Count}):" & vbCrLf &
-                       String.Join(vbCrLf, wynik.Bledy.Take(10))
-                If wynik.Bledy.Count > 10 Then
-                    msg &= vbCrLf & $"...oraz {wynik.Bledy.Count - 10} kolejnych."
-                End If
-            End If
-
-            If Not _zamknijPoZakonczeniu Then MessageBox.Show(msg, "Konwersja wsadowa zakończona", MessageBoxButtons.OK,
-                            If(wynik.Bledy.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Information))
-        Catch ex As OperationCanceledException
-            lblStatus.Text = "Konwersja wsadowa została anulowana."
-            prgPostep.Value = 0
-            If Not _zamknijPoZakonczeniu Then MessageBox.Show("Konwersja wsadowa została przerwana przez użytkownika.",
-                            "Anulowano", MessageBoxButtons.OK, MessageBoxIcon.Information)
-        Catch ex As Exception
-            lblStatus.Text = "Błąd: " & OpisBledu.Z(ex)
-            If Not _zamknijPoZakonczeniu Then MessageBox.Show("Wystąpił błąd podczas konwersji wsadowej:" & vbCrLf & OpisBledu.Z(ex),
-                            "Błąd konwersji", MessageBoxButtons.OK, MessageBoxIcon.Error)
-        Finally
-            btnKonwertuj.Enabled = True
-            btnWybierzMap.Enabled = True
-            btnWybierzFolder.Enabled = True
-            btnWybierzObraz.Enabled = Not _czyTrybWsadowy
-            grpFormat.Enabled = True
-            grpOpcje.Enabled = True
-            btnZamknij.Text = "Zamknij"
-            btnZamknij.DialogResult = DialogResult.Cancel
-            If _anulowanie IsNot Nothing Then
-                _anulowanie.Dispose()
-                _anulowanie = Nothing
-            End If
-            If _zamknijPoZakonczeniu Then Close()
-        End Try
-    End Function
-
-    ''' <summary>Liczba poziomów przeglądowych piramidy JNX/MBTiles poniżej poziomu szczegółowego.</summary>
-    Friend Const PoziomyPrzegladowe As Integer = 4
-    ''' <summary>Limit kafli pliku JNX w odbiornikach Garmin.</summary>
-    Friend Const MaksKafliJnx As Integer = 50000
-
     ''' <summary>Poziom Web Mercator odpowiadający rozdzielczości skanu (10-18).</summary>
     Friend Shared Function PoziomSzczegolowy(ozi As PlikKalibracjiOzi) As Integer
         Dim mPerPx = ozi.RozdzielczoscMetrowNaPiksel
@@ -583,8 +131,8 @@ Public Class FormImportOzi
     ''' <summary>
     ''' Rysuje na kaflu fragment skanu. Kafel opisuje funkcja geoDoUv (WGS84 -> piksel kafla). Fragment skanu pod kaflem
     ''' jest wycinany i rysowany przekształceniem afinicznym wyznaczonym lokalnie z kalibracji - kafel uwzględnia obrót
-    ''' mapy i nieliniowe modele kalibracji, a GDI+ nie przetwarza całego skanu przy każdym kaflu (wcześniej
-    ''' ok. 1 s na kafel dla obróconych map). Duże wycinki (poziomy przeglądowe) są dzielone na ćwiartki.
+    ''' mapy i nieliniowe modele kalibracji, a GDI+ nie przetwarza całego skanu przy każdym kaflu.
+    ''' Duże wycinki (poziomy przeglądowe) są dzielone na ćwiartki.
     ''' </summary>
     ''' <returns>False, gdy kafel nie zachodzi na skan.</returns>
     Friend Shared Function RysujFragment(g As Graphics, src As Bitmap, ozi As PlikKalibracjiOzi,
@@ -828,8 +376,8 @@ Public Class FormImportOzi
     End Sub
 
     ''' <summary>
-    ''' Konwersja do bazy kafli Web Mercator (MBTiles, SQLiteDB, OruxMaps - plikWyjsciowy to wtedy folder mapy) klasami
-    ''' zapisu z okna Eksport mapy - dawniej konwerter miał własny zapis MBTiles i nie znał SQLiteDB ani OruxMaps.
+    ''' Konwersja do bazy kafli Web Mercator (MBTiles, SQLiteDB, OruxMaps, GeoPackage - plikWyjsciowy to w OruxMaps folder mapy)
+    ''' klasami zapisu z okna Eksport mapy.
     ''' </summary>
     Friend Shared Sub KonwertujDoBazyKafli(ozi As PlikKalibracjiOzi, rodzaj As RodzajEksportu, plikWyjsciowy As String,
                                             jakosc As Integer, postep As IProgress(Of Integer), token As CancellationToken,
@@ -895,7 +443,8 @@ Public Class FormImportOzi
     End Sub
 
     ''' <summary>Nazwa pliku wynikowego: nazwa pliku .map, przy powtórce poprzedzona nazwą folderu, a w ostateczności numerem.</summary>
-    Friend Shared Function UnikalnaNazwaWyniku(plikMap As String, uzyte As HashSet(Of String)) As String
+    Friend Shared Function UnikalnaNazwaWyniku(plikMap As String, uzyte As HashSet(Of String),
+                                               Optional zajetaNaDysku As Func(Of String, Boolean) = Nothing) As String
         Dim rdzen = Path.GetFileNameWithoutExtension(plikMap)
         Dim nazwa = rdzen
         If uzyte.Contains(nazwa) Then
@@ -904,7 +453,7 @@ Public Class FormImportOzi
         End If
         Dim numer = 2
         Dim kandydat = nazwa
-        While uzyte.Contains(kandydat)
+        While uzyte.Contains(kandydat) OrElse If(zajetaNaDysku?.Invoke(kandydat), False)
             kandydat = nazwa & "_" & numer.ToString(CultureInfo.InvariantCulture)
             numer += 1
         End While
@@ -912,7 +461,8 @@ Public Class FormImportOzi
         Return kandydat
     End Function
 
-    Friend Shared Function KonwertujWsadowo(plikiMap As IEnumerable(Of String),
+    ''' <summary>Konwertuje hurtowo listę plików kalibracji OziExplorer (.map) do wskazanego folderu.</summary>
+    Public Shared Function KonwertujWsadowo(plikiMap As IEnumerable(Of String),
                                             folderWyjsciowy As String,
                                             format As FormatKonwersjiOzi,
                                             kolejnosc As Integer,
@@ -930,12 +480,19 @@ Public Class FormImportOzi
         Dim lacznie = lista.Count
         'mapy o tej samej nazwie z różnych podfolderów nie mogą nadpisać jednego pliku wynikowego
         Dim uzyteNazwy As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim rozszerzenie = RozszerzenieWyniku(format)
+        ' Wybór folderu w trybie wsadowym nie pyta o nadpisanie poszczególnych map ani tomów.
+        Dim zajetaNaDysku As Func(Of String, Boolean) =
+            Function(nazwa)
+                Dim sciezka = Path.Combine(folderWyjsciowy, nazwa & rozszerzenie)
+                Return File.Exists(sciezka) OrElse Directory.Exists(sciezka) OrElse
+                       (format = FormatKonwersjiOzi.Kmz AndAlso EksportMapy.IstniejaceTomyKmz(sciezka).Any())
+            End Function
 
         For i = 0 To lacznie - 1
             token.ThrowIfCancellationRequested()
             Dim plikMap = lista(i)
             Dim nazwaPliku = Path.GetFileName(plikMap)
-            Dim rdzen = Path.GetFileNameWithoutExtension(plikMap)
             Dim nrPliku = i + 1
 
             postep?.Report(New RaportPostepuWsadowego With {
@@ -955,8 +512,7 @@ Public Class FormImportOzi
                     Continue For
                 End If
 
-                Dim rozszerzenie = RozszerzenieWyniku(format)
-                Dim nazwaWyniku = UnikalnaNazwaWyniku(plikMap, uzyteNazwy)
+                Dim nazwaWyniku = UnikalnaNazwaWyniku(plikMap, uzyteNazwy, zajetaNaDysku)
                 Dim sciezkaDocelowa = Path.Combine(folderWyjsciowy, nazwaWyniku & rozszerzenie)
                 If ozi.DuzyBladKalibracji Then
                     wynik.Bledy.Add($"{nazwaPliku}: uwaga - duży błąd kalibracji (RMS {ozi.Transformacja.BladRmsMetry:0} m), mapa może być przesunięta.")

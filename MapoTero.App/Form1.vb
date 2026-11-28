@@ -109,6 +109,9 @@ Public Class Form1
     ''' <summary>Silnik bieżącego podglądu zestawu warstw w dolnym panelu.</summary>
     Private ReadOnly _silnikPodgladu As New PodgladWarstwSilnik()
 
+    ''' <summary>Zapamiętane oceny komunikacji podglądu dla poszczególnych warstw w bieżącej sesji.</summary>
+    Private ReadOnly _stanyPodgladuWarstw As New RejestrStanuPodgladuWarstw()
+
     ''' <summary>Timer opóźniający pobieranie podglądu (debouncing 350 ms).</summary>
     Private ReadOnly _timerPodgladu As New System.Windows.Forms.Timer With {.Interval = 350}
 
@@ -158,6 +161,10 @@ Public Class Form1
     Private ReadOnly _pioroTrasy As New Pen(Color.Red, 2)
     Private ReadOnly _pedzelDzialki As New SolidBrush(Color.FromArgb(45, Color.OrangeRed))
     Private ReadOnly _pioroDzialki As New Pen(Color.FromArgb(200, Color.DarkRed), 2)
+    Private ReadOnly _pedzelFensa As New SolidBrush(Color.Transparent)
+    Private ReadOnly _pioroFensa As New Pen(Color.FromArgb(220, Color.Black), 1) With {.DashStyle = Drawing2D.DashStyle.Dash}
+    Private _obszarFensaWgs84 As RectLatLng?
+    Private _zachowajObszarFensa As Boolean
     Private _wstrzymajPolaZasiegu As Boolean
     Private _cacheConfSciezka As String = ""
     Private _cacheConfCzasUtc As DateTime = DateTime.MinValue
@@ -202,6 +209,7 @@ Public Class Form1
             Return stFolder.Text
         End Get
         Set(value As String)
+            If Not String.Equals(stFolder.Text, value, StringComparison.OrdinalIgnoreCase) Then WyczyscStanSegmentow()
             stFolder.Text = value
             Ustawienia.FolderSegmentow = value
         End Set
@@ -418,6 +426,7 @@ Public Class Form1
         UstawNazwyDostepnosci()
         InicjalizujNowaSesje()
         InicjalizujKreator()
+        InicjalizujOrtoArchiwalne()
         InicjalizujKokpit()
         InicjalizujOstrzezenieSegmentu()
         UlozPanelePracy()
@@ -433,11 +442,7 @@ Public Class Form1
         'wyświetla nazwę i wersję
         Me.Text = My.Application.Info.Title & " " & Program.Wersja
 
-        'bez końcowego ukośnika (w .NET 8 StartupPath go zawiera - ścieżki miały postać ...\\download\)
-        FolderProgramu = Application.StartupPath
-        If String.IsNullOrEmpty(FolderProgramu) Then FolderProgramu = AppContext.BaseDirectory
-        FolderProgramu = FolderProgramu.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-        FolderDanych = UstalFolderDanych(FolderProgramu)
+        UstalFolderyProgramu()
         Directory.CreateDirectory(FolderDownload)
 
         'wyszukanie folderu sesji: zapamiętany w lastsettings.txt (sam download - po Nowej sesji), najnowszy podkatalog w download/
@@ -540,6 +545,7 @@ Public Class Form1
                                   If Not ObszarCzytelnyNaMapie() Then PokazObszarNaMapie()
                               End Sub
         End If
+        AddHandler mapa.Paint, AddressOf RysujProblemySegmentow
         AddHandler mapa.Paint, AddressOf RysujPodzialke
 
         'błędy startu sygnalizuje czerwony licznik na zakładce „Komunikaty”; automatyczne przełączenie na nią zasłaniało
@@ -547,6 +553,37 @@ Public Class Form1
         _zaladowany = True
     End Sub
 
+
+    Private Async Sub SprawdzNowszaWersje(sender As Object, e As EventArgs) Handles MyBase.Shown
+        If TrybTestowyBezSieci Then Return
+        Dim katalogDanych = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+        If String.IsNullOrWhiteSpace(katalogDanych) Then Return
+        Dim plik = Path.Combine(katalogDanych, "MapoTero", "sprawdzenie_wydania.txt")
+        Dim biezaca = GetType(Program).Assembly.GetName().Version
+        Try
+            Dim tag = Await Task.Run(
+                Async Function()
+                    Using klient As New Net.Http.HttpClient With {.Timeout = TimeSpan.FromSeconds(8)}
+                        Return Await AktualizacjeProgramu.SprawdzAsync(klient, plik, biezaca, Program.UserAgentProgramu, DateTimeOffset.UtcNow).
+                            ConfigureAwait(False)
+                    End Using
+                End Function)
+            If tag Is Nothing OrElse IsDisposed OrElse Disposing Then Return
+
+            Dim tekst = "Dostępny MapoTero " & tag.TrimStart("v"c, "V"c)
+            Dim link As New ToolStripStatusLabel(tekst) With {
+                .Name = "stNoweWydanie", .IsLink = True, .LinkColor = KolorAkcjiOkna,
+                .ActiveLinkColor = KolorAkcjiOkna, .LinkBehavior = LinkBehavior.HoverUnderline,
+                .Padding = New Padding(Px(8), 0, Px(8), 0),
+                .ToolTipText = "Otwórz opis i pobieranie nowego wydania na GitHubie."}
+            AddHandler link.Click, Sub() OtworzStrone(AdresWydan & "/tag/" & Uri.EscapeDataString(tag), tekst)
+            StatusStrip1.Items.Insert(StatusStrip1.Items.IndexOf(_stSesja), link)
+        Catch ex As IOException
+            Debug.WriteLine(ex)
+        Catch ex As UnauthorizedAccessException
+            Debug.WriteLine(ex)
+        End Try
+    End Sub
 
     Private Sub Form1_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
         _timerPodgladu.Stop()
@@ -570,11 +607,13 @@ Public Class Form1
         _pioroTrasy.Dispose()
         _pedzelDzialki.Dispose()
         _pioroDzialki.Dispose()
+        _pedzelFensa.Dispose()
+        _pioroFensa.Dispose()
         ZapamietajPolozenieMapy()
         Try
             Ustawienia.Zapisz(PlikLastsettings)
         Catch ex As Exception
-            MsgBox("Nie udało się zapisać ustawień: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Ustawienia")
+            MessageBox.Show(Me, "Nie udało się zapisać ustawień: " & OpisBledu.Z(ex), "Ustawienia", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
     End Sub
 
@@ -811,6 +850,8 @@ Public Class Form1
             Exit Sub
         End Try
         FolderSesji = folder
+        _silnikPodgladu.WyczyscBufor()
+        _stanyPodgladuWarstw.Wyczysc()
 
         'zbiór map sesji - nazwa sesji przy pustej kanapce, rozwijany w drzewie warstw
         If c.RodzajMapy <> "" Then _biezacyZbior = c.RodzajMapy
@@ -874,6 +915,7 @@ Public Class Form1
         Komunikat("Wczytano ustawienia sesji z pliku conf.txt. Format graficzny pobieranych segmentów to " & Ustawienia.Format &
                   ". Styl ich numerowania to: " & Ustawienia.Numeracja & If(_korytarz IsNot Nothing, ". " & OpisKorytarza(), ""), Color.Green)
         _ostatniWynikPobierania = Nothing
+        PrzygotujStanSegmentow(folder, c.SiatkaSesji())
         AktualizujStanBelki()
     End Sub
 
@@ -1142,6 +1184,7 @@ Public Class Form1
         If _nazwyWarstw.TryGetValue(klucz, n) Then Return n.Nazwa
         Dim nd As (Nazwa As String, Grupa As String) = Nothing
         If _tytulyDodanychWarstw.TryGetValue(klucz, nd) Then Return nd.Nazwa
+        If OrtoArchiwalne.CzyAdresArchiwalny(w.Adres) Then Return OrtoArchiwalne.NazwaWyswietlana(w.Adres, w.Nazwa, w.Zbior)
         Return w.Nazwa
     End Function
 
@@ -1152,6 +1195,7 @@ Public Class Form1
         If _nazwyWarstw.TryGetValue(klucz, n) Then Return n.Grupa
         Dim nd As (Nazwa As String, Grupa As String) = Nothing
         If _tytulyDodanychWarstw.TryGetValue(klucz, nd) Then Return nd.Grupa
+        If OrtoArchiwalne.CzyAdresArchiwalny(w.Adres) Then Return OrtoArchiwalne.ZrodloWyswietlane(w.Adres)
         Return w.Zbior
     End Function
 
@@ -1163,6 +1207,7 @@ Public Class Form1
         If _nazwyWarstw.TryGetValue(klucz, n) AndAlso Not String.IsNullOrWhiteSpace(n.Identyfikator) Then
             Return n.Identyfikator
         End If
+        If OrtoArchiwalne.CzyAdresArchiwalny(w.Adres) Then Return OrtoArchiwalne.Identyfikator(w.Adres, w.Zbior)
         Return w.Nazwa
     End Function
 
@@ -1210,14 +1255,6 @@ Public Class Form1
         Catch
         End Try
     End Sub
-
-    ''' <summary>Ścieżka pliku zbioru map (folder danych użytkownika ma pierwszeństwo, potem folder programu); pusty tekst - brak pliku.</summary>
-    Private Function SciezkaZbioruMap(zbior As String) As String
-        Dim plik As String = Path.Combine(FolderWarstwDanych, zbior & ".txt")
-        If File.Exists(plik) Then Return plik
-        plik = Path.Combine(FolderWarstwProgramu, zbior & ".txt")
-        Return If(File.Exists(plik), plik, "")
-    End Function
 
     ''' <summary>Zbiór map wczytany do drzewa (Nothing - brak).</summary>
     Private Function ZnajdzZbior(nazwa As String) As ZbiorMapy
@@ -1329,7 +1366,7 @@ Public Class Form1
                              If(opisTechniczny <> "", vbCrLf & opisTechniczny, "") &
                              If(wm IsNot Nothing AndAlso Wartosc(wm.RozmiarPiksela) > 0, vbCrLf & "Zalecany rozmiar piksela: " & wm.RozmiarPiksela & " m", "")
         Return New TreeNode(nazwa) With {.Name = kluczRodzica & "/" & z.Nazwa & "|" & warstwa, .ToolTipText = opis,
-                                         .Tag = New WarstwaWDrzewie With {.Zbior = z, .Warstwa = warstwa, .Nazwa = nazwa}}
+                                         .Tag = New WarstwaWDrzewie With {.Zbior = z, .Warstwa = warstwa, .Nazwa = nazwa, .OpisBazowy = opis}}
     End Function
 
     ''' <summary>
@@ -1349,12 +1386,41 @@ Public Class Form1
         End Try
     End Sub
 
-    ''' <summary>Zaznaczenie warstwy albo licznik grupy; zwraca liczbę wybranych warstw w węźle.</summary>
+    Private Shared Function KolorStanuWarstwyDrzewa(stan As StanPodgladuWarstwy) As Color
+        Select Case stan
+            Case StanPodgladuWarstwy.Poprawny : Return Color.FromArgb(46, 125, 50)
+            Case StanPodgladuWarstwy.PustyObraz : Return Color.FromArgb(180, 83, 9)
+            Case StanPodgladuWarstwy.Blad : Return Color.Firebrick
+            Case Else : Return Color.Empty
+        End Select
+    End Function
+
+    Private Shared Function TekstPodpowiedziWezla(w As WarstwaWDrzewie, info As InfoStanuPodgladuWarstwy) As String
+        Dim bazowy = If(w.OpisBazowy, "")
+        If info Is Nothing Then Return bazowy
+        Select Case info.Stan
+            Case StanPodgladuWarstwy.Blad
+                Return bazowy & vbCrLf & "Błąd podglądu: " & info.Komunikat
+            Case StanPodgladuWarstwy.PustyObraz
+                Return bazowy & vbCrLf & "Ostrzeżenie podglądu: " & info.Komunikat
+            Case StanPodgladuWarstwy.Poprawny
+                Return bazowy & vbCrLf & "Podgląd: pobrano poprawnie z serwera."
+            Case Else
+                Return bazowy
+        End Select
+    End Function
+
+    ''' <summary>Zaznaczenie warstwy, kolor stanu podglądu albo licznik grupy; zwraca liczbę wybranych warstw w węźle.</summary>
     Private Function OdswiezWezel(wezel As TreeNode) As Integer
         Dim w = DrzewoWarstw.WarstwaWezla(wezel)
         If w IsNot Nothing Then
             Dim wybrana As Boolean = _zestaw.Zawiera(w.Zbior.Plik.Adres, w.Warstwa)
             If wezel.Checked <> wybrana Then wezel.Checked = wybrana
+            Dim info = _stanyPodgladuWarstw.StanDlaDrzewa(w.Zbior.Plik.Adres, w.Warstwa, wybrana)
+            Dim docelowyKolor = KolorStanuWarstwyDrzewa(info.Stan)
+            If wezel.ForeColor <> docelowyKolor Then wezel.ForeColor = docelowyKolor
+            Dim docelowyOpis = TekstPodpowiedziWezla(w, info)
+            If docelowyOpis <> "" AndAlso wezel.ToolTipText <> docelowyOpis Then wezel.ToolTipText = docelowyOpis
             Return If(wybrana, 1, 0)
         End If
         Dim suma As Integer = 0
@@ -1492,6 +1558,7 @@ Public Class Form1
         lstWybraneWarstwy.Zestaw = _zestaw
         lstWybraneWarstwy.NazwaWarstwy = AddressOf NazwaWarstwy
         lstWybraneWarstwy.ZrodloWarstwy = AddressOf ZrodloWarstwy
+        lstWybraneWarstwy.StanWarstwy = Function(w) _stanyPodgladuWarstw.Pobierz(w.Adres, w.Nazwa)
 
         _menuWarstwy = New ContextMenuStrip(components)
         Dim miWyzej = New ToolStripMenuItem("Przesuń wyżej", Nothing, Sub() PrzesunZaznaczonaWarstwe(1))
@@ -1507,14 +1574,15 @@ Public Class Form1
             pozycjeKrycia.Add(poz)
             _menuWarstwy.Items.Add(poz)
         Next
-        Dim miZaaw = New ToolStripMenuItem("Mikser warstw...", Nothing, Sub() OtworzWarstwyZaawansowane())
+        Dim miZaaw = New ToolStripMenuItem("Mikser warstw…", Nothing, Sub() OtworzWarstwyZaawansowane())
         Dim sepUsun As New ToolStripSeparator()
         Dim miUsun = New ToolStripMenuItem("Usuń warstwę", My.Resources.kosz, Sub() UsunZaznaczonaWarstwe())
         Dim sepKanapka As New ToolStripSeparator()
         Dim miKopiujKanapke = New ToolStripMenuItem("Kopiuj zestaw warstw (JSON)", Nothing, Sub() KopiujKanapkeDoSchowka())
         Dim miWklejKanapke = New ToolStripMenuItem("Wklej zestaw warstw ze schowka", Nothing, Sub() WklejKanapkeZeSchowka())
-        Dim miWczytajKanapke = New ToolStripMenuItem("Wczytaj zestaw warstw z pliku...", Nothing, Sub() WczytajKanapkeZPliku())
-        _menuWarstwy.Items.AddRange({miZaaw, sepUsun, miUsun, sepKanapka, miKopiujKanapke, miWklejKanapke, miWczytajKanapke})
+        Dim miWczytajKanapke = New ToolStripMenuItem("Wczytaj zestaw warstw z pliku…", Nothing, Sub() WczytajKanapkeZPliku())
+        Dim miZapiszKanapke = New ToolStripMenuItem("Zapisz zestaw warstw do pliku…", Nothing, Sub() ZapiszKanapkeDoPliku())
+        _menuWarstwy.Items.AddRange({miZaaw, sepUsun, miUsun, sepKanapka, miKopiujKanapke, miWklejKanapke, miWczytajKanapke, miZapiszKanapke})
 
         AddHandler _menuWarstwy.Opening,
             Sub(s, e)
@@ -1538,6 +1606,7 @@ Public Class Form1
                 miKopiujKanapke.Enabled = _zestaw.Liczba > 0
                 miWklejKanapke.Enabled = _przerwanie Is Nothing
                 miWczytajKanapke.Enabled = _przerwanie Is Nothing
+                miZapiszKanapke.Enabled = _zestaw.Liczba > 0
             End Sub
         lstWybraneWarstwy.MenuWarstwy = _menuWarstwy
     End Sub
@@ -1636,7 +1705,7 @@ Public Class Form1
                                    typZrodla:=typZrodla, nakladka:=jestNakladka, umiescPodNakladkami:=True,
                                    ignorujSsl:=zbior.Plik.IgnorujSsl, trybMieszania:=domyslnyTryb)
             Case WynikDodania.BrakMiejsca
-                MsgBox("Nie można dodać warstwy - wybrano już " & ZestawWarstw.MaksLiczba & " warstw (więcej program nie łączy). Usuń którąś z listy wybranych warstw.", MsgBoxStyle.Exclamation, "Wybrane warstwy")
+                MessageBox.Show(Me, "Nie można dodać warstwy - wybrano już " & ZestawWarstw.MaksLiczba & " warstw (więcej program nie łączy). Usuń którąś z listy wybranych warstw.", "Wybrane warstwy", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
                 Exit Sub
             Case WynikDodania.JuzWybrana
                 Komunikat("Warstwa " & w.Nazwa & " jest już na liście wybranych warstw.", Color.Blue)
@@ -1936,6 +2005,9 @@ Public Class Form1
     Private Sub WymusOdswiezeniePodgladu()
         If _przerwanie IsNot Nothing Then Exit Sub
         _silnikPodgladu.WyczyscBufor()
+        _stanyPodgladuWarstw.UsunDlaZestawu(_zestaw)
+        lstWybraneWarstwy.Invalidate()
+        OdswiezZaznaczeniaDrzewa()
         _punktProbkiBezSiatki = Nothing
         Dim staraBaza = _bazaPodgladu
         _bazaPodgladu = Nothing
@@ -1943,27 +2015,47 @@ Public Class Form1
         ZglosOdswiezeniePodgladu(natychmiast:=True)
     End Sub
 
-    ''' <summary>Wyświetla złożony obraz próbki i stan podglądu (brakujące warstwy: czerwona ramka i ich lista).</summary>
+    ''' <summary>Wyświetla złożony obraz próbki i stan podglądu (błędy warstw: kolory na listach, komunikaty i ramka).</summary>
     Private Sub PokazObrazPodgladu(bmp As Bitmap, bledy As IList(Of String))
         If bmp IsNot Nothing Then
             Dim staraBaza = _bazaPodgladu
             _bazaPodgladu = bmp
             staraBaza?.Dispose()
         End If
+        For Each w In _zestaw.Warstwy
+            Dim info = _silnikPodgladu.StanWarstwy(w)
+            If info.Stan <> StanPodgladuWarstwy.Nieznany AndAlso _stanyPodgladuWarstw.Zarejestruj(w.Adres, w.Nazwa, info) Then
+                If info.Stan = StanPodgladuWarstwy.Blad Then
+                    Komunikat("Błąd podglądu warstwy " & NazwaWarstwy(w) & ": " & info.Komunikat, Color.Red)
+                ElseIf info.Stan = StanPodgladuWarstwy.PustyObraz Then
+                    Komunikat("Ostrzeżenie podglądu warstwy " & NazwaWarstwy(w) & ": " & info.Komunikat, Color.DarkOrange)
+                End If
+            End If
+        Next
+        lstWybraneWarstwy.Invalidate()
+        OdswiezZaznaczeniaDrzewa()
+
         Dim brakujace = _silnikPodgladu.BrakujaceWarstwy(_zestaw)
+        Dim puste = _zestaw.Warstwy.Where(Function(w) _silnikPodgladu.StanWarstwy(w).Stan = StanPodgladuWarstwy.PustyObraz).ToList()
         _brakWarstwPodgladu = brakujace.Count > 0
         ZastosujZoomPodgladu()
-        If brakujace.Count = 0 Then
+        If brakujace.Count = 0 AndAlso puste.Count = 0 Then
             lblPodgladStan.Text = ""
             ToolTip1.SetToolTip(lblPodgladStan, "")
-        Else
+        ElseIf brakujace.Count > 0 Then
             lblPodgladStan.Text = If(brakujace.Count = _zestaw.Liczba, "Błąd pobierania", "Brak " & brakujace.Count & " z " & _zestaw.Liczba & " warstw")
             Dim opis As String = "Podgląd bez warstw: " & String.Join(", ", brakujace.Select(Function(w) NazwaWarstwy(w))) & "."
+            If puste.Count > 0 Then opis &= vbCrLf & "Pusty biały obraz z serwera: " & String.Join(", ", puste.Select(Function(w) NazwaWarstwy(w))) & "."
             If bledy IsNot Nothing AndAlso bledy.Count > 0 Then opis &= vbCrLf & String.Join(vbCrLf, bledy)
             ToolTip1.SetToolTip(lblPodgladStan, opis)
+        Else
+            lblPodgladStan.Text = If(puste.Count = _zestaw.Liczba, "Pusty obraz z serwera", "Pusty obraz: " & puste.Count & " z " & _zestaw.Liczba & " warstw")
+            ToolTip1.SetToolTip(lblPodgladStan, "Serwer zwrócił pusty biały obraz (HTTP 200 bez treści mapy) dla: " &
+                                String.Join(", ", puste.Select(Function(w) NazwaWarstwy(w))) & ".")
         End If
         ToolTip1.SetToolTip(picPodglad, "Bieżący podgląd zestawu warstw (" & OpisWarstw() & ")." &
-                            If(_brakWarstwPodgladu, " Czerwona ramka: części warstw nie udało się pobrać.", "") &
+                            If(_brakWarstwPodgladu, " Czerwona ramka: części warstw nie udało się pobrać.",
+                               If(puste.Count > 0, " Uwaga: serwer zwrócił pusty obraz dla części warstw.", "")) &
                             " Kółko myszy: przybliż/oddal. Kliknij, aby otworzyć okno Zaawansowane.")
     End Sub
 
@@ -2235,6 +2327,7 @@ Public Class Form1
 
     Private Sub PolaZasieguZmienione(sender As Object, e As EventArgs) Handles txtXDol.TextChanged, txtYLewy.TextChanged, txtXGora.TextChanged, txtYPrawy.TextChanged
         If _wstrzymajPolaZasiegu Then Exit Sub
+        If Not _zachowajObszarFensa Then _obszarFensaWgs84 = Nothing
         btnZnaczniki.Enabled = True
         UniewaznijWynikPobierania()
         PrzeliczSiatke()
@@ -2317,11 +2410,20 @@ Public Class Form1
 
         Dim obszar As New Zasieg(Wartosc(txtXDol.Text), Wartosc(txtYLewy.Text), Wartosc(txtXGora.Text), Wartosc(txtYPrawy.Text))
         Ustawienia.Uklad = nowy
+        _silnikPodgladu.WyczyscBufor()
+        _stanyPodgladuWarstw.Wyczysc()
+        lstWybraneWarstwy.Invalidate()
+        OdswiezZaznaczeniaDrzewa()
         If obszar.Szerokosc > 0 AndAlso obszar.Wysokosc > 0 Then
             Dim srodek = stary.DoWgs84(obszar.Srodek)
             Dim piksel As Double = Wartosc(txtRozmiarPiksela.Text)
             Dim z = stary.PrzeliczZasieg(nowy, obszar)
-            WpiszPolaZasiegu(Liczba(z.XDol), Liczba(z.YLewy), Liczba(z.XGora), Liczba(z.YPrawy))
+            _zachowajObszarFensa = True
+            Try
+                WpiszPolaZasiegu(Liczba(z.XDol), Liczba(z.YLewy), Liczba(z.XGora), Liczba(z.YPrawy))
+            Finally
+                _zachowajObszarFensa = False
+            End Try
             If piksel > 0 Then txtRozmiarPiksela.Text = Liczba(stary.PrzeliczRozmiarPiksela(nowy, piksel, srodek))
         Else
             _punktProbkiBezSiatki = Nothing
@@ -2392,6 +2494,13 @@ Public Class Form1
     Private Sub UzupelnijZalecanePiksele()
         Dim pliki As New Dictionary(Of String, PlikWarstw)(StringComparer.OrdinalIgnoreCase)
         For Each w In _zestaw.Warstwy
+            If OrtoArchiwalne.CzyAdresArchiwalny(w.Adres) Then
+                w.TypZrodla = TypUslugiMapowej.Wms
+                w.Nakladka = False
+                If w.ZalecanyPiksel <= 0 Then w.ZalecanyPiksel = OrtoArchiwalne.ZalecanyPikselZMetadanych(w.Adres, w.Zbior)
+                If w.MaksRozmiarSegmentu <= 0 Then w.MaksRozmiarSegmentu = OrtoArchiwalne.DomyslnyMaksSegmentTime
+                Continue For
+            End If
             If w.Zbior = "" Then Continue For
             Dim plik As PlikWarstw = Nothing
             If Not pliki.TryGetValue(w.Zbior, plik) Then
@@ -2502,7 +2611,7 @@ Public Class Form1
         cmbRozmiarPiksela.Items.Add("2.0 m/px (ogólna, ~1:7 000)")
         cmbRozmiarPiksela.Items.Add("5.0 m/px (przeglądowa, ~1:17 500)")
         cmbRozmiarPiksela.Items.Add("10.0 m/px (bardzo niska, ~1:35 000)")
-        cmbRozmiarPiksela.Items.Add("Własna wartość...")
+        cmbRozmiarPiksela.Items.Add("Własna wartość…")
 
         'dawne pole „Format docelowy” (format eksportu) zastąpił format segmentów - eksport wybiera format we własnym
         'oknie i go pamięta (audyt ER-03); pole zostaje w projekcie formularza jako ukryte
@@ -2516,14 +2625,22 @@ Public Class Form1
 
     Private _synchronizacjaFormatu As Boolean
 
-    ''' <summary>Pole formatu pokazuje format sesji (ustawiany też w oknie Ustawienia i przy wczytaniu conf.txt).</summary>
-    Private Sub PokazFormatSegmentow()
-        If _poleFormatuSegmentow Is Nothing Then Return
-        Dim indeks = Array.FindIndex(OpisyFormatowSegmentow, Function(f) f.Format = UstawieniaProgramu.NormalizujFormat(Ustawienia.Format))
-        If indeks < 0 OrElse _poleFormatuSegmentow.SelectedIndex = indeks Then Return
+    ''' <summary>Pole formatu i przezroczystości pokazuje ustawienia bieżącej sesji.</summary>
+    Friend Sub PokazFormatSegmentow()
         _synchronizacjaFormatu = True
         Try
-            _poleFormatuSegmentow.SelectedIndex = indeks
+            Dim fmt = UstawieniaProgramu.NormalizujFormat(Ustawienia.Format)
+            If _poleFormatuSegmentow IsNot Nothing Then
+                Dim indeks = Array.FindIndex(OpisyFormatowSegmentow, Function(f) f.Format = fmt)
+                If indeks >= 0 AndAlso _poleFormatuSegmentow.SelectedIndex <> indeks Then
+                    _poleFormatuSegmentow.SelectedIndex = indeks
+                End If
+            End If
+            If _chkPrzezroczystoscSegmentow IsNot Nothing Then
+                Dim obsluguje = Wms.CzyFormatZPrzezroczystoscia(fmt)
+                _chkPrzezroczystoscSegmentow.Enabled = obsluguje
+                _chkPrzezroczystoscSegmentow.Checked = obsluguje AndAlso Ustawienia.Przezroczystosc
+            End If
         Finally
             _synchronizacjaFormatu = False
         End Try
@@ -2538,6 +2655,17 @@ Public Class Form1
         Ustawienia.Format = OpisyFormatowSegmentow(_poleFormatuSegmentow.SelectedIndex).Format
         If Not Wms.CzyFormatZPrzezroczystoscia(Ustawienia.Format) Then Ustawienia.Przezroczystosc = False
         stFormat.Text = "." & Ustawienia.Format
+        PokazFormatSegmentow()
+        PrzeliczSiatke()
+    End Sub
+
+    Private Sub ChkPrzezroczystoscSegmentow_Zmiana(sender As Object, e As EventArgs)
+        If _synchronizacjaFormatu OrElse _chkPrzezroczystoscSegmentow Is Nothing Then Return
+        If PobieranieTrwa("Zmiana przezroczystości segmentów") Then
+            PokazFormatSegmentow()
+            Return
+        End If
+        Ustawienia.Przezroczystosc = Wms.CzyFormatZPrzezroczystoscia(Ustawienia.Format) AndAlso _chkPrzezroczystoscSegmentow.Checked
         PrzeliczSiatke()
     End Sub
 
@@ -2656,6 +2784,7 @@ Public Class Form1
 
     ''' <summary>Unieważnia zapamiętany stan pobrania po zmianie geometrii, warstw, parametrów lub folderu sesji.</summary>
     Friend Sub UniewaznijWynikPobierania()
+        WyczyscStanSegmentow()
         _ostatniWynikPobierania = Nothing
         AktualizujStanBelki()
     End Sub
@@ -2667,7 +2796,7 @@ Public Class Form1
 
         ' 1. Trwające pobieranie
         If _przerwanie IsNot Nothing Then
-            lblStatusSesji.Text = "Trwa pobieranie segmentów..."
+            lblStatusSesji.Text = "Trwa pobieranie segmentów…"
             lblStatusSesji.ForeColor = Color.FromArgb(37, 99, 235)
             lnkSzczegoly.Visible = False
             btnPobierz.Text = "Pobierz segmenty"
@@ -3022,7 +3151,7 @@ Public Class Form1
 
         'zapis parametrów sesji - na wszelki wypadek, żeby nie okazało się, że zapisuje w folderze głównym programu
         If FolderSesji = "" Then
-            MsgBox("Nie ustalono folderu sesji - wybierz folder przyciskiem folderu w oknie głównym.", MsgBoxStyle.Exclamation, "Pobieranie")
+            MessageBox.Show(Me, "Nie ustalono folderu sesji - wybierz folder przyciskiem folderu w oknie głównym.", "Pobieranie", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             Exit Sub
         End If
         If Not PrzygotujFolderSesji() Then Exit Sub
@@ -3039,7 +3168,8 @@ Public Class Form1
             .LiczbaWatkow = Ustawienia.LiczbaWatkow, .LimitCzasuSekundy = Ustawienia.LimitCzasuSekundy,
             .ZachowajKafleWmts = Ustawienia.ZachowajKafleWmts, .JakoscJpegWmts = Ustawienia.JakoscJpegWmts,
             .Georeferencja = Ustawienia.OpcjeGeoreferencji(), .TrekBuddy = Ustawienia.TrekBuddy, .NazwaTrekBuddy = Ustawienia.NazwaTrekBuddy,
-            .Przezroczystosc = EfektywnaPrzezroczystosc(), .Korytarz = _korytarz, .Odswiez = odswiez}
+            .Przezroczystosc = EfektywnaPrzezroczystosc(), .Korytarz = _korytarz, .Odswiez = odswiez, .ZapisujStanSegmentow = True}
+        WyczyscStanSegmentow()
 
         btnPobierz.Enabled = False
         btnPrzerwij.Enabled = True
@@ -3049,6 +3179,7 @@ Public Class Form1
         _btnNowaSesja.Enabled = False
         If _btnKreator IsNot Nothing Then _btnKreator.Enabled = False
         If btnKreatorDolny IsNot Nothing Then btnKreatorDolny.Enabled = False
+        If _menuOrtoArchiwalne IsNot Nothing Then _menuOrtoArchiwalne.Enabled = False
         If btnPrzejdzDoEksportu IsNot Nothing Then btnPrzejdzDoEksportu.Enabled = False
         OdswiezToolStripMenuItem.Enabled = False
         KorytarzToolStripMenuItem.Enabled = False
@@ -3084,6 +3215,7 @@ Public Class Form1
                 _btnNowaSesja.Enabled = True
                 If _btnKreator IsNot Nothing Then _btnKreator.Enabled = True
                 If btnKreatorDolny IsNot Nothing Then btnKreatorDolny.Enabled = True
+                If _menuOrtoArchiwalne IsNot Nothing Then _menuOrtoArchiwalne.Enabled = True
                 If btnPrzejdzDoEksportu IsNot Nothing Then btnPrzejdzDoEksportu.Enabled = True
                 OdswiezToolStripMenuItem.Enabled = True
                 KorytarzToolStripMenuItem.Enabled = True
@@ -3110,9 +3242,9 @@ Public Class Form1
                 If File.Exists(plikErr) Then trescErr = File.ReadAllText(plikErr)
             Catch
             End Try
-            If trescErr.IndexOf("InvalidCRS", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+            If PobieranieSegmentow.CzyOdrzuconyUkladWms(trescErr) OrElse
                trescErr.IndexOf("układu współrzędnych", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-               trescErr.IndexOf("CRS not supported", StringComparison.OrdinalIgnoreCase) >= 0 Then
+               trescErr.IndexOf("odrzucić układ", StringComparison.OrdinalIgnoreCase) >= 0 Then
                 Komunikat("Nie udało się ściągnąć segmentów (" & wynik.Nieudane & " z " & wynik.Wszystkie &
                           "). Serwer może nie obsługiwać układu " & Ustawienia.Uklad.Nazwa & " - zmień układ na PL-1992 lub sprawdź error.txt.", Color.Red)
             Else
@@ -3131,6 +3263,7 @@ Public Class Form1
             .Odswiez = odswiez,
             .Folder = zadanie.Folder
         }
+        If wynik.StanSegmentow IsNot Nothing Then PrzygotujStanSegmentow(zadanie.Folder, siatka, wynik.StanSegmentow)
         AktualizujStanBelki()
     End Sub
 
@@ -3157,7 +3290,7 @@ Public Class Form1
     Private Sub btnPrzerwij_Click(sender As Object, e As EventArgs) Handles btnPrzerwij.Click
         'komunikat przed przerwaniem - zakończenie pobierania może nastąpić od razu, wewnątrz Cancel(),
         'i wtedy jego komunikat końcowy nie może zostać nadpisany
-        Komunikat("Przerywanie pobierania segmentów...", Color.Red)
+        Komunikat("Przerywanie pobierania segmentów…", Color.Red)
         btnPrzerwij.Enabled = False
         PrzerwijPobieranie()
     End Sub
@@ -3329,8 +3462,8 @@ Public Class Form1
             Next
             overlay.Routes.Clear()
             For Each wielokat In overlay.Polygons
-                If wielokat.Fill Is _pedzelZewnetrzny OrElse wielokat.Fill Is _pedzelSiatki OrElse wielokat.Fill Is _pedzelDzialki Then wielokat.Fill = Nothing
-                If wielokat.Stroke Is _pioroZewnetrzne OrElse wielokat.Stroke Is _pioroSiatki OrElse wielokat.Stroke Is _pioroDzialki Then wielokat.Stroke = Nothing
+                If wielokat.Fill Is _pedzelZewnetrzny OrElse wielokat.Fill Is _pedzelSiatki OrElse wielokat.Fill Is _pedzelDzialki OrElse wielokat.Fill Is _pedzelFensa Then wielokat.Fill = Nothing
+                If wielokat.Stroke Is _pioroZewnetrzne OrElse wielokat.Stroke Is _pioroSiatki OrElse wielokat.Stroke Is _pioroDzialki OrElse wielokat.Stroke Is _pioroFensa Then wielokat.Stroke = Nothing
                 wielokat.Dispose()
             Next
             overlay.Polygons.Clear()
@@ -3345,6 +3478,8 @@ Public Class Form1
     End Sub
 
     Private Sub mapa_MouseDown(sender As Object, e As MouseEventArgs) Handles mapa.MouseDown
+        _poczatekKliknieciaProblemu = If(_pokazProblemy AndAlso Not _trybZaznaczania AndAlso e.Button = MouseButtons.Left AndAlso
+                                       _uchwytPodKursorem Is Nothing, CType(e.Location, Point?), Nothing)
         _poleSzukaniaMiejsca?.ZamknijListe()
         If _przerwanie IsNot Nothing OrElse Ustawienia.EdycjaXY Then Exit Sub
         If _trybZaznaczania Then
@@ -3382,6 +3517,7 @@ Public Class Form1
         If _korytarz IsNot Nothing Then UsunKorytarz(False)
         _dzialkaKatastralna = Nothing
         UstawObszarZZaznaczenia(Selection)
+        _obszarFensaWgs84 = Selection
         _zasiegZaznaczonyMysza = ZasiegPolXY()
         Dim s = BiezacaSiatka()
         If s.Poprawna Then
@@ -3412,7 +3548,11 @@ Public Class Form1
             PrzyjmijNaroznik(mapa.FromLocalToLatLng(e.X, e.Y))
             Return
         End If
-        If _przeciaganyUchwyt IsNot Nothing AndAlso e.Button = MouseButtons.Left Then ZakonczPrzeciaganie(anuluj:=False)
+        If _przeciaganyUchwyt IsNot Nothing AndAlso e.Button = MouseButtons.Left Then
+            ZakonczPrzeciaganie(anuluj:=False)
+        Else
+            KlikniecieProblemuSegmentu(e)
+        End If
     End Sub
 
     ''' <summary>Skróty klawiaturowe okna głównego (Esc dla uchwytu, Ctrl+F wyszukiwanie, Ctrl+D działki).</summary>
@@ -3512,7 +3652,12 @@ Public Class Form1
     End Function
 
     Private Sub UstawPolaZasiegu(z As Zasieg)
-        WpiszPolaZasiegu(Liczba(z.XDol), Liczba(z.YLewy), Liczba(z.XGora), Liczba(z.YPrawy))
+        _zachowajObszarFensa = True
+        Try
+            WpiszPolaZasiegu(Liczba(z.XDol), Liczba(z.YLewy), Liczba(z.XGora), Liczba(z.YPrawy))
+        Finally
+            _zachowajObszarFensa = False
+        End Try
     End Sub
 
     ''' <summary>Podgląd podczas przeciągania - sam obrys zasięgu (przerysowanie całej siatki przy każdym ruchu myszy byłoby zbyt wolne).</summary>
@@ -3530,6 +3675,7 @@ Public Class Form1
         warstwa.Polygons.Add(New GMapPolygon(punkty, "obrys") With {
             .Fill = New SolidBrush(Color.FromArgb(25, Color.RoyalBlue)),
             .Stroke = New Pen(Color.RoyalBlue, 2) With {.DashStyle = Drawing2D.DashStyle.Dash}})
+        PokazObszarFensa()
     End Sub
 
     Private Sub KomunikatPrzeciagania()
@@ -3569,7 +3715,12 @@ Public Class Form1
             lblZaznDlugPrawa.Text = "lng= " & Liczba(Math.Round(g.Wschod, 4))
             lblZaznDlugLewa.Text = "lng= " & Liczba(Math.Round(g.Zachod, 4))
         Else
-            WpiszPolaZasiegu(_polaPrzedPrzeciaganiem(0), _polaPrzedPrzeciaganiem(1), _polaPrzedPrzeciaganiem(2), _polaPrzedPrzeciaganiem(3))
+            _zachowajObszarFensa = True
+            Try
+                WpiszPolaZasiegu(_polaPrzedPrzeciaganiem(0), _polaPrzedPrzeciaganiem(1), _polaPrzedPrzeciaganiem(2), _polaPrzedPrzeciaganiem(3))
+            Finally
+                _zachowajObszarFensa = False
+            End Try
         End If
         WyczyscZnaczniki()
         PokazZnaczniki(centruj:=False)
@@ -3600,6 +3751,7 @@ Public Class Form1
         If _dzialkaKatastralna IsNot Nothing Then
             PokazDzialke()
         End If
+        PokazObszarFensa()
 
         'warstwa dodawana do mapy przed znacznikami - GMap.NET wylicza położenie na ekranie tylko obiektom
         'dodawanym do warstwy już podpiętej pod mapę (inaczej dopiero po przesunięciu lub zmianie skali mapy)
@@ -3663,6 +3815,26 @@ Public Class Form1
                 mapa.SetZoomToFitRect(RectLatLng.FromLTRB(lewa - 0.15 * dDl, gora + 0.25 * dSz, prawa + 0.15 * dDl, dol - 0.15 * dSz))
             End If
         End If
+    End Sub
+
+    ''' <summary>Rysuje cienką czarną przerywaną linią pierwotny obszar zaznaczony fensem (bez uchwytów).</summary>
+    Private Sub PokazObszarFensa()
+        If Not _obszarFensaWgs84.HasValue Then Exit Sub
+        Dim a = _obszarFensaWgs84.Value
+        If a.IsEmpty OrElse a.WidthLng <= 0 OrElse a.HeightLat <= 0 Then Exit Sub
+        Dim warstwa As New GMapOverlay("obszar_fensa")
+        mapa.Overlays.Add(warstwa)
+        Dim punkty As New List(Of PointLatLng)(4) From {
+            New PointLatLng(a.Lat, a.Lng),
+            New PointLatLng(a.Lat, a.Lng + a.WidthLng),
+            New PointLatLng(a.Lat - a.HeightLat, a.Lng + a.WidthLng),
+            New PointLatLng(a.Lat - a.HeightLat, a.Lng)
+        }
+        warstwa.Polygons.Add(New GMapPolygon(punkty, "obszar_fensa") With {
+            .Fill = _pedzelFensa,
+            .Stroke = _pioroFensa,
+            .IsHitTestVisible = False
+        })
     End Sub
 
     ''' <summary>Rysuje na mapie siatkę segmentów (kafli) dla zaznaczonego prostokątnego obszaru pobierania.</summary>
@@ -3756,7 +3928,7 @@ Public Class Form1
             Dim pliki = TryCast(e.Data.GetData(DataFormats.FileDrop), String())
             If pliki IsNot Nothing AndAlso pliki.Length > 0 Then
                 Dim ext = Path.GetExtension(pliki(0)).ToLowerInvariant()
-                If ext = ".gpx" OrElse ext = ".kml" OrElse ext = ".kmz" OrElse ext = ".map" OrElse ext = ".geojson" OrElse ext = ".json" OrElse ext = ".mapotero" OrElse ext = ".gpkg" OrElse Directory.Exists(pliki(0)) Then
+                If ext = ".gpx" OrElse ext = ".kml" OrElse ext = ".kmz" OrElse ext = ".map" OrElse ext = ".tif" OrElse ext = ".tiff" OrElse ext = ".geotiff" OrElse ext = ".geojson" OrElse ext = ".json" OrElse ext = ".mapotero" OrElse ext = ".gpkg" OrElse Directory.Exists(pliki(0)) Then
                     e.Effect = DragDropEffects.Copy
                     Return
                 End If
@@ -3810,21 +3982,24 @@ Public Class Form1
         Dim pliki = TryCast(e.Data.GetData(DataFormats.FileDrop), String())
         If pliki Is Nothing OrElse pliki.Length = 0 Then Exit Sub
 
-        ' Sprawdzenie czy upuszczono pliki kalibracji OziExplorer (.map) lub folder z takimi plikami
+        ' Sprawdzenie czy upuszczono pliki kalibracji OziExplorer (.map), folder z .map albo plik GeoTIFF (.tif)
         Dim plikiMap As New List(Of String)()
         For Each p In pliki
             If Directory.Exists(p) Then
-                plikiMap.AddRange(FormImportOzi.ZnajdzPlikiMapWFolderze(p))
-            ElseIf String.Equals(Path.GetExtension(p), ".map", StringComparison.OrdinalIgnoreCase) Then
+                plikiMap.AddRange(KonwerterOzi.ZnajdzPlikiMapWFolderze(p))
+            ElseIf OpcjeKonwerteraMapy.CzyRozszerzenieOzi(p) Then
                 plikiMap.Add(p)
             End If
         Next
-        If plikiMap.Count > 0 Then
-            Using okno As New FormImportOzi()
-                If plikiMap.Count = 1 Then
+        Dim plikiTif = pliki.Where(Function(p) Not Directory.Exists(p) AndAlso OpcjeKonwerteraMapy.CzyRozszerzenieGeoTiff(p)).ToList()
+        If plikiMap.Count > 0 OrElse plikiTif.Count > 0 Then
+            Using okno As New FormKonwerterMapy()
+                If plikiMap.Count > 1 Then
+                    okno.OtworzWsadowo(plikiMap)
+                ElseIf plikiMap.Count = 1 Then
                     okno.OtworzZPlikiem(plikiMap(0))
                 Else
-                    okno.OtworzWsadowo(plikiMap)
+                    okno.OtworzZPlikiem(plikiTif(0))
                 End If
                 okno.ShowDialog(Me)
             End Using
@@ -3840,12 +4015,12 @@ Public Class Form1
                     Dim dane = PrzekazZestawu.ZTekstu(tresc)
                     Dim wynik = ZastosujPrzepisZestawu(dane, "z pliku " & Path.GetFileName(plik))
                     If Not wynik.Ok Then
-                        MsgBox(wynik.Komunikat, MsgBoxStyle.Exclamation, "Zestaw warstw")
+                        MessageBox.Show(Me, wynik.Komunikat, "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
                     End If
                     Exit Sub
                 End If
             Catch ex As Exception
-                MsgBox("Nie udało się wczytać zestawu warstw: " & OpisBledu.Z(ex), MsgBoxStyle.Critical, "Zestaw warstw")
+                MessageBox.Show(Me, "Nie udało się wczytać zestawu warstw: " & OpisBledu.Z(ex), "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Error)
                 Exit Sub
             End Try
         End If
@@ -3853,7 +4028,7 @@ Public Class Form1
             Try
                 WczytajObszarPoligonu(plik)
             Catch ex As Exception
-                MsgBox("Nie udało się odczytać poligonu: " & OpisBledu.Z(ex), MsgBoxStyle.Critical, "Obszar poligonu")
+                MessageBox.Show(Me, "Nie udało się odczytać poligonu: " & OpisBledu.Z(ex), "Obszar poligonu", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
             Exit Sub
         End If
@@ -3876,7 +4051,7 @@ Public Class Form1
                         Exit Sub
                     End If
 
-                    MsgBox("Plik " & Path.GetFileName(plik) & " nie zawiera śladu, trasy, linii ani poligonu (GPX: trk, rte, wpt; KML/KMZ: LineString, gx:Track, Polygon).", MsgBoxStyle.Exclamation, "Obszar pobierania")
+                    MessageBox.Show(Me, "Plik " & Path.GetFileName(plik) & " nie zawiera śladu, trasy, linii ani poligonu (GPX: trk, rte, wpt; KML/KMZ: LineString, gx:Track, Polygon).", "Obszar pobierania", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
                     Exit Sub
                 End If
                 Using okno As New FormKorytarz(k)
@@ -3885,7 +4060,7 @@ Public Class Form1
                     End If
                 End Using
             Catch ex As Exception
-                MsgBox("Nie udało się odczytać pliku trasy: " & OpisBledu.Z(ex), MsgBoxStyle.Critical, "Obszar wzdłuż trasy")
+                MessageBox.Show(Me, "Nie udało się odczytać pliku trasy: " & OpisBledu.Z(ex), "Obszar wzdłuż trasy", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
         End If
     End Sub
@@ -3907,6 +4082,7 @@ Public Class Form1
     ''' które go przecinają.
     ''' </summary>
     Public Sub UstawKorytarz(k As Korytarz)
+        WyczyscStanSegmentow()
         _korytarz = k
         _dzialkaKatastralna = Nothing
         UsunKorytarzToolStripMenuItem.Enabled = True
@@ -3928,6 +4104,7 @@ Public Class Form1
     ''' <summary>Usuwa obszar wzdłuż trasy - pobierany będzie cały prostokąt.</summary>
     Private Sub UsunKorytarz(komunikatOUsunieciu As Boolean)
         If _korytarz Is Nothing Then Exit Sub
+        WyczyscStanSegmentow()
         _korytarz = Nothing
         UsunKorytarzToolStripMenuItem.Enabled = False
         WyczyscZnaczniki()
@@ -4054,6 +4231,8 @@ Public Class Form1
                 End If
             Catch ex As Exception
                 PokazBladSesji("Nie udało się przenieść sesji do Kosza: " & OpisBledu.Z(ex))
+            Finally
+                UniewaznijWynikPobierania()
             End Try
         End If
     End Sub
@@ -4106,14 +4285,6 @@ Public Class Form1
         End Using
     End Sub
 
-    ''' <summary>Otwiera okno eksportu mapy z opcjonalnym domyślnym rodzajem eksportu.</summary>
-    Friend Sub OtworzOknoEksportu(Optional rodzaj As RodzajEksportu = RodzajEksportu.MBTiles)
-        If PobieranieTrwa("Eksport") Then Exit Sub
-        Using f As New FormEksport() With {.ArkuszDomyslnie = (rodzaj = RodzajEksportu.GeoTiff)}
-            f.ShowDialog(Me)
-        End Using
-    End Sub
-
     Private Sub EksportCadToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles EksportCadToolStripMenuItem.Click
         Using f As New FormEksportCad()
             f.ShowDialog(Me)
@@ -4124,9 +4295,10 @@ Public Class Form1
     ''' Okno Ustawienia otwierane z menu Narzędzia.
     ''' W trakcie pobierania okno pozwala zmienić tylko widok współrzędnych i układ domyślny (Form2.WypelnijKontrolki).
     ''' </summary>
-    Private Sub UstawieniaToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles UstawieniaToolStripMenuItem.Click, stFormat.Click
+    Private Sub UstawieniaToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles UstawieniaToolStripMenuItem.Click
         Form2.TrwaPobieranie = _przerwanie IsNot Nothing
         Form2.ShowDialog()
+        PokazFormatSegmentow()
     End Sub
 
     ''' <summary>Adres oficjalnej strony pomocy i podręcznika użytkownika MapoTero w serwisie GitHub Pages.</summary>
@@ -4174,7 +4346,7 @@ Public Class Form1
         Try
             Process.Start(New ProcessStartInfo(url) With {.UseShellExecute = True})
         Catch ex As Exception
-            MsgBox("Nie można otworzyć galerii warstw: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Galeria warstw")
+            MessageBox.Show(Me, "Nie można otworzyć galerii warstw: " & OpisBledu.Z(ex), "Galeria warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
     End Sub
 
@@ -4547,7 +4719,7 @@ Public Class Form1
             Clipboard.SetText(tekst)
             Komunikat("Skopiowano zestaw warstw (" & _zestaw.Liczba & " warstw) do schowka.", Color.Green)
         Catch ex As Exception
-            MsgBox("Nie udało się skopiować zestawu warstw do schowka: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Zestaw warstw")
+            MessageBox.Show(Me, "Nie udało się skopiować zestawu warstw do schowka: " & OpisBledu.Z(ex), "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
     End Sub
 
@@ -4555,30 +4727,49 @@ Public Class Form1
         If PobieranieTrwa("Wklejenie zestawu warstw") Then Exit Sub
         Try
             If Not Clipboard.ContainsText() Then
-                MsgBox("W schowku nie ma zestawu warstw w formacie JSON.", MsgBoxStyle.Information, "Zestaw warstw")
+                MessageBox.Show(Me, "W schowku nie ma zestawu warstw w formacie JSON.", "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Information)
                 Exit Sub
             End If
             Dim dane = PrzekazZestawu.ZTekstu(Clipboard.GetText())
             Dim wynik = ZastosujPrzepisZestawu(dane, "ze schowka")
-            If Not wynik.Ok Then MsgBox(wynik.Komunikat, MsgBoxStyle.Exclamation, "Zestaw warstw")
+            If Not wynik.Ok Then MessageBox.Show(Me, wynik.Komunikat, "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         Catch ex As Exception
-            MsgBox("Nie udało się wkleić zestawu warstw ze schowka: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Zestaw warstw")
+            MessageBox.Show(Me, "Nie udało się wkleić zestawu warstw ze schowka: " & OpisBledu.Z(ex), "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
     End Sub
 
     Private Sub WczytajKanapkeZPliku()
         If PobieranieTrwa("Wczytanie zestawu warstw") Then Exit Sub
         Using dlg As New OpenFileDialog With {
-            .Title = "Wczytaj zestaw warstw z galerii",
+            .Title = "Wczytaj zestaw warstw",
             .Filter = "Zestaw warstw MapoTero (*.mapotero;*.json)|*.mapotero;*.json|Wszystkie pliki (*.*)|*.*"
         }
             If dlg.ShowDialog(Me) <> DialogResult.OK Then Exit Sub
             Try
                 Dim dane = PrzekazZestawu.ZTekstu(File.ReadAllText(dlg.FileName, System.Text.Encoding.UTF8))
                 Dim wynik = ZastosujPrzepisZestawu(dane, "z pliku " & Path.GetFileName(dlg.FileName))
-                If Not wynik.Ok Then MsgBox(wynik.Komunikat, MsgBoxStyle.Exclamation, "Zestaw warstw")
+                If Not wynik.Ok Then MessageBox.Show(Me, wynik.Komunikat, "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             Catch ex As Exception
-                MsgBox("Nie udało się wczytać pliku zestawu warstw: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Zestaw warstw")
+                MessageBox.Show(Me, "Nie udało się wczytać pliku zestawu warstw: " & OpisBledu.Z(ex), "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
+            End Try
+        End Using
+    End Sub
+
+    Private Sub ZapiszKanapkeDoPliku()
+        If _zestaw.Liczba = 0 Then Exit Sub
+        Using dlg As New SaveFileDialog With {
+            .Title = "Zapisz zestaw warstw do pliku",
+            .Filter = "Zestaw warstw MapoTero (*.mapotero)|*.mapotero|Plik JSON (*.json)|*.json",
+            .DefaultExt = "mapotero",
+            .FileName = "zestaw_warstw.mapotero"
+        }
+            If dlg.ShowDialog(Me) <> DialogResult.OK Then Exit Sub
+            Try
+                Dim tekst = PrzekazZestawu.DoTekstu(PrzekazZestawu.ZZestawuWarstw(_zestaw, OpisWarstw()))
+                File.WriteAllText(dlg.FileName, tekst, New System.Text.UTF8Encoding(False))
+                Komunikat("Zapisano zestaw warstw (" & _zestaw.Liczba & " warstw) do pliku: " & Path.GetFileName(dlg.FileName), Color.Green)
+            Catch ex As Exception
+                MessageBox.Show(Me, "Nie udało się zapisać zestawu warstw: " & OpisBledu.Z(ex), "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
             End Try
         End Using
     End Sub
@@ -4597,7 +4788,7 @@ Public Class Form1
         Try
             Process.Start(New ProcessStartInfo(url) With {.UseShellExecute = True})
         Catch ex As Exception
-            MsgBox("Nie można otworzyć strony pomocy: " & OpisBledu.Z(ex), MsgBoxStyle.Exclamation, "Pomoc")
+            MessageBox.Show("Nie można otworzyć strony pomocy: " & OpisBledu.Z(ex), "Pomoc", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
         End Try
     End Sub
 
@@ -4690,18 +4881,6 @@ Public Class Form1
         OtworzWyszukiwarke()
     End Sub
 
-    Private Sub KonwertujOziToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles KonwertujOziToolStripMenuItem.Click
-        Using frm As New FormImportOzi()
-            frm.ShowDialog(Me)
-        End Using
-    End Sub
-
-    Private Sub KonwertujGeoTiffToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles KonwertujGeoTiffToolStripMenuItem.Click
-        Using frm As New FormKonwerterGeoTiff()
-            frm.ShowDialog(Me)
-        End Using
-    End Sub
-
     Private Sub ProfilNmtToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles ProfilNmtToolStripMenuItem.Click
         Using frm As New FormProfilNmt()
             frm.ShowDialog(Me)
@@ -4784,9 +4963,12 @@ Public Class Form1
 
         ZakonczWyborNaroznikow()
 
+        WyczyscStanSegmentow()
         _ostatniWynikPobierania = Nothing
         WyzerujLicznikBledow()
         _ctsPodglad?.Cancel()
+        _silnikPodgladu.WyczyscBufor()
+        _stanyPodgladuWarstw.Wyczysc()
         If _przeciaganyUchwyt IsNot Nothing Then ZakonczPrzeciaganie(anuluj:=True)
 
         'parametry sesji z lastsettings.txt (jak przy starcie bez sesji) - przedrostek, format, przezroczystość, numeracja
@@ -4855,7 +5037,7 @@ Public Class Form1
             btnSzukajDzialki.Text = ""
             btnSzukajDzialki.Image = UtworzIkoneLupy()
             btnSzukajDzialki.ImageAlign = ContentAlignment.MiddleCenter
-            ToolTip1.SetToolTip(btnSzukajDzialki, "Wyszukaj miejscowość, adres lub działkę katastralną (Ctrl+F - pole wyszukiwania, Ctrl+D - działka)")
+            ToolTip1.SetToolTip(btnSzukajDzialki, "Wyszukaj miejscowość, adres lub działkę katastralną (Ctrl+D; pole wyszukiwania nad mapą: Ctrl+F)")
         Catch
         End Try
     End Sub
@@ -5022,7 +5204,7 @@ Public Class Form1
         ToolTip1.SetToolTip(_btnKreator, "Szybki kreator mapy (Ctrl+K) - prowadzi krok po kroku od celu do gotowej mapy")
         AddHandler _btnKreator.Click, Sub() OtworzKreatorMapy()
 
-        _menuKreator = New ToolStripMenuItem("Szybki kreator mapy...", UtworzIkoneKreatora(), Sub() OtworzKreatorMapy()) With {
+        _menuKreator = New ToolStripMenuItem("Szybki kreator mapy…", UtworzIkoneKreatora(), Sub() OtworzKreatorMapy()) With {
             .Name = "KreatorMapyToolStripMenuItem",
             .ShortcutKeys = Keys.Control Or Keys.K}
         NarzedziaToolStripMenuItem.DropDownItems.Insert(0, _menuKreator)
@@ -5128,6 +5310,124 @@ Public Class Form1
                                              End Sub
         _oknoKreatora.Show(Me)
         Enabled = False
+    End Sub
+
+#End Region
+
+#Region "Historyczne ortofotomapy"
+
+    Private _menuOrtoArchiwalne As ToolStripMenuItem
+
+    Private Sub InicjalizujOrtoArchiwalne()
+        _menuOrtoArchiwalne = New ToolStripMenuItem("Historyczne ortofotomapy (Geoportal)…") With {
+            .Name = "OrtoArchiwalneToolStripMenuItem",
+            .ToolTipText = "Wyszukuje dostępne roczniki historycznych ortofotomap GUGiK dla wybranego obszaru, pokazuje podgląd i dodaje wybraną datę do warstw"
+        }
+        AddHandler _menuOrtoArchiwalne.Click, Sub() OtworzOrtoArchiwalne()
+        Dim indeksDz = NarzedziaToolStripMenuItem.DropDownItems.IndexOf(ZnajdzDzialkeToolStripMenuItem)
+        If indeksDz >= 0 Then
+            NarzedziaToolStripMenuItem.DropDownItems.Insert(indeksDz + 1, _menuOrtoArchiwalne)
+        Else
+            NarzedziaToolStripMenuItem.DropDownItems.Add(_menuOrtoArchiwalne)
+        End If
+    End Sub
+
+    ''' <summary>Otwiera narzędzie przeglądania i wyboru historycznych ortofotomap z Geoportalu.</summary>
+    Friend Sub OtworzOrtoArchiwalne()
+        If PobieranieTrwa("Historyczne ortofotomapy") Then Exit Sub
+        ZakonczWyborNaroznikow()
+
+        Dim badanie = WyznaczZasiegBadaniaOrto()
+        Using okno As New FormOrtoArchiwalne(badanie.Zasieg1992, badanie.Opis, Ustawienia.LimitCzasuSekundy)
+            If okno.ShowDialog(Me) = DialogResult.OK AndAlso okno.WybraneWarstwy.Count > 0 Then
+                ZastosujOrtoArchiwalne(okno.WybraneWarstwy, okno.ZastapIstniejace)
+            End If
+        End Using
+    End Sub
+
+    Private Function WyznaczZasiegBadaniaOrto() As (Zasieg1992 As Zasieg, Opis As String)
+        Dim z1992 As Zasieg
+        Dim zrodlo As String
+        Dim s = BiezacaSiatka()
+        If MaAktywnyObszarDlaGalerii() AndAlso s.Poprawna Then
+            z1992 = If(Ustawienia.Uklad.Epsg = 2180, s.Obszar, Ustawienia.Uklad.PrzeliczZasieg(UkladWspolrzednych.PL1992, s.Obszar))
+            zrodlo = "zaznaczony obszar"
+        Else
+            Dim widok = mapa.ViewArea
+            If widok.WidthLng > 0 AndAlso widok.HeightLat > 0 Then
+                Dim wgsZasieg As New Zasieg(widok.Bottom, widok.Left, widok.Top, widok.Right)
+                z1992 = UkladWspolrzednych.Wgs84.PrzeliczZasieg(UkladWspolrzednych.PL1992, wgsZasieg)
+            End If
+            If Not z1992.Poprawny Then
+                Dim p = UkladWspolrzednych.PL1992.ZWgs84(mapa.Position.Lat, mapa.Position.Lng)
+                z1992 = New Zasieg(p.X - 500.0, p.Y - 500.0, p.X + 500.0, p.Y + 500.0)
+            End If
+            Dim ogrWidok = OrtoArchiwalne.OgraniczZasiegWidokuBezZaznaczenia(z1992)
+            z1992 = ogrWidok.Zasieg
+            zrodlo = If(ogrWidok.CzyPrzyciety, "wycinek wokół środka mapy", "bieżący widok mapy")
+        End If
+        Dim ogr = OrtoArchiwalne.OgraniczZasiegDoBadania(z1992)
+        z1992 = ogr.Zasieg
+        Dim szerKm = (z1992.Szerokosc / 1000.0).ToString("0.0#", System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))
+        Dim wysKm = (z1992.Wysokosc / 1000.0).ToString("0.0#", System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))
+        Return (z1992, zrodlo & " (" & szerKm & " × " & wysKm & " km)")
+    End Function
+
+    Private Sub ZastosujOrtoArchiwalne(wybrane As IList(Of WarstwaWybrana), zastap As Boolean)
+        If wybrane Is Nothing OrElse wybrane.Count = 0 Then Exit Sub
+
+        If Not wybrane.All(Function(w) OrtoArchiwalne.ObslugujeUklad(w.Adres, Ustawienia.Uklad)) Then
+            Dim odp = MessageBox.Show("Wybrana usługa historycznych ortofotomap nie obsługuje obecnego układu (" & Ustawienia.Uklad.Nazwa & ")." & vbCrLf & vbCrLf &
+                                      "Przełączyć układ sesji na PL-1992 (EPSG:2180)?",
+                                      "Układ współrzędnych sesji", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
+            If odp = DialogResult.Cancel Then Exit Sub
+            If odp = DialogResult.Yes Then PrzelaczUklad(UkladWspolrzednych.PL1992, False)
+        End If
+
+        Dim bylaPusta As Boolean = zastap OrElse (_zestaw.Liczba = 0)
+        If zastap Then _zestaw.Wyczysc()
+
+        Dim dodane As Integer = 0
+        Dim juzByly As Integer = 0
+        Dim brakMiejsca As Boolean = False
+        Dim ostatniaDodana As WarstwaWybrana = Nothing
+
+        For Each w In wybrane
+            Select Case _zestaw.Dodaj(w.Nazwa, krycie:=w.Krycie, adres:=w.Adres, zbior:=w.Zbior, zalecanyPiksel:=w.ZalecanyPiksel,
+                                       typZrodla:=w.TypZrodla, nakladka:=False, umiescPodNakladkami:=True,
+                                       ignorujSsl:=False, trybMieszania:=w.TrybMieszania, maksRozmiarSegmentu:=w.MaksRozmiarSegmentu)
+                Case WynikDodania.Dodano
+                    dodane += 1
+                    ostatniaDodana = w
+                Case WynikDodania.JuzWybrana
+                    juzByly += 1
+                Case WynikDodania.BrakMiejsca
+                    brakMiejsca = True
+                    Exit For
+            End Select
+        Next
+
+        If brakMiejsca Then
+            MessageBox.Show(Me, "Część warstw nie zmieściła się na liście — wybrano maksymalnie " & ZestawWarstw.MaksLiczba & " warstw.",
+                            "Wybrane warstwy", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
+        End If
+        If dodane = 0 Then
+            If zastap Then PoZmianieWarstw(-1)
+            If juzByly > 0 Then Komunikat("Wybrane ortofotomapy są już na liście wybranych warstw.", Color.Blue)
+            Exit Sub
+        End If
+
+        If zastap OrElse String.IsNullOrEmpty(_biezacyZbior) Then
+            _biezacyZbior = ostatniaDodana.Zbior
+        End If
+
+        Dim indeksNowej As Integer = Enumerable.Range(0, _zestaw.Liczba).LastOrDefault(
+            Function(ix) _zestaw(ix).TaSama(ostatniaDodana.Adres, ostatniaDodana.Nazwa), _zestaw.Liczba - 1)
+        PoZmianieWarstw(indeksNowej)
+        Dim opisPiksela = DobierzRozmiarPiksela(bylaPusta)
+        DobierzBokSegmentu(bylaPusta)
+        Komunikat("Dodano historyczną ortofotomapę (" & dodane & If(dodane = 1, " warstwa", " warstwy") & ")." &
+                  If(opisPiksela <> "", " " & opisPiksela, ""), Color.Green)
     End Sub
 
 #End Region

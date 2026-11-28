@@ -33,8 +33,8 @@
 * **Szybki kreator map (`Ctrl+K`):** w 4 krokach prowadzi od wyboru urządzenia i gotowego stylu mapy do gotowego pliku offline.
 * **Transfer na telefon przez Wi-Fi i kod QR:** bez kabla USB i bez zewnętrznej chmury. Wystarczy zeskanować kod QR aparatem telefonu, aby pobrać mapę bezpośrednio przez sieć lokalną.
 * **Własne kompozycje warstw:** łączenie warstw z różnych serwerów (WMS, WMTS i XYZ razem), regulacja krycia, tryby mieszania (w tym tryb *7 Rzeźba terenu* dla cieniowania LiDAR) oraz podgląd efektu na żywo przed pobieraniem.
-* **Pobieranie tylko potrzebnego obszaru:** siatka segmentów (do 2048×2048 px) z przesuwanymi uchwytami, korytarz wzdłuż trasy GPX/KML/KMZ, obrys z pliku `.gpkg` oraz wyszukiwarka miejscowości, adresów i działek ULDK (`Ctrl+F`).
-* **Układy współrzędnych i konwertery:** precyzyjne przeliczenia w locie dla PL-1992, PL-2000 (strefy 5–8), UTM (33N–35N) i WGS84 oraz wbudowany konwerter starych map OziExplorer (`.map`) do formatów JNX, KMZ i MBTiles.
+* **Pobieranie tylko potrzebnego obszaru:** siatka segmentów (do 2048×2048 px) z przesuwanymi uchwytami, korytarz wzdłuż trasy GPX/KML/KMZ/GPKG, obrys z pliku `.gpkg` oraz wyszukiwarka miejscowości, adresów i działek ULDK (`Ctrl+F` nad mapą, `Ctrl+D` okno wyszukiwarki).
+* **Układy współrzędnych i konwertery:** precyzyjne przeliczenia w locie dla PL-1992, PL-2000 (strefy 5–8), UTM (33N–35N) i WGS84 oraz wbudowany konwerter map OziExplorer (`.map`) i GeoTIFF (`.tif`) do formatów MBTiles, GeoPackage, SQLiteDB, OruxMaps, JNX i KMZ.
 
 ## Pobieranie i wymagania
 
@@ -62,12 +62,22 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 
 </details>
 
+**Atlas PDF.** Pobierz zaznaczony obszar lub korytarz trasy i wybierz *Narzędzia → Atlas PDF…*. Domyślnie arkusze A4 mają pole mapy 200 × 287 mm. Podgląd pozwala obejrzeć skorowidz i każdy arkusz. Domyślnie skala dopasowuje się do obszaru lub trasy. Możesz wybrać gotową skalę od 1:1 000 lub wpisać własną. Opcjonalnie dołącz skorowidz jako pierwszą stronę, opisy, podziałkę liniową, siatkę UTM lub PL-1992 oraz zakładkę z edytowalną wartością (domyślnie 10% po włączeniu). Opcja UTM automatycznie dobiera strefę według środka obszaru lub trasy. Arkusze obszaru domyślnie stykają się krawędziami. Siatkę możesz narysować w całości albo oznaczyć kreskami i współrzędnymi przy ramce. Wzdłuż trasy GPX lub linii GeoPackage arkusze obracają się za przebiegiem trasy i nakładają na zakrętach. W oknie *Warstwy i korekta* można dołożyć pobrane sesje, ustawić krycie, tryb mieszania i wygląd każdej warstwy. Drukuj w rozmiarze rzeczywistym (100%).
+
+**Powiadomienia o nowych wydaniach.** Po uruchomieniu MapoTero sprawdza w tle numer najnowszego pełnego wydania na GitHubie, najwyżej raz na 24 godziny. Gdy pojawi się wyższy numer, na dolnym pasku stanu zobaczysz odnośnik do wydania.
+
+**Problemy z pobieraniem na mapie.** Po zakończeniu lub przerwaniu pobierania wybierz *Pokaż problemy na mapie* w karcie *Stan sesji*. Czerwony oznacza brak obrazu, a bursztynowy dostępny obraz z ostrzeżeniem, np. po nieudanym odświeżeniu. Przy oddaleniu program pokazuje kropki lub grupy z licznikiem. Kliknij grupę, aby ją przybliżyć, albo segment, aby zobaczyć przyczynę. Wynik można obejrzeć ponownie po otwarciu sesji. Przy awarii całego pobrania lub bardzo dużej liczbie problemów widać podsumowanie tekstowe.
+
+**Moje obszary.** W karcie *Obszar pobierania* wybierz *Zmień → Moje obszary*, aby zapisać prostokątny zasięg i przywracać go przy pracy z różnymi warstwami. Profil wysokościowy oznacza przerwy między odcinkami śladu GPX i sumuje dystans oraz przewyższenia w obrębie odcinków.
+
+**Historyczne ortofotomapy (Geoportal).** Wybierz *Narzędzia → Historyczne ortofotomapy (Geoportal)…*, aby dla zaznaczonego obszaru lub widoku mapy sprawdzić w skorowidzu WFS GUGiK dostępne roczniki zdjęć lotniczych, obejrzeć ich pokrycie i podgląd wycinka z usług WMS-T oraz dodać wybrane daty do listy warstw (a starsze arkusze sprzed 1995 r. i zdjęcia CIR pobrać bezpośrednio jako pliki GeoTIFF).
+
 ## Szybki start
 
 ### Opcja A: Szybki kreator map (polecana na start)
 
 1. Uruchom program i naciśnij **`Ctrl+K`** (lub wybierz *Szybki kreator map* z menu/paska).
-2. Wybierz urządzenie docelowe (smartfon, Garmin KMZ/JNX, wydruk A4–A0 lub CAD/GIS) oraz gotowy styl mapy (np. turystyka, góry, rower, cieniowanie LiDAR z zabytkami NID, mapy historyczne lub działki EGiB).
+2. Wybierz urządzenie docelowe (smartfon, Garmin KMZ/JNX, wydruk A4–A0, GIS lub projekt CAD: rysunek DXF, skrypt SCR/LISP i raster w PL-2000/PL-1992) oraz gotowy styl mapy (np. turystyka, góry, rower, cieniowanie LiDAR z zabytkami NID, mapy historyczne lub działki EGiB).
 3. Wskaż obszar na mapie i zatwierdź. Program pobierze dane i wygeneruje gotowy plik, który możesz od razu przesłać na telefon kodem QR lub skopiować na odbiornik Garmin przez USB.
 
 ![Szybki kreator mapy](pomoc/obrazy/16-szybki-kreator.png)
@@ -76,12 +86,13 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 
 1. **Wybierz mapy i warstwy:** w drzewie *Wybierz mapy* po prawej stronie rozwiń grupę tematyczną (lub użyj pola *szukaj warstwy…*) i zaznacz warstwy. Pierwsza wybrana warstwa stanowi podkład, a kolejne nakładają się na nią. Możesz łączyć warstwy z różnych serwerów (WMS, WMTS i XYZ).
 2. **Ustaw kolejność i krycie:** w panelu *Wybrane warstwy oraz ich kolejność* zmień kolejność przyciskami `▲` `▼` lub przeciągając myszą, dostosuj krycie albo kliknij `…`, aby otworzyć okno zaawansowane z trybami mieszania i podglądem na żywo.
-3. **Zaznacz obszar:** kliknij **Zaznacz obszar** i wskaż dwa narożniki albo przeciągnij prawym przyciskiem myszy na mapie, wyszukaj miejscowość lub działkę (`Ctrl+F`) albo przeciągnij na okno plik trasy GPX/KML/KMZ (lub poligon `.gpkg`), aby wyznaczyć korytarz wzdłuż trasy.
-4. **Pobierz segmenty:** kliknij **„Pobierz segmenty”** w karcie *Stan sesji* albo naciśnij `F5`. Gdy czegoś brakuje (warstwy, obszaru, poprawnych parametrów), karta *Stan sesji* pokaże powód na czerwono. Format pobieranych segmentów (JPEG albo PNG z przezroczystością) wybierzesz w karcie *Parametry segmentów* (*Zmień…*). Pliki trafią do osobnego podfolderu sesji wewnątrz katalogu `download` (ponowne kliknięcie wznawia sesję i dociąga wyłącznie brakujące segmenty).
+3. **Zaznacz obszar:** kliknij **Zaznacz obszar** i wskaż dwa narożniki albo przeciągnij prawym przyciskiem myszy na mapie, wyszukaj miejscowość lub działkę (`Ctrl+F` nad mapą lub `Ctrl+D` w oknie) albo przeciągnij na okno plik trasy GPX/KML/KMZ/GPKG (lub poligon `.gpkg`), aby wyznaczyć korytarz wzdłuż trasy.
+4. **Pobierz segmenty:** kliknij **„Pobierz segmenty”** w karcie *Stan sesji* albo naciśnij `F5`. Gdy czegoś brakuje (warstwy, obszaru, poprawnych parametrów), karta *Stan sesji* pokaże powód na czerwono. Format pobieranych segmentów oraz opcję *Przezroczyste tło* (dla PNG i GIF) wybierzesz bezpośrednio w karcie *Parametry segmentów*. Pliki trafią do osobnego podfolderu sesji wewnątrz katalogu `download` (ponowne kliknięcie wznawia sesję i dociąga wyłącznie brakujące segmenty).
 5. **Wyeksportuj lub scal mapę:**
-   * **Telefon, Garmin lub scalony arkusz:** otwórz *Sesja pobierania > Eksportuj mapę...* (`Ctrl+E`) albo kliknij **Eksportuj pobraną mapę…** w karcie *Stan sesji* (przycisk jest widoczny także po pobraniu z brakami), aby zapisać mapę jako MBTiles, OGC GeoPackage (`.gpkg`), Garmin JNX/KMZ, SQLiteDB, OruxMaps albo scalony arkusz *GeoTIFF / JPEG / PNG* (format *Arkusz*). Z tego okna możesz także wysłać plik na telefon przez **Wi-Fi (kod QR)** lub zapisać prosto na podłączony **Garmin USB**.
-   * **Łączenie pobranych sesji w mapę wieloskalową:** jeśli pobrałeś różne mapy dla tego samego terenu do osobnych folderów sesji, wybierz *Narzędzia > MBTiles / GeoPackage wieloskalowy (łącz sesje)...* (lub kliknij *Wieloskalowy...* w oknie eksportu).
-   * **Programy CAD:** wybierz *Narzędzia > Eksport do CAD*, aby utworzyć rysunek DXF, skrypt `SCRIPT` (`.scr`) lub program LISP (`APPLOAD`) wstawiający mapę na warstwy `MAPOTERO_...` (przy dużej liczbie segmentów skorzystaj w tym oknie z przycisku *Utwórz arkusz…*).
+   * **Telefon, Garmin lub scalony arkusz:** otwórz *Eksport > Eksportuj mapę (telefon, Garmin, GIS)...* (`Ctrl+E`), *Eksport > Zapisz jako jeden arkusz...* (`Ctrl+L`) albo kliknij **Eksportuj pobraną mapę…** w karcie *Stan sesji* (przycisk jest widoczny także po pobraniu z brakami), aby zapisać mapę jako MBTiles, OGC GeoPackage (`.gpkg`), Garmin JNX/KMZ, SQLiteDB, OruxMaps albo scalony arkusz *GeoTIFF / JPEG / PNG* (format *Arkusz*). Z tego okna możesz także wysłać plik na telefon przez **Wi-Fi (kod QR)** lub zapisać prosto na podłączony **Garmin USB**.
+   * **Łączenie pobranych sesji w mapę wieloskalową:** jeśli pobrałeś różne mapy dla tego samego terenu do osobnych folderów sesji, wybierz *Eksport > Połącz kilka sesji w mapę wieloskalową (MBTiles / GPKG)...* (lub kliknij *Wieloskalowy...* w oknie eksportu).
+   * **Programy CAD:** wybierz *Eksport > Eksport do CAD* (albo kliknij *Eksport do CAD…* w oknie eksportu), aby utworzyć rysunek DXF, skrypt `SCRIPT` (`.scr`) lub program LISP (`APPLOAD`) wstawiający mapę na warstwy `MAPOTERO_...` (przy dużej liczbie segmentów skorzystaj w tym oknie z przycisku *Utwórz arkusz…*, który domyślnie podpowiada JPEG z world file; ten sam zestaw plików CAD tworzy też Szybki kreator mapy dla celu *Projekt CAD*).
+   * **Gotowe mapy z dysku (OziExplorer, GeoTIFF):** wybierz *Eksport > Konwertuj mapę z dysku (OziExplorer, GeoTIFF)...* albo przeciągnij plik `.map` / `.tif` na okno programu, aby przeliczyć je na MBTiles, GeoPackage, SQLiteDB, OruxMaps, Garmin KMZ lub JNX (z korektą obrazu i wysyłką).
 
    Okno eksportu pamięta ostatnio wybrany format i ma pole **Plik wynikowy**: domyślna nazwa pochodzi od sesji (zamiast dawnego `_eksport_6x6`), przycisk *Zmień...* pozwala wybrać inną nazwę i folder, a przed zastąpieniem istniejącego pliku program pyta o zgodę.
 

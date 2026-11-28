@@ -40,9 +40,6 @@ Partial Class Form2
         Me.components = New System.ComponentModel.Container()
         Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(Form2))
         Me.grpSesja = New System.Windows.Forms.GroupBox()
-        Me.lblFormat = New System.Windows.Forms.Label()
-        Me.cmbFormat = New System.Windows.Forms.ComboBox()
-        Me.chkPrzezroczystosc = New System.Windows.Forms.CheckBox()
         Me.lblPrefiks = New System.Windows.Forms.Label()
         Me.txtPrefiks = New System.Windows.Forms.TextBox()
         Me.lblNumeracja = New System.Windows.Forms.Label()
@@ -94,9 +91,6 @@ Partial Class Form2
         '
         'grpSesja
         '
-        Me.grpSesja.Controls.Add(Me.lblFormat)
-        Me.grpSesja.Controls.Add(Me.cmbFormat)
-        Me.grpSesja.Controls.Add(Me.chkPrzezroczystosc)
         Me.grpSesja.Controls.Add(Me.lblPrefiks)
         Me.grpSesja.Controls.Add(Me.txtPrefiks)
         Me.grpSesja.Controls.Add(Me.lblNumeracja)
@@ -108,35 +102,17 @@ Partial Class Form2
         Me.grpSesja.TabStop = False
         Me.grpSesja.Text = "Sesja pobierania (zapisywana w conf.txt)"
         '
-        'lblFormat
-        '
-        Me.lblFormat.AutoSize = True
-        Me.lblFormat.Location = New System.Drawing.Point(12, 22)
-        Me.lblFormat.Name = "lblFormat"
-        Me.lblFormat.TabIndex = 0
-        Me.lblFormat.Text = "Format segmentów"
-        '
-        'cmbFormat
-        '
-        Me.cmbFormat.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cmbFormat.FormattingEnabled = True
-        Me.cmbFormat.Location = New System.Drawing.Point(12, 38)
-        Me.cmbFormat.Name = "cmbFormat"
-        Me.cmbFormat.Size = New System.Drawing.Size(214, 21)
-        Me.cmbFormat.TabIndex = 1
-        Me.ToolTip1.SetToolTip(Me.cmbFormat, "Format obrazu segmentów (parametr FORMAT zapytania WMS). Dla usług WMTS - format zapisu segmentów składanych z kafli. Pliki kalibracji i scalanie obsługują wszystkie formaty z listy.")
-        '
         'lblPrefiks
         '
         Me.lblPrefiks.AutoSize = True
-        Me.lblPrefiks.Location = New System.Drawing.Point(12, 88)
+        Me.lblPrefiks.Location = New System.Drawing.Point(12, 26)
         Me.lblPrefiks.Name = "lblPrefiks"
         Me.lblPrefiks.TabIndex = 3
         Me.lblPrefiks.Text = "Przedrostek nazw segmentów"
         '
         'txtPrefiks
         '
-        Me.txtPrefiks.Location = New System.Drawing.Point(12, 104)
+        Me.txtPrefiks.Location = New System.Drawing.Point(12, 42)
         Me.txtPrefiks.Name = "txtPrefiks"
         Me.txtPrefiks.Size = New System.Drawing.Size(214, 20)
         Me.txtPrefiks.TabIndex = 4
@@ -145,7 +121,7 @@ Partial Class Form2
         'lblNumeracja
         '
         Me.lblNumeracja.AutoSize = True
-        Me.lblNumeracja.Location = New System.Drawing.Point(12, 132)
+        Me.lblNumeracja.Location = New System.Drawing.Point(12, 78)
         Me.lblNumeracja.Name = "lblNumeracja"
         Me.lblNumeracja.TabIndex = 5
         Me.lblNumeracja.Text = "Numeracja segmentów"
@@ -154,22 +130,11 @@ Partial Class Form2
         '
         Me.cmbNumeracja.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.cmbNumeracja.FormattingEnabled = True
-        Me.cmbNumeracja.Location = New System.Drawing.Point(12, 148)
+        Me.cmbNumeracja.Location = New System.Drawing.Point(12, 94)
         Me.cmbNumeracja.Name = "cmbNumeracja"
         Me.cmbNumeracja.Size = New System.Drawing.Size(214, 21)
         Me.cmbNumeracja.TabIndex = 6
         Me.ToolTip1.SetToolTip(Me.cmbNumeracja, "Sposób numerowania segmentów w nazwach plików: NrWiersza_NrKolumny - numer wiersza i kolumny (np. _03_12), 01_02_03 - kolejne numery z zerem wiodącym (_01, _02 ...), 1_2_3 - kolejne numery bez zer (_1, _2 ...).")
-        '
-        'chkPrzezroczystosc
-        '
-        Me.chkPrzezroczystosc.AutoSize = True
-        Me.chkPrzezroczystosc.Location = New System.Drawing.Point(12, 62)
-        Me.chkPrzezroczystosc.Name = "chkPrzezroczystosc"
-        Me.chkPrzezroczystosc.Size = New System.Drawing.Size(196, 17)
-        Me.chkPrzezroczystosc.TabIndex = 2
-        Me.chkPrzezroczystosc.Text = "Przezroczyste tło (tylko PNG i GIF)"
-        Me.ToolTip1.SetToolTip(Me.chkPrzezroczystosc, "Segmenty PNG / GIF z przezroczystym tłem (parametr TRANSPARENT=TRUE zapytania WMS) - do warstw nakładanych na inne mapy, np. granic działek, obszarów chronionych czy map historycznych. W eksporcie wybierz opcję 'nakładka' albo dodaj tę mapę jako warstwę nakładaną.")
-        Me.chkPrzezroczystosc.UseVisualStyleBackColor = True
         '
         'grpNowaSesja
         '
@@ -482,7 +447,7 @@ Partial Class Form2
         Me.btnPrzywroc.Name = "btnPrzywroc"
         Me.btnPrzywroc.Size = New System.Drawing.Size(180, 28)
         Me.btnPrzywroc.TabIndex = 8
-        Me.btnPrzywroc.Text = "Przywróć domyślne..."
+        Me.btnPrzywroc.Text = "Przywróć domyślne…"
         Me.ToolTip1.SetToolTip(Me.btnPrzywroc, "Przywraca domyślne ustawienia programu, a także widok mapy, zbiór map, bok segmentu, rozmiar piksela i układ współrzędnych w oknie głównym.")
         '
         'btnOK
@@ -558,13 +523,10 @@ Partial Class Form2
     End Sub
 
     Friend WithEvents grpSesja As System.Windows.Forms.GroupBox
-    Friend WithEvents lblFormat As System.Windows.Forms.Label
-    Friend WithEvents cmbFormat As System.Windows.Forms.ComboBox
     Friend WithEvents lblPrefiks As System.Windows.Forms.Label
     Friend WithEvents txtPrefiks As System.Windows.Forms.TextBox
     Friend WithEvents lblNumeracja As System.Windows.Forms.Label
     Friend WithEvents cmbNumeracja As System.Windows.Forms.ComboBox
-    Friend WithEvents chkPrzezroczystosc As System.Windows.Forms.CheckBox
     Friend WithEvents grpNowaSesja As System.Windows.Forms.GroupBox
     Friend WithEvents lblUkladDomyslny As System.Windows.Forms.Label
     Friend WithEvents cmbUkladDomyslny As System.Windows.Forms.ComboBox

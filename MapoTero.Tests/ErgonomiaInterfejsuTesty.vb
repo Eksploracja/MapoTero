@@ -75,12 +75,26 @@ Public Class ErgonomiaInterfejsuTesty
                     Assert.Equal(Keys.F5, pobierz.ShortcutKeys)
                     Assert.Contains(pozycje, Function(p) p.Name = "OstatnieSesjeToolStripMenuItem")
                     Assert.Contains(pozycje, Function(p) p.Name = "ZaznaczObszarToolStripMenuItem")
-                    Assert.Contains(pozycje, Function(p) p.Name = "EksportToolStripMenuItem" AndAlso p.ShortcutKeys = (Keys.Control Or Keys.E))
                     'zapis i odczyt sesji pod Ctrl+S / Ctrl+O zamiast Alt+Z / Alt+W, które kolidują z obsługą menu z klawiatury (ER-06)
                     Assert.DoesNotContain(pozycje, Function(p) (p.ShortcutKeys And Keys.Alt) = Keys.Alt)
                     Assert.Contains(pozycje, Function(p) p.ShortcutKeys = (Keys.Control Or Keys.O))
                     Assert.Contains(pozycje, Function(p) p.ShortcutKeys = (Keys.Control Or Keys.S))
                     Assert.Contains(pozycje, Function(p) p.ShortcutKeys = (Keys.Control Or Keys.N))
+
+                    Dim eksportMenu = DirectCast(f.MainMenuStrip.Items.Find("EksportMenuToolStripMenuItem", False)(0), ToolStripMenuItem)
+                    Dim pozycjeEksport = eksportMenu.DropDownItems.OfType(Of ToolStripMenuItem)().ToList()
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "NaglowekBezPobieraniaToolStripMenuItem" AndAlso Not p.Enabled)
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "NaglowekZSesjiToolStripMenuItem" AndAlso Not p.Enabled)
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "NaglowekZPlikowToolStripMenuItem" AndAlso Not p.Enabled)
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "KreatorMapyToolStripMenuItem" AndAlso p.ShortcutKeys = (Keys.Control Or Keys.K))
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "EksportToolStripMenuItem" AndAlso p.ShortcutKeys = (Keys.Control Or Keys.E))
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "ScalanieToolStripMenuItem" AndAlso p.ShortcutKeys = (Keys.Control Or Keys.L))
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "AtlasPdfToolStripMenuItem")
+                    Assert.Contains(pozycjeEksport, Function(p) p.Name = "KonwertujMapeToolStripMenuItem")
+
+                    Dim narzedzia = DirectCast(f.MainMenuStrip.Items.Find("NarzedziaToolStripMenuItem", False)(0), ToolStripMenuItem)
+                    Dim pozycjeNarzedzia = narzedzia.DropDownItems.OfType(Of ToolStripMenuItem)().ToList()
+                    Assert.Contains(pozycjeNarzedzia, Function(p) p.Name = "KorektaFolderuToolStripMenuItem")
                     f.Close()
                 End Using
             End Sub)
@@ -94,16 +108,21 @@ Public Class ErgonomiaInterfejsuTesty
                     f.Show()
                     Application.DoEvents()
                     Dim pole = DirectCast(f.Controls.Find("cmbFormatSegmentow", True)(0), ComboBox)
+                    Dim chkPrzezroczystosc = DirectCast(f.Controls.Find("chkPrzezroczystoscSegmentow", True)(0), CheckBox)
                     Assert.False(DirectCast(f.Controls.Find("cmbFormatDocelowy", True)(0), ComboBox).Visible)
-                    'wybór PNG w karcie zmienia format sesji (ER-03, ER-04)
+                    'wybór PNG w karcie zmienia format sesji i odblokowuje przezroczystość (ER-03, ER-04)
                     Dim png = Array.FindIndex(MapoTero.Form1.OpisyFormatowSegmentow, Function(x) x.Format = "png")
                     pole.SelectedIndex = png
                     Assert.Equal("png", MapoTero.Ustawienia.Format)
                     Assert.Equal(".png", f.stFormat.Text)
-                    'zmiana formatu z zewnątrz (okno Ustawienia, conf.txt) widoczna w polu
+                    Assert.True(chkPrzezroczystosc.Enabled)
+                    chkPrzezroczystosc.Checked = True
+                    Assert.True(MapoTero.Ustawienia.Przezroczystosc)
+                    'zmiana formatu z zewnątrz (conf.txt / sesja) widoczna w polu i blokuje przezroczystość dla JPEG
                     MapoTero.Ustawienia.Format = "jpeg"
                     f.stFormat.Text = ".jpeg"
                     Assert.Equal("jpeg", MapoTero.Form1.OpisyFormatowSegmentow(pole.SelectedIndex).Format)
+                    Assert.False(chkPrzezroczystosc.Enabled)
                     f.Close()
                 End Using
             End Sub)

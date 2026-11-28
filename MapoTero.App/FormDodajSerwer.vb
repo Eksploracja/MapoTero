@@ -55,6 +55,7 @@ Public Class FormDodajSerwer
                    Optional srodekMapy As PunktGeo? = Nothing,
                    Optional istniejaceZbiory As IEnumerable(Of KeyValuePair(Of String, String)) = Nothing)
         InitializeComponent()
+        StylOkien.StylDialogu(Me, btnZapisz)
         'na prawo od przycisków „Wpisz własny adres” (katalog) i „Wróć do listy usług” (warstwy) w lewym dolnym rogu
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.DodajSerwer, 292)
         _srodekMapy = srodekMapy
@@ -73,6 +74,7 @@ Public Class FormDodajSerwer
     Private Sub PokazKrokKatalog()
         pnlKatalog.Visible = True
         pnlKrokWarstwy.Visible = False
+        Me.AcceptButton = Nothing
         Me.CancelButton = pnlKatalog.PrzyciskAnuluj
         pnlKatalog.FokusujSzukaj()
     End Sub
@@ -81,6 +83,12 @@ Public Class FormDodajSerwer
         pnlKatalog.Visible = False
         pnlKrokWarstwy.Visible = True
         Me.CancelButton = btnAnuluj
+        AktualizujAcceptButton()
+    End Sub
+
+    Private Sub AktualizujAcceptButton()
+        If Not pnlKrokWarstwy.Visible Then Exit Sub
+        Me.AcceptButton = If(btnZapisz.Enabled, btnZapisz, btnPolacz)
     End Sub
 
     Private Sub FormDodajSerwer_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
@@ -239,8 +247,8 @@ Public Class FormDodajSerwer
         UstawStanPolaczenia(trwa:=True)
         lblStatus.ForeColor = Color.Black
         lblStatus.Text = If(KafleXyz.CzyAdresXyz(adres),
-                            "Sprawdzanie szablonu kafelków XYZ/TMS...",
-                            "Łączenie z serwerem i pobieranie opisu usługi...")
+                            "Sprawdzanie szablonu kafelków XYZ/TMS…",
+                            "Łączenie z serwerem i pobieranie opisu usługi…")
 
         Try
             'wynik do zmiennej lokalnej - przerwane połączenie (powrót do katalogu i wybór innej usługi) nie może
@@ -420,6 +428,7 @@ Public Class FormDodajSerwer
         ZliczZaznaczone(tvWarstwy.Nodes, ile)
         lblLiczbaZaznaczonych.Text = "Zaznaczono warstw do pobrania: " & ile
         btnZapisz.Enabled = (ile > 0)
+        AktualizujAcceptButton()
     End Sub
 
     Private Sub ZliczZaznaczone(nodes As TreeNodeCollection, ByRef ile As Integer)
@@ -605,7 +614,7 @@ Public Class FormDodajSerwer
         Dim token = ctsProbki.Token
         'pobieranie próbki trwa nawet kilkadziesiąt sekund - widoczny stan zamiast samego wyszarzonego przycisku
         Dim tekstPrzycisku As String = btnPobierzProbke.Text
-        btnPobierzProbke.Text = "Pobieranie próbki..."
+        btnPobierzProbke.Text = "Pobieranie próbki…"
         Using staryPodglad = picPodglad.Image
             picPodglad.Image = Nothing
         End Using
@@ -660,37 +669,57 @@ Public Class FormDodajSerwer
                         If px < 2.0 AndAlso Not kandydujacePx.Contains(2.0) Then kandydujacePx.Add(2.0)
 
                         Dim znalezionaNazwa As String = ""
+                        Dim uzytoWgs84 As Boolean = False
 
                         For Each kandNazwa In kandydujaceNazwy
                             For Each testPx In kandydujacePx
                                 Dim bok As Double = Math.Max(50.0, 256.0 * testPx)
                                 Dim srodekPL As New Zasieg(srodekX, srodekY, srodekX + bok, srodekY + bok)
-                                Dim url = Wms.ZapytanieGetMap(adresWms, {kandNazwa},
-                                                              UkladWspolrzednych.PL1992, srodekPL, format, 256, 256,
-                                                              zamienOsie:=False, przezroczystosc:=True)
+                                Dim ukladyTestowe As New List(Of UkladWspolrzednych) From {UkladWspolrzednych.PL1992}
+                                Dim idxUkladu = 0
+                                While idxUkladu < ukladyTestowe.Count
+                                    Dim ukTest = ukladyTestowe(idxUkladu)
+                                    idxUkladu += 1
+                                    Dim zasiegTest = If(ukTest.Epsg = UkladWspolrzednych.PL1992.Epsg, srodekPL, UkladWspolrzednych.PL1992.PrzeliczZasieg(ukTest, srodekPL))
+                                    Dim url = Wms.ZapytanieGetMap(adresWms, {kandNazwa},
+                                                                  ukTest, zasiegTest, format, 256, 256,
+                                                                  zamienOsie:=False, przezroczystosc:=True)
 
-                                Using odp = Await klient.GetAsync(url, token).ConfigureAwait(True)
-                                    ostatniStatus = CInt(odp.StatusCode)
-                                    Dim bajty = Await odp.Content.ReadAsByteArrayAsync(token).ConfigureAwait(True)
-                                    If bajty IsNot Nothing AndAlso bajty.Length > 0 AndAlso PobieranieSegmentow.CzyObraz(bajty) Then
-                                        Using ms As New MemoryStream(bajty), img = Image.FromStream(ms)
-                                            Using staryImg = picPodglad.Image
-                                                picPodglad.Image = New Bitmap(img)
+                                    Using odp = Await klient.GetAsync(url, token).ConfigureAwait(True)
+                                        ostatniStatus = CInt(odp.StatusCode)
+                                        Dim bajty = Await odp.Content.ReadAsByteArrayAsync(token).ConfigureAwait(True)
+                                        If bajty IsNot Nothing AndAlso bajty.Length > 0 AndAlso PobieranieSegmentow.CzyObraz(bajty) Then
+                                            Using ms As New MemoryStream(bajty), img = Image.FromStream(ms)
+                                                Using staryImg = picPodglad.Image
+                                                    picPodglad.Image = New Bitmap(img)
+                                                End Using
                                             End Using
-                                        End Using
-                                        sukcessPobrania = True
-                                        znalezionyPx = testPx
-                                        znalezionaNazwa = kandNazwa
-                                        Exit For
-                                    Else
-                                        ostatnieBajty = bajty
-                                    End If
-                                End Using
+                                            sukcessPobrania = True
+                                            znalezionyPx = testPx
+                                            znalezionaNazwa = kandNazwa
+                                            uzytoWgs84 = (ukTest.Epsg = UkladWspolrzednych.Wgs84.Epsg)
+                                            Exit While
+                                        Else
+                                            ostatnieBajty = bajty
+                                            If ukTest.Epsg = UkladWspolrzednych.PL1992.Epsg Then
+                                                Dim tekstOdp = If(bajty Is Nothing OrElse bajty.Length = 0, "", System.Text.Encoding.UTF8.GetString(bajty, 0, Math.Min(bajty.Length, 400)))
+                                                If ostatniStatus >= 500 OrElse PobieranieSegmentow.CzyOdrzuconyUkladWms(tekstOdp) Then
+                                                    ukladyTestowe.Add(UkladWspolrzednych.Wgs84)
+                                                End If
+                                            End If
+                                        End If
+                                    End Using
+                                End While
+                                If sukcessPobrania Then Exit For
                             Next
                             If sukcessPobrania Then Exit For
                         Next
 
                         If sukcessPobrania Then
+                            If uzytoWgs84 Then
+                                lblStatus.ForeColor = Color.DarkGreen
+                                lblStatus.Text = "Próbka pobrana w WGS84 (serwer nie obsługuje PL-1992 – program przeliczy układ przy pobieraniu)."
+                            End If
                             If Not String.IsNullOrEmpty(znalezionaNazwa) AndAlso znalezionaNazwa <> _wybranaWarstwaWms.Nazwa Then
                                 Dim staraNazwa As String = _wybranaWarstwaWms.Nazwa
                                 Dim wpisanyPx As Double

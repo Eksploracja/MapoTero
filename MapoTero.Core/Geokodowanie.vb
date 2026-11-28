@@ -141,16 +141,23 @@ Public NotInheritable Class KlientGeokodowania
         Return s
     End Function
 
+    Private Const MinLatPolska As Double = 49.0
+    Private Const MaxLatPolska As Double = 54.85
+    Private Const MinLonPolska As Double = 14.07
+    Private Const MaxLonPolska As Double = 24.15
+
     ''' <summary>
     ''' Wyszukuje miejscowości, adresy lub obiekty geograficzne.
     ''' W pierwszej kolejności korzysta z szybkiego geokodera Photon (darmowy silnik dla OSM oparty o Elasticsearch,
     ''' zoptymalizowany pod podpowiedzi w trakcie pisania, tolerujący literówki i przedrostki).
     ''' W razie problemów sieciowych lub braku wyników płynnie przełącza się na geokoder Nominatim.
+    ''' Domyślnie zawęża wyniki do Polski (countrycodes=pl w Nominatim oraz bbox i countrycode=PL w Photon).
     ''' </summary>
     Public Shared Async Function SzukajMiejscaAsync(zapytanie As String,
                                                     Optional token As CancellationToken = Nothing,
                                                     Optional srodekLat As Double? = Nothing,
-                                                    Optional srodekLon As Double? = Nothing) As Task(Of List(Of WynikGeokodowania))
+                                                    Optional srodekLon As Double? = Nothing,
+                                                    Optional tylkoPolska As Boolean = True) As Task(Of List(Of WynikGeokodowania))
         Dim wynik As New List(Of WynikGeokodowania)()
         If String.IsNullOrWhiteSpace(zapytanie) Then Return wynik
 
@@ -162,14 +169,14 @@ Public NotInheritable Class KlientGeokodowania
 
         ' 1. Próba: Photon (szybki, tolerancyjny, uwzględnia przybliżone położenie mapy jako lokalny bias)
         Try
-            Dim wynikiPhoton = Await SzukajPhotonAsync(frazaDoSzukania, srodekLat, srodekLon, limit:=15, token:=token).ConfigureAwait(False)
+            Dim wynikiPhoton = Await SzukajPhotonAsync(frazaDoSzukania, srodekLat, srodekLon, limit:=15, token:=token, tylkoPolska:=tylkoPolska).ConfigureAwait(False)
             udanePolaczenie = True
             If wynikiPhoton IsNot Nothing AndAlso wynikiPhoton.Count > 0 Then
                 Return wynikiPhoton
             End If
             ' Jeśli po znormalizowaniu nic nie ma, a surowe zapytanie było inne, spróbuj surowego w Photonie
             If Not String.Equals(frazaDoSzukania, czyste, StringComparison.OrdinalIgnoreCase) Then
-                Dim wynikiPhotonSurowe = Await SzukajPhotonAsync(czyste, srodekLat, srodekLon, limit:=15, token:=token).ConfigureAwait(False)
+                Dim wynikiPhotonSurowe = Await SzukajPhotonAsync(czyste, srodekLat, srodekLon, limit:=15, token:=token, tylkoPolska:=tylkoPolska).ConfigureAwait(False)
                 If wynikiPhotonSurowe IsNot Nothing AndAlso wynikiPhotonSurowe.Count > 0 Then
                     Return wynikiPhotonSurowe
                 End If
@@ -184,7 +191,7 @@ Public NotInheritable Class KlientGeokodowania
         ' 2. Próba (fallback): Nominatim z oczyszczoną frazą
         Dim bladNominatim As Boolean = False
         Try
-            Dim wynikiNom = Await SzukajNominatimAsync(frazaDoSzukania, token).ConfigureAwait(False)
+            Dim wynikiNom = Await SzukajNominatimAsync(frazaDoSzukania, token, tylkoPolska).ConfigureAwait(False)
             udanePolaczenie = True
             If wynikiNom IsNot Nothing AndAlso wynikiNom.Count > 0 Then
                 Return wynikiNom
@@ -199,7 +206,7 @@ Public NotInheritable Class KlientGeokodowania
         ' 3. Próba: Nominatim z surowym zapytaniem (tylko gdy Nominatim wcześniej odpowiedział)
         If Not bladNominatim AndAlso Not String.Equals(frazaDoSzukania, czyste, StringComparison.OrdinalIgnoreCase) Then
             Try
-                Dim wynikiNomSurowe = Await SzukajNominatimAsync(czyste, token).ConfigureAwait(False)
+                Dim wynikiNomSurowe = Await SzukajNominatimAsync(czyste, token, tylkoPolska).ConfigureAwait(False)
                 udanePolaczenie = True
                 If wynikiNomSurowe IsNot Nothing AndAlso wynikiNomSurowe.Count > 0 Then
                     Return wynikiNomSurowe
@@ -218,6 +225,34 @@ Public NotInheritable Class KlientGeokodowania
         Return wynik
     End Function
 
+    Public Shared Function BudujUrlPhoton(zapytanie As String,
+                                          Optional lat As Double? = Nothing,
+                                          Optional lon As Double? = Nothing,
+                                          Optional limit As Integer = 15,
+                                          Optional tylkoPolska As Boolean = True) As String
+        Dim czyste = zapytanie.Trim()
+        Dim url = "https://photon.komoot.io/api?q=" & Uri.EscapeDataString(czyste) &
+                  "&limit=" & limit.ToString(CultureInfo.InvariantCulture) & "&lang=default"
+
+        If tylkoPolska Then
+            url &= String.Format(CultureInfo.InvariantCulture, "&bbox={0:0.00},{1:0.00},{2:0.00},{3:0.00}",
+                                 MinLonPolska, MinLatPolska, MaxLonPolska, MaxLatPolska)
+        End If
+
+        If lat.HasValue AndAlso lon.HasValue AndAlso (lat.Value <> 0.0 OrElse lon.Value <> 0.0) Then
+            url &= String.Format(CultureInfo.InvariantCulture, "&lat={0:0.000000}&lon={1:0.000000}", lat.Value, lon.Value)
+        End If
+        Return url
+    End Function
+
+    Public Shared Function BudujUrlNominatim(zapytanie As String, Optional tylkoPolska As Boolean = True) As String
+        Dim czyste = zapytanie.Trim()
+        Dim url = "https://nominatim.openstreetmap.org/search?q=" & Uri.EscapeDataString(czyste) &
+                  "&format=json&addressdetails=1&limit=15&accept-language=pl,en"
+        If tylkoPolska Then url &= "&countrycodes=pl"
+        Return url
+    End Function
+
     ''' <summary>
     ''' Wyszukuje obiekty w geokoderze Photon (zoptymalizowanym pod wyszukiwanie w trakcie pisania).
     ''' </summary>
@@ -225,23 +260,18 @@ Public NotInheritable Class KlientGeokodowania
                                                    Optional lat As Double? = Nothing,
                                                    Optional lon As Double? = Nothing,
                                                    Optional limit As Integer = 15,
-                                                   Optional token As CancellationToken = Nothing) As Task(Of List(Of WynikGeokodowania))
+                                                   Optional token As CancellationToken = Nothing,
+                                                   Optional tylkoPolska As Boolean = True) As Task(Of List(Of WynikGeokodowania))
         Dim wynik As New List(Of WynikGeokodowania)()
         If String.IsNullOrWhiteSpace(zapytanie) Then Return wynik
 
-        Dim czyste = zapytanie.Trim()
-        Dim url = "https://photon.komoot.io/api?q=" & Uri.EscapeDataString(czyste) &
-                  "&limit=" & limit.ToString(CultureInfo.InvariantCulture) & "&lang=default"
-
-        If lat.HasValue AndAlso lon.HasValue AndAlso (lat.Value <> 0.0 OrElse lon.Value <> 0.0) Then
-            url &= String.Format(CultureInfo.InvariantCulture, "&lat={0:0.000000}&lon={1:0.000000}", lat.Value, lon.Value)
-        End If
+        Dim url = BudujUrlPhoton(zapytanie, lat, lon, limit, tylkoPolska)
 
         Try
             Using odp = Await _klient.GetAsync(url, token).ConfigureAwait(False)
                 odp.EnsureSuccessStatusCode()
                 Dim jsonTekst = Await odp.Content.ReadAsStringAsync().ConfigureAwait(False)
-                Return ParsujWynikiPhotonJson(jsonTekst)
+                Return ParsujWynikiPhotonJson(jsonTekst, tylkoPolska)
             End Using
         Catch ex As TaskCanceledException When Not token.IsCancellationRequested
             Throw New TimeoutException("przekroczono czas oczekiwania na odpowiedź geokodera Photon", ex)
@@ -252,13 +282,12 @@ Public NotInheritable Class KlientGeokodowania
     ''' Wyszukuje obiekty w geokoderze OpenStreetMap Nominatim.
     ''' </summary>
     Public Shared Async Function SzukajNominatimAsync(zapytanie As String,
-                                                      Optional token As CancellationToken = Nothing) As Task(Of List(Of WynikGeokodowania))
+                                                      Optional token As CancellationToken = Nothing,
+                                                      Optional tylkoPolska As Boolean = True) As Task(Of List(Of WynikGeokodowania))
         Dim wynik As New List(Of WynikGeokodowania)()
         If String.IsNullOrWhiteSpace(zapytanie) Then Return wynik
 
-        Dim czyste = zapytanie.Trim()
-        Dim url = "https://nominatim.openstreetmap.org/search?q=" & Uri.EscapeDataString(czyste) &
-                  "&format=json&addressdetails=1&limit=15&accept-language=pl,en"
+        Dim url = BudujUrlNominatim(zapytanie, tylkoPolska)
 
         'błąd sieci, limitu czasu lub odpowiedź HTTP z błędem trafia do wywołującego (okno wyszukiwarki pokazuje komunikat) -
         'dawniej był ignorowany i brak internetu wyglądał jak brak wyników
@@ -338,7 +367,7 @@ Public NotInheritable Class KlientGeokodowania
     ''' <summary>
     ''' Parsuje kolekcję obiektów GeoJSON zwróconą przez geokoder Photon do listy obiektów WynikGeokodowania.
     ''' </summary>
-    Public Shared Function ParsujWynikiPhotonJson(jsonTekst As String) As List(Of WynikGeokodowania)
+    Public Shared Function ParsujWynikiPhotonJson(jsonTekst As String, Optional tylkoPolska As Boolean = False) As List(Of WynikGeokodowania)
         Dim lista As New List(Of WynikGeokodowania)()
         If String.IsNullOrWhiteSpace(jsonTekst) Then Return lista
 
@@ -371,6 +400,7 @@ Public NotInheritable Class KlientGeokodowania
                     End If
 
                     If lat = 0.0 AndAlso lon = 0.0 Then Continue For
+                    If tylkoPolska AndAlso Not CzyWPolscePhoton(propsEl, lat, lon) Then Continue For
 
                     Dim name = If(propsEl.ValueKind = JsonValueKind.Object, PobierzTekst(propsEl, "name"), "")
                     Dim street = If(propsEl.ValueKind = JsonValueKind.Object, PobierzTekst(propsEl, "street"), "")
@@ -450,6 +480,21 @@ Public NotInheritable Class KlientGeokodowania
         End Try
 
         Return lista
+    End Function
+
+    Friend Shared Function CzyWPolscePhoton(propsEl As JsonElement, lat As Double, lon As Double) As Boolean
+        If propsEl.ValueKind = JsonValueKind.Object Then
+            Dim kod = PobierzTekst(propsEl, "countrycode")
+            If Not String.IsNullOrEmpty(kod) Then
+                Return String.Equals(kod, "PL", StringComparison.OrdinalIgnoreCase)
+            End If
+            Dim kraj = PobierzTekst(propsEl, "country")
+            If Not String.IsNullOrEmpty(kraj) Then
+                Return String.Equals(kraj, "Polska", StringComparison.OrdinalIgnoreCase) OrElse
+                       String.Equals(kraj, "Poland", StringComparison.OrdinalIgnoreCase)
+            End If
+        End If
+        Return lat >= MinLatPolska AndAlso lat <= MaxLatPolska AndAlso lon >= MinLonPolska AndAlso lon <= MaxLonPolska
     End Function
 
     Private Shared Function PobierzLiczbe(el As JsonElement) As Double?

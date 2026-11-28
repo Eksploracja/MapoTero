@@ -172,6 +172,7 @@ Public Class PobieranieTesty
                 Directory.CreateDirectory(folder & "_01_01.pngw")
                 Dim z = Zadanie(serwer.Adres, folder)
                 z.Georeferencja = New OpcjeGeoreferencji With {.WorldFile = True}
+                z.ZapisujStanSegmentow = True
                 z.IloscProb = 2
                 Dim wynik = Await PobieranieSegmentow.PobierzAsync(z, Nothing, CancellationToken.None)
 
@@ -183,6 +184,10 @@ Public Class PobieranieTesty
                 Assert.Contains("_01_01", bledy)
                 Assert.Contains("georeferencyjnych", bledy)
                 Assert.DoesNotContain("_02_03", bledy)
+                Dim problem = Assert.Single(wynik.StanSegmentow.Problemy)
+                Assert.False(problem.BrakObrazu)
+                Assert.False(problem.PoprzedniObraz)
+                Assert.Contains("georeferencyjnych", problem.Przyczyna)
             Finally
                 Usun(folder)
             End Try
@@ -190,13 +195,72 @@ Public Class PobieranieTesty
     End Function
 
     <Fact>
+    Public Async Function StanSegmentow_OdswiezanieRozrozniaBrakOdPoprzedniegoObrazu() As Task
+        Dim folder = NowyFolder()
+        Dim png = ObrazPng(64)
+        Using serwer As New SerwerTestowy(Function(w) Tuple.Create(500, "text/plain", Encoding.UTF8.GetBytes("Awaria")))
+            Try
+                File.WriteAllBytes(Path.Combine(folder, "_01_01.png"), png)
+                File.WriteAllBytes(Path.Combine(folder, "_01_02.png"), Array.Empty(Of Byte)())
+                Dim z = Zadanie(serwer.Adres, folder)
+                z.Odswiez = True
+                z.ZapisujStanSegmentow = True
+                z.PominSegment = Function(w, k) w = 2 OrElse k = 3
+                Dim wynik = Await PobieranieSegmentow.PobierzAsync(z, Nothing, CancellationToken.None)
+
+                Assert.Equal(2, wynik.Nieudane)
+                Assert.Equal(1, wynik.StanSegmentow.BrakObrazu)
+                Assert.Equal(1, wynik.StanSegmentow.PoprzednieObrazy)
+                Dim zapisany = StanSegmentowSesji.Wczytaj(folder, z.Siatka)
+                Assert.Equal(2, zapisany.Problemy.Count)
+                Assert.True(zapisany.Problemy(0).PoprzedniObraz)
+                Assert.False(zapisany.Problemy(0).BrakObrazu)
+                Assert.Equal(1, zapisany.Problemy(0).Wiersz)
+                Assert.Equal(1, zapisany.Problemy(0).Kolumna)
+                Assert.True(zapisany.Problemy(1).BrakObrazu)
+                Assert.Equal(2, zapisany.Problemy(1).Kolumna)
+                Assert.Equal(png, File.ReadAllBytes(Path.Combine(folder, "_01_01.png")))
+
+                File.WriteAllText(Path.Combine(folder, "conf.txt"), "")
+                File.SetLastWriteTimeUtc(Path.Combine(folder, "conf.txt"), Date.UtcNow.AddSeconds(5))
+                Assert.Null(StanSegmentowSesji.Wczytaj(folder, z.Siatka))
+            Finally
+                Usun(folder)
+            End Try
+        End Using
+    End Function
+
+    <Fact>
+    Public Sub IndeksProblemow_DuzaSiatkaZachowujeLiczbyIObszar()
+        Dim siatka As New Siatka(New Zasieg(500000, 600000, 500000 + 128 * 64, 600000 + 160 * 64), 1.0, 64)
+        Dim problemy As New List(Of ProblemSegmentuSesji)
+        For wiersz = 1 To 100
+            For kolumna = 1 To 32
+                problemy.Add(New ProblemSegmentuSesji With {.Wiersz = wiersz, .Kolumna = kolumna, .BrakObrazu = kolumna <= 10})
+            Next
+        Next
+        Dim indeks As New ObszarProblemowSegmentow(problemy)
+        Assert.Equal(3200, indeks.Liczba)
+        Assert.Equal(1000, indeks.Braki)
+        Assert.Equal(indeks.Liczba, indeks.Dzieci.Sum(Function(d) d.Liczba))
+        Assert.Equal(indeks.Braki, indeks.Dzieci.Sum(Function(d) d.Braki))
+        Assert.Equal(siatka.Segment(1, 1).XGora, indeks.Zasieg(siatka).XGora)
+        Assert.Equal(siatka.Segment(100, 32).XDol, indeks.Zasieg(siatka).XDol)
+    End Sub
+
+    <Fact>
     Public Async Function BladSerwera_WszystkieSegmentyWWykazieBledow() As Task
         Dim folder = NowyFolder()
         Dim xml = Encoding.UTF8.GetBytes("<ServiceExceptionReport><ServiceException>Layer not defined</ServiceException></ServiceExceptionReport>")
         Using serwer As New SerwerTestowy(Function(w) Tuple.Create(500, "text/xml", xml))
             Try
-                Dim wynik = Await PobieranieSegmentow.PobierzAsync(Zadanie(serwer.Adres, folder), Nothing, CancellationToken.None)
+                Dim z = Zadanie(serwer.Adres, folder)
+                z.ZapisujStanSegmentow = True
+                Dim wynik = Await PobieranieSegmentow.PobierzAsync(z, Nothing, CancellationToken.None)
                 Assert.Equal(6, wynik.Nieudane)
+                Assert.Equal(6, wynik.StanSegmentow.BrakObrazu)
+                Assert.Empty(wynik.StanSegmentow.Problemy)
+                Assert.Contains("HTTP 500", wynik.StanSegmentow.PierwszaPrzyczyna)
                 Dim bledy = File.ReadAllText(folder & "error.txt")
                 Assert.Contains("HTTP 500", bledy)
                 Assert.Contains("Layer not defined", bledy)
@@ -213,10 +277,15 @@ Public Class PobieranieTesty
         Using serwer As New SerwerTestowy(Function(w) Tuple.Create(200, "image/png", png)), przerwanie As New CancellationTokenSource()
             Try
                 przerwanie.Cancel()
-                Dim wynik = Await PobieranieSegmentow.PobierzAsync(Zadanie(serwer.Adres, folder), Nothing, przerwanie.Token)
+                Dim z = Zadanie(serwer.Adres, folder)
+                z.ZapisujStanSegmentow = True
+                File.WriteAllBytes(Path.Combine(folder, "_01_01.png"), png)
+                Dim wynik = Await PobieranieSegmentow.PobierzAsync(z, Nothing, przerwanie.Token)
                 Assert.True(wynik.Przerwano)
-                Assert.Equal(6, wynik.Nieudane)
+                Assert.Equal(5, wynik.Nieudane)
                 Assert.Contains("przerwano pobieranie", File.ReadAllText(folder & "error.txt"))
+                Assert.Equal(5, wynik.StanSegmentow.BrakObrazu)
+                Assert.All(wynik.StanSegmentow.Problemy, Sub(p) Assert.Equal("Nie rozpoczęto przed przerwaniem.", p.Przyczyna))
             Finally
                 Usun(folder)
             End Try
@@ -521,7 +590,7 @@ Public Class PobieranieTesty
     End Function
 
     <Fact>
-    Public Async Function WznowieniePobierania_DociagaTylkoBrakujaceSegmenty() As Task
+    Public Async Function WznowieniePobierania_DociagaBrakujaceIPusteSegmenty() As Task
         Dim folder = NowyFolder()
         Dim png = ObrazPng(64)
         Dim zapytania As Integer = 0
@@ -531,12 +600,13 @@ Public Class PobieranieTesty
                 Return Tuple.Create(200, "image/png", png)
             End Function)
             Try
-                ' Utwórz 5 z 6 segmentów w folderze sesji (np. _01_01, _01_02, _01_03, _02_01, _02_02)
+                ' Cztery gotowe segmenty, jeden pusty plik i jeden brakujący segment.
                 File.WriteAllBytes(Path.Combine(folder, "_01_01.png"), png)
                 File.WriteAllBytes(Path.Combine(folder, "_01_02.png"), png)
                 File.WriteAllBytes(Path.Combine(folder, "_01_03.png"), png)
                 File.WriteAllBytes(Path.Combine(folder, "_02_01.png"), png)
-                File.WriteAllBytes(Path.Combine(folder, "_02_02.png"), png)
+                Dim pusty = Path.Combine(folder, "_02_02.png")
+                File.WriteAllBytes(pusty, Array.Empty(Of Byte)())
 
                 Dim z = Zadanie(serwer.Adres, folder)
                 z.Odswiez = False
@@ -545,7 +615,28 @@ Public Class PobieranieTesty
                 Assert.Equal(6, wynik.Wszystkie)
                 Assert.Equal(0, wynik.Nieudane)
                 Assert.False(wynik.Przerwano)
-                Assert.Equal(1, zapytania)
+                Assert.Equal(2, zapytania)
+                Assert.Equal(png, File.ReadAllBytes(pusty))
+            Finally
+                Usun(folder)
+            End Try
+        End Using
+    End Function
+
+    <Fact>
+    Public Async Function UzupelnianieAtlasu_PobieraTylkoWskazanySegment() As Task
+        Dim folder = NowyFolder()
+        Dim png = ObrazPng(64)
+        Using serwer As New SerwerTestowy(Function(w) Tuple.Create(200, "image/png", png))
+            Try
+                Dim z = Zadanie(serwer.Adres, folder)
+                z.PominSegment = Function(w, k) w <> 2 OrElse k <> 3
+                Dim wynik = Await PobieranieSegmentow.PobierzAsync(z, Nothing, CancellationToken.None)
+
+                Assert.Equal(1, wynik.Wszystkie)
+                Assert.Equal(0, wynik.Nieudane)
+                Assert.Equal(1, serwer.LiczbaZapytan)
+                Assert.Equal("_02_03.png", Path.GetFileName(Assert.Single(Directory.GetFiles(folder, "_*.png"))))
             Finally
                 Usun(folder)
             End Try

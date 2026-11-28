@@ -60,7 +60,7 @@ Partial Class FormKorektaFolderu
         Me.btnWybierzZrodlo.Name = "btnWybierzZrodlo"
         Me.btnWybierzZrodlo.Size = New System.Drawing.Size(85, 23)
         Me.btnWybierzZrodlo.TabIndex = 2
-        Me.btnWybierzZrodlo.Text = "Wybierz..."
+        Me.btnWybierzZrodlo.Text = "Wybierz…"
         Me.btnWybierzZrodlo.UseVisualStyleBackColor = True
         '
         'lblFolderCel
@@ -85,7 +85,7 @@ Partial Class FormKorektaFolderu
         Me.btnWybierzCel.Name = "btnWybierzCel"
         Me.btnWybierzCel.Size = New System.Drawing.Size(85, 23)
         Me.btnWybierzCel.TabIndex = 5
-        Me.btnWybierzCel.Text = "Wybierz..."
+        Me.btnWybierzCel.Text = "Wybierz…"
         Me.btnWybierzCel.UseVisualStyleBackColor = True
         '
         'grpParametry
@@ -103,7 +103,7 @@ Partial Class FormKorektaFolderu
         'lblProfilOpis
         '
         Me.lblProfilOpis.AutoSize = True
-        Me.lblProfilOpis.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+        Me.lblProfilOpis.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
         Me.lblProfilOpis.Location = New System.Drawing.Point(15, 25)
         Me.lblProfilOpis.Name = "lblProfilOpis"
         Me.lblProfilOpis.Size = New System.Drawing.Size(255, 13)
@@ -148,7 +148,7 @@ Partial Class FormKorektaFolderu
         '
         'btnStart
         '
-        Me.btnStart.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
+        Me.btnStart.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
         Me.btnStart.Location = New System.Drawing.Point(215, 285)
         Me.btnStart.Name = "btnStart"
         Me.btnStart.Size = New System.Drawing.Size(150, 30)

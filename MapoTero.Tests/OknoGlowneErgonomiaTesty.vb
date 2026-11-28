@@ -313,6 +313,21 @@ Public Class OknoGlowneErgonomiaTesty
     End Sub
 
     <Fact>
+    Public Sub PoleSzukania_ZmianaFrazyChowaPoprzedniaPodpowiedz()
+        WWatkuSta(
+            Sub(f)
+                Dim pole = Kontrolka(Of TextBox)(f, "txtSzukajMiejsca")
+                Dim panel = DirectCast(pole.Parent, MapoTero.PoleWyszukiwaniaMiejsca)
+                pole.Text = "52.2, 21.0"
+                panel.Szukaj(automatyczne:=True)
+                Dim lista = Kontrolka(Of ListBox)(f, "lstWynikiSzukania")
+                Assert.True(lista.Visible)
+                pole.Text = "Wa"
+                Assert.False(lista.Visible)
+            End Sub)
+    End Sub
+
+    <Fact>
     Public Sub PoleSzukania_TekstNaSrodkuWysokosci_PoligonWMenuSesji_UkladWKarcieParametrow()
         WWatkuSta(
             Sub(f)
