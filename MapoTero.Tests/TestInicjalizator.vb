@@ -32,6 +32,12 @@ End Class
 
 Friend Module OknoTestowe
 
+    Friend Sub RozwinOpcjeZapisuKreatora(k As Global.MapoTero.FormKreatorMapy)
+        Dim link = DirectCast(k.Controls.Find("lnkZaawansowane", True)(0), LinkLabel)
+        Dim klik = GetType(LinkLabel).GetMethod("OnLinkClicked", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+        klik.Invoke(link, {New LinkLabelLinkClickedEventArgs(link.Links(0))})
+    End Sub
+
     Friend Sub PotwierdzObszarKreatora(k As Global.MapoTero.FormKreatorMapy)
         Assert.Equal(2, k.BiezacyKrok)
         Dim potwierdz = DirectCast(k.Controls.Find("btnPotwierdzObszar", True)(0), Button)

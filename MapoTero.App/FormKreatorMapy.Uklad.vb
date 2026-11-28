@@ -29,6 +29,7 @@ Partial Public Class FormKreatorMapy
     Private _btnWidokSzczegolow As Button
     Private _btnWyglad As Button
     Private _cboSzczegolowosc As ComboBox
+    Private _lblSzczegolowosc As Label
     Private _trybZaawansowany As Boolean
     Private _rozwinietyWyglad As Boolean
     Private _calyObszarStylu As Boolean = True
@@ -89,7 +90,7 @@ Partial Public Class FormKreatorMapy
             pnlKroki.Controls.Add(b)
             _przyciskiKrokow.Add(b)
         Next
-        Dim tytul As New Font(Font.FontFamily, 17, FontStyle.Bold)
+        Dim tytul As New Font(Font.FontFamily, 19, FontStyle.Bold)
         AddHandler Disposed, Sub() tytul.Dispose()
         lblTytulKroku.Font = tytul
         lblTytulKroku.AutoSize = False
@@ -128,7 +129,7 @@ Partial Public Class FormKreatorMapy
 
         rbObszarMiejscowosc.Text = "Szukaj"
         rbObszarMapa.Text = "Na mapie"
-        rbObszarTrasa.Text = "Wczytaj trasę"
+        rbObszarTrasa.Text = "Trasa"
         For Each rb In {rbObszarMiejscowosc, rbObszarMapa, rbObszarTrasa}
             rb.Appearance = Appearance.Button
             rb.AutoSize = False
@@ -145,6 +146,7 @@ Partial Public Class FormKreatorMapy
         _btnObszarPrzykladowy = Przycisk("Użyj przykładowego obszaru", AddressOf WybierzPrzykladowyObszar)
         _btnObszarPrzykladowy.Name = "btnObszarPrzykladowy"
         _btnDopasujGranice = Przycisk("Zaznacz na podglądzie", AddressOf PrzelaczEdycjeGranic)
+        _btnDopasujGranice.Name = "btnDopasujGranice"
         _btnWyczyscSzukaj = Przycisk("Wyczyść", Sub() txtSzukajMiejsca.Clear())
         Wstaw(pnlObszarMiejscowosc, _btnWyczyscSzukaj)
         Wstaw(pnlObszarMapa, _btnPotwierdzObszar)
@@ -159,6 +161,7 @@ Partial Public Class FormKreatorMapy
                                                      _rozwinietyWyglad = Not _rozwinietyWyglad
                                                      UlozKreator()
                                                  End Sub)
+        lblNaglowekSzablonow.Visible = False
         Wstaw(_leweKolumny(pnlKrok2), lstSzablony, btnZapiszStyl, btnUsunStyl, btnUdostepnijStyl,
               _btnWyglad, btnSkaleStylu, grpSzczegolySzablonu, _uwagiPokrycia(0))
         grpSzczegolySzablonu.Text = "Warstwy i wygląd"
@@ -179,29 +182,37 @@ Partial Public Class FormKreatorMapy
         AddHandler lnkZaawansowane.LinkClicked, Sub()
                                                    _trybZaawansowany = Not _trybZaawansowany
                                                    UstawWidocznoscZaawansowanych()
+                                                   If _trybZaawansowany Then _leweKolumny(pnlKrok4).ScrollControlIntoView(grpZaawansowane)
                                                End Sub
         _cboSzczegolowosc = New ComboBox With {.Name = "cboSzczegolowosc", .AccessibleName = "Szczegółowość mapy",
                                                .DropDownStyle = ComboBoxStyle.DropDownList}
         _cboSzczegolowosc.Items.AddRange({"Mniejszy plik", "Zalecana", "Więcej szczegółów", "Własna"})
         AddHandler _cboSzczegolowosc.SelectionChangeCommitted, AddressOf ZmienSzczegolowoscKreatora
-        Wstaw(grpSzczegolowosc, _cboSzczegolowosc)
+        _lblSzczegolowosc = New Label With {.AutoEllipsis = True, .TextAlign = ContentAlignment.MiddleLeft}
+        Wstaw(grpSzczegolowosc, _cboSzczegolowosc, _lblSzczegolowosc, lnkPikselZalecany)
+        Wstaw(grpZaawansowane, lblRozmiarPiksela, numRozmiarPiksela, lblPikselJednostka, chkWieloskalowa, chkOrtofotomapa, btnUstawieniaSkal)
 
         _btnWidokCalegoObszaru = Przycisk("Cały obszar", Sub() WybierzWidokStylu(True))
         _btnWidokSzczegolow = Przycisk("Zbliżenie", Sub() WybierzWidokStylu(False))
         _pasekStylu = Pasek(_btnWidokCalegoObszaru, _btnWidokSzczegolow, btnZoomMinusStyl, lblZoomStyl, btnZoomPlusStyl,
                            btnZoomResetStyl, btnOdswiezStyl, btnDuzyPodglad)
         _pasekStylu.WrapContents = True
-        _pasekObszaru = Pasek(btnZoomMinusObszar, lblZoomObszar, btnZoomPlusObszar, btnZoomResetObszar)
+        _pasekObszaru = Pasek(btnZoomMinusObszar, btnZoomPlusObszar, btnZoomResetObszar)
+        PrzygotujMapeObszaru()
         btnZoomResetObszar.Text = "Dopasuj"
-        btnZoomResetStyl.Text = "Wyśrodkuj"
+        btnZoomResetStyl.Text = "Dopasuj"
+        btnOdswiezStyl.Text = "Odśwież"
+        btnOdswiezStyl.AutoSize = True
+        btnZapiszStyl.Text = "Zapisz styl"
         _podpowiedzi.SetToolTip(btnZoomResetObszar, "Pokaż cały obszar.")
         _podpowiedzi.SetToolTip(btnZoomResetStyl, "Wróć na środek obszaru w bieżącym trybie podglądu.")
         _prawaKolumna = New Panel With {.Name = "pnlMapyKreatora", .BackColor = Color.White}
-        Wstaw(_prawaKolumna, _pasekStylu, _pasekObszaru, picPodgladStylu, picPodgladObszaru,
-              lblStanPodgladuStyl, lblStanPodgladuObszar, cboSkalaPodgladu, lblObszarWspolrzedne)
+        Wstaw(_prawaKolumna, _pasekStylu, _pasekObszaru, picPodgladStylu, _mapaObszaru,
+              lblStanPodgladuStyl, lblStanPodgladuObszar, cboSkalaPodgladu)
         Wstaw(pnlZawartosc, _prawaKolumna)
         _prawaKolumna.BringToFront()
         pnlKrok5.AutoScroll = True
+        PrzygotujWygladKreatora()
 
         AddHandler SizeChanged, Sub()
                                     If Not _gotowyUklad OrElse WindowState = FormWindowState.Minimized Then Return
@@ -211,6 +222,7 @@ Partial Public Class FormKreatorMapy
                                 End Sub
         AddHandler _timerRozmiaru.Tick, Sub()
                                            _timerRozmiaru.Stop()
+                                           If _biezacyKrok <> 3 AndAlso Not _edytujeGranice Then _dopasujPoPokazaniuMapy = True
                                            OdswiezPodgladBiezacegoKroku()
                                        End Sub
         AddHandler Disposed, Sub()
@@ -245,27 +257,28 @@ Partial Public Class FormKreatorMapy
         SuspendLayout()
         Try
             Dim szer = CInt(ClientSize.Width * 96.0 / DeviceDpi)
-            pnlNaglowek.Height = Px(112)
-            pnlStopka.Height = Px(54)
-            Pozycja(pnlKroki, 0, 0, szer, 35)
+            pnlNaglowek.Height = Px(122)
+            pnlStopka.Height = Px(58)
+            Pozycja(pnlKroki, 0, 0, szer, 42)
             For i = 0 To _przyciskiKrokow.Count - 1
                 Dim b = _przyciskiKrokow(i)
                 Dim n = i + 1
-                Pozycja(b, szer * i \ 4, 0, szer * n \ 4 - szer * i \ 4, 35)
+                Pozycja(b, szer * i \ 4, 0, szer * n \ 4 - szer * i \ 4, 42)
                 b.Text = If(n < _biezacyKrok, "✓  ", $"{n}  ") & _nazwyKrokow(i)
                 b.Enabled = n < _biezacyKrok AndAlso Not _trwaPraca
                 b.UseVisualStyleBackColor = False
                 b.BackColor = If(n = _biezacyKrok, TloWyboruKreatora, Color.White)
                 b.ForeColor = If(n <= _biezacyKrok, ZielenKreatora, SystemColors.GrayText)
+                b.AccessibleDescription = If(n = _biezacyKrok, "Bieżący krok", If(n < _biezacyKrok, "Ukończony krok", "Kolejny krok"))
+                b.Invalidate()
             Next
-            Pozycja(lblTytulKroku, 18, 42, szer - 36, 35)
-            Pozycja(lblPodtytulKroku, 18, 80, szer - 36, 22)
-            Pozycja(btnPomoc, 14, 10, 79, 33)
-            Pozycja(btnWstecz, 101, 10, 87, 33)
-            Pozycja(btnAnuluj, szer - 104, 10, 90, 33)
+            Pozycja(lblTytulKroku, 18, 50, szer - 36, 38)
+            Pozycja(lblPodtytulKroku, 19, 92, szer - 37, 23)
+            Pozycja(btnWstecz, 16, 11, 92, 36)
+            Pozycja(btnPomoc, 116, 11, 72, 36)
+            Pozycja(btnAnuluj, If(_biezacyKrok = 5, szer - 110, szer - 350), 11, 94, 36)
             For Each b In {btnDalej, btnGeneruj}
-                Pozycja(b, szer - 322, 10, 210, 33)
-                If Not SystemInformation.HighContrast Then b.BackColor = ZielenKreatora
+                Pozycja(b, szer - 246, 11, 230, 36)
             Next
 
             If _biezacyKrok < 5 Then
@@ -299,12 +312,16 @@ Partial Public Class FormKreatorMapy
     End Sub
 
     Private Sub UlozCele(w As Integer)
-        Dim y = 10
+        Dim y = 12
         For Each para In KontrolkiCelu()
             para.Item2.AutoSize = False
-            Pozycja(para.Item1, 16, y, w, 37)
-            Pozycja(para.Item2, 24, y + 39, w - 14, 33)
-            y += 76
+            If SystemInformation.HighContrast Then
+                Pozycja(para.Item1, 16, y, w, 32)
+                Pozycja(para.Item2, 24, y + 35, w - 14, 29)
+            Else
+                Pozycja(para.Item1, 16, y, w, 62)
+            End If
+            y += 73
         Next
     End Sub
 
@@ -341,9 +358,10 @@ Partial Public Class FormKreatorMapy
     End Sub
 
     Private Sub UlozStyl(w As Integer)
-        Dim h = If(_rozwinietyWyglad, 192, 255)
+        Dim h = If(_rozwinietyWyglad, 182, 273)
+        lstSzablony.IntegralHeight = False
         Pozycja(lstSzablony, 16, 10, w, h)
-        lstSzablony.ItemHeight = Px(50)
+        lstSzablony.ItemHeight = Px(62)
         Pozycja(btnZapiszStyl, 16, h + 18, 100, 31)
         Pozycja(btnUsunStyl, 121, h + 18, 65, 31)
         Pozycja(btnUdostepnijStyl, 192, h + 18, w - 176, 31)
@@ -370,67 +388,70 @@ Partial Public Class FormKreatorMapy
     Private Sub UlozZapis(w As Integer)
         Dim atlas = CzyTrybAtlasu()
         Dim formatRastra = (_wybranyCel = CelMapy.WydrukKomputer OrElse _wybranyCel = CelMapy.ProjektCad) AndAlso Not atlas
-        Pozycja(_kartaZasieguZapisu, 16, 8, w, 51)
-        Dim hPliku = If(atlas, 96, If(formatRastra, 135, 106))
-        Pozycja(grpZapis, 16, 66, w, hPliku)
+        Pozycja(_kartaZasieguZapisu, 16, 8, w, 53)
+        Dim hPliku = If(atlas, 91, If(formatRastra, 127, 100))
+        Pozycja(grpZapis, 16, 68, w, hPliku)
         For Each c In {cboFormatWydruku, cboFormatRastraCad}
             Pozycja(c, 69, 18, w - 83, 24)
         Next
-        Dim y = If(formatRastra, 52, 22)
+        Dim y = If(formatRastra, 48, 20)
         _txtNazwaPliku.Visible = Not atlas
         txtSciezkaDocelowa.Visible = False
-        Pozycja(_txtNazwaPliku, 12, y, w - 103, 25)
-        Pozycja(btnPrzegladajDocelowy, w - 83, y - 1, 71, 27)
-        Pozycja(_lblFolderZapisu, 12, y + 29, w - 24, 20)
+        Pozycja(_txtNazwaPliku, 12, y + 3, w - 107, 27)
+        Pozycja(btnPrzegladajDocelowy, w - 89, y, 77, 30)
+        Pozycja(_lblFolderZapisu, 12, y + 33, w - 24, 19)
         _lblFolderZapisu.Visible = Not atlas
-        Pozycja(lblFormatInfo, 12, If(atlas, 62, y + 51), w - 24, 25)
-        Dim top = 72 + hPliku
-        Pozycja(grpWariant, 16, top, w, 74)
+        Pozycja(lblFormatInfo, 12, If(atlas, 61, y + 55), w - 24, 21)
+        Dim top = 74 + hPliku
+        Pozycja(grpWariant, 16, top, w, 66)
+        Pozycja(rbWariantPojedynczy, 13, 18, w - 25, 21)
+        Pozycja(rbWariantWielopoziomowy, 13, 40, w - 25, 21)
+        Pozycja(rbWariantAtlas, 13, 40, w - 25, 21)
         For Each rb In {rbWariantPojedynczy, rbWariantWielopoziomowy, rbWariantAtlas}
-            rb.Width = Px(w - 30)
             _podpowiedzi.SetToolTip(rb, rb.Text)
         Next
-        top += 80
-        Dim hSzczegolowosci = If(chkOrtofotomapa.Visible, 128, If(chkWieloskalowa.Visible, 103, 80))
-        If lnkPikselZalecany.Visible Then hSzczegolowosci += 26
+        top += 72
+        Dim hSzczegolowosci = If(lnkPikselZalecany.Visible, 82, 55)
         Pozycja(grpSzczegolowosc, 16, top, w, hSzczegolowosci)
-        Pozycja(_cboSzczegolowosc, 12, 20, w - 24, 25)
-        Pozycja(lblRozmiarPiksela, 12, 52, 111, 22)
-        Pozycja(numRozmiarPiksela, 127, 48, 72, 25)
-        Pozycja(lblPikselJednostka, 202, 52, w - 210, 21)
-        Pozycja(lnkPikselZalecany, 12, 75, w - 24, 25)
-        Dim ySkal = If(lnkPikselZalecany.Visible, 103, 77)
-        Pozycja(chkWieloskalowa, 12, ySkal, w - 24, 22)
-        Pozycja(chkOrtofotomapa, 12, ySkal + 24, w - 24, 22)
+        Pozycja(_cboSzczegolowosc, 12, 20, (w - 30) \ 2, 25)
+        Pozycja(_lblSzczegolowosc, 18 + (w - 30) \ 2, 20, (w - 30) \ 2, 25)
+        Pozycja(lnkPikselZalecany, 12, 50, w - 24, 25)
         top += hSzczegolowosci + 6
-        Pozycja(grpSzacunki, 16, top, w, 116)
-        Pozycja(lblSzacunekSegmenty, 12, 19, w - 24, 19)
-        Pozycja(lblSzacunekRozmiar, 12, 40, w - 24, 19)
-        Pozycja(lblSzacunekCzas, 12, 60, w - 24, 19)
-        Pozycja(lblSzacunekKomunikat, 12, 81, w - 24, 33)
-        top += 122
+        Pozycja(grpSzacunki, 16, top, w, 111)
+        lblSzacunekRozmiar.AutoSize = False
+        lblSzacunekCzas.AutoSize = False
+        Pozycja(lblSzacunekRozmiar, 12, 19, (w - 30) \ 2, 27)
+        Pozycja(lblSzacunekCzas, 18 + (w - 30) \ 2, 21, (w - 30) \ 2, 25)
+        Pozycja(lblSzacunekSegmenty, 12, 50, w - 24, 19)
+        Pozycja(lblSzacunekKomunikat, 12, 70, w - 24, 38)
+        top += 117
         Pozycja(lnkZaawansowane, 16, top, w, 31)
-        Pozycja(grpZaawansowane, 16, top + 35, w, 273)
-        Pozycja(chkKorektaObrazu, 12, 18, 125, 22)
-        Pozycja(btnDostosujKorekte, 140, 17, 132, 26)
-        Pozycja(lblProfilKorekty, 12, 46, w - 24, 18)
-        Pozycja(chkWlasnyZoom, 12, 69, w - 24, 20)
+        Pozycja(grpZaawansowane, 16, top + 35, w, 390)
+        Pozycja(lblRozmiarPiksela, 12, 18, 112, 22)
+        Pozycja(numRozmiarPiksela, 128, 15, 74, 25)
+        Pozycja(lblPikselJednostka, 207, 18, w - 220, 23)
+        Pozycja(chkWieloskalowa, 12, 45, w - 24, 22)
+        Pozycja(chkOrtofotomapa, 12, 70, w - 24, 22)
+        Pozycja(btnUstawieniaSkal, 12, 95, w - 24, 28)
+        Pozycja(chkKorektaObrazu, 12, 133, 125, 22)
+        Pozycja(btnDostosujKorekte, 140, 132, 132, 26)
+        Pozycja(lblProfilKorekty, 12, 161, w - 24, 18)
+        Pozycja(chkWlasnyZoom, 12, 184, w - 24, 20)
         lblZoomMin.Text = "Od"
         lblZoomMax.Text = "Do"
-        Pozycja(lblZoomMin, 12, 96, 28, 21)
-        Pozycja(numZoomMin, 43, 92, 58, 24)
-        Pozycja(lblZoomMax, 112, 96, 28, 21)
-        Pozycja(numZoomMax, 143, 92, 58, 24)
-        Pozycja(lblDrawOrder, 12, 129, 190, 22)
-        Pozycja(numDrawOrder, 204, 125, 54, 24)
-        Pozycja(chkPodzialTomow, 12, 154, w - 24, 22)
-        Pozycja(lblUkladCad, 12, 127, w - 24, 20)
-        Pozycja(cboUkladCad, 12, 148, w - 24, 25)
-        Pozycja(lblCadInfo, 12, 177, w - 24, 31)
-        Pozycja(btnOtworzWieloskalowy, 12, 122, w - 24, 28)
-        Pozycja(lblWieloskalowyOpis, 12, 154, w - 24, 47)
-        Pozycja(btnUstawieniaSkal, 12, 214, w - 24, 28)
-        Pozycja(_uwagiPokrycia(2), 16, top + If(_trybZaawansowany, 315, 38), w, 91)
+        Pozycja(lblZoomMin, 12, 211, 28, 21)
+        Pozycja(numZoomMin, 43, 207, 58, 24)
+        Pozycja(lblZoomMax, 112, 211, 28, 21)
+        Pozycja(numZoomMax, 143, 207, 58, 24)
+        Pozycja(lblDrawOrder, 12, 244, 190, 22)
+        Pozycja(numDrawOrder, 204, 240, 54, 24)
+        Pozycja(chkPodzialTomow, 12, 269, w - 24, 22)
+        Pozycja(lblUkladCad, 12, 242, w - 24, 20)
+        Pozycja(cboUkladCad, 12, 263, w - 24, 25)
+        Pozycja(lblCadInfo, 12, 292, w - 24, 31)
+        Pozycja(btnOtworzWieloskalowy, 12, 237, w - 24, 28)
+        Pozycja(lblWieloskalowyOpis, 12, 269, w - 24, 47)
+        Pozycja(_uwagiPokrycia(2), 16, top + If(_trybZaawansowany, 433, 38), w, 91)
     End Sub
 
     Private Sub UlozMapyKreatora()
@@ -439,15 +460,14 @@ Partial Public Class FormKreatorMapy
         For Each c In {DirectCast(_pasekStylu, Control), lblStanPodgladuStyl, picPodgladStylu}
             c.Visible = styl
         Next
-        For Each c In {DirectCast(_pasekObszaru, Control), lblStanPodgladuObszar, picPodgladObszaru}
+        For Each c In {DirectCast(_pasekObszaru, Control), lblStanPodgladuObszar, _mapaObszaru}
             c.Visible = Not styl
         Next
-        lblObszarWspolrzedne.Visible = _biezacyKrok = 2 AndAlso _wybranyZasieg.Poprawny
         cboSkalaPodgladu.Visible = styl AndAlso cboSkalaPodgladu.Items.Count > 1
         Dim w = CInt(_prawaKolumna.Width * 96.0 / DeviceDpi) - 14
         Dim h = CInt(_prawaKolumna.Height * 96.0 / DeviceDpi)
-        Dim hStopki = If(lblObszarWspolrzedne.Visible, 65, 28)
-        Dim hPaska = If(styl AndAlso w < 420, 67, 37)
+        Const hStopki As Integer = 28
+        Dim hPaska = If(styl AndAlso w < 590, 67, 37)
         Pozycja(_pasekStylu, 7, 3, w, hPaska)
         Pozycja(_pasekObszaru, 7, 3, w, 37)
         For Each b In {btnZoomMinusStyl, btnZoomPlusStyl, btnZoomMinusObszar, btnZoomPlusObszar}
@@ -456,16 +476,13 @@ Partial Public Class FormKreatorMapy
         For Each b In {btnZoomResetStyl, btnZoomResetObszar}
             b.Size = New Size(Px(76), Px(27))
         Next
-        For Each c In {lblZoomStyl, lblZoomObszar}
-            c.Size = New Size(Px(42), Px(27))
-            c.TextAlign = ContentAlignment.MiddleCenter
-        Next
+        lblZoomStyl.Size = New Size(Px(42), Px(27))
+        lblZoomStyl.TextAlign = ContentAlignment.MiddleCenter
         Pozycja(picPodgladStylu, 7, hPaska + 8, w, h - hPaska - 8 - hStopki)
-        Pozycja(picPodgladObszaru, 7, 45, w, h - 45 - hStopki)
+        Pozycja(_mapaObszaru, 7, 45, w, h - 45 - hStopki)
         Pozycja(lblStanPodgladuStyl, 7, h - 26, w - If(cboSkalaPodgladu.Visible, 132, 0), 24)
         Pozycja(cboSkalaPodgladu, w - 117, h - 29, 124, 22)
         Pozycja(lblStanPodgladuObszar, 7, h - hStopki + 4, w, 24)
-        Pozycja(lblObszarWspolrzedne, 7, h - 38, w, 36)
         _btnWidokCalegoObszaru.Enabled = Not _calyObszarStylu
         _btnWidokSzczegolow.Enabled = _calyObszarStylu
     End Sub
@@ -492,6 +509,8 @@ Partial Public Class FormKreatorMapy
 
     Private Sub ZmienSzczegolowoscKreatora(sender As Object, e As EventArgs)
         If _cboSzczegolowosc.SelectedIndex = 3 Then
+            _trybZaawansowany = True
+            UstawWidocznoscZaawansowanych()
             numRozmiarPiksela.Focus()
             Return
         End If
@@ -528,8 +547,12 @@ Partial Public Class FormKreatorMapy
         Dim sciezka = txtSciezkaDocelowa.Text.Trim()
         Dim folder = IO.Path.GetDirectoryName(sciezka)
         If Not String.IsNullOrEmpty(folder) Then _folderPliku = folder
-        _lblFolderZapisu.Text = "Folder: " & If(String.IsNullOrEmpty(_folderPliku), FolderDownload, _folderPliku)
-        _podpowiedzi.SetToolTip(_lblFolderZapisu, _lblFolderZapisu.Text)
+        Dim pelnyFolder = If(String.IsNullOrEmpty(_folderPliku), FolderDownload, _folderPliku)
+        Dim krotkiFolder = IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(pelnyFolder))
+        If String.IsNullOrEmpty(krotkiFolder) Then krotkiFolder = pelnyFolder
+        _lblFolderZapisu.Text = "Folder: " & krotkiFolder
+        _podpowiedzi.SetToolTip(_lblFolderZapisu, pelnyFolder)
+        _podpowiedzi.SetToolTip(_txtNazwaPliku, IO.Path.GetFileName(sciezka))
         If _odswiezamNazwePliku OrElse (_txtNazwaPliku.Focused AndAlso Not ignorujFokus) Then Return
         _odswiezamNazwePliku = True
         Try
@@ -568,6 +591,7 @@ Partial Public Class FormKreatorMapy
         Dim piksel = CDbl(numRozmiarPiksela.Value)
         Dim indeks = {1, 0, 2}.FirstOrDefault(Function(i) Math.Abs(PikselSzczegolowosci(i) - piksel) < 0.0001, 3)
         _cboSzczegolowosc.SelectedIndex = If(numRozmiarPiksela.Enabled, indeks, 3)
+        _lblSzczegolowosc.Text = If(numRozmiarPiksela.Enabled, $"{piksel:0.##} m/px", "Własny plan skal")
         _kartaZasieguZapisu.Text = NazwaAktywnegoObszaru() & vbCrLf & ObszarKreatora.FormatujWymiary(_wybranyZasieg)
         If Not CzyTrybAtlasu() AndAlso (String.IsNullOrWhiteSpace(txtSciezkaDocelowa.Text) OrElse
            _txtNazwaPliku.Text.IndexOfAny(IO.Path.GetInvalidFileNameChars()) >= 0) Then btnGeneruj.Enabled = False

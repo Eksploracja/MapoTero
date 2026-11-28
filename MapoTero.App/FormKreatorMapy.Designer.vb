@@ -90,15 +90,10 @@ Partial Class FormKreatorMapy
     Friend WithEvents lblStatusTrasy As System.Windows.Forms.Label
     Friend WithEvents lblKorytarzOpis As System.Windows.Forms.Label
     Friend WithEvents numKorytarz As System.Windows.Forms.NumericUpDown
-    Friend WithEvents grpPodgladObszaru As System.Windows.Forms.GroupBox
     Friend WithEvents lblStanPodgladuObszar As System.Windows.Forms.Label
     Friend WithEvents btnZoomMinusObszar As System.Windows.Forms.Button
-    Friend WithEvents lblZoomObszar As System.Windows.Forms.Label
     Friend WithEvents btnZoomPlusObszar As System.Windows.Forms.Button
     Friend WithEvents btnZoomResetObszar As System.Windows.Forms.Button
-    Friend WithEvents picPodgladObszaru As System.Windows.Forms.PictureBox
-    Friend WithEvents lblObszarWymiary As System.Windows.Forms.Label
-    Friend WithEvents lblObszarWspolrzedne As System.Windows.Forms.Label
 
     ' Krok 4: Skala, podsumowanie i zaawansowane
     Friend WithEvents pnlKrok4 As System.Windows.Forms.Panel
@@ -217,15 +212,10 @@ Partial Class FormKreatorMapy
         Me.lblStatusTrasy = New System.Windows.Forms.Label()
         Me.lblKorytarzOpis = New System.Windows.Forms.Label()
         Me.numKorytarz = New System.Windows.Forms.NumericUpDown()
-        Me.grpPodgladObszaru = New System.Windows.Forms.GroupBox()
         Me.lblStanPodgladuObszar = New System.Windows.Forms.Label()
         Me.btnZoomMinusObszar = New System.Windows.Forms.Button()
-        Me.lblZoomObszar = New System.Windows.Forms.Label()
         Me.btnZoomPlusObszar = New System.Windows.Forms.Button()
         Me.btnZoomResetObszar = New System.Windows.Forms.Button()
-        Me.picPodgladObszaru = New System.Windows.Forms.PictureBox()
-        Me.lblObszarWymiary = New System.Windows.Forms.Label()
-        Me.lblObszarWspolrzedne = New System.Windows.Forms.Label()
 
         Me.pnlKrok4 = New System.Windows.Forms.Panel()
         Me.grpWariant = New System.Windows.Forms.GroupBox()
@@ -767,13 +757,6 @@ Partial Class FormKreatorMapy
         Me.pnlObszarTrasa.Controls.Add(Me.numKorytarz)
         Me.pnlObszarTrasa.Controls.Add(Me.lblStatusTrasy)
 
-        ' grpPodgladObszaru
-        Me.grpPodgladObszaru.Location = New System.Drawing.Point(498, 10)
-        Me.grpPodgladObszaru.Name = "grpPodgladObszaru"
-        Me.grpPodgladObszaru.Size = New System.Drawing.Size(262, 418)
-        Me.grpPodgladObszaru.TabIndex = 2
-        Me.grpPodgladObszaru.TabStop = False
-        Me.grpPodgladObszaru.Text = "Podgląd wybranego obszaru"
 
         Me.lblStanPodgladuObszar.Font = New System.Drawing.Font("Segoe UI", 8.0!)
         Me.lblStanPodgladuObszar.ForeColor = System.Drawing.Color.FromArgb(90, 90, 90)
@@ -788,12 +771,6 @@ Partial Class FormKreatorMapy
         Me.btnZoomMinusObszar.Text = "-"
         Me.btnZoomMinusObszar.UseVisualStyleBackColor = True
 
-        Me.lblZoomObszar.Font = New System.Drawing.Font("Segoe UI", 8.0!, System.Drawing.FontStyle.Bold)
-        Me.lblZoomObszar.Location = New System.Drawing.Point(155, 17)
-        Me.lblZoomObszar.Name = "lblZoomObszar"
-        Me.lblZoomObszar.Size = New System.Drawing.Size(32, 20)
-        Me.lblZoomObszar.Text = "100%"
-        Me.lblZoomObszar.TextAlign = System.Drawing.ContentAlignment.MiddleCenter
 
         Me.btnZoomPlusObszar.Location = New System.Drawing.Point(188, 16)
         Me.btnZoomPlusObszar.Name = "btnZoomPlusObszar"
@@ -807,35 +784,9 @@ Partial Class FormKreatorMapy
         Me.btnZoomResetObszar.Text = "100%"
         Me.btnZoomResetObszar.UseVisualStyleBackColor = True
 
-        Me.picPodgladObszaru.BackColor = System.Drawing.Color.White
-        Me.picPodgladObszaru.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle
-        Me.picPodgladObszaru.Location = New System.Drawing.Point(10, 42)
-        Me.picPodgladObszaru.Name = "picPodgladObszaru"
-        Me.picPodgladObszaru.Size = New System.Drawing.Size(240, 210)
-        Me.picPodgladObszaru.SizeMode = System.Windows.Forms.PictureBoxSizeMode.CenterImage
 
-        Me.lblObszarWymiary.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold)
-        Me.lblObszarWymiary.ForeColor = System.Drawing.Color.FromArgb(16, 44, 87)
-        Me.lblObszarWymiary.Location = New System.Drawing.Point(10, 258)
-        Me.lblObszarWymiary.Name = "lblObszarWymiary"
-        Me.lblObszarWymiary.Size = New System.Drawing.Size(240, 40)
-        Me.lblObszarWymiary.Text = "Wymiary: brak"
 
-        Me.lblObszarWspolrzedne.Font = New System.Drawing.Font("Segoe UI", 8.0!)
-        Me.lblObszarWspolrzedne.ForeColor = System.Drawing.Color.FromArgb(80, 80, 80)
-        Me.lblObszarWspolrzedne.Location = New System.Drawing.Point(10, 300)
-        Me.lblObszarWspolrzedne.Name = "lblObszarWspolrzedne"
-        Me.lblObszarWspolrzedne.Size = New System.Drawing.Size(240, 105)
-        Me.lblObszarWspolrzedne.Text = "Współrzędne: -"
 
-        Me.grpPodgladObszaru.Controls.Add(Me.lblStanPodgladuObszar)
-        Me.grpPodgladObszaru.Controls.Add(Me.btnZoomMinusObszar)
-        Me.grpPodgladObszaru.Controls.Add(Me.lblZoomObszar)
-        Me.grpPodgladObszaru.Controls.Add(Me.btnZoomPlusObszar)
-        Me.grpPodgladObszaru.Controls.Add(Me.btnZoomResetObszar)
-        Me.grpPodgladObszaru.Controls.Add(Me.picPodgladObszaru)
-        Me.grpPodgladObszaru.Controls.Add(Me.lblObszarWymiary)
-        Me.grpPodgladObszaru.Controls.Add(Me.lblObszarWspolrzedne)
 
         Me.pnlKrok3.Controls.Add(Me.rbObszarMapa)
         Me.pnlKrok3.Controls.Add(Me.pnlObszarMapa)
@@ -843,7 +794,6 @@ Partial Class FormKreatorMapy
         Me.pnlKrok3.Controls.Add(Me.pnlObszarMiejscowosc)
         Me.pnlKrok3.Controls.Add(Me.rbObszarTrasa)
         Me.pnlKrok3.Controls.Add(Me.pnlObszarTrasa)
-        Me.pnlKrok3.Controls.Add(Me.grpPodgladObszaru)
 
         '
         ' pnlKrok4: Podsumowanie i parametry
@@ -1244,8 +1194,6 @@ Partial Class FormKreatorMapy
         Me.pnlObszarTrasa.ResumeLayout(False)
         Me.pnlObszarTrasa.PerformLayout()
         CType(Me.numKorytarz, System.ComponentModel.ISupportInitialize).EndInit()
-        Me.grpPodgladObszaru.ResumeLayout(False)
-        CType(Me.picPodgladObszaru, System.ComponentModel.ISupportInitialize).EndInit()
         Me.pnlKrok4.ResumeLayout(False)
         Me.grpWariant.ResumeLayout(False)
         Me.grpWariant.PerformLayout()

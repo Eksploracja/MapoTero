@@ -176,7 +176,7 @@ Public Class KreatorMapyPoprawkiTesty
                         Application.DoEvents()
                         Dim teraz = Pole(Of Zasieg)(k, "_wybranyZasieg")
                         Assert.False(teraz.Poprawny, "Przy wybranej 'miejscowości' bez wyniku kreator dalej używa zasięgu z mapy: " &
-                                     Kt(Of Label)(k, "lblObszarWymiary").Text)
+                                     Pole(Of Label)(k, "_kartaObszaru").Text)
                     End Using
                 End Using
             End Sub)
@@ -245,13 +245,13 @@ Public Class KreatorMapyPoprawkiTesty
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
                         k.Show() : Application.DoEvents()
                         DoKroku4(k, "rbCelTelefon", "piesza_gory")
-                        Assert.True(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)
+                        Assert.True(Kt(Of ComboBox)(k, "cboSzczegolowosc").Visible)
+                        Assert.False(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)
                         Dim zaawansowane = Kt(Of GroupBox)(k, "grpZaawansowane")
                         Assert.False(zaawansowane.Visible)
-                        Dim rozwin = Kt(Of LinkLabel)(k, "lnkZaawansowane")
-                        Dim metoda = GetType(LinkLabel).GetMethod("OnLinkClicked", BindingFlags.NonPublic Or BindingFlags.Instance)
-                        metoda.Invoke(rozwin, {New LinkLabelLinkClickedEventArgs(rozwin.Links(0))})
+                        RozwinOpcjeZapisuKreatora(k)
                         Assert.True(zaawansowane.Visible)
+                        Assert.True(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)
                         Assert.True(Kt(Of GroupBox)(k, "grpSzczegolowosc").Bottom <= Kt(Of GroupBox)(k, "grpZaawansowane").Top)
                         Assert.True(DirectCast(zaawansowane.Parent, Panel).AutoScroll)
                         Assert.True(Kt(Of GroupBox)(k, "grpZapis").Bottom <= Kt(Of GroupBox)(k, "grpSzczegolowosc").Top)

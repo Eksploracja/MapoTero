@@ -86,23 +86,27 @@ Public Class KreatorMapyPrzegladTesty
         Assert.True(bledy.Count = 0, String.Join(Environment.NewLine, bledy))
     End Sub
 
-    ''' <summary>Podgląd obszaru w kroku 2 mieści cały wybrany obszar w ramce (dawniej było widać tylko jego środek).</summary>
     <Theory>
     <InlineData(10000.0, 4000.0)>
     <InlineData(3000.0, 25000.0)>
     <InlineData(800.0, 600.0)>
-    Public Sub PodgladObszaru_CalyObszarMiesciSieWRamce(szerokosc As Double, wysokosc As Double)
+    Public Sub PodgladObszaru_OsmMiesciCalyObszarWRamce(szerokosc As Double, wysokosc As Double)
         Sta(Sub()
                 Using f As New Global.MapoTero.Form1()
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
-                        Dim pic = Kt(Of PictureBox)(k, "picPodgladObszaru")
+                        k.Show()
+                        Application.DoEvents()
+                        Kt(Of Button)(k, "btnDalej").PerformClick()
+                        Dim mapa = Kt(Of GMap.NET.WindowsForms.GMapControl)(k, "mapaObszaru")
                         Dim z As New Zasieg(500000, 600000, 500000 + wysokosc, 600000 + szerokosc)
-                        Dim piksel = CDbl(Metoda("PikselPodgladuObszaru").Invoke(k, New Object() {z}))
-                        Assert.True(z.Szerokosc / piksel <= pic.Width, $"szerokość {z.Szerokosc / piksel:0} px > ramka {pic.Width} px")
-                        Assert.True(z.Wysokosc / piksel <= pic.Height, $"wysokość {z.Wysokosc / piksel:0} px > ramka {pic.Height} px")
-                        ' obszar wypełnia znaczną część ramki, a nie jest kropką
-                        Assert.True(Math.Max(z.Szerokosc / piksel / pic.Width, z.Wysokosc / piksel / pic.Height) > 0.5 OrElse
-                                    piksel <= k.Styl.Szablon.DomyslnyPiksel + 0.0001)
+                        Assert.Same(GMap.NET.MapProviders.GMapProviders.OpenStreetMap, mapa.MapProvider)
+                        Assert.Equal(GMap.NET.AccessMode.CacheOnly, mapa.Manager.Mode)
+                        Metoda("UstawProstokatKreatora").Invoke(k, {z, False, False})
+                        For Each rog In {z.LewyGorny, z.PrawyGorny, z.PrawyDolny, z.LewyDolny}
+                            Dim gps = UkladWspolrzednych.PL1992.DoWgs84(rog)
+                            Dim p = mapa.FromLatLngToLocal(New GMap.NET.PointLatLng(gps.Szerokosc, gps.Dlugosc))
+                            Assert.True(mapa.ClientRectangle.Contains(CInt(p.X), CInt(p.Y)))
+                        Next
                     End Using
                 End Using
             End Sub)
@@ -127,7 +131,7 @@ Public Class KreatorMapyPrzegladTesty
                         Dim srodek = UkladWspolrzednych.PL1992.DoWgs84(z.Srodek)
                         Assert.Equal(50.0614, srodek.Szerokosc, 4)
                         Assert.Equal(19.9366, srodek.Dlugosc, 4)
-                        Assert.StartsWith("Punkt", Kt(Of Label)(k, "lblWynikMiejscowosci").Text.Replace("Wybrano: ", ""))
+                        Assert.StartsWith("Punkt", DirectCast(lst.SelectedItem, WynikGeokodowania).KrotkaNazwa)
                         Kt(Of TextBox)(k, "txtSzukajMiejsca").Clear()
                         Assert.Empty(lst.Items)
                         Assert.False(Kt(Of Button)(k, "btnDalej").Enabled)
@@ -234,6 +238,7 @@ Public Class KreatorMapyPrzegladTesty
                         Kt(Of RadioButton)(k, "rbWariantPojedynczy").Checked = True
                         Application.DoEvents()
                         Assert.Equal(RodzajEksportu.SQLiteDB, k.FormatDocelowy)
+                        RozwinOpcjeZapisuKreatora(k)
                         Assert.True(Kt(Of CheckBox)(k, "chkWieloskalowa").Visible)
                         Assert.Contains("wieloskalowy", Kt(Of Label)(k, "lblFormatInfo").Text)
                     End Using
@@ -261,6 +266,7 @@ Public Class KreatorMapyPrzegladTesty
                         Kt(Of RadioButton)(k, "rbWariantWielopoziomowy").Checked = True
                         Application.DoEvents()
                         Assert.Equal(RodzajEksportu.Jnx, k.FormatDocelowy)
+                        RozwinOpcjeZapisuKreatora(k)
                         Assert.True(Kt(Of CheckBox)(k, "chkWieloskalowa").Visible)
                         Assert.Contains("wieloskalowy", Kt(Of Label)(k, "lblFormatInfo").Text)
                         Assert.Contains("skal", Kt(Of Label)(k, "lblSzacunekSegmenty").Text)
@@ -314,8 +320,9 @@ Public Class KreatorMapyPrzegladTesty
                         Kt(Of RadioButton)(k, "rbObszarMiejscowosc").Checked = True
                         Dim txt = Kt(Of TextBox)(k, "txtSzukajMiejsca")
                         k.ActiveControl = txt
-                        Dim pic = Kt(Of PictureBox)(k, "picPodgladObszaru")
-                        Metoda("PrzejmijFokusDlaKolka").Invoke(k, New Object() {pic})
+                        Dim mapa = Kt(Of Control)(k, "mapaObszaru")
+                        Dim metodaWejscia = mapa.GetType().GetMethod("OnMouseEnter", BindingFlags.NonPublic Or BindingFlags.Instance)
+                        metodaWejscia.Invoke(mapa, {EventArgs.Empty})
                         Assert.Same(txt, k.ActiveControl)
                     End Using
                 End Using

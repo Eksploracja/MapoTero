@@ -77,9 +77,9 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 ### Opcja A: Szybki kreator map (polecana na start)
 
 1. Uruchom **Szybki kreator map** skrótem Ctrl+K. Wybierz przeznaczenie mapy, np. telefon, Garmin, wydruk, GIS lub projekt CAD.
-2. Wyszukaj miejsce, zaznacz prostokąt lub wczytaj trasę. Możesz dopasować narożniki na podglądzie. Przy obszarze odziedziczonym z okna głównego kreator poprosi o potwierdzenie.
+2. Wyszukaj miejsce, zaznacz prostokąt lub wczytaj trasę. Zaznaczenie i narożniki możesz edytować na podkładzie OpenStreetMap albo w oknie głównym. Kreator prosi o potwierdzenie odziedziczonego obszaru.
 3. Wybierz styl i przełącz podgląd między całym obszarem a zbliżeniem. W sekcji **Warstwy i wygląd** dostępna jest edycja kompozycji.
-4. Sprawdź granice, nazwę pliku, folder, szczegółowość i szacunek pobierania. Kliknij **Generuj mapę**. Po zapisie możesz wysłać obsługiwany format na telefon kodem QR. Dla atlasu przycisk **Konfiguruj Atlas…** otwiera układ stron i ustawienia druku.
+4. Sprawdź granice na OpenStreetMap, nazwę pliku, folder, szczegółowość i szacunek pobierania. W **Opcjach zaawansowanych** możesz zmienić rozmiar piksela, skale i korektę obrazu. Kliknij **Generuj mapę**. Po zapisie możesz wysłać obsługiwany format na telefon kodem QR. Dla atlasu przycisk **Konfiguruj Atlas…** otwiera układ stron i ustawienia druku.
 
 ### Opcja B: Tryb ręczny (pełna kontrola nad warstwami)
 

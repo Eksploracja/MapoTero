@@ -345,7 +345,7 @@ Public Class KreatorMapyTesty
                         Dim dalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
                         Dim wstecz = DirectCast(k.Controls.Find("btnWstecz", True)(0), Button)
                         Dim mapa = DirectCast(k.Controls.Find("pnlMapyKreatora", True)(0), Panel)
-                        Dim oba = DirectCast(k.Controls.Find("picPodgladObszaru", True)(0), PictureBox)
+                        Dim oba = k.Controls.Find("mapaObszaru", True)(0)
                         Dim styl = DirectCast(k.Controls.Find("picPodgladStylu", True)(0), PictureBox)
                         For Each szerokosc In {1050, 780}
                             k.Width = szerokosc
@@ -714,62 +714,32 @@ Public Class KreatorMapyTesty
     End Sub
 
     <Fact>
-    Public Sub FormKreatorMapy_Krok3_PrzesuwanieMyszkaPodgladu_SprawdzPolozenie()
+    Public Sub FormKreatorMapy_ProstokatNaOsm_ZatwierdzaGraniceINiePrzesuwaMapyPodczasEdycji()
         UruchomWWatkuSta(
             Sub()
-                Using f As New Global.MapoTero.Form1()
-                    Using k As New Global.MapoTero.FormKreatorMapy(f)
-                        k.Show()
-                        Application.DoEvents()
-
-                        ' Krok 1 -> Krok 2 -> Krok 3
-                        Dim btnDalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
-                        btnDalej.PerformClick()
-                        Application.DoEvents()
-                        PotwierdzObszarKreatora(k)
-                        btnDalej.PerformClick()
-                        Application.DoEvents()
-
-                        Dim picPodgladObszaru = DirectCast(k.Controls.Find("picPodgladObszaru", True)(0), PictureBox)
-
-                        ' Ustaw sztuczną bazę podglądu
-                        Using bmp As New Bitmap(300, 300)
-                            Using g = Graphics.FromImage(bmp)
-                                g.Clear(Color.Blue)
-                                g.FillRectangle(Brushes.Red, 140, 140, 20, 20)
-                            End Using
-
-                            Dim fldBaza = GetType(Global.MapoTero.FormKreatorMapy).GetField("_bazaPodgladuObszaru", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                            fldBaza.SetValue(k, bmp)
-
-                            Dim miZastosuj = GetType(Global.MapoTero.FormKreatorMapy).GetMethod("ZastosujZoomObszaru", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                            miZastosuj.Invoke(k, Nothing)
-
-                            ' 1. MouseDown at (100, 100)
-                            Dim miDown = GetType(Global.MapoTero.FormKreatorMapy).GetMethod("picPodgladObszaru_MouseDown", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                            miDown.Invoke(k, New Object() {picPodgladObszaru, New MouseEventArgs(MouseButtons.Left, 1, 100, 100, 0)})
-
-                            ' 2. MouseMove to (150, 100) -> przesunięcie w prawo o 50 px
-                            Dim miMove = GetType(Global.MapoTero.FormKreatorMapy).GetMethod("picPodgladObszaru_MouseMove", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                            miMove.Invoke(k, New Object() {picPodgladObszaru, New MouseEventArgs(MouseButtons.Left, 0, 150, 100, 0)})
-
-                            ' 3. MouseUp at (150, 100)
-                            Dim miUp = GetType(Global.MapoTero.FormKreatorMapy).GetMethod("picPodgladObszaru_MouseUp", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                            miUp.Invoke(k, New Object() {picPodgladObszaru, New MouseEventArgs(MouseButtons.Left, 1, 150, 100, 0)})
-
-                            ' Sprawdź czy _wlasnyPunktObszaru został ustawiony
-                            Dim fldPunkt = GetType(Global.MapoTero.FormKreatorMapy).GetField("_wlasnyPunktObszaru", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                            Dim wlasnyPt = CType(fldPunkt.GetValue(k), PunktXY?)
-                            Assert.True(wlasnyPt.HasValue, "Własny punkt obszaru powinien być ustawiony po przeciągnięciu!")
-
-                            ' Przesunięcie nie powinno zresetować się do (0,0) przed zakończeniem pobierania
-                            Dim fldDelta = GetType(Global.MapoTero.FormKreatorMapy).GetField("_deltaPrzeciaganiaObszaru", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                            Dim delta = CType(fldDelta.GetValue(k), Point)
-                            Assert.Equal(New Point(50, 0), delta)
-
-                            fldBaza.SetValue(k, Nothing)
-                        End Using
-                    End Using
+                Using f As New Global.MapoTero.Form1(), k As New Global.MapoTero.FormKreatorMapy(f)
+                    k.Show()
+                    Application.DoEvents()
+                    Dim dalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
+                    dalej.PerformClick()
+                    Dim mapa = DirectCast(k.Controls.Find("mapaObszaru", True)(0), GMap.NET.WindowsForms.GMapControl)
+                    Dim metoda = Function(nazwa As String) k.GetType().GetMethod(nazwa, Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                    Dim rysuj = metoda("PrzelaczEdycjeGranic")
+                    rysuj.Invoke(k, Nothing)
+                    Assert.False(mapa.CanDragMap)
+                    Assert.False(dalej.Enabled)
+                    Dim start As New Point(mapa.Width \ 2 - 28, mapa.Height \ 2 - 20)
+                    Dim koniec As New Point(mapa.Width \ 2 + 28, mapa.Height \ 2 + 20)
+                    Dim a = mapa.FromLocalToLatLng(start.X, start.Y)
+                    Dim b = mapa.FromLocalToLatLng(koniec.X, koniec.Y)
+                    Dim uklad = UkladWspolrzednych.PL1992
+                    Dim spodziewany = ObszarKreatora.ProstokatZPunktow(uklad.ZWgs84(a.Lat, a.Lng), uklad.ZWgs84(b.Lat, b.Lng))
+                    metoda("RozpocznijZmianeGranic").Invoke(k, {start})
+                    metoda("ZakonczZmianeGranic").Invoke(k, {koniec})
+                    Dim pole = k.GetType().GetField("_wybranyZasieg", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                    Assert.Equal(spodziewany, DirectCast(pole.GetValue(k), Zasieg))
+                    Assert.True(mapa.CanDragMap)
+                    Assert.True(dalej.Enabled)
                 End Using
             End Sub)
     End Sub
