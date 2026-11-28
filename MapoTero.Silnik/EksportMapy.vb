@@ -648,6 +648,32 @@ Public NotInheritable Class EksportMapy
     ''' <summary>Eksport kreatora zapisuje całą mapę i kalibrację przed podmianą dotychczasowego wyniku.</summary>
     Public Shared Function EksportujBezpiecznie(z As ZadanieEksportu, postep As IProgress(Of Integer),
                                                  token As CancellationToken) As String()
+        Return EksportujIPodmienPakiet(z, postep, token, Nothing)
+    End Function
+
+    ''' <summary>Raster, kalibracja oraz skrypty powstają w jednym katalogu roboczym i są podmieniane razem.</summary>
+    Public Shared Function EksportujProjektCad(z As ZadanieEksportu, plikDxf As String, opis As String,
+                                              korytarz As Korytarz, zLisp As Boolean, kodowanie As System.Text.Encoding,
+                                              postep As IProgress(Of Integer), token As CancellationToken) As WynikZapisuCad
+        Dim docelowyRaster = Path.GetFullPath(z.Plik)
+        Dim folder = Path.GetDirectoryName(docelowyRaster)
+        Dim wynik As WynikZapisuCad = Nothing
+        EksportujIPodmienPakiet(z, postep, token, Sub(roboczyRaster)
+                                                    Dim zadanie = EksportCad.ZArkusza(roboczyRaster, z.Uklad, folder, opis, korytarz)
+                                                    ' Kalibrację czytamy z kopii roboczej, ale skrypty wskazują końcową ścieżkę rastra.
+                                                    zadanie.Rastry(0).SciezkaPliku = docelowyRaster
+                                                    Dim roboczyDxf = Path.Combine(Path.GetDirectoryName(roboczyRaster), Path.GetFileName(plikDxf))
+                                                    wynik = EksportCad.ZapiszPliki(zadanie, roboczyDxf, True, True, zLisp, kodowanie)
+                                                    wynik.Pliki.Clear()
+                                                    For Each plik In Directory.GetFiles(Path.GetDirectoryName(roboczyRaster))
+                                                        wynik.Pliki.Add(Path.Combine(folder, Path.GetFileName(plik)))
+                                                    Next
+                                                End Sub)
+        Return wynik
+    End Function
+
+    Private Shared Function EksportujIPodmienPakiet(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken,
+                                                    dopiszPliki As Action(Of String)) As String()
         Dim docelowy = z.Plik
         Dim pelnyCel = Path.TrimEndingDirectorySeparator(Path.GetFullPath(docelowy))
         Dim folder = Path.GetDirectoryName(pelnyCel)
@@ -676,6 +702,8 @@ Public NotInheritable Class EksportMapy
                 End If
                 Return {docelowy}
             End If
+            dopiszPliki?.Invoke(z.Plik)
+            token.ThrowIfCancellationRequested()
             Dim pliki = Directory.GetFiles(roboczy).OrderBy(Function(p) p, StringComparer.OrdinalIgnoreCase).ToArray()
             Dim mapy = pliki.Where(Function(p) String.Equals(Path.GetExtension(p), Path.GetExtension(docelowy), StringComparison.OrdinalIgnoreCase)).
                 Select(Function(p) Path.Combine(folder, Path.GetFileName(p))).ToArray()

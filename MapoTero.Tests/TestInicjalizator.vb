@@ -32,6 +32,17 @@ End Class
 
 Friend Module OknoTestowe
 
+    Friend Sub PotwierdzObszarKreatora(k As Global.MapoTero.FormKreatorMapy)
+        Assert.Equal(2, k.BiezacyKrok)
+        Dim potwierdz = DirectCast(k.Controls.Find("btnPotwierdzObszar", True)(0), Button)
+        If potwierdz.Visible Then
+            potwierdz.PerformClick()
+        ElseIf Not DirectCast(k.Controls.Find("btnDalej", True)(0), Button).Enabled Then
+            DirectCast(k.Controls.Find("btnObszarPrzykladowy", True)(0), Button).PerformClick()
+        End If
+    End Sub
+
+
     Private Const GWL_EXSTYLE As Integer = -20
     Private Const WS_EX_TRANSPARENT As Long = &H20L
     Private Const WS_EX_TOOLWINDOW As Long = &H80L

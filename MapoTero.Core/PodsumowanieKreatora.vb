@@ -302,4 +302,16 @@ Public Module PodsumowanieKreatora
 
 #End Region
 
+    ''' <summary>Pliki, które może zastąpić zapis projektu CAD kreatora w wybranym formacie.</summary>
+    Public Function PlikiPakietuCad(plikDxf As String, format As FormatArkusza, zLisp As Boolean) As String()
+        Dim rozszerzenie = ZapisRastra.Rozszerzenie(format)
+        Dim pliki As New List(Of String) From {plikDxf, Path.ChangeExtension(plikDxf, ".scr"),
+            Path.ChangeExtension(plikDxf, "." & rozszerzenie),
+            Path.ChangeExtension(plikDxf, "." & Georeferencja.RozszerzenieWorldFile(rozszerzenie)),
+            Path.ChangeExtension(plikDxf, ".prj")}
+        If format = FormatArkusza.GeoTiff Then pliki.Add(Path.ChangeExtension(plikDxf, ".tfw"))
+        If zLisp Then pliki.Add(Path.ChangeExtension(plikDxf, ".lsp"))
+        Return pliki.ToArray()
+    End Function
+
 End Module

@@ -30,7 +30,7 @@
 ### Najważniejsze możliwości
 
 * **Mapy wieloskalowe w jednym pliku:** jedna baza MBTiles lub GeoPackage zastępuje kilka osobnych map – w telefonie przybliżasz, a mapa automatycznie przełącza się z widoku ogólnego na szczegółowe topo, cieniowanie rzeźby LiDAR i ortofotomapę wysokiej rozdzielczości.
-* **Szybki kreator map (`Ctrl+K`):** w 4 krokach prowadzi od wyboru urządzenia i gotowego stylu mapy do gotowego pliku offline.
+* **Szybki kreator map (`Ctrl+K`)** prowadzi przez wybór celu, obszaru, stylu i zapis. Duży podgląd pokazuje wybrany teren, a przed pobraniem również granice pliku wynikowego.
 * **Transfer na telefon przez Wi-Fi i kod QR:** bez kabla USB i bez zewnętrznej chmury. Wystarczy zeskanować kod QR aparatem telefonu, aby pobrać mapę bezpośrednio przez sieć lokalną.
 * **Własne kompozycje warstw:** łączenie warstw z różnych serwerów (WMS, WMTS i XYZ razem), regulacja krycia, tryby mieszania (w tym tryb *7 Rzeźba terenu* dla cieniowania LiDAR) oraz podgląd efektu na żywo przed pobieraniem.
 * **Pobieranie tylko potrzebnego obszaru:** siatka segmentów (do 2048×2048 px) z przesuwanymi uchwytami, korytarz wzdłuż trasy GPX/KML/KMZ/GPKG, obrys z pliku `.gpkg` oraz wyszukiwarka miejscowości, adresów i działek ULDK (`Ctrl+F` nad mapą, `Ctrl+D` okno wyszukiwarki).
@@ -76,11 +76,10 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 
 ### Opcja A: Szybki kreator map (polecana na start)
 
-1. Uruchom program i naciśnij **`Ctrl+K`** (lub wybierz *Szybki kreator map* z menu/paska).
-2. Wybierz urządzenie docelowe (smartfon, Garmin KMZ/JNX, wydruk A4–A0, GIS lub projekt CAD: rysunek DXF, skrypt SCR/LISP i raster w PL-2000/PL-1992) oraz gotowy styl mapy (np. turystyka, góry, rower, cieniowanie LiDAR z zabytkami NID, mapy historyczne lub działki EGiB).
-3. Wskaż obszar na mapie i zatwierdź. Program pobierze dane i wygeneruje gotowy plik, który możesz od razu przesłać na telefon kodem QR lub skopiować na odbiornik Garmin przez USB.
-
-![Szybki kreator mapy](pomoc/obrazy/16-szybki-kreator.png)
+1. Uruchom **Szybki kreator map** skrótem Ctrl+K. Wybierz przeznaczenie mapy, np. telefon, Garmin, wydruk, GIS lub projekt CAD.
+2. Wyszukaj miejsce, zaznacz prostokąt lub wczytaj trasę. Możesz dopasować narożniki na podglądzie. Przy obszarze odziedziczonym z okna głównego kreator poprosi o potwierdzenie.
+3. Wybierz styl i przełącz podgląd między całym obszarem a zbliżeniem. W sekcji **Warstwy i wygląd** dostępna jest edycja kompozycji.
+4. Sprawdź granice, nazwę pliku, folder, szczegółowość i szacunek pobierania. Kliknij **Generuj mapę**. Po zapisie możesz wysłać obsługiwany format na telefon kodem QR. Dla atlasu przycisk **Konfiguruj Atlas…** otwiera układ stron i ustawienia druku.
 
 ### Opcja B: Tryb ręczny (pełna kontrola nad warstwami)
 

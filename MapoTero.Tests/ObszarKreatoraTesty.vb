@@ -5,6 +5,17 @@ Imports Xunit
 Public Class ObszarKreatoraTesty
 
     <Fact>
+    Public Sub ProstokatNaPodgladzie_ObslugujePrzeciagniecieWObieStrony()
+        Dim z As New Zasieg(500000, 600000, 508000, 606000)
+        Dim lewyGorny = ObszarKreatora.PunktProbki(z, 0.25, 0.25)
+        Dim prawyDolny = ObszarKreatora.PunktProbki(z, 0.75, 0.75)
+        Dim oczekiwany As New Zasieg(502000, 601500, 506000, 604500)
+        Assert.Equal(oczekiwany, ObszarKreatora.ProstokatZPunktow(lewyGorny, prawyDolny))
+        Assert.Equal(oczekiwany, ObszarKreatora.ProstokatZPunktow(prawyDolny, lewyGorny))
+        Assert.False(ObszarKreatora.ProstokatZPunktow(lewyGorny, lewyGorny).Poprawny)
+    End Sub
+
+    <Fact>
     Public Sub Granice_ObejmujaProstokatZZapasem()
         ' Zakopane - prostokąt wyszukiwarki wydłużony
         Dim z = ObszarKreatora.ZasiegZGranic(49.25, 49.33, 19.88, 20.05)

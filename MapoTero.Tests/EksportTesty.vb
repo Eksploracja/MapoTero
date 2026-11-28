@@ -87,6 +87,54 @@ Public Class EksportTesty
     End Sub
 
     <Fact>
+    Public Sub KreatorCad_WymieniaPakietIZapisujeSciezkeDocelowaRastra()
+        Dim folder = NowyFolder()
+        Try
+            UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.Red))
+            Dim plikDxf = Path.Combine(folder, "mapa.dxf")
+            Dim plikJpg = Path.ChangeExtension(plikDxf, ".jpg")
+            File.WriteAllText(plikJpg, "stary raster")
+            Dim z = Zadanie(RodzajEksportu.GeoTiff, Zrodlo(folder, "png"), plikJpg)
+            z.FormatArkusza = FormatArkusza.Jpeg
+            z.Georeferencja = New OpcjeGeoreferencji With {.WorldFile = True}
+            Dim wynik = EksportMapy.EksportujProjektCad(z, plikDxf, "", Nothing, True, System.Text.Encoding.ASCII, Nothing, CancellationToken.None)
+            Dim pliki = PodsumowanieKreatora.PlikiPakietuCad(plikDxf, FormatArkusza.Jpeg, True)
+            Assert.All(pliki, Sub(plik) Assert.Contains(plik, wynik.Pliki))
+            Assert.All(pliki, Sub(plik) Assert.True(File.Exists(plik), plik))
+            Dim scr = File.ReadAllText(Path.ChangeExtension(plikDxf, ".scr"))
+            Assert.Contains("./mapa.jpg", scr.Replace(ChrW(92), "/"c), StringComparison.OrdinalIgnoreCase)
+            Assert.DoesNotContain(".mapotero-", scr)
+            Assert.Equal(plikJpg, z.Plik)
+            Assert.Empty(Directory.GetDirectories(folder))
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub KreatorCad_KolizjaSkryptuCofaPodmianeRysunkuIRastra()
+        Dim folder = NowyFolder()
+        Try
+            UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.Red))
+            Dim plikDxf = Path.Combine(folder, "mapa.dxf")
+            Dim plikJpg = Path.ChangeExtension(plikDxf, ".jpg")
+            File.WriteAllText(plikDxf, "stary rysunek")
+            File.WriteAllText(plikJpg, "stary raster")
+            Dim blokada = Directory.CreateDirectory(Path.ChangeExtension(plikDxf, ".scr")).FullName
+            Dim z = Zadanie(RodzajEksportu.GeoTiff, Zrodlo(folder, "png"), plikJpg)
+            z.FormatArkusza = FormatArkusza.Jpeg
+            z.Georeferencja = New OpcjeGeoreferencji With {.WorldFile = True}
+            Assert.ThrowsAny(Of IOException)(Sub() EksportMapy.EksportujProjektCad(z, plikDxf, "", Nothing, False,
+                                                                                   System.Text.Encoding.ASCII, Nothing, CancellationToken.None))
+            Assert.Equal("stary rysunek", File.ReadAllText(plikDxf))
+            Assert.Equal("stary raster", File.ReadAllText(plikJpg))
+            Assert.Equal(blokada, Assert.Single(Directory.GetDirectories(folder)))
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
     Public Sub WymianaPlikow_CofaPodmianeGdyDrugiPlikNieMozeZostacZapisany()
         Dim folder = NowyFolder()
         Try

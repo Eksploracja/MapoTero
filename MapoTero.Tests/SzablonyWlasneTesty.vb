@@ -110,6 +110,7 @@ Public Class SzablonyWlasneTesty
                                 DirectCast(k.Controls.Find("rbCelTelefon", True)(0), RadioButton).Checked = True
                                 Dim dalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
                                 dalej.PerformClick() : Application.DoEvents()
+                                PotwierdzObszarKreatora(k)
                                 dalej.PerformClick() : Application.DoEvents()
                                 Dim lst = DirectCast(k.Controls.Find("lstSzablony", True)(0), ListBox)
                                 For i = 0 To lst.Items.Count - 1

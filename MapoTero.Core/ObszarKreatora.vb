@@ -206,4 +206,13 @@ Public Module ObszarKreatora
         Return Math.Max(0.05, bazowy / powiekszenie)
     End Function
 
+    ''' <summary>Punkt dla położenia w próbce rastrowej, liczonego od lewego górnego rogu.</summary>
+    Public Function PunktProbki(z As Zasieg, czescSzerokosci As Double, czescWysokosci As Double) As PunktXY
+        Return New PunktXY(z.XGora - czescWysokosci * z.Wysokosc, z.YLewy + czescSzerokosci * z.Szerokosc)
+    End Function
+
+    Public Function ProstokatZPunktow(a As PunktXY, b As PunktXY) As Zasieg
+        Return New Zasieg(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y))
+    End Function
+
 End Module

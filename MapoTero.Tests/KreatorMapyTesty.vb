@@ -73,7 +73,8 @@ Public Class KreatorMapyTesty
                         Assert.True(lstSzablony.Items.Count > 0)
                         Assert.True(btnWstecz.Enabled)
 
-                        ' Przejście do Krok 3 (Obszar)
+                        PotwierdzObszarKreatora(k)
+                        ' Przejście do kroku 3 (styl)
                         btnDalej.PerformClick()
                         Application.DoEvents()
 
@@ -341,71 +342,28 @@ Public Class KreatorMapyTesty
                         k.Show()
                         Application.DoEvents()
 
-                        ' 1. Stopka - przyciski nie złączone ze sobą
-                        Dim btnWstecz = DirectCast(k.Controls.Find("btnWstecz", True)(0), Button)
-                        Dim btnDalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
-                        Dim btnGeneruj = DirectCast(k.Controls.Find("btnGeneruj", True)(0), Button)
-                        Dim btnAnuluj = DirectCast(k.Controls.Find("btnAnuluj", True)(0), Button)
-
-                        Assert.True(btnDalej.Left >= btnWstecz.Right + 5, "Brak odstępu między Wstecz i Dalej!")
-                        Assert.True(btnGeneruj.Left >= btnWstecz.Right + 5, "Brak odstępu między Wstecz i Generuj!")
-                        Assert.True(btnAnuluj.Left >= btnDalej.Right + 5, "Brak odstępu między Dalej i Anuluj!")
-                        Assert.True(btnAnuluj.Left >= btnGeneruj.Right + 5, "Brak odstępu między Generuj i Anuluj!")
-
-                        ' 2. Krok 2 - suwak cieniowania, status podglądu i pasek zoom
-                        Dim tbCieniowanie = DirectCast(k.Controls.Find("tbCieniowanie", True)(0), TrackBar)
-                        Dim lblStanStyl = DirectCast(k.Controls.Find("lblStanPodgladuStyl", True)(0), Label)
-                        Dim btnZoomMinusStyl = DirectCast(k.Controls.Find("btnZoomMinusStyl", True)(0), Button)
-                        Dim lblZoomStyl = DirectCast(k.Controls.Find("lblZoomStyl", True)(0), Label)
-                        Dim btnZoomPlusStyl = DirectCast(k.Controls.Find("btnZoomPlusStyl", True)(0), Button)
-                        Dim btnZoomResetStyl = DirectCast(k.Controls.Find("btnZoomResetStyl", True)(0), Button)
-                        Dim btnOdswiezStyl = DirectCast(k.Controls.Find("btnOdswiezStyl", True)(0), Button)
-                        Dim picPodgladStylu = DirectCast(k.Controls.Find("picPodgladStylu", True)(0), PictureBox)
-                        Dim btnDostosujWarstwy = DirectCast(k.Controls.Find("btnDostosujWarstwy", True)(0), Button)
-
-                        Assert.True(lblStanStyl.Top >= tbCieniowanie.Bottom, "Suwak cieniowania nachodzi na etykietę podglądu!")
-                        Assert.True(btnZoomMinusStyl.Top >= tbCieniowanie.Bottom, "Suwak cieniowania nachodzi na przycisk zoom - !")
-                        Assert.True(lblZoomStyl.Left >= btnZoomMinusStyl.Right, "Przycisk zoom - nachodzi na etykietę zoom!")
-                        Assert.True(btnZoomPlusStyl.Left >= lblZoomStyl.Right, "Etykieta zoom nachodzi na przycisk zoom + !")
-                        Assert.True(btnZoomResetStyl.Left >= btnZoomPlusStyl.Right, "Przycisk zoom + nachodzi na reset 1:1!")
-                        Assert.True(btnOdswiezStyl.Left >= btnZoomResetStyl.Right, "Przycisk reset 1:1 nachodzi na odśwież!")
-                        Assert.True(picPodgladStylu.Top >= lblStanStyl.Bottom, "Pasek stanu podglądu nachodzi na PictureBox podglądu!")
-                        Assert.True(btnDostosujWarstwy.Top >= picPodgladStylu.Bottom, "PictureBox podglądu nachodzi na przycisk dostosowywania warstw!")
-
-                        ' 3. Krok 3 - obszar: wyszukiwarka, zaznaczanie na mapie, trasa
-                        Dim pnlObszarMapa = DirectCast(k.Controls.Find("pnlObszarMapa", True)(0), Panel)
-                        Dim rbMiejscowosc = DirectCast(k.Controls.Find("rbObszarMiejscowosc", True)(0), RadioButton)
-                        Dim pnlObszarMiejscowosc = DirectCast(k.Controls.Find("pnlObszarMiejscowosc", True)(0), Panel)
-                        Dim rbTrasa = DirectCast(k.Controls.Find("rbObszarTrasa", True)(0), RadioButton)
-
-                        Assert.True(rbMiejscowosc.Top >= pnlObszarMapa.Bottom, "Panel Zaznacz na mapie nachodzi na radiobutton Miejscowość!")
-                        Assert.True(rbTrasa.Top >= pnlObszarMiejscowosc.Bottom, "Panel Miejscowość nachodzi na radiobutton Trasa!")
-
-                        Dim txtSzukaj = DirectCast(k.Controls.Find("txtSzukajMiejsca", True)(0), TextBox)
-                        Dim lblPromien = DirectCast(k.Controls.Find("lblPromien", True)(0), Label)
-                        Dim cboPromien = DirectCast(k.Controls.Find("cboPromien", True)(0), ComboBox)
-                        Dim btnSzukaj = DirectCast(k.Controls.Find("btnSzukajMiejsca", True)(0), Button)
-                        Dim lstWyniki = DirectCast(k.Controls.Find("lstWynikiMiejscowosci", True)(0), ListBox)
-                        Dim lblWynik = DirectCast(k.Controls.Find("lblWynikMiejscowosci", True)(0), Label)
-
-                        Assert.True(lblPromien.Left >= txtSzukaj.Right, "Pole wyszukiwania nachodzi na etykietę promień!")
-                        Assert.True(cboPromien.Left >= lblPromien.Right, "Etykieta promień nachodzi na combobox promienia!")
-                        Assert.True(btnSzukaj.Left >= cboPromien.Right, "Combobox promienia nachodzi na przycisk szukaj!")
-                        Assert.True(lstWyniki.Top >= txtSzukaj.Bottom, "Pole szukania nachodzi na listę wyników!")
-                        Assert.True(lblWynik.Top >= lstWyniki.Bottom, "Lista wyników nachodzi na etykietę wybranego wyniku!")
-
-                        ' 4. Krok 4 - opcje zaawansowane korekty rastra i zoomu
-                        Dim chkKorekta = DirectCast(k.Controls.Find("chkKorektaObrazu", True)(0), CheckBox)
-                        Dim btnDostosujKorekte = DirectCast(k.Controls.Find("btnDostosujKorekte", True)(0), Button)
-                        Dim lblProfilKorekty = DirectCast(k.Controls.Find("lblProfilKorekty", True)(0), Label)
-                        Dim chkZoom = DirectCast(k.Controls.Find("chkWlasnyZoom", True)(0), CheckBox)
-                        Dim btnWieloskalowy = DirectCast(k.Controls.Find("btnOtworzWieloskalowy", True)(0), Button)
-                        Dim lblWieloskalowyOpis = DirectCast(k.Controls.Find("lblWieloskalowyOpis", True)(0), Label)
-
-                        Assert.True(btnDostosujKorekte.Left >= chkKorekta.Right, "Pole korekty nachodzi na przycisk okna korekty!")
-                        Assert.True(lblProfilKorekty.Left >= btnDostosujKorekte.Right, "Przycisk okna korekty nachodzi na opis profilu!")
-                        Assert.True(chkZoom.Top >= btnDostosujKorekte.Bottom, "Przycisk okna korekty nachodzi na pole własnego zoomu!")
-                        Assert.True(lblWieloskalowyOpis.Left >= btnWieloskalowy.Right, "Przycisk narzędzia wieloskalowego nachodzi na opis!")
+                        Dim dalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
+                        Dim wstecz = DirectCast(k.Controls.Find("btnWstecz", True)(0), Button)
+                        Dim mapa = DirectCast(k.Controls.Find("pnlMapyKreatora", True)(0), Panel)
+                        Dim oba = DirectCast(k.Controls.Find("picPodgladObszaru", True)(0), PictureBox)
+                        Dim styl = DirectCast(k.Controls.Find("picPodgladStylu", True)(0), PictureBox)
+                        For Each szerokosc In {1050, 780}
+                            k.Width = szerokosc
+                            Assert.True(wstecz.Right < dalej.Left)
+                            Assert.True(mapa.Width > 100 AndAlso mapa.Height > 120)
+                            dalej.PerformClick()
+                            PotwierdzObszarKreatora(k)
+                            Assert.True(oba.Visible)
+                            dalej.PerformClick()
+                            Assert.True(styl.Visible)
+                            Dim lista = k.Controls.Find("lstSzablony", True)(0)
+                            Assert.False(lista.RectangleToScreen(lista.ClientRectangle).IntersectsWith(styl.RectangleToScreen(styl.ClientRectangle)))
+                            dalej.PerformClick()
+                            Assert.True(oba.Visible)
+                            Dim zapis = k.Controls.Find("grpZapis", True)(0)
+                            Assert.False(zapis.RectangleToScreen(zapis.ClientRectangle).IntersectsWith(oba.RectangleToScreen(oba.ClientRectangle)))
+                            DirectCast(k.Controls.Find("btnKrok1", True)(0), Button).PerformClick()
+                        Next
 
                         k.Close()
                     End Using
@@ -518,6 +476,7 @@ Public Class KreatorMapyTesty
                         Dim btnDalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
                         btnDalej.PerformClick()
                         Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         btnDalej.PerformClick()
                         Application.DoEvents()
                         btnDalej.PerformClick()
@@ -767,6 +726,7 @@ Public Class KreatorMapyTesty
                         Dim btnDalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
                         btnDalej.PerformClick()
                         Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         btnDalej.PerformClick()
                         Application.DoEvents()
 

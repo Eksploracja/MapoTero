@@ -24,10 +24,11 @@ Public Class KreatorMapyPoprawkiTesty
     End Function
 
     ''' <summary>Przechodzi do kroku 4 z wybranym celem i szablonem.</summary>
-    Private Shared Sub DoKroku4(k As Form, rbCel As String, idSzablonu As String)
+    Private Shared Sub DoKroku4(k As Global.MapoTero.FormKreatorMapy, rbCel As String, idSzablonu As String)
         Kt(Of RadioButton)(k, rbCel).Checked = True
         Dim dalej = Kt(Of Button)(k, "btnDalej")
         dalej.PerformClick() : Application.DoEvents()
+        PotwierdzObszarKreatora(k)
         Dim lst = Kt(Of ListBox)(k, "lstSzablony")
         For i = 0 To lst.Items.Count - 1
             If DirectCast(lst.Items(i), SzablonMapy).Id = idSzablonu Then lst.SelectedIndex = i
@@ -78,6 +79,7 @@ Public Class KreatorMapyPoprawkiTesty
                         k.Show() : Application.DoEvents()
                         Kt(Of RadioButton)(k, "rbCelWydruk").Checked = True
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
                         Assert.False(Kt(Of Button)(k, "btnSkaleStylu").Enabled)
                     End Using
@@ -132,6 +134,7 @@ Public Class KreatorMapyPoprawkiTesty
                         dalej.PerformClick() : Application.DoEvents()
                         Dim lst = Kt(Of ListBox)(k, "lstSzablony")
                         lst.SelectedIndex = 2
+                        PotwierdzObszarKreatora(k)
                         dalej.PerformClick() : Application.DoEvents()
                         Kt(Of Button)(k, "btnWstecz").PerformClick() : Application.DoEvents()
                         Assert.Equal(2, lst.SelectedIndex)
@@ -165,6 +168,7 @@ Public Class KreatorMapyPoprawkiTesty
                         k.Show() : Application.DoEvents()
                         Dim dalej = Kt(Of Button)(k, "btnDalej")
                         dalej.PerformClick() : Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         dalej.PerformClick() : Application.DoEvents()
                         Dim zasiegMapy = Pole(Of Zasieg)(k, "_wybranyZasieg")
                         Assert.True(zasiegMapy.Poprawny, "warunek wstępny: zasięg z mapy")
@@ -242,9 +246,14 @@ Public Class KreatorMapyPoprawkiTesty
                         k.Show() : Application.DoEvents()
                         DoKroku4(k, "rbCelTelefon", "piesza_gory")
                         Assert.True(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)
-                        Assert.True(Kt(Of GroupBox)(k, "grpZaawansowane").Visible)
+                        Dim zaawansowane = Kt(Of GroupBox)(k, "grpZaawansowane")
+                        Assert.False(zaawansowane.Visible)
+                        Dim rozwin = Kt(Of LinkLabel)(k, "lnkZaawansowane")
+                        Dim metoda = GetType(LinkLabel).GetMethod("OnLinkClicked", BindingFlags.NonPublic Or BindingFlags.Instance)
+                        metoda.Invoke(rozwin, {New LinkLabelLinkClickedEventArgs(rozwin.Links(0))})
+                        Assert.True(zaawansowane.Visible)
                         Assert.True(Kt(Of GroupBox)(k, "grpSzczegolowosc").Bottom <= Kt(Of GroupBox)(k, "grpZaawansowane").Top)
-                        Assert.True(Kt(Of GroupBox)(k, "grpZaawansowane").Bottom <= Kt(Of Panel)(k, "pnlKrok4").Height)
+                        Assert.True(DirectCast(zaawansowane.Parent, Panel).AutoScroll)
                         Assert.True(Kt(Of GroupBox)(k, "grpZapis").Bottom <= Kt(Of GroupBox)(k, "grpSzczegolowosc").Top)
 
                         Dim chkKorekta = Kt(Of CheckBox)(k, "chkKorektaObrazu")
@@ -320,6 +329,7 @@ Public Class KreatorMapyPoprawkiTesty
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
                         Assert.True(Kt(Of Panel)(k, "pnlKrok3").Visible, "krok 2 to wybór obszaru")
                         Assert.Contains("obszar", Kt(Of Label)(k, "lblTytulKroku").Text)
+                        PotwierdzObszarKreatora(k)
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
                         Assert.True(Kt(Of Panel)(k, "pnlKrok2").Visible, "krok 3 to wybór stylu")
                         ' podgląd stylu pokazuje środek obszaru użytkownika, nie przykładowe miejsce stylu
@@ -352,7 +362,7 @@ Public Class KreatorMapyPoprawkiTesty
                         Assert.DoesNotContain(zestaw.Warstwy, Function(w) w.Zbior.Contains("archeo"))
                         Assert.Contains(zestaw.Warstwy, Function(w) w.Zbior = "zabytki_zasiegi_NID")
                         ' wiersz stanu podglądu pod polami grup
-                        Assert.True(Kt(Of Label)(k, "lblStanPodgladuStyl").Top >= pole.Bottom)
+                        Assert.NotSame(pole.Parent, Kt(Of Label)(k, "lblStanPodgladuStyl").Parent)
                     End Using
                 End Using
             End Sub)
@@ -365,6 +375,7 @@ Public Class KreatorMapyPoprawkiTesty
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
                         k.Show() : Application.DoEvents()
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
                         Dim lst = Kt(Of ListBox)(k, "lstSzablony")
                         For i = 0 To lst.Items.Count - 1

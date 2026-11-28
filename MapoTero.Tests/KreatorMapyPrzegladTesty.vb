@@ -36,6 +36,7 @@ Public Class KreatorMapyPrzegladTesty
                             Kt(Of RadioButton)(k, rbCel).Checked = True
                             Dim dalej = Kt(Of Button)(k, "btnDalej")
                             dalej.PerformClick() : Application.DoEvents()
+                            PotwierdzObszarKreatora(k)
                             dalej.PerformClick() : Application.DoEvents()
                             Dim lst = Kt(Of ListBox)(k, "lstSzablony")
                             Dim ids = lst.Items.Cast(Of SzablonMapy)().Select(Function(s) s.Id).Where(Function(id) id <> "wlasny_zestaw").ToList()
@@ -127,20 +128,19 @@ Public Class KreatorMapyPrzegladTesty
                         Assert.Equal(50.0614, srodek.Szerokosc, 4)
                         Assert.Equal(19.9366, srodek.Dlugosc, 4)
                         Assert.StartsWith("Punkt", Kt(Of Label)(k, "lblWynikMiejscowosci").Text.Replace("Wybrano: ", ""))
+                        Kt(Of TextBox)(k, "txtSzukajMiejsca").Clear()
+                        Assert.Empty(lst.Items)
+                        Assert.False(Kt(Of Button)(k, "btnDalej").Enabled)
                     End Using
                 End Using
             End Sub)
     End Sub
 
-    ''' <summary>
-    ''' Obszar zaznaczony prawym przyciskiem w tej sesji - „Dalej” w kroku 1 przechodzi od razu do stylu; obszar z poprzedniej
-    ''' sesji (pola XY bez zaznaczenia) albo zmieniony potem w polach XY - krok 2 jak dotąd.
-    ''' </summary>
     <Theory>
-    <InlineData("brak", 2)>
-    <InlineData("zaznaczony", 3)>
-    <InlineData("zmieniony_potem", 2)>
-    Public Sub ZaznaczenieMysza_PomijaKrokObszaru(stan As String, oczekiwanyKrok As Integer)
+    <InlineData("brak", True)>
+    <InlineData("zaznaczony", False)>
+    <InlineData("zmieniony_potem", True)>
+    Public Sub ObszarZOknemGlownym_WymagaPotwierdzeniaTylkoGdyOdziedziczony(stan As String, wymagaPotwierdzenia As Boolean)
         Sta(Sub()
                 Using f As New Global.MapoTero.Form1()
                     If stan <> "brak" Then
@@ -153,13 +153,13 @@ Public Class KreatorMapyPrzegladTesty
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
                         k.Show() : Application.DoEvents()
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
-                        Assert.Equal(oczekiwanyKrok, k.BiezacyKrok)
-                        If oczekiwanyKrok = 3 Then
-                            Assert.StartsWith("Obszar zaznaczony na mapie", Kt(Of Label)(k, "lblPodtytulKroku").Text)
-                            ' powrót do kroku obszaru nadal działa
-                            Kt(Of Button)(k, "btnWstecz").PerformClick() : Application.DoEvents()
-                            Assert.Equal(2, k.BiezacyKrok)
-                        End If
+                        Assert.Equal(2, k.BiezacyKrok)
+                        Dim dalej = Kt(Of Button)(k, "btnDalej")
+                        Assert.Equal(wymagaPotwierdzenia, Kt(Of Button)(k, "btnPotwierdzObszar").Visible)
+                        Assert.Equal(Not wymagaPotwierdzenia, dalej.Enabled)
+                        PotwierdzObszarKreatora(k)
+                        dalej.PerformClick()
+                        Assert.Equal(3, k.BiezacyKrok)
                     End Using
                 End Using
             End Sub)
@@ -224,6 +224,7 @@ Public Class KreatorMapyPrzegladTesty
                         Kt(Of RadioButton)(k, "rbCelTelefon").Checked = True
                         Dim dalej = Kt(Of Button)(k, "btnDalej")
                         dalej.PerformClick() : Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         dalej.PerformClick() : Application.DoEvents()
                         Dim lst = Kt(Of ListBox)(k, "lstSzablony")
                         For i = 0 To lst.Items.Count - 1
@@ -250,6 +251,7 @@ Public Class KreatorMapyPrzegladTesty
                         Kt(Of RadioButton)(k, "rbCelGarmin").Checked = True
                         Dim dalej = Kt(Of Button)(k, "btnDalej")
                         dalej.PerformClick() : Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         dalej.PerformClick() : Application.DoEvents()
                         Dim lst = Kt(Of ListBox)(k, "lstSzablony")
                         For i = 0 To lst.Items.Count - 1
@@ -309,6 +311,7 @@ Public Class KreatorMapyPrzegladTesty
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
                         k.Show() : Application.DoEvents()
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
+                        Kt(Of RadioButton)(k, "rbObszarMiejscowosc").Checked = True
                         Dim txt = Kt(Of TextBox)(k, "txtSzukajMiejsca")
                         k.ActiveControl = txt
                         Dim pic = Kt(Of PictureBox)(k, "picPodgladObszaru")
