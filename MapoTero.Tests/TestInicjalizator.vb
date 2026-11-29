@@ -33,6 +33,8 @@ End Class
 Friend Module OknoTestowe
 
     Friend Sub RozwinOpcjeZapisuKreatora(k As Global.MapoTero.FormKreatorMapy)
+        Dim grp = k.Controls.Find("grpZaawansowane", True).FirstOrDefault()
+        If grp IsNot Nothing AndAlso grp.Visible Then Return
         Dim link = DirectCast(k.Controls.Find("lnkZaawansowane", True)(0), LinkLabel)
         Dim klik = GetType(LinkLabel).GetMethod("OnLinkClicked", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
         klik.Invoke(link, {New LinkLabelLinkClickedEventArgs(link.Links(0))})

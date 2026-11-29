@@ -1299,6 +1299,10 @@ Public Class Form1
         tvWarstwy.UkryjPolaGrup()
         OdswiezZaznaczeniaDrzewa()
         OdswiezPrzyciskZwijania()
+        ' Przy wyszukiwaniu rozwijanie wszystkich grup przesuwało pasek przewijania na sam dół (do warstw zagranicznych).
+        If szukanie AndAlso tvWarstwy.Nodes.Count > 0 AndAlso tvWarstwy.IsHandleCreated Then
+            tvWarstwy.TopNode = tvWarstwy.Nodes(0)
+        End If
     End Sub
 
     ''' <summary>Węzeł grupy katalogu z podgrupami i warstwami (Nothing - grupa pusta, np. nic nie pasuje do wyszukiwania).</summary>

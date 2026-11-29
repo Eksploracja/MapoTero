@@ -235,6 +235,7 @@ Public Class KreatorMapyPoprawkiTesty
                             If DirectCast(lst.Items(i), SzablonMapy).Id = "wlasny_zestaw" Then lst.SelectedIndex = i
                         Next
                         Assert.Contains("nie wybrano", Kt(Of Label)(k, "lblSkladnikiSzablonu").Text)
+                        Assert.True(Kt(Of Button)(k, "btnWybierzWOknoGlownym").Visible)
                     End Using
                 End Using
             End Sub)
@@ -248,9 +249,14 @@ Public Class KreatorMapyPoprawkiTesty
                         k.Show() : Application.DoEvents()
                         DoKroku4(k, "rbCelTelefon", "piesza_gory")
                         Assert.True(Kt(Of ComboBox)(k, "cboSzczegolowosc").Visible)
-                        Assert.False(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)
                         Dim zaawansowane = Kt(Of GroupBox)(k, "grpZaawansowane")
+                        Assert.True(zaawansowane.Visible)
+                        Assert.True(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)
+                        Dim link = Kt(Of LinkLabel)(k, "lnkZaawansowane")
+                        Dim klik = GetType(LinkLabel).GetMethod("OnLinkClicked", BindingFlags.NonPublic Or BindingFlags.Instance)
+                        klik.Invoke(link, {New LinkLabelLinkClickedEventArgs(link.Links(0))})
                         Assert.False(zaawansowane.Visible)
+                        Assert.False(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)
                         RozwinOpcjeZapisuKreatora(k)
                         Assert.True(zaawansowane.Visible)
                         Assert.True(Kt(Of NumericUpDown)(k, "numRozmiarPiksela").Visible)

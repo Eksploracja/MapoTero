@@ -594,14 +594,14 @@ Partial Class Form1
         Me.PomocOnlineToolStripMenuItem.Name = "PomocOnlineToolStripMenuItem"
         Me.PomocOnlineToolStripMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F1
         Me.PomocOnlineToolStripMenuItem.Size = New System.Drawing.Size(335, 22)
-        Me.PomocOnlineToolStripMenuItem.Text = "Podręcznik użytkownika (online)"
+        Me.PomocOnlineToolStripMenuItem.Text = "Podręcznik użytkownika (online, GitHub Pages)"
         Me.PomocOnlineToolStripMenuItem.ToolTipText = "Otwiera pełny podręcznik użytkownika i pomoc programu w przeglądarce internetowej"
         '
         'GaleriaWarstwToolStripMenuItem
         '
         Me.GaleriaWarstwToolStripMenuItem.Name = "GaleriaWarstwToolStripMenuItem"
         Me.GaleriaWarstwToolStripMenuItem.Size = New System.Drawing.Size(335, 22)
-        Me.GaleriaWarstwToolStripMenuItem.Text = "Galeria warstw map (podgląd online)"
+        Me.GaleriaWarstwToolStripMenuItem.Text = "Galeria warstw map (online, GitHub Pages)"
         Me.GaleriaWarstwToolStripMenuItem.ToolTipText = "Otwiera galerię podglądów warstw WMS/WMTS/XYZ w przeglądarce z możliwością dodania wybranej warstwy do programu"
         '
         'InstrukcjaObsługiToolStripMenuItem
@@ -615,7 +615,7 @@ Partial Class Form1
         '
         Me.PomocPomorskieForumEksploracyjneToolStripMenuItem.Name = "PomocPomorskieForumEksploracyjneToolStripMenuItem"
         Me.PomocPomorskieForumEksploracyjneToolStripMenuItem.Size = New System.Drawing.Size(335, 22)
-        Me.PomocPomorskieForumEksploracyjneToolStripMenuItem.Text = "Zadaj pytanie na forum (PFE)"
+        Me.PomocPomorskieForumEksploracyjneToolStripMenuItem.Text = "Zadaj pytanie na forum (forum.eksploracja.pl)"
         Me.PomocPomorskieForumEksploracyjneToolStripMenuItem.ToolTipText = "Otwiera dział MapoTero na Pomorskim Forum Eksploracyjnym w przeglądarce internetowej"
         '
         'HelpSeparator1
@@ -652,14 +652,14 @@ Partial Class Form1
         '
         Me.CoNowegoToolStripMenuItem.Name = "CoNowegoToolStripMenuItem"
         Me.CoNowegoToolStripMenuItem.Size = New System.Drawing.Size(335, 22)
-        Me.CoNowegoToolStripMenuItem.Text = "Co nowego w programie"
+        Me.CoNowegoToolStripMenuItem.Text = "Co nowego w programie (GitHub)"
         Me.CoNowegoToolStripMenuItem.ToolTipText = "Otwiera listę wydań programu z opisem zmian w przeglądarce internetowej"
         '
         'WesprzyjToolStripMenuItem
         '
         Me.WesprzyjToolStripMenuItem.Name = "WesprzyjToolStripMenuItem"
         Me.WesprzyjToolStripMenuItem.Size = New System.Drawing.Size(335, 22)
-        Me.WesprzyjToolStripMenuItem.Text = "Wesprzyj rozwój programu"
+        Me.WesprzyjToolStripMenuItem.Text = "Wesprzyj rozwój programu (buycoffee.to)"
         Me.WesprzyjToolStripMenuItem.ToolTipText = "Postaw kawę autorowi programu (buycoffee.to)"
         '
         'MenuStrip1

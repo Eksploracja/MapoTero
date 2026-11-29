@@ -959,6 +959,19 @@ Public Module ZarzadcaSzablonow
         Return "Warstwy kafelkowe (WMTS / XYZ) zostaną automatycznie przeliczone na układ " & uklad.Nazwa & "."
     End Function
 
+    ''' <summary>Czy zestaw zawiera warstwę mapy topograficznej WMTS z automatyczną zmianą skali (np. TOPO_WMTS GUGiK).</summary>
+    Public Function CzyZawieraAutomatyczneWmtsTopo(zestaw As ZestawWarstw) As Boolean
+        If zestaw Is Nothing Then Return False
+        For i = 0 To zestaw.Liczba - 1
+            Dim w = zestaw(i)
+            If String.Equals(w.Zbior, "TOPO_WMTS", StringComparison.OrdinalIgnoreCase) OrElse
+               (w.Adres IsNot Nothing AndAlso w.Adres.IndexOf("/wmts/TOPO", StringComparison.OrdinalIgnoreCase) >= 0) Then
+                Return True
+            End If
+        Next
+        Return False
+    End Function
+
     ''' <summary>Wariant zalecany początkującym dla danego celu (True - wielopoziomowy).</summary>
     Public Function ZalecanyWariantWielopoziomowy(cel As CelMapy) As Boolean
         'Garmin: KMZ wymaga obsługi Custom Maps, JNX wymaga obsługi BirdsEye;
@@ -1125,6 +1138,19 @@ Public Module ZarzadcaSzablonow
         Dim topo = Function() New WarstwaSzablonu("TOPO_WMTS", "MAPA TOPOGRAFICZNA", 100, False, TrybMieszania.Zwykly, "Mapa topograficzna GUGiK")
         Dim szlakiPiesze = Function() New WarstwaSzablonu("Waymarked_Trails", "hiking", 100, True, TrybMieszania.Zwykly, "Szlaki piesze")
         Dim ortoPl = Function() New WarstwaSzablonu("ortofotomapa_WMTS", "ORTOFOTOMAPA", 100, False, TrybMieszania.Zwykly, "Ortofotomapa")
+
+        ' 0. Domyślny styl: zwykła urzędowa mapa topograficzna GUGiK (WMTS, skala automatyczna)
+        Dim sTopo As New SzablonMapy(
+            "topo_gugik", "Mapa topograficzna GUGiK", "Topografia",
+            "Urzędowa rastrowa mapa topograficzna GUGiK (WMTS) z automatycznie przełączaną skalą: od mapy przeglądowej i 1:100 000 po 1:50 000, 1:25 000 i 1:10 000 przy zbliżeniu.",
+            "🗺️", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis) With {
+            .ProbkaLat = 49.244, .ProbkaLon = 20.005}
+        sTopo.DodajStopien("1:10 000", 2.0, topo())
+        sTopo.DodajStopien("1:25 000", 5.0, topo())
+        sTopo.DodajStopien("1:50 000", 10.0, topo())
+        sTopo.DodajStopien("1:100 000", 25.0, topo())
+        sTopo.DodajStopien("przeglądowa", 60.0, topo())
+        lista.Add(sTopo)
 
         ' 1. Turystyka piesza (próbka: Hala Gąsienicowa)
         Dim sPiesza As New SzablonMapy(

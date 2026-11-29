@@ -134,6 +134,13 @@ Public Class UzytkownikInterakcjaTesty
                     txtSzukaj.Text = "ORTOFOTOMAPA"
                     Application.DoEvents()
 
+                    ' 3b. Wyszukiwanie z wieloma wynikami przewija drzewo na sam początek
+                    txtSzukaj.Text = "topogra"
+                    Application.DoEvents()
+                    If tvWarstwy.Nodes.Count > 0 Then
+                        Assert.Same(tvWarstwy.Nodes(0), tvWarstwy.TopNode)
+                    End If
+
                     ' 4. Wyszukiwanie frazy nieistniejącej
                     txtSzukaj.Text = "nieistniejaca_warstwa_xyz_123"
                     Application.DoEvents()

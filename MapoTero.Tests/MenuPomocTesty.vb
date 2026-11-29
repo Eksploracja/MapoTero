@@ -26,10 +26,10 @@ Public Class MenuPomocTesty
                       Using f As New MapoTero.Form1()
                           Dim pozycje = f.HelpToolStripMenuItem.DropDownItems.Cast(Of ToolStripItem)().
                               Select(Function(p) If(TypeOf p Is ToolStripSeparator, "-", p.Text)).ToArray()
-                          Assert.Equal({"Podręcznik użytkownika (online)", "Galeria warstw map (podgląd online)", "Krótka instrukcja (bez internetu)", "-",
-                                        "Zadaj pytanie na forum (PFE)", "Zgłoś błąd lub pomysł (GitHub)",
+                          Assert.Equal({"Podręcznik użytkownika (online, GitHub Pages)", "Galeria warstw map (online, GitHub Pages)", "Krótka instrukcja (bez internetu)", "-",
+                                        "Zadaj pytanie na forum (forum.eksploracja.pl)", "Zgłoś błąd lub pomysł (GitHub)",
                                         "Otwórz folder danych programu", "-",
-                                        "Co nowego w programie", "Wesprzyj rozwój programu", "O programie"}, pozycje)
+                                        "Co nowego w programie (GitHub)", "Wesprzyj rozwój programu (buycoffee.to)", "O programie"}, pozycje)
                           Dim skroty = f.HelpToolStripMenuItem.DropDownItems.OfType(Of ToolStripMenuItem)().
                               Where(Function(p) p.ShortcutKeys <> Keys.None).Select(Function(p) p.ShortcutKeys).ToArray()
                           Assert.Equal({Keys.F1}, skroty)

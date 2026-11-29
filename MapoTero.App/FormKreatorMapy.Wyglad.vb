@@ -11,6 +11,7 @@ Partial Public Class FormKreatorMapy
     Private _czcionkaPomocnicza As Font
     Private _czcionkaMala As Font
     Private _krokPodKursorem As Integer = -1
+    Private ReadOnly _przyciskiKreatora As New HashSet(Of ButtonBase)()
 
     Private Sub PrzygotujWygladKreatora()
         _czcionkaKarty = New Font(Font.FontFamily, 10.5F, FontStyle.Bold)
@@ -111,7 +112,7 @@ Partial Public Class FormKreatorMapy
         Next
         For Each b In {btnWstecz, btnAnuluj, btnPomoc, _btnZaznaczObszar, _btnWyczyscSzukaj,
                        btnSzukajMiejsca, btnZaznaczNaMapie, btnWybierzTrase, btnProfilTrasy, _btnPotwierdzObszar,
-                       btnZapiszStyl, btnUsunStyl, btnUdostepnijStyl, btnDostosujWarstwy, btnSkaleStylu,
+                       btnZapiszStyl, btnUsunStyl, btnUdostepnijStyl, btnDostosujWarstwy, btnSkaleStylu, btnWybierzWOknoGlownym,
                        btnPrzegladajDocelowy, btnUstawieniaSkal, btnDostosujKorekte, btnOtworzWieloskalowy,
                        _btnWidokCalegoObszaru, _btnWidokSzczegolow, btnZoomMinusStyl, btnZoomPlusStyl, btnZoomResetStyl,
                        btnOdswiezStyl, btnDuzyPodglad, btnZoomMinusObszar, btnZoomPlusObszar, btnZoomResetObszar,
@@ -153,12 +154,31 @@ Partial Public Class FormKreatorMapy
         b.FlatStyle = FlatStyle.Flat
         b.UseVisualStyleBackColor = False
         b.FlatAppearance.BorderSize = 1
-        b.FlatAppearance.BorderColor = StylOkien.RamkaKarty
         b.FlatAppearance.MouseOverBackColor = StylOkien.TloNaglowka
         b.FlatAppearance.MouseDownBackColor = TloWyboruKreatora
-        b.BackColor = SystemColors.Window
-        b.ForeColor = StylOkien.TekstGlowny
         b.Font = Font
+        Dim obslugujStan = Not (TypeOf b Is RadioButton) AndAlso Not _przyciskiKreatora.Contains(b) AndAlso
+                           Not _przyciskiKrokow.Contains(TryCast(b, Button))
+        If obslugujStan Then
+            _przyciskiKreatora.Add(b)
+            AddHandler b.EnabledChanged, Sub()
+                                             If _przyciskiKreatora.Contains(b) Then AktualizujWygladPrzyciskuKreatora(b)
+                                         End Sub
+        End If
+        AktualizujWygladPrzyciskuKreatora(b)
+    End Sub
+
+    Private Shared Sub AktualizujWygladPrzyciskuKreatora(b As ButtonBase)
+        If b Is Nothing OrElse b.IsDisposed OrElse SystemInformation.HighContrast Then Return
+        If b.Enabled Then
+            b.FlatAppearance.BorderColor = StylOkien.RamkaKarty
+            b.BackColor = SystemColors.Window
+            b.ForeColor = StylOkien.TekstGlowny
+        Else
+            b.FlatAppearance.BorderColor = Color.FromArgb(204, 211, 220)
+            b.BackColor = Color.FromArgb(226, 230, 236)
+            b.ForeColor = SystemColors.GrayText
+        End If
     End Sub
 
     Private Sub StylizujWynikKreatora(cel As CelMapy)
@@ -168,6 +188,7 @@ Partial Public Class FormKreatorMapy
         Next
         Dim glowny = If(cel = CelMapy.TelefonTablet AndAlso btnWyslijNaTelefon.Visible, btnWyslijNaTelefon,
                         If(btnOtworzMape.Visible, btnOtworzMape, btnPokazWFolderze))
+        _przyciskiKreatora.Remove(glowny)
         glowny.Font = _czcionkaNawigacji
         StylOkien.StylGlownegoPrzycisku(glowny)
         pnlSukces.Invalidate()
@@ -411,6 +432,8 @@ Partial Public Class FormKreatorMapy
             akcentDrugi = glowny
         Else
             Select Case id
+                Case "topo_gugik"
+                    tlo = Color.FromArgb(238, 245, 238) : kolor = Color.FromArgb(34, 102, 58) : akcentDrugi = Color.FromArgb(168, 114, 52)
                 Case "piesza_gory"
                     tlo = Color.FromArgb(236, 246, 236) : kolor = Color.FromArgb(30, 108, 56) : akcentDrugi = Color.FromArgb(186, 62, 42)
                 Case "gory_poziomice"
@@ -458,6 +481,15 @@ Partial Public Class FormKreatorMapy
               pedzel As New SolidBrush(kolor),
               pedzel2 As New SolidBrush(akcentDrugi)
             Select Case id
+                Case "topo_gugik"
+                    ' Składana mapa topograficzna z warstwicami
+                    g.DrawPolygon(pioro, {New PointF(x + bok * 0.08F, y + bok * 0.22F), New PointF(x + bok * 0.36F, y + bok * 0.12F),
+                                          New PointF(x + bok * 0.64F, y + bok * 0.24F), New PointF(x + bok * 0.92F, y + bok * 0.14F),
+                                          New PointF(x + bok * 0.92F, y + bok * 0.78F), New PointF(x + bok * 0.64F, y + bok * 0.88F),
+                                          New PointF(x + bok * 0.36F, y + bok * 0.76F), New PointF(x + bok * 0.08F, y + bok * 0.86F)})
+                    g.DrawLine(pioro, x + bok * 0.36F, y + bok * 0.12F, x + bok * 0.36F, y + bok * 0.76F)
+                    g.DrawLine(pioro, x + bok * 0.64F, y + bok * 0.24F, x + bok * 0.64F, y + bok * 0.88F)
+                    g.DrawArc(pioro2, x + bok * 0.18F, y + bok * 0.34F, bok * 0.64F, bok * 0.34F, 195, 150)
                 Case "piesza_gory"
                     ' Szczyt górski i przerywany szlak turystyczny z drogowskazem
                     g.DrawLines(pioro, {New PointF(x + bok * 0.06F, y + bok * 0.72F), New PointF(x + bok * 0.40F, y + bok * 0.20F),

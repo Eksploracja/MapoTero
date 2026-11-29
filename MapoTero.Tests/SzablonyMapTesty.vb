@@ -418,4 +418,32 @@ Public Class SzablonyMapTesty
         Assert.Equal(ProfilKorektyRastra.PodkladCadStonowany, styl.ProfilSugerowany(CelMapy.ProjektCad))
     End Sub
 
+    <Fact>
+    Public Sub DomyslnyStyl_ToMapaTopograficznaGugikWmts()
+        For Each cel In {CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis}
+            Dim lista = ZarzadcaSzablonow.PobierzDlaCelu(cel)
+            Assert.NotEmpty(lista)
+            Assert.Equal("topo_gugik", lista(0).Id)
+        Next
+        Dim topo = ZarzadcaSzablonow.ZnajdzSzablon("topo_gugik")
+        Assert.NotNull(topo)
+        Assert.Single(topo.Warstwy)
+        Assert.Equal("TOPO_WMTS", topo.Warstwy(0).Zbior)
+        Assert.Equal("MAPA TOPOGRAFICZNA", topo.Warstwy(0).Warstwa)
+        Assert.True(topo.Wieloskalowy)
+        Assert.Equal(5, topo.StopnieGlowne.Count)
+    End Sub
+
+    <Fact>
+    Public Sub CzyZawieraAutomatyczneWmtsTopo_RozpoznajeTopograficznyWmts()
+        Dim zTopo As New ZestawWarstw()
+        zTopo.Dodaj("MAPA TOPOGRAFICZNA", 100, "https://mapy.geoportal.gov.pl/wss/service/WMTS/guest/wmts/TOPO", "TOPO_WMTS", 2.0, TypUslugiMapowej.Wmts)
+        Assert.True(ZarzadcaSzablonow.CzyZawieraAutomatyczneWmtsTopo(zTopo))
+
+        Dim zWms As New ZestawWarstw()
+        zWms.Dodaj("Raster_10_1992", 100, "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer", "skany_map_topograficznych", 1.0, TypUslugiMapowej.Wms)
+        Assert.False(ZarzadcaSzablonow.CzyZawieraAutomatyczneWmtsTopo(zWms))
+        Assert.False(ZarzadcaSzablonow.CzyZawieraAutomatyczneWmtsTopo(Nothing))
+    End Sub
+
 End Class

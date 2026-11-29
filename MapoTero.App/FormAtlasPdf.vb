@@ -60,6 +60,8 @@ Friend NotInheritable Class FormAtlasPdf
     Private ReadOnly _trybPrzesuwania As New CheckBox With {.Text = "✋ Przesuń mapę", .Appearance = Appearance.Button, .AutoSize = True, .Height = 28, .Enabled = False}
     Private ReadOnly _resetPrzesuniecia As New Button With {.Text = "↺ Wyśrodkuj", .AutoSize = True, .Height = 28, .Visible = False}
     Private ReadOnly _statusPodgladu As New Label With {.AutoSize = True, .ForeColor = StylOkien.TekstPomocniczy, .Margin = New Padding(8, 7, 4, 0)}
+    Private ReadOnly _pasekInfoWmts As New Panel With {.Dock = DockStyle.Fill, .Visible = False, .BackColor = StylOkien.OstrzezenieTlo, .Padding = New Padding(12, 6, 12, 6), .AutoSize = True}
+    Private ReadOnly _lblInfoWmts As New Label With {.AutoSize = True, .ForeColor = StylOkien.OstrzezenieTekst, .Dock = DockStyle.Fill}
     Private ReadOnly _pasekPracy As New Panel With {.Dock = DockStyle.Fill, .Visible = False, .BackColor = StylOkien.InfoTlo, .Padding = New Padding(12, 6, 12, 6), .AutoSize = True}
     Private ReadOnly _etykietaPracy As New Label With {.AutoSize = True, .ForeColor = StylOkien.TekstNaglowka, .Anchor = AnchorStyles.Left}
     Private ReadOnly _postepPracy As New ProgressBar With {.Width = 180, .Height = 16, .Anchor = AnchorStyles.Right, .MarqueeAnimationSpeed = 28}
@@ -262,7 +264,8 @@ Friend NotInheritable Class FormAtlasPdf
         ukladOkna.Controls.Add(_opcje, 0, 0)
         ukladOkna.Controls.Add(New Panel With {.Dock = DockStyle.Fill, .BackColor = StylOkien.LiniaSeparatora}, 1, 0)
 
-        Dim prawaStrona As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 5, .Margin = Padding.Empty}
+        Dim prawaStrona As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 6, .Margin = Padding.Empty}
+        prawaStrona.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         prawaStrona.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         prawaStrona.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         prawaStrona.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
@@ -279,6 +282,13 @@ Friend NotInheritable Class FormAtlasPdf
         pasekPodgladuPanel.Controls.Add(New Panel With {.Dock = DockStyle.Bottom, .Height = 1, .BackColor = StylOkien.LiniaSeparatora})
         prawaStrona.Controls.Add(pasekPodgladuPanel, 0, 0)
 
+        _pasekInfoWmts.Controls.Add(_lblInfoWmts)
+        _pasekInfoWmts.Controls.Add(New Panel With {.Dock = DockStyle.Bottom, .Height = 1, .BackColor = StylOkien.LiniaSeparatora})
+        AddHandler _pasekInfoWmts.SizeChanged, Sub()
+                                                   _lblInfoWmts.MaximumSize = New Size(Math.Max(200, _pasekInfoWmts.ClientSize.Width - 24), 0)
+                                               End Sub
+        prawaStrona.Controls.Add(_pasekInfoWmts, 0, 1)
+
         Dim tabelaPracy As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 3, .AutoSize = True}
         tabelaPracy.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
         tabelaPracy.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
@@ -289,11 +299,11 @@ Friend NotInheritable Class FormAtlasPdf
         tabelaPracy.Controls.Add(_anulujPraceBtn, 2, 0)
         _pasekPracy.Controls.Add(tabelaPracy)
         _pasekPracy.Controls.Add(New Panel With {.Dock = DockStyle.Bottom, .Height = 1, .BackColor = StylOkien.LiniaSeparatora})
-        prawaStrona.Controls.Add(_pasekPracy, 0, 1)
+        prawaStrona.Controls.Add(_pasekPracy, 0, 2)
 
         _panelObrazu.Controls.Add(_obraz)
-        prawaStrona.Controls.Add(_panelObrazu, 0, 2)
-        prawaStrona.Controls.Add(New Panel With {.Dock = DockStyle.Fill, .BackColor = StylOkien.LiniaSeparatora}, 0, 3)
+        prawaStrona.Controls.Add(_panelObrazu, 0, 3)
+        prawaStrona.Controls.Add(New Panel With {.Dock = DockStyle.Fill, .BackColor = StylOkien.LiniaSeparatora}, 0, 4)
 
         Dim btnPomoc As New Button With {.Name = "btnPomoc", .Text = "Pomoc", .AutoSize = True, .MinimumSize = New Size(78, 32), .UseVisualStyleBackColor = True, .Margin = New Padding(0, 0, 10, 0)}
         _toolTip.SetToolTip(btnPomoc, "Instrukcja obsługi atlasu PDF (F1)")
@@ -310,7 +320,7 @@ Friend NotInheritable Class FormAtlasPdf
         _zamknij.UseVisualStyleBackColor = True
         stopka.Controls.Add(Pasek(_zapisz, _zamknij), 2, 0)
         StylOkien.StylDialogu(Me, _zapisz, pokazIkone:=True)
-        prawaStrona.Controls.Add(stopka, 0, 4)
+        prawaStrona.Controls.Add(stopka, 0, 5)
 
         ukladOkna.Controls.Add(prawaStrona, 2, 0)
         Controls.Add(ukladOkna)
@@ -672,6 +682,10 @@ Friend NotInheritable Class FormAtlasPdf
             _kompozycja.Insert(0, podklad)
             _warstwy.Text = $"Warstwy i korekta ({_kompozycja.Count})…"
             _sesja = sesja
+            _oczekujaceZadanie = Nothing
+            _pasekInfoWmts.Visible = False
+            _podkladPodgladu?.Dispose()
+            _podkladPodgladu = Nothing
             _uzupelnieniaSesji.Remove(sesja.Folder)
             _warstwy.Enabled = True
             _przesuniecieMapyX = 0
@@ -1211,6 +1225,13 @@ Friend NotInheritable Class FormAtlasPdf
             Dim obszar = zadanie.Siatka.Obszar
             Dim uklad = zadanie.Uklad
             Dim piksel = Math.Max(obszar.Szerokosc / 760.0, obszar.Wysokosc / 760.0)
+            Dim pikselDocelowy = zadanie.Siatka.RozmiarPiksela
+            If ZarzadcaSzablonow.CzyZawieraAutomatyczneWmtsTopo(zestaw) AndAlso piksel > pikselDocelowy * 1.15 Then
+                _lblInfoWmts.Text = $"Uwaga do podglądu: warstwa TOPO_WMTS automatycznie dobiera skalę (podgląd pokazuje cały obszar przy ~{piksel:0.#} m/px, a plik końcowy zostanie pobrany przy {pikselDocelowy:0.##} m/px – np. 1:10 000 zamiast 1:25 000). Jeśli chcesz mieć pełną kontrolę nad skalą mapy, wybierz w oknie głównym konkretną warstwę WMS z grupy 'Skany map topograficznych GUGiK'."
+                _pasekInfoWmts.Visible = True
+            Else
+                _pasekInfoWmts.Visible = False
+            End If
             Using silnik As New PodgladWarstwSilnik() With {.Bok = 800}
                 silnik.SprawdzIZaktualizujParametry(obszar.Srodek, piksel, uklad, True)
                 Dim zasiegDoPobrania = silnik.ZasiegProbki().GetValueOrDefault(obszar)
@@ -1274,6 +1295,7 @@ Friend NotInheritable Class FormAtlasPdf
                 Return False
             End If
             _oczekujaceZadanie = Nothing
+            _pasekInfoWmts.Visible = False
             _podkladPodgladu?.Dispose()
             _podkladPodgladu = Nothing
             AktualizujEtykietyZapisu()

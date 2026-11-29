@@ -760,10 +760,11 @@ Public Class KreatorMapyTesty
                     ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Right, koniec)
                     Application.DoEvents()
                     Assert.Equal(spodziewany, DirectCast(zPole.GetValue(k), Zasieg))
-                    Assert.Equal(centrum, mapa.Position)
-                    Assert.Equal(12.0, mapa.Zoom)
+                    Assert.True(mapa.Zoom > 12.0, "Po zaznaczeniu obszaru mapa powinna przybliżyć się do zaznaczenia.")
                     Assert.True(dalej.Enabled)
 
+                    Dim zoomPoZaznaczeniu = mapa.Zoom
+                    Dim pozycjaPoZaznaczeniu = mapa.Position
                     Dim srodek = uklad.DoWgs84(spodziewany.Srodek)
                     Dim lokalny = mapa.FromLatLngToLocal(New GMap.NET.PointLatLng(srodek.Szerokosc, srodek.Dlugosc))
                     Dim uchwyt As New Point(CInt(lokalny.X), CInt(lokalny.Y))
@@ -776,7 +777,8 @@ Public Class KreatorMapyTesty
                     Assert.NotEqual(spodziewany.Srodek, nowy.Srodek)
                     Assert.Equal(spodziewany.Szerokosc, nowy.Szerokosc, 6)
                     Assert.Equal(spodziewany.Wysokosc, nowy.Wysokosc, 6)
-                    Assert.Equal(centrum, mapa.Position)
+                    Assert.Equal(pozycjaPoZaznaczeniu, mapa.Position)
+                    Assert.Equal(zoomPoZaznaczeniu, mapa.Zoom)
 
                     ZdarzenieMyszyMapy(mapa, "OnMouseDown", MouseButtons.Right, start)
                     ZdarzenieMyszyMapy(mapa, "OnMouseMove", MouseButtons.Right, koniec)
@@ -785,6 +787,8 @@ Public Class KreatorMapyTesty
                     ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Right, koniec)
                     Assert.Equal(nowy, DirectCast(zPole.GetValue(k), Zasieg))
 
+                    mapa.Position = centrum
+                    mapa.Zoom = 12
                     Dim zaznacz = DirectCast(k.Controls.Find("btnZaznaczObszar", True)(0), Button)
                     zaznacz.PerformClick()
                     Assert.True(mapa.MouseWheelZoomEnabled)
@@ -795,6 +799,7 @@ Public Class KreatorMapyTesty
                     ZdarzenieMyszyMapy(mapa, "OnMouseDown", MouseButtons.Left, koniec)
                     ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Left, koniec)
                     Assert.Equal(spodziewany, DirectCast(zPole.GetValue(k), Zasieg))
+                    Assert.True(mapa.Zoom > 12.0, "Po zaznaczeniu dwoma narożnikami mapa powinna przybliżyć się do obszaru.")
                     Assert.True(mapa.CanDragMap)
                     Assert.True(dalej.Enabled)
                 End Using

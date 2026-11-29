@@ -42,7 +42,7 @@ Public Class FormPasekZaznaczania
         End Get
     End Property
 
-    Public Sub New(parent As Form)
+    Public Sub New(parent As Form, Optional tytul As String = Nothing, Optional komunikat As String = Nothing, Optional pokazAnuluj As Boolean = True)
         If parent IsNot Nothing Then
             Me.Owner = parent
         End If
@@ -52,13 +52,13 @@ Public Class FormPasekZaznaczania
         Me.TopMost = Not Form1.TrybOkienBezAktywacji
         Me.ShowInTaskbar = False
         If Form1.TrybOkienBezAktywacji Then Me.Opacity = 0
-        Me.Text = "Kreator mapy - zaznaczanie obszaru na mapie"
+        Me.Text = If(String.IsNullOrEmpty(tytul), "Kreator mapy - zaznaczanie obszaru na mapie", tytul)
         Me.ClientSize = New Size(640, 52)
         Me.BackColor = StylOkien.TloPanelu
         Me.KeyPreview = True
 
         _lblInfo = New Label With {
-            .Text = "Zaznacz obszar: przeciągnij prawym przyciskiem myszy",
+            .Text = If(String.IsNullOrEmpty(komunikat), "Zaznacz obszar: przeciągnij prawym przyciskiem myszy", komunikat),
             .Location = New Point(12, 16),
             .AutoSize = True,
             .Font = New Font("Segoe UI", 9.0!, FontStyle.Regular),
@@ -67,7 +67,7 @@ Public Class FormPasekZaznaczania
 
         _btnZatwierdz = New Button With {
             .Text = "✓ Gotowe (wróć)",
-            .Location = New Point(380, 10),
+            .Location = New Point(If(pokazAnuluj, 380, 495), 10),
             .Size = New Size(130, 32),
             .Font = New Font("Segoe UI", 9.0!, FontStyle.Bold)}
         StylOkien.StylGlownegoPrzycisku(_btnZatwierdz)
@@ -81,6 +81,7 @@ Public Class FormPasekZaznaczania
             .Text = "Anuluj",
             .Location = New Point(520, 10),
             .Size = New Size(95, 32),
+            .Visible = pokazAnuluj,
             .Font = New Font("Segoe UI", 9.0!, FontStyle.Regular)}
         AddHandler _btnAnuluj.Click, Sub()
                                          RaiseEvent Anulowano(Me, EventArgs.Empty)
@@ -89,11 +90,11 @@ Public Class FormPasekZaznaczania
         Me.Controls.Add(_btnAnuluj)
 
         Me.AcceptButton = _btnZatwierdz
-        Me.CancelButton = _btnAnuluj
+        Me.CancelButton = If(pokazAnuluj, _btnAnuluj, _btnZatwierdz)
 
         AddHandler KeyDown, Sub(s, e)
                                 If e.KeyCode = Keys.Escape Then
-                                    RaiseEvent Anulowano(Me, EventArgs.Empty)
+                                    If pokazAnuluj Then RaiseEvent Anulowano(Me, EventArgs.Empty)
                                     Me.Close()
                                 End If
                             End Sub

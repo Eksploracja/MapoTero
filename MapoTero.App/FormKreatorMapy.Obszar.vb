@@ -666,7 +666,7 @@ Partial Public Class FormKreatorMapy
                 Dim z = _obrysGranic
                 Dim przesunieto = Math.Max(Math.Abs(e.X - _punktEkranuGranic.X), Math.Abs(e.Y - _punktEkranuGranic.Y)) >= Px(4)
                 If przesunieto AndAlso z.HasValue Then
-                    UstawProstokatKreatora(z.Value, zachowajWidok:=True)
+                    UstawProstokatKreatora(z.Value, zachowajWidok:=(_przyciskGestu = MouseButtons.Left))
                 Else
                     AnulujGestObszaru()
                 End If
@@ -680,7 +680,7 @@ Partial Public Class FormKreatorMapy
                 Dim p = New Point(Math.Clamp(e.X, 0, _mapaObszaru.ClientSize.Width - 1), Math.Clamp(e.Y, 0, _mapaObszaru.ClientSize.Height - 1))
                 Dim z = ZasiegProstokataPodgladu(WspolrzednePodgladu(_punktEkranuGranic), WspolrzednePodgladu(p))
                 If z.Poprawny Then
-                    UstawProstokatKreatora(z, zachowajWidok:=True)
+                    UstawProstokatKreatora(z)
                 Else
                     _obrysGranic = Nothing
                     _mapaObszaru.Invalidate()
@@ -701,6 +701,6 @@ Partial Public Class FormKreatorMapy
             Return
         End If
         Dim z = ZasiegProstokataPodgladu(_pierwszyNaroznikPodgladu.Value, p)
-        If z.Poprawny Then UstawProstokatKreatora(z, zachowajWidok:=True)
+        If z.Poprawny Then UstawProstokatKreatora(z)
     End Sub
 End Class

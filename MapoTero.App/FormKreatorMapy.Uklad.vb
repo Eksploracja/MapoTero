@@ -31,7 +31,7 @@ Partial Public Class FormKreatorMapy
     Private _btnWidokSzczegolow As Button
     Private _cboSzczegolowosc As ComboBox
     Private _lblSzczegolowosc As Label
-    Private _trybZaawansowany As Boolean
+    Private _trybZaawansowany As Boolean = True
     Private _rozwinietyWyglad As Boolean
     Private _calyObszarStylu As Boolean = False
     Private _gotowyUklad As Boolean
@@ -695,7 +695,9 @@ Partial Public Class FormKreatorMapy
         Pozycja(lblSkladnikiSzablonu, 12, yPola + hNazwy + hOpisu + 5, wOpisu, hSkladu)
         Pozycja(btnDostosujWarstwy, w - wAkcji - 12, yPola, wAkcji, 27)
         Pozycja(btnSkaleStylu, w - wAkcji - 12, yPola + 32, wAkcji, 27)
-        yPola = Math.Max(yPola + 64, yPola + hNazwy + hOpisu + hSkladu + 10)
+        Dim maPrzyciskOkna = btnWybierzWOknoGlownym IsNot Nothing AndAlso btnWybierzWOknoGlownym.Visible
+        If maPrzyciskOkna Then Pozycja(btnWybierzWOknoGlownym, w - wAkcji - 12, yPola + 64, wAkcji, 27)
+        yPola = Math.Max(yPola + If(maPrzyciskOkna, 96, 64), yPola + hNazwy + hOpisu + hSkladu + 10)
         If tbCieniowanie.Visible Then
             Pozycja(lblCieniowanieOpis, 12, yPola + 3, 134, 19)
             Pozycja(tbCieniowanie, 150, yPola, Math.Max(60, w - 200), 24)

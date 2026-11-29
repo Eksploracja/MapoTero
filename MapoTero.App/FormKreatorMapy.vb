@@ -157,6 +157,7 @@ Public Class FormKreatorMapy
     Private _ustawiamUkladCad As Boolean
     Private btnUstawieniaSkal As Button
     Private btnSkaleStylu As Button
+    Private btnWybierzWOknoGlownym As Button
     Private lblRegulacja2 As Label
     Private tbRegulacja2 As TrackBar
     Private lblRegulacjaWartosc2 As Label
@@ -334,6 +335,12 @@ Public Class FormKreatorMapy
         AddHandler btnSkaleStylu.Click, Sub() OtworzUstawieniaSkal()
         grpSzczegolySzablonu.Controls.Add(btnSkaleStylu)
         _podpowiedzi.SetToolTip(btnSkaleStylu, "Konfiguracja skal mapy wieloskalowej (dodawanie i edycja stopni skali oraz ich warstw).")
+        btnWybierzWOknoGlownym = New Button With {.Name = "btnWybierzWOknoGlownym", .Text = "Wybierz w oknie…",
+                                                  .Location = New Point(142, 416), .Size = New Size(124, 27),
+                                                  .Visible = False, .UseVisualStyleBackColor = True}
+        AddHandler btnWybierzWOknoGlownym.Click, AddressOf btnWybierzWOknoGlownym_Click
+        grpSzczegolySzablonu.Controls.Add(btnWybierzWOknoGlownym)
+        _podpowiedzi.SetToolTip(btnWybierzWOknoGlownym, "Tymczasowo wraca do okna głównego, aby zaznaczyć lub zmienić warstwy w drzewie 'Wybierz mapy'.")
         cboSkalaPodgladu = New ComboBox With {.Name = "cboSkalaPodgladu", .AccessibleName = "Skala podglądu",
             .DropDownStyle = ComboBoxStyle.DropDownList, .Location = New Point(234, 387), .Size = New Size(124, 23), .Visible = False}
         AddHandler cboSkalaPodgladu.SelectionChangeCommitted,
@@ -653,6 +660,7 @@ Public Class FormKreatorMapy
         btnSkaleStylu.Text = If(_styl.CzyWieloskalowy, "Edytuj skale...", "Dodaj skale...")
         Dim skaleAktywne = (_wybranyCel <> CelMapy.WydrukKomputer AndAlso _wybranyCel <> CelMapy.ProjektCad)
         btnSkaleStylu.Enabled = skaleAktywne
+        If btnWybierzWOknoGlownym IsNot Nothing Then btnWybierzWOknoGlownym.Visible = _styl.CzyWlasnyZestaw
         _podpowiedzi.SetToolTip(btnSkaleStylu, If(skaleAktywne,
                                                   "Konfiguracja skal mapy wieloskalowej (dodawanie i edycja stopni skali oraz ich warstw).",
                                                   "Mapy wieloskalowe dotyczą formatów kafelkowych (telefon, Garmin, GIS). Dla wydruku i CAD używana jest jedna skala."))
@@ -2051,6 +2059,57 @@ Public Class FormKreatorMapy
         If lstWynikiMiejscowosci.SelectedItem IsNot Nothing Then
             lstWynikiMiejscowosci_SelectedIndexChanged(lstWynikiMiejscowosci, EventArgs.Empty)
         End If
+    End Sub
+
+    Private Sub btnWybierzWOknoGlownym_Click(sender As Object, e As EventArgs)
+        If _form1 Is Nothing OrElse Not _styl.CzyWlasnyZestaw Then Exit Sub
+
+        _form1.Enabled = True
+        PrzywrocZMinimalizacji(_form1)
+        _form1.Show()
+        If Not Form1.TrybOkienBezAktywacji Then
+            _form1.Activate()
+            _form1.BringToFront()
+            SetForegroundWindow(_form1.Handle)
+        End If
+
+        Me.Hide()
+
+        Dim pasek As New FormPasekZaznaczania(
+            _form1,
+            "Kreator mapy - wybór warstw w oknie głównym",
+            "Zaznacz lub zmień warstwy w panelu 'Wybierz mapy', a potem kliknij Gotowe",
+            pokazAnuluj:=False)
+        AddHandler pasek.FormClosed, Sub()
+                                         Try
+                                             If Me.IsDisposed Then
+                                                 If _form1 IsNot Nothing AndAlso Not _form1.IsDisposed Then
+                                                     _form1.Enabled = True
+                                                     If Not Form1.TrybOkienBezAktywacji Then _form1.Activate()
+                                                 End If
+                                                 Exit Sub
+                                             End If
+                                             _form1.Enabled = False
+                                             Me.Visible = True
+                                             _styl.ZestawNiestandardowy = Nothing
+                                             PokazSzczegolySzablonu(_styl.Szablon, zachowajUstawienia:=False)
+                                             OdswiezPodgladStyluAsync(wymus:=True)
+                                             If Me.WindowState = FormWindowState.Minimized Then
+                                                 Me.WindowState = FormWindowState.Normal
+                                             End If
+                                             If Not Form1.TrybOkienBezAktywacji Then
+                                                 Me.BringToFront()
+                                                 Me.Activate()
+                                                 SetForegroundWindow(Me.Handle)
+                                             End If
+                                         Catch ex As Exception
+                                             If _form1 IsNot Nothing AndAlso Not _form1.IsDisposed Then
+                                                 _form1.Enabled = True
+                                                 If Not Form1.TrybOkienBezAktywacji Then _form1.Activate()
+                                             End If
+                                         End Try
+                                     End Sub
+        pasek.Show(_form1)
     End Sub
 
     Private Sub btnZaznaczNaMapie_Click(sender As Object, e As EventArgs) Handles btnZaznaczNaMapie.Click
