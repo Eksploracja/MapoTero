@@ -52,9 +52,8 @@ Public Class KreatorMapyPrzegladTesty
                                     Dim opis = $"{rbCel}/{id}/{wariant}"
                                     If Not Kt(Of Button)(k, "btnGeneruj").Enabled Then bledy.Add(opis & ": przycisk Generuj wyłączony - " & Kt(Of Label)(k, "lblSzacunekKomunikat").Text)
                                     If String.IsNullOrWhiteSpace(Kt(Of TextBox)(k, "txtSciezkaDocelowa").Text) Then bledy.Add(opis & ": pusta ścieżka")
-                                    Dim format = DirectCast(GetType(Global.MapoTero.FormKreatorMapy).GetProperty("FormatDocelowy", BindingFlags.NonPublic Or BindingFlags.Instance).GetValue(k), RodzajEksportu)
-                                    Dim rozszerzenie = ZarzadcaSzablonow.RozszerzenieDlaRodzaju(format)
-                                    If Not Kt(Of TextBox)(k, "txtSciezkaDocelowa").Text.EndsWith(rozszerzenie, StringComparison.OrdinalIgnoreCase) Then bledy.Add(opis & ": rozszerzenie ścieżki nie pasuje do " & format.ToString())
+                                    Dim rozszerzenie = CStr(Metoda("RozszerzenieDlaWyboru").Invoke(k, Nothing))
+                                    If String.IsNullOrEmpty(rozszerzenie) OrElse Not Kt(Of TextBox)(k, "txtSciezkaDocelowa").Text.EndsWith(rozszerzenie, StringComparison.OrdinalIgnoreCase) Then bledy.Add(opis & ": rozszerzenie ścieżki nie pasuje do " & rozszerzenie)
                                     If Kt(Of NumericUpDown)(k, "numZoomMin").Value > Kt(Of NumericUpDown)(k, "numZoomMax").Value Then bledy.Add(opis & ": zoom od > do")
                                 Next
                                 Kt(Of Button)(k, "btnWstecz").PerformClick() : Application.DoEvents()

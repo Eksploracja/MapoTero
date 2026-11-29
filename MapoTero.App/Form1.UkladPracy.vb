@@ -1688,6 +1688,7 @@ Partial Public Class Form1
             StylPrzycisku(b)
             b.Dock = DockStyle.Fill
             b.AutoSize = False
+            b.MinimumSize = Size.Empty
             _panelPobierania.Controls.Add(b)
         Next
         btnPrzerwij.Visible = False
