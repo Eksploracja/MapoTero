@@ -162,7 +162,7 @@ Lasy_Panstwowe_BDL | 1 | Wydzielenia leśne (Lasy Państwowe) | Lasy_LP_Wydziel
 Lasy_Panstwowe_BDL | 2 | Oddziały poza Lasami Państwowymi | Lasy_Inne_Oddzialy
 Lasy_Panstwowe_BDL | 0 | Wydzielenia poza Lasami Państwowymi | Lasy_Inne_Wydziel
 >>> Turystyka w lasach (BDL)
-Lasy_Panstwowe_Turystyka | 0 | Obszar „Zanocuj w lesie” (biwaki) | Lasy_Tur_Zanocuj
+Lasy_Panstwowe_Turystyka | 0 | Obszar „Zanocuj w lesie” (strefy bushcraftowe) | Lasy_Tur_Zanocuj
 Lasy_Panstwowe_Turystyka | 15 | Miejsca postoju, wiaty i ogniska | Lasy_Tur_Wypoczynek
 Lasy_Panstwowe_Turystyka | 17 | Powierzchniowe obiekty rekreacyjne | Lasy_Tur_Rekreacja
 Lasy_Panstwowe_Turystyka | 1 | Ścieżki dydaktyczne | Lasy_Tur_Dydaktyka

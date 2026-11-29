@@ -325,7 +325,7 @@ Warstwy *Waymarked Trails* są przezroczystymi nakładkami. Po dodaniu mapy podk
 
 | Nazwa w drzewie | Zbiór map | Warstwa na serwerze | Typ | Piksel |
 |---|---|---|---|---|
-| Obszar „Zanocuj w lesie” (biwaki) | `Lasy_Panstwowe_Turystyka` | `0` | WMS | 4 m/px |
+| Obszar „Zanocuj w lesie” (strefy bushcraftowe) | `Lasy_Panstwowe_Turystyka` | `0` | WMS | 4 m/px |
 | Miejsca postoju, wiaty i ogniska | `Lasy_Panstwowe_Turystyka` | `15` | WMS | 2 m/px |
 | Powierzchniowe obiekty rekreacyjne | `Lasy_Panstwowe_Turystyka` | `17` | WMS | 4 m/px |
 | Ścieżki dydaktyczne | `Lasy_Panstwowe_Turystyka` | `1` | WMS | 2 m/px |
