@@ -184,7 +184,7 @@ Każda zmiana w repozytorium jest automatycznie budowana i testowana w **GitHub 
 
 ## Autorzy projektu
 
-Program powstał w latach 2009–2014 z inicjatywy **„Pajakta”** z [Pomorskiego Forum Eksploracyjnego](https://forum.eksploracja.pl/), który stworzył jego pierwszą wersję. Od 2015 roku projekt samodzielnie prowadzi i rozwija **[Kazimierz Niecikowski](https://www.labgis.pl/)**, nadając MapoTero obecną architekturę i kształt.
+Program powstał w latach 2009–2014 z inicjatywy **„Pajakt”** z [Pomorskiego Forum Eksploracyjnego](https://forum.eksploracja.pl/), który stworzył jego pierwszą wersję. Od 2015 roku projekt prowadzi i rozwija **[Kazimierz Niecikowski](https://www.labgis.pl/)**, nadając MapoTero obecną architekturę i kształt (inne projekty mapowe autora: [Pikmapa](https://www.pikmapa.pl "Baza szczytów Polski i mapy hipsometryczne"), [LabGIS](https://www.labgis.pl/?download "Mapy hipsometryczne, wizualizacje i opracowania GIS do pobrania")).
 
 Podziękowania za pomoc w programowaniu: **„Paweł\_gdn”**, **„AAA222”** (moduł NoTo, scalanie segmentów do wersji 3.11) oraz **† Edward Zadorski** (kod modułu przeliczania współrzędnych), a także dla użytkowników [Pomorskiego Forum Eksploracyjnego](https://forum.eksploracja.pl/viewforum.php?f=205) za liczne sugestie i uwagi.
 

@@ -1,4 +1,4 @@
-MapoTero 3.19 - szybki kreator map (Ctrl+K), transfer Wi-Fi z kodem QR, OGC GeoPackage (.gpkg), Cloud-Optimized GeoTIFF, kopiowanie USB Garmin i nowy układ okna głównego.
+MapoTero 3.19: szybki kreator map (Ctrl+K), Atlas PDF, historyczne ortofotomapy Geoportalu, transfer Wi-Fi z kodem QR, OGC GeoPackage (.gpkg), Cloud-Optimized GeoTIFF, kopiowanie USB Garmin i odświeżony układ okna głównego.
 
 ## Instalacja
 
@@ -13,61 +13,17 @@ Ustawienia i zbiory map z poprzednich wersji (plik `lastsettings.txt`, folder `w
 
 ## Zmiany w wersji 3.19
 
-* **Czytelniejsze czcionki w Katalogu warstw i polach wyszukiwania (poprawka 3.19, 26.11.2026):**
-  * Drzewo *Katalog warstw* i pola wyszukiwania miejsc i warstw dobierają wielkość czcionki do skali ekranu, a na Windows 11 podpowiedź w pustym polu jest wyśrodkowana i nie jest przycinana.
-  * Lista podpowiedzi wyszukiwarki miejsc nie ucina już dolnego wiersza opisu na Windows 11.
-  * Po zmianie skali ekranu w ustawieniach Windows podczas pracy uruchom MapoTero ponownie, aby okno zostało przeliczone dla nowej skali.
-
-* **Czytelniejsze okno główne i eksport z wyborem pliku (poprawka 3.19, 25.11.2026):**
-  * Gdy pobieranie nie może się zacząć (brak warstwy, obszaru, zbyt wiele segmentów), karta *Stan sesji* pokazuje powód na czerwono - dawniej opis trafiał tylko do zakładki *Komunikaty*.
-  * Okno *Eksport mapy* ma pole **Plik wynikowy**: domyślna nazwa pochodzi od sesji (zamiast `_eksport_6x6`), przycisk *Zmień...* pozwala wybrać nazwę i folder, a przed zastąpieniem istniejącego pliku program pyta o zgodę. Okno pamięta ostatnio wybrany format.
-  * Przycisk *Eksportuj pobraną mapę…* jest widoczny także po pobraniu z brakami (eksport z białymi polami).
-  * Karta *Parametry segmentów* pozwala wybrać format pobieranych segmentów (JPEG albo PNG z przezroczystością).
-  * Menu *Sesja pobierania* w kolejności pracy: *Nowa sesja* (`Ctrl+N`), *Otwórz sesję* (`Ctrl+O`), **Ostatnie sesje**, *Zapisz* (`Ctrl+S`), polecenia obszaru, *Pobierz segmenty* (`F5`), *Eksportuj mapę* (`Ctrl+E`). *Ustawienia* pod `Ctrl+,`.
-  * Zapamiętany z dawnych wersji tryb „edycja XY” nie blokuje już zaznaczania obszaru.
-  * Jednolite nazwy: *Katalog warstw*, *Mikser warstw*, „styl” w kreatorze, „zestaw warstw”, „powiększenie”; konwertery w podmenu *Narzędzia > Konwertuj gotową mapę*, konwerter OziExplorer zapisuje też GeoPackage; okno współrzędnych ułożone jak strony świata; przycisk Pomoc i `F1` w kolejnych oknach.
-  * Nowa sesja zostawia widok mapy, a pusta próbka podglądu podpowiada, jak zacząć.
-
-* **Internetowa galeria warstw z zasięgiem przestrzennym i warstwy Lasów Państwowych (poprawka 3.19):**
-  * W internetowej galerii warstw ([eksploracja.github.io/MapoTero/pomoc/galeria-warstw/](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/)) dodano interaktywną mapę wektorową SVG prezentującą zasięg przestrzenny każdej warstwy (pokrycie ogólnokrajowe, sąsiedzi, Morze Bałtyckie, obwiednie BBOX dla map regionalnych/historycznych, wybrane aglomeracje dla TrueOrtho oraz zasięg globalny).
-  * W oknie szczegółów wprowadzono zakładki widoku: *[ 🖼️ Próbka mapy ]* oraz *[ 🗺️ Zasięg na mapie ]*, zapamiętujące wybór podczas przeglądania warstw.
-  * Na miniaturach w siatce kart dodano czytelne plakietki terytorialne (*Region*, *Czechy*, *Słowacja*, *Niemcy*, *Bałtyk*, *Świat*).
-  * Zaktualizowano bazę warstw programu o 7 nowych zbiorów WMS z Banku Danych o Lasach (BDL): dojazdy pożarowe z numeracją, turystyka (obszary *Zanocuj w lesie*, wiaty, miejsca biwakowe i obiekty rekreacyjne), składy gatunkowe drzewostanów i klasy odnowień, siedliska leśne TSL, kategorie własności i ochronności lasów oraz obwody łowieckie.
-
-* **Szybki kreator generowania map (skrót Ctrl+K, przycisk z różdżką na pasku):**
-  * Prowadzi użytkownika krok po kroku przez cały proces przygotowania gotowej mapy w 4 prostych krokach: wybór urządzenia docelowego, wybór stylu mapy z podglądem na żywo, wskazanie obszaru oraz podsumowanie z kalkulacją parametrów i automatycznym wygenerowaniem pliku.
-  * Obsługiwane platformy docelowe: smartfon (MBTiles, OGC GeoPackage, SQLiteDB dla Locus Map, OsmAnd, QField, OruxMaps), odbiornik turystyczny Garmin (Garmin Custom Maps KMZ oraz BirdsEye JNX v4), wydruk wielkoformatowy (arkusz GeoTIFF / JPEG / PNG w formatach A4–A0) oraz podkład CAD/GIS (georeferencjonowany GeoTIFF).
-  * Gotowe style z automatycznym doborem warstw, krycia i trybów mieszania: turystyka piesza (mapa topograficzna GUGiK BDOT10k/BDOO), góry z poziomicami (OpenTopoMap z hipsometrią dla Polski, Czech i Słowacji), trasy rowerowe i MTB, dziedzictwo kulturowe (rzeźba terenu LiDAR z prześwitującą mapą i rejestrem zabytków NID oraz stanowiskami archeologicznymi), mapy historyczne WIG (1918–1939) z Messtischblattami na ziemiach zachodnich, archiwalne mapy niemieckie do 1945 r., działki katastralne EGiB oraz styl własny z warstw zdefiniowanych w oknie głównym.
-  * **Mapy wieloskalowe:** automatyczne generowanie piramid skalowych w formatach MBTiles, GeoPackage, SQLiteDB i JNX — przy oddalaniu widoku mapa automatycznie przełącza się na mniejszą skalę (np. 1:10 000 → 1:25 000 → 1:50 000 → 1:100 000) zamiast pokazywać nieczytelną pomniejszoną mozaikę.
-  * Opcjonalna warstwa zdjęć lotniczych (ortofotomapa przy zbliżeniu, zoom 17, piksel 0,75 m) dla największych powiększeń w stylach turystycznych.
-  * Zaawansowany kalkulator: precyzyjne szacowanie liczby segmentów, rozmiaru pliku i czasu generowania z podziałem na serwery, ostrzeganie o limicie 100 kafli Garmina i braku miejsca na dysku, wskaźnik rzeczywistego postępu i pozostałego czasu pobierania.
-  * Możliwość zapisu własnej kompozycji jako własnego szablonu (*Zapisz jako szablon...*) do wielokrotnego wykorzystania.
-* **Bezpośredni transfer map na telefon przez Wi-Fi i kod QR:**
-  * W oknie *Eksport mapy*, oknie zaawansowanego MBTiles oraz w menu *Narzędzia -> Prześlij mapę na telefon (Wi-Fi)...* przycisk *Wyślij na telefon...* uruchamia wbudowany, lekki serwer HTTP w sieci lokalnej i wyświetla na ekranie duży, czytelny kod QR (natywny generator bez zewnętrznych zależności).
-  * Zeskanowanie kodu aparatem smartfona natychmiast otwiera stronę pobierania i przesyła plik (`.mbtiles`, `.gpkg`, `.tif`, `.kmz`, `.sqlitedb`, `.tar`) bezpośrednio do pamięci telefonu (Locus Map, QField, OsmAnd, OruxMaps, Avenza Maps) bez użycia kabla USB i bez wysyłania map do zewnętrznych chmur.
-  * Pełne wsparcie wznawiania transferów (nagłówek HTTP `Range`), automatyczny wybór aktywnej karty sieciowej Wi-Fi/Ethernet oraz zabezpieczenie każdej sesji jednorazowym tokenem kryptograficznym.
-* **Bezpośrednie kopiowanie na odbiornik Garmin (USB):**
-  * W oknie eksportu program automatycznie wykrywa podłączone urządzenia GPS Garmin oraz czytniki kart pamięci microSD, prezentując dedykowaną opcję zapisu bezpośrednio do katalogu `Garmin/CustomMaps` (dla plików KMZ) lub `Garmin/BirdsEye` (dla plików JNX) z weryfikacją wolnego miejsca na dysku.
-* **Obsługa formatu OGC GeoPackage (.gpkg):**
-  * Eksport kafelków rastrowych w standardzie OGC GeoPackage 1.3 (układ Web Mercator EPSG:3857) dla nowoczesnych aplikacji terenowych GIS (QField, Mergin Maps, QGIS) oraz Locus Map i OruxMaps.
-  * Wczytywanie poligonów i tras wektorowych z warstw GeoPackage (.gpkg) do definiowania obszaru pobierania (prostokąt otaczający z podglądem lub pas korytarza wzdłuż linii) z automatyczną transformacją układów współrzędnych (PL-1992, PL-2000, UTM, WGS84, Web Mercator).
-* **Kafelkowany Cloud-Optimized GeoTIFF (256×256) z wewnętrzną piramidą pomniejszeń:**
-  * Eksport arkuszy GeoTIFF i scalanie segmentów tworzy teraz zoptymalizowaną strukturę kafelkowaną z wewnętrznymi poziomami pomniejszeń (IFD reduced overview images).
-  * Błyskawiczne otwieranie i płynne przeglądanie wielogigabajtowych map w Avenza Maps, QGIS, ArcGIS oraz oprogramowaniu CAD (AutoCAD, MicroStation) z dekompresją z dysku wyłącznie widocznych fragmentów rastra.
-* **Nowy, ergonomiczny układ okna głównego i kart narzędziowych:**
-  * Zintegrowany pasek wyszukiwania nad mapą (*Szukaj miejsca lub działki...*, skrót Ctrl+F) z podpowiedziami w trakcie pisania, obsługą adresów, miejscowości (geokoder Nominatim), identyfikatorów TERYT / numerów działek (ULDK) oraz bezpośrednim wklejaniem współrzędnych (WGS84, PL-1992, PL-2000).
-  * Nowy podział na karty pod mapą z czytelnymi ikonami i obramowaniem: karta *Obszar pobierania* z rozwijanym menu *Zmień ▾* (dostęp do współrzędnych, korytarza GPX, poligonu KML/GeoPackage), karta *Parametry segmentów* z bezpośrednim linkiem do edycji oraz karta *Stan sesji* zawierająca wyróżniony przycisk *Pobierz segmenty* wraz z łukiem postępu i statusem.
-  * Prawy panel boczny z regulacją wysokości sekcji za pomocą uchwytu, zoptymalizowana lista wybranych warstw z bezpośrednią edycją krycia w wierszu warstwy i usuwaniem przyciskiem ✕.
-  * Odświeżony dolny pasek stanu z precyzyjną informacją o układzie współrzędnych sesji, aktualnych współrzędnych kursora (X, Y), przybliżonej skali mapy na ekranie oraz statusie sesji pobierania.
-* **Nowy tryb mieszania „7 Rzeźba terenu”:**
-  * Specjalistyczny algorytm mieszania warstw dla cieniowania NMT LiDAR traktujący kolor neutralnej szarości płaskich powierzchni jako przezroczysty, dzięki czemu cieniowanie nie przyciemnia mapy na równinach, a stoki i wzniesienia zyskują plastyczną, naturalną głębię (automatycznie aktywowany przy dodawaniu warstw cieniowania rzeźby).
-* **Uporządkowanie architektury i usunięcie archaicznych modułów:**
-  * Funkcja scalania segmentów została całkowicie zintegrowana w oknie *Eksport mapy* (format *Arkusz: GeoTIFF / JPEG / PNG*), zapewniając dostęp do nakładek, wielowątkowości i profili korekty obrazu; dawne osobne okno scalania usunięto.
-  * Usunięto przestarzałe narzędzia *Nakładanie dwóch map png na siebie* oraz *Usuwanie pustych segmentów* (zastąpione przez automatyczną detekcję pustych segmentów WMS i zaawansowane nakładki w eksporcie).
-  * Bezpieczne usuwanie plików sesji do systemowego Kosza (w przypadku dużej liczby plików trafiają one do jednego wspólnego folderu z datą i godziną).
-  * Pełna obsługa polskich znaków diakrytycznych w ścieżkach przy dowolnych regionalnych ustawieniach systemowych (np. Windows z językiem angielskim).
-* **Stabilność i jakość kodu:**
-  * **1229 testów jednostkowych i integracyjnych** (.NET 10 x64) weryfikujących wszystkie operacje matematyczne, układy współrzędnych, silnik rastrowy, eksport i interfejs programu.
+* **Szybki kreator map (`Ctrl+K`):** prowadzi w 4 krokach przez wybór urządzenia (smartfon, Garmin, wydruk, GIS, projekt CAD), zaznaczenie obszaru na mapie OpenStreetMap, wybór gotowego lub własnego stylu z podglądem na żywo i zapis gotowego pliku. Automatycznie tworzy mapy wieloskalowe (MBTiles, GeoPackage, SQLiteDB, JNX), pozwala dodać ortofotomapę przy dużym zbliżeniu oraz szacuje rozmiar pliku i czas pobierania.
+* **Atlas PDF:** wielostronicowe arkusze A4 do druku dla zaznaczonego obszaru lub korytarza trasy GPX/GeoPackage (z obrotem stron wzdłuż trasy). Zawiera podgląd skorowidza i poszczególnych stron, wybór skali, podziałkę liniową, siatkę UTM lub PL-1992, zakładki na łączeniach oraz nakładanie dodatkowych warstw z innych sesji.
+* **Historyczne ortofotomapy (Geoportal):** sprawdzanie w skorowidzu WFS GUGiK dostępnych roczników zdjęć lotniczych dla wybranego terenu, podgląd pokrycia i wycinków z usług WMS-T (z porównaniem przed/po) oraz dodawanie wybranych lat do listy warstw lub pobieranie starszych arkuszy (sprzed 1995 r. i CIR) jako GeoTIFF.
+* **Transfer map na telefon przez Wi-Fi (kod QR) i zapis USB na Garmin:** bezpośrednie przesyłanie gotowych plików (`.mbtiles`, `.gpkg`, `.tif`, `.kmz`, `.sqlitedb`, `.tar`) przez lokalną sieć Wi-Fi po zeskanowaniu kodu QR, bez kabla i chmury. Dla odbiorników Garmin program wykrywa urządzenie lub kartę microSD i zapisuje mapy wprost do `Garmin/CustomMaps` lub `Garmin/BirdsEye`.
+* **OGC GeoPackage (`.gpkg`) i Cloud-Optimized GeoTIFF:** eksport kafelków rastrowych do standardu OGC GeoPackage 1.3 (QField, Mergin Maps, QGIS, Locus Map, OruxMaps) oraz wczytywanie poligonów i tras z plików `.gpkg` jako obszaru pobierania. Arkusze GeoTIFF zapisywane są w formacie kafelkowanym (256×256) z wewnętrzną piramidą pomniejszeń, co przyspiesza otwieranie dużych map w GIS, CAD i Avenza Maps.
+* **Nowy układ okna głównego, eksportu i narzędzi:**
+  * Pasek wyszukiwania miejsc, adresów, działek ULDK i współrzędnych (`Ctrl+F`) nad mapą, zapisane zasięgi *Moje obszary* oraz podgląd brakujących lub problematycznych segmentów na mapie po zakończeniu pobierania.
+  * Scalanie segmentów zintegrowane w oknie *Eksport mapy* (format *Arkusz*), wybór pliku wynikowego z zapamiętywaniem formatu, łączenie sesji w wieloskalowe MBTiles/GeoPackage oraz wspólny konwerter gotowych map z dysku (OziExplorer `.map` i GeoTIFF `.tif`).
+  * Tryb mieszania *7 Rzeźba terenu* dla cieniowania LiDAR, który nie przyciemnia płaskich obszarów, oraz powiadomienia o nowszych wydaniach na pasku stanu.
+* **Internetowa galeria warstw i nowe zbiory Lasów Państwowych:** w [Galerii warstw online](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/) dodano podgląd zasięgu przestrzennego każdej warstwy na mapie wektorowej i plakietki terytorialne. Baza warstw została rozbudowana o 7 nowych zbiorów WMS z Banku Danych o Lasach (m.in. strefy *Zanocuj w lesie*, wiaty, dojazdy pożarowe, drzewostany, siedliska i obwody łowieckie).
+* **Stabilność i jakość:** 1400 testów automatycznych (.NET 10 x64), obsługa polskich znaków w ścieżkach przy dowolnych ustawieniach regionalnych Windows i bezpieczne przenoszenie usuwanych plików sesji do Kosza.
 
 ## Zmiany w wersji 3.18
 
