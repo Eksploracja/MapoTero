@@ -420,7 +420,6 @@ Public Class Form1
             ShowInTaskbar = False
             Opacity = 0
         End If
-        Me.SetDesktopLocation(0, 0)
         ZapamietajWymiaryProjektu()
         InicjalizujPrzyciskiMapy()
         UstawNazwyDostepnosci()
@@ -622,13 +621,6 @@ Public Class Form1
 #Region "Rozmiar okna"
 
     ''' <summary>
-    ''' Najmniejszy rozmiar okna i rozmiar startowy dopasowany do ekranu. Okno domyślnie otwiera się jako
-    ''' zmaksymalizowane (Me.WindowState = FormWindowState.Maximized), a po przywróceniu zachowuje dopasowany
-    ''' rozmiar bazowy. Lista warstw WMS rozciąga się razem z oknem (kotwice w projekcie formularza),
-    ''' więc okno można zmniejszyć o tyle, o ile da się skrócić tę listę; na ekranie niższym nawet od tego
-    ''' prawy panel jest przewijany.
-    ''' </summary>
-    ''' <summary>
     ''' Wymiary z projektu formularza, liczone w konstruktorze przed przebudową układu (UlozPanelePracy przenosi drzewo
     ''' warstw do nowego panelu i ustawia własną najmniejszą wysokość panelu). Bez odwołania do ekranu -
     ''' Screen.FromControl tworzyłby uchwyt okna przed zbudowaniem układu.
@@ -651,17 +643,18 @@ Public Class Form1
     Private _zapasListyProjektu As Integer
 
     Private Sub UstawRozmiarOkna()
-        Dim zapasListy As Integer = _zapasListyProjektu
         Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
-        Me.MinimumSize = New Size(Math.Min(Me.Width, ekran.Width), Math.Min(Me.Height - zapasListy, ekran.Height))
-        Me.Size = New Size(Math.Min(Me.Width, ekran.Width), Math.Min(Me.Height, ekran.Height))
-        Me.WindowState = FormWindowState.Maximized
+        MinimumSize = New Size(Math.Min(Width, ekran.Width), Math.Min(Height - _zapasListyProjektu, ekran.Height))
+        ' Na małym ekranie pierwszeństwo ma miejsce na mapę i panel warstw.
+        Dim szerokosc = Math.Max(MinimumSize.Width, CInt(ekran.Width * 0.9))
+        Dim wysokosc = Math.Max(MinimumSize.Height, CInt(ekran.Height * 0.92))
+        Bounds = New Rectangle(ekran.Left + (ekran.Width - szerokosc) \ 2, ekran.Top + (ekran.Height - wysokosc) \ 2, szerokosc, wysokosc)
     End Sub
 
     ''' <summary>Szerokość prawego panelu zapamiętana w lastsettings.txt (0 - domyślna).</summary>
     Private Sub UstawSzerokoscPanelu(szerokosc As Integer)
-        'domyślnie co najmniej 27% szerokości ekranu - przy węższym panelu nazwy warstw z katalogu były ucięte
-        Dim domyslna = Math.Max(CInt(_minSzerokoscPanelu * 1.48), CInt(Screen.FromControl(Me).WorkingArea.Width * 0.27))
+        ' Przy węższym panelu nazwy warstw z katalogu były ucięte.
+        Dim domyslna = Math.Max(CInt(_minSzerokoscPanelu * 1.48), CInt(ClientSize.Width * 0.27))
         _szerokoscPanelu = If(szerokosc > 0, Math.Max(_minSzerokoscPanelu, szerokosc), domyslna)
         DopasujSzerokoscPanelu()
     End Sub

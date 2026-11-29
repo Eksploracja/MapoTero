@@ -101,7 +101,7 @@ Public Class KreatorMapyPrzegladTesty
                         Dim z As New Zasieg(500000, 600000, 500000 + wysokosc, 600000 + szerokosc)
                         Assert.Same(GMap.NET.MapProviders.GMapProviders.OpenStreetMap, mapa.MapProvider)
                         Assert.Equal(GMap.NET.AccessMode.CacheOnly, mapa.Manager.Mode)
-                        Metoda("UstawProstokatKreatora").Invoke(k, {z, False, False})
+                        k.UstawProstokatKreatora(z)
                         For Each rog In {z.LewyGorny, z.PrawyGorny, z.PrawyDolny, z.LewyDolny}
                             Dim gps = UkladWspolrzednych.PL1992.DoWgs84(rog)
                             Dim p = mapa.FromLatLngToLocal(New GMap.NET.PointLatLng(gps.Szerokosc, gps.Dlugosc))
@@ -161,7 +161,17 @@ Public Class KreatorMapyPrzegladTesty
                         Dim dalej = Kt(Of Button)(k, "btnDalej")
                         Assert.Equal(wymagaPotwierdzenia, Kt(Of Button)(k, "btnPotwierdzObszar").Visible)
                         Assert.Equal(Not wymagaPotwierdzenia, dalej.Enabled)
+                        Dim zoom = Kt(Of Button)(k, "btnZoomResetObszar")
+                        Assert.Equal(If(wymagaPotwierdzenia, "Pokaż Polskę", "Pokaż cały obszar"), zoom.Text)
+                        If wymagaPotwierdzenia Then
+                            Dim mapa = Kt(Of GMap.NET.WindowsForms.GMapControl)(k, "mapaObszaru")
+                            Assert.InRange(mapa.Position.Lat, 51.8, 52.1)
+                            Assert.InRange(mapa.Position.Lng, 18.9, 19.3)
+                            Assert.True(mapa.ViewArea.Contains(New GMap.NET.PointLatLng(54.84, 18.3)))
+                            Assert.True(mapa.ViewArea.Contains(New GMap.NET.PointLatLng(49.03, 22.86)))
+                        End If
                         PotwierdzObszarKreatora(k)
+                        Assert.Equal("Pokaż cały obszar", zoom.Text)
                         dalej.PerformClick()
                         Assert.Equal(3, k.BiezacyKrok)
                     End Using

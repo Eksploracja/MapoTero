@@ -30,7 +30,7 @@
 ### Najważniejsze możliwości
 
 * **Mapy wieloskalowe w jednym pliku:** jedna baza MBTiles lub GeoPackage zastępuje kilka osobnych map – w telefonie przybliżasz, a mapa automatycznie przełącza się z widoku ogólnego na szczegółowe topo, cieniowanie rzeźby LiDAR i ortofotomapę wysokiej rozdzielczości.
-* **Szybki kreator map (`Ctrl+K`)** prowadzi przez wybór celu, obszaru, stylu i zapis. Duży podgląd pokazuje wybrany teren, a przed pobraniem również granice pliku wynikowego.
+* **Szybki kreator map (`Ctrl+K`)** prowadzi przez wybór celu, obszaru, stylu i zapis. Ma zwarty układ i wygląd wspólny z pozostałymi narzędziami. Duży podgląd pokazuje wybrany teren, a przed pobraniem również granice pliku wynikowego.
 * **Transfer na telefon przez Wi-Fi i kod QR:** bez kabla USB i bez zewnętrznej chmury. Wystarczy zeskanować kod QR aparatem telefonu, aby pobrać mapę bezpośrednio przez sieć lokalną.
 * **Własne kompozycje warstw:** łączenie warstw z różnych serwerów (WMS, WMTS i XYZ razem), regulacja krycia, tryby mieszania (w tym tryb *7 Rzeźba terenu* dla cieniowania LiDAR) oraz podgląd efektu na żywo przed pobieraniem.
 * **Pobieranie tylko potrzebnego obszaru:** siatka segmentów (do 2048×2048 px) z przesuwanymi uchwytami, korytarz wzdłuż trasy GPX/KML/KMZ/GPKG, obrys z pliku `.gpkg` oraz wyszukiwarka miejscowości, adresów i działek ULDK (`Ctrl+F` nad mapą, `Ctrl+D` okno wyszukiwarki).
@@ -74,12 +74,14 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 
 ## Szybki start
 
+MapoTero otwiera się w wycentrowanym oknie dopasowanym do ekranu. Dwuklik na pasku tytułu maksymalizuje okno.
+
 ### Opcja A: Szybki kreator map (polecana na start)
 
-1. Uruchom **Szybki kreator map** skrótem Ctrl+K. Wybierz przeznaczenie mapy, np. telefon, Garmin, wydruk, GIS lub projekt CAD.
-2. Wyszukaj miejsce, zaznacz prostokąt lub wczytaj trasę. Zaznaczenie i narożniki możesz edytować na podkładzie OpenStreetMap albo w oknie głównym. Kreator prosi o potwierdzenie odziedziczonego obszaru.
-3. Wybierz styl i przełącz podgląd między całym obszarem a zbliżeniem. W sekcji **Warstwy i wygląd** dostępna jest edycja kompozycji.
-4. Sprawdź granice na OpenStreetMap, nazwę pliku, folder, szczegółowość i szacunek pobierania. W **Opcjach zaawansowanych** możesz zmienić rozmiar piksela, skale i korektę obrazu. Kliknij **Generuj mapę**. Po zapisie możesz wysłać obsługiwany format na telefon kodem QR. Dla atlasu przycisk **Konfiguruj Atlas…** otwiera układ stron i ustawienia druku.
+1. Uruchom **Szybki kreator map** skrótem Ctrl+K. Wybierz przeznaczenie mapy (telefon, Garmin, wydruk, GIS lub projekt CAD), a karta obok od razu pokaże docelowe formaty i zastosowania.
+2. Wyszukaj miejsce, wczytaj trasę albo zaznacz prostokąt na mapie OpenStreetMap. Kółko przybliża i oddala mapę, a przeciągnięcie prawym przyciskiem zaznacza obszar. Możesz też kliknąć **Zaznacz obszar** i wskazać dwa narożniki lub przeciągnąć lewym przyciskiem. Uchwyty na obrysie zmieniają granice, a środkowy przenosi całe zaznaczenie. Jeśli wczytano poprzedni obszar, mapa pokazuje Polskę do czasu jego potwierdzenia.
+3. Wybierz styl z listy po lewej; nad dużym podglądem od razu widać opis, skład warstw, suwaki krycia oraz przyciski miksera i edycji skal. Przełączaj podgląd między całym obszarem a zbliżeniem.
+4. Po lewej ustaw plik wynikowy, wariant formatu, szczegółowość i opcje zaawansowane, a po prawej od razu sprawdź podgląd wybranego zasięgu oraz szacowany rozmiar, czas i komunikaty przed pobraniem. Kliknij **Generuj mapę** (lub **Konfiguruj Atlas…** dla atlasu). Po zapisie obsługiwany format możesz od razu wysłać na telefon kodem QR.
 
 ### Opcja B: Tryb ręczny (pełna kontrola nad warstwami)
 

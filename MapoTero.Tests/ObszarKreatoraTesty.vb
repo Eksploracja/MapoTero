@@ -15,6 +15,25 @@ Public Class ObszarKreatoraTesty
     End Sub
 
     <Fact>
+    Public Sub UchwytBoku_ZmieniaTylkoWybranaKrawedz()
+        Dim z As New Zasieg(500, 700, 520, 750)
+        Assert.Equal(New Zasieg(500, 700, 520, 764), ObszarKreatora.PrzesunUchwyt(z, 0, 1, 19, 14))
+        Assert.Equal(New Zasieg(500, 698, 520, 750), ObszarKreatora.PrzesunUchwyt(z, 0, -1, 19, -2))
+    End Sub
+
+    <Fact>
+    Public Sub UchwytNaroznika_NiePrzerzucaPrzeciwleglychBokow()
+        Dim z As New Zasieg(500, 700, 520, 750)
+        Assert.Equal(New Zasieg(500, 749, 501, 750), ObszarKreatora.PrzesunUchwyt(z, 1, -1, -70, 90))
+    End Sub
+
+    <Fact>
+    Public Sub UchwytSrodka_ZachowujeWymiary()
+        Dim z As New Zasieg(500, 700, 520, 750)
+        Assert.Equal(New Zasieg(483, 714, 503, 764), ObszarKreatora.PrzesunUchwyt(z, 0, 0, -17, 14))
+    End Sub
+
+    <Fact>
     Public Sub Granice_ObejmujaProstokatZZapasem()
         ' Zakopane - prostokąt wyszukiwarki wydłużony
         Dim z = ObszarKreatora.ZasiegZGranic(49.25, 49.33, 19.88, 20.05)

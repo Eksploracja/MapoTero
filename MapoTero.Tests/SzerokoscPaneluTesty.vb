@@ -64,15 +64,19 @@ Public Class SzerokoscPaneluTesty
             End Sub)
     End Sub
 
-    ''' <summary>Okno główne przy uruchomieniu domyślnie wyświetla się jako zmaksymalizowane.</summary>
     <Fact>
-    Public Sub OknoGlowneStartujeZmaksymalizowane()
+    Public Sub OknoGlowneStartujeWycentrowaneWObszarzeRoboczym()
         OknoTestowe.WykonywajNaSta(
             Sub()
                 Using f As New MapoTero.Form1()
                     f.Show()
                     Application.DoEvents()
-                    Assert.Equal(FormWindowState.Maximized, f.WindowState)
+                    Dim ekran = Screen.FromControl(f).WorkingArea
+                    Assert.Equal(FormWindowState.Normal, f.WindowState)
+                    Assert.Equal(Math.Max(f.MinimumSize.Width, CInt(ekran.Width * 0.9)), f.Width)
+                    Assert.Equal(Math.Max(f.MinimumSize.Height, CInt(ekran.Height * 0.92)), f.Height)
+                    Assert.Equal(ekran.Left + (ekran.Width - f.Width) \ 2, f.Left)
+                    Assert.Equal(ekran.Top + (ekran.Height - f.Height) \ 2, f.Top)
                 End Using
             End Sub)
     End Sub

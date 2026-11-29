@@ -44,7 +44,7 @@ Friend Module OknoTestowe
         If potwierdz.Visible Then
             potwierdz.PerformClick()
         ElseIf Not DirectCast(k.Controls.Find("btnDalej", True)(0), Button).Enabled Then
-            DirectCast(k.Controls.Find("btnObszarPrzykladowy", True)(0), Button).PerformClick()
+            k.UstawProstokatKreatora(New Global.MapoTero.Core.Zasieg(490000, 550000, 496000, 556000))
         End If
     End Sub
 

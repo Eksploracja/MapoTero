@@ -312,6 +312,50 @@ Public Class PodsumowanieKreatoraTesty
         Assert.Equal(piksel / 2, ObszarKreatora.PikselPodgladu(z, 240, 210, 1.0, 2.0), 9)
     End Sub
 
+    <Fact>
+    Public Sub DopasujRozszerzenieSciezki_ZachowujeKropkiWNazwieIZamieniaZnane()
+        Assert.Equal("C:\mapy\Moja.Mapa.2026.mbtiles", PodsumowanieKreatora.DopasujRozszerzenieSciezki("C:\mapy\Moja.Mapa.2026", ".mbtiles"))
+        Assert.Equal("C:\mapy\Tatry.sqlitedb", PodsumowanieKreatora.DopasujRozszerzenieSciezki("C:\mapy\Tatry.mbtiles", ".sqlitedb"))
+        Assert.Equal("C:\mapy\Tatry.png", PodsumowanieKreatora.DopasujRozszerzenieSciezki("C:\mapy\Tatry.jpg", ".png"))
+        Assert.Equal("C:\mapy\Moja.Mapa.2026.dxf", PodsumowanieKreatora.DopasujRozszerzenieSciezki("C:\mapy\Moja.Mapa.2026.mbtiles", ".dxf"))
+    End Sub
+
+    <Fact>
+    Public Sub OpisCeluKreatora_KazdyCelMaKompletneOpisyIWskazowke()
+        For Each cel In [Enum].GetValues(Of CelMapy)()
+            Dim opis = PodsumowanieKreatora.OpisCeluKreatora(cel)
+            Assert.False(String.IsNullOrWhiteSpace(opis.Tytul))
+            Assert.False(String.IsNullOrWhiteSpace(opis.Formaty))
+            Assert.False(String.IsNullOrWhiteSpace(opis.Aplikacje))
+            Assert.False(String.IsNullOrWhiteSpace(opis.Mozliwosci))
+            Assert.False(String.IsNullOrWhiteSpace(opis.Wskazowka))
+        Next
+    End Sub
+
+    <Fact>
+    Public Sub FormatujWspolrzedneSkrot_PokazujeZakresISystemDlaPoprawnegoZasiegu()
+        Assert.Equal("", ObszarKreatora.FormatujWspolrzedneSkrot(New Zasieg()))
+        Dim skrot = ObszarKreatora.FormatujWspolrzedneSkrot(New Zasieg(240000, 560000, 245000, 565000))
+        Assert.Contains("N:", skrot)
+        Assert.Contains("E:", skrot)
+        Assert.Contains("WGS84", skrot)
+
+        ' Zachodni kraniec Polski: skręt siatki PL-1992 powoduje, że ekstrema WGS84 leżą na NW/SE, a nie SW/NE
+        Dim zachod As New Zasieg(450000, 180000, 550000, 280000)
+        Dim skrotZachod = ObszarKreatora.FormatujWspolrzedneSkrot(zachod)
+        Dim nw = UkladWspolrzednych.PL1992.DoWgs84(zachod.XGora, zachod.YLewy)
+        Dim sw = UkladWspolrzednych.PL1992.DoWgs84(zachod.XDol, zachod.YLewy)
+        Assert.True(nw.Dlugosc < sw.Dlugosc - 0.05)
+        Assert.Contains(nw.Dlugosc.ToString("0.00", Globalization.CultureInfo.InvariantCulture), skrotZachod)
+
+        ' Układ docelowy PL-2000 strefa 6 (okolice Wrocławia ~51°N, 17°E)
+        Dim pl2000s6 As New Zasieg(5650000, 6430000, 5655000, 6435000)
+        Dim skrot2000 = ObszarKreatora.FormatujWspolrzedneSkrot(pl2000s6, UkladWspolrzednych.PL2000Strefa6)
+        Assert.StartsWith("N: 50.9", skrot2000)
+        Assert.Contains("E: 17.0", skrot2000)
+        Assert.Contains("WGS84", skrot2000)
+    End Sub
+
 #End Region
 
 End Class

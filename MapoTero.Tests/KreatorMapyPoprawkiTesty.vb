@@ -99,13 +99,13 @@ Public Class KreatorMapyPoprawkiTesty
                         rbAtlas.Checked = True
                         Application.DoEvents()
                         Assert.True(Kt(Of ComboBox)(k, "cboFormatAtlasu").Visible)
-                        Assert.False(Kt(Of TextBox)(k, "txtSciezkaDocelowa").Visible)
+                        Assert.False(Kt(Of TextBox)(k, "txtNazwaPliku").Visible)
                         Assert.Contains("Atlasu", Kt(Of Label)(k, "lblFormatInfo").Text)
                         Assert.Equal("Konfiguruj Atlas…", Kt(Of Button)(k, "btnGeneruj").Text)
                         Kt(Of RadioButton)(k, "rbWariantPojedynczy").Checked = True
                         Application.DoEvents()
                         Assert.False(Kt(Of ComboBox)(k, "cboFormatAtlasu").Visible)
-                        Assert.True(Kt(Of TextBox)(k, "txtSciezkaDocelowa").Visible)
+                        Assert.True(Kt(Of TextBox)(k, "txtNazwaPliku").Visible)
                     End Using
                 End Using
             End Sub)
@@ -228,6 +228,8 @@ Public Class KreatorMapyPoprawkiTesty
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
                         k.Show() : Application.DoEvents()
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
+                        Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
                         Dim lst = Kt(Of ListBox)(k, "lstSzablony")
                         For i = 0 To lst.Items.Count - 1
                             If DirectCast(lst.Items(i), SzablonMapy).Id = "wlasny_zestaw" Then lst.SelectedIndex = i
@@ -349,6 +351,8 @@ Public Class KreatorMapyPoprawkiTesty
                 Using f As New Global.MapoTero.Form1()
                     Using k As New Global.MapoTero.FormKreatorMapy(f)
                         k.Show() : Application.DoEvents()
+                        Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         Kt(Of Button)(k, "btnDalej").PerformClick() : Application.DoEvents()
                         Dim lst = Kt(Of ListBox)(k, "lstSzablony")
                         For i = 0 To lst.Items.Count - 1

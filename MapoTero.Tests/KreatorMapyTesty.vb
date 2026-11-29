@@ -344,19 +344,32 @@ Public Class KreatorMapyTesty
 
                         Dim dalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
                         Dim wstecz = DirectCast(k.Controls.Find("btnWstecz", True)(0), Button)
+                        Dim anuluj = DirectCast(k.Controls.Find("btnAnuluj", True)(0), Button)
                         Dim mapa = DirectCast(k.Controls.Find("pnlMapyKreatora", True)(0), Panel)
                         Dim oba = k.Controls.Find("mapaObszaru", True)(0)
                         Dim styl = DirectCast(k.Controls.Find("picPodgladStylu", True)(0), PictureBox)
+                        Dim duzyPodglad = k.Controls.Find("btnDuzyPodglad", True)(0)
                         For Each szerokosc In {1050, 780}
                             k.Width = szerokosc
                             Assert.True(wstecz.Right < dalej.Left)
-                            Assert.True(mapa.Width > 100 AndAlso mapa.Height > 120)
+                            Assert.True(dalej.Right < anuluj.Left)
+                            Assert.False(mapa.Visible)
                             dalej.PerformClick()
+                            Assert.True(mapa.Width > 100 AndAlso mapa.Height > 120)
                             PotwierdzObszarKreatora(k)
                             Assert.True(oba.Visible)
                             dalej.PerformClick()
                             Assert.True(styl.Visible)
-                            Dim lista = k.Controls.Find("lstSzablony", True)(0)
+                            Dim pasekStylu = duzyPodglad.Parent
+                            Assert.All(pasekStylu.Controls.Cast(Of Control)(), Sub(c) Assert.True(pasekStylu.ClientRectangle.Contains(c.Bounds), c.Text))
+                            Assert.True(pasekStylu.Bottom <= styl.Top)
+                            Dim lista = DirectCast(k.Controls.Find("lstSzablony", True)(0), ListBox)
+                            Dim pusteMiejsce = lista.Parent.ClientSize.Height - lista.Bottom
+                            If lista.Items.Count * lista.ItemHeight > lista.ClientSize.Height Then
+                                Dim uwaga = k.Controls.Find("lblUwagaPokrycia2", True)(0)
+                                Dim wysokoscUwagi = If(uwaga.Visible, uwaga.Height + CInt(8 * k.DeviceDpi / 96.0), 0)
+                                Assert.InRange(pusteMiejsce, 0, CInt(92 * k.DeviceDpi / 96.0) + lista.ItemHeight + wysokoscUwagi + 3)
+                            End If
                             Assert.False(lista.RectangleToScreen(lista.ClientRectangle).IntersectsWith(styl.RectangleToScreen(styl.ClientRectangle)))
                             dalej.PerformClick()
                             Assert.True(oba.Visible)
@@ -511,8 +524,11 @@ Public Class KreatorMapyTesty
                         k.Show()
                         Application.DoEvents()
 
-                        ' Krok 2
+                        ' Krok 2 (obszar) -> Krok 3 (styl)
                         Dim btnDalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
+                        btnDalej.PerformClick()
+                        Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         btnDalej.PerformClick()
                         Application.DoEvents()
 
@@ -565,8 +581,11 @@ Public Class KreatorMapyTesty
                         k.Show()
                         Application.DoEvents()
 
-                        ' Krok 2
+                        ' Krok 2 (obszar) -> Krok 3 (styl)
                         Dim btnDalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
+                        btnDalej.PerformClick()
+                        Application.DoEvents()
+                        PotwierdzObszarKreatora(k)
                         btnDalej.PerformClick()
                         Application.DoEvents()
 
@@ -634,7 +653,7 @@ Public Class KreatorMapyTesty
                             Dim delta = CType(fldDelta.GetValue(k), Point)
                             ' Przesunięcie zostaje do pobrania nowej próbki, potem jest zerowane (próbka wyśrodkowana na nowym punkcie);
                             ' wynik zależy od czasu odpowiedzi serwera
-                            If lblStan.Text.StartsWith("Podgląd gotowy") Then
+                            If Not lblStan.Text.Contains("offline") AndAlso (lblStan.Text.StartsWith("Podgląd gotowy") OrElse lblStan.Text.StartsWith("Skala ")) Then
                                 Assert.Equal(Point.Empty, delta)
                             Else
                                 Assert.Equal(New Point(50, 0), delta)
@@ -714,7 +733,7 @@ Public Class KreatorMapyTesty
     End Sub
 
     <Fact>
-    Public Sub FormKreatorMapy_ProstokatNaOsm_ZatwierdzaGraniceINiePrzesuwaMapyPodczasEdycji()
+    Public Sub FormKreatorMapy_ZaznaczaPrawymPrzyciskiemIPrzesuwaUchwytemBezZmianyKadru()
         UruchomWWatkuSta(
             Sub()
                 Using f As New Global.MapoTero.Form1(), k As New Global.MapoTero.FormKreatorMapy(f)
@@ -723,25 +742,68 @@ Public Class KreatorMapyTesty
                     Dim dalej = DirectCast(k.Controls.Find("btnDalej", True)(0), Button)
                     dalej.PerformClick()
                     Dim mapa = DirectCast(k.Controls.Find("mapaObszaru", True)(0), GMap.NET.WindowsForms.GMapControl)
-                    Dim metoda = Function(nazwa As String) k.GetType().GetMethod(nazwa, Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                    Dim rysuj = metoda("PrzelaczEdycjeGranic")
-                    rysuj.Invoke(k, Nothing)
-                    Assert.False(mapa.CanDragMap)
-                    Assert.False(dalej.Enabled)
+                    Application.DoEvents()
+                    mapa.Position = New GMap.NET.PointLatLng(52.1, 19.0)
+                    mapa.Zoom = 12
+                    Dim zPole = k.GetType().GetField("_wybranyZasieg", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
                     Dim start As New Point(mapa.Width \ 2 - 28, mapa.Height \ 2 - 20)
                     Dim koniec As New Point(mapa.Width \ 2 + 28, mapa.Height \ 2 + 20)
                     Dim a = mapa.FromLocalToLatLng(start.X, start.Y)
                     Dim b = mapa.FromLocalToLatLng(koniec.X, koniec.Y)
                     Dim uklad = UkladWspolrzednych.PL1992
-                    Dim spodziewany = ObszarKreatora.ProstokatZPunktow(uklad.ZWgs84(a.Lat, a.Lng), uklad.ZWgs84(b.Lat, b.Lng))
-                    metoda("RozpocznijZmianeGranic").Invoke(k, {start})
-                    metoda("ZakonczZmianeGranic").Invoke(k, {koniec})
-                    Dim pole = k.GetType().GetField("_wybranyZasieg", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
-                    Assert.Equal(spodziewany, DirectCast(pole.GetValue(k), Zasieg))
+                    Dim spodziewany = Global.MapoTero.EksportMapy.ObszarPunktow(uklad,
+                        {New PunktGeo(a.Lat, a.Lng), New PunktGeo(a.Lat, b.Lng), New PunktGeo(b.Lat, a.Lng), New PunktGeo(b.Lat, b.Lng)})
+                    Dim centrum = mapa.Position
+                    ZdarzenieMyszyMapy(mapa, "OnMouseDown", MouseButtons.Right, start)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseMove", MouseButtons.Right, koniec)
+                    mapa.Capture = False
+                    ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Right, koniec)
+                    Application.DoEvents()
+                    Assert.Equal(spodziewany, DirectCast(zPole.GetValue(k), Zasieg))
+                    Assert.Equal(centrum, mapa.Position)
+                    Assert.Equal(12.0, mapa.Zoom)
+                    Assert.True(dalej.Enabled)
+
+                    Dim srodek = uklad.DoWgs84(spodziewany.Srodek)
+                    Dim lokalny = mapa.FromLatLngToLocal(New GMap.NET.PointLatLng(srodek.Szerokosc, srodek.Dlugosc))
+                    Dim uchwyt As New Point(CInt(lokalny.X), CInt(lokalny.Y))
+                    Dim cel As New Point(uchwyt.X + 22, uchwyt.Y + 13)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseDown", MouseButtons.Left, uchwyt)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseMove", MouseButtons.Left, cel)
+                    Assert.False(mapa.IsDragging)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Left, cel)
+                    Dim nowy = DirectCast(zPole.GetValue(k), Zasieg)
+                    Assert.NotEqual(spodziewany.Srodek, nowy.Srodek)
+                    Assert.Equal(spodziewany.Szerokosc, nowy.Szerokosc, 6)
+                    Assert.Equal(spodziewany.Wysokosc, nowy.Wysokosc, 6)
+                    Assert.Equal(centrum, mapa.Position)
+
+                    ZdarzenieMyszyMapy(mapa, "OnMouseDown", MouseButtons.Right, start)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseMove", MouseButtons.Right, koniec)
+                    Dim esc = k.GetType().GetMethod("ProcessCmdKey", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                    Assert.True(CBool(esc.Invoke(k, {New Message(), Keys.Escape})))
+                    ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Right, koniec)
+                    Assert.Equal(nowy, DirectCast(zPole.GetValue(k), Zasieg))
+
+                    Dim zaznacz = DirectCast(k.Controls.Find("btnZaznaczObszar", True)(0), Button)
+                    zaznacz.PerformClick()
+                    Assert.True(mapa.MouseWheelZoomEnabled)
+                    Assert.False(mapa.CanDragMap)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseDown", MouseButtons.Left, start)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Left, start)
+                    Assert.Equal(nowy, DirectCast(zPole.GetValue(k), Zasieg))
+                    ZdarzenieMyszyMapy(mapa, "OnMouseDown", MouseButtons.Left, koniec)
+                    ZdarzenieMyszyMapy(mapa, "OnMouseUp", MouseButtons.Left, koniec)
+                    Assert.Equal(spodziewany, DirectCast(zPole.GetValue(k), Zasieg))
                     Assert.True(mapa.CanDragMap)
                     Assert.True(dalej.Enabled)
                 End Using
             End Sub)
+    End Sub
+
+    Private Shared Sub ZdarzenieMyszyMapy(mapa As Control, metoda As String, przycisk As MouseButtons, p As Point)
+        mapa.GetType().GetMethod(metoda, Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic).
+            Invoke(mapa, {New MouseEventArgs(przycisk, 1, p.X, p.Y, 0)})
     End Sub
 
     <Fact>

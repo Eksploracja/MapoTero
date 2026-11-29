@@ -160,6 +160,20 @@ Public Module ObszarKreatora
         Return $"{z.Szerokosc / 1000:0.##} km × {z.Wysokosc / 1000:0.##} km ({pole / 1000000:0.##} km²)"
     End Function
 
+    ''' <summary>Zwięzły zapis współrzędnych WGS84 narożników prostokąta do kart obszaru w kreatorze.</summary>
+    Public Function FormatujWspolrzedneSkrot(z As Zasieg, Optional uklad As UkladWspolrzednych = Nothing) As String
+        If Not z.Poprawny Then Return ""
+        Dim crs = If(uklad, UkladWspolrzednych.PL1992)
+        Dim rogi = {z.LewyGorny, z.PrawyGorny, z.PrawyDolny, z.LewyDolny}.Select(Function(p) crs.DoWgs84(p)).ToArray()
+        Dim minLat = rogi.Min(Function(p) p.Szerokosc)
+        Dim maxLat = rogi.Max(Function(p) p.Szerokosc)
+        Dim minLon = rogi.Min(Function(p) p.Dlugosc)
+        Dim maxLon = rogi.Max(Function(p) p.Dlugosc)
+        Dim k = Globalization.CultureInfo.InvariantCulture
+        Return String.Format(k, "N: {0:0.00}°–{1:0.00}°  E: {2:0.00}°–{3:0.00}° · WGS84",
+                             minLat, maxLat, minLon, maxLon)
+    End Function
+
     ''' <summary>Szerokość geograficzna środka obszaru PL-1992 (bez obszaru - 52°, środek Polski).</summary>
     Public Function SzerokoscGeo(z As Zasieg) As Double
         If Not z.Poprawny Then Return 52.0
@@ -184,11 +198,11 @@ Public Module ObszarKreatora
                                 $"Ślad: {korytarz.LiczbaPunktow} punktów w {korytarz.Linie.Count} liniach" & vbCrLf &
                                 $"Zasięg: {szerKm} km × {wysKm} km" & vbCrLf & "Układ: PL-1992 (EPSG:2180)")
         End If
-        Dim wgsMin = UkladWspolrzednych.PL1992.DoWgs84(zasieg.XDol, zasieg.YLewy)
-        Dim wgsMax = UkladWspolrzednych.PL1992.DoWgs84(zasieg.XGora, zasieg.YPrawy)
+        Dim rogi = {zasieg.LewyGorny, zasieg.PrawyGorny, zasieg.PrawyDolny, zasieg.LewyDolny}.
+                   Select(Function(p) UkladWspolrzednych.PL1992.DoWgs84(p)).ToArray()
         Return Tuple.Create($"Wymiary: {szerKm} km × {wysKm} km" & vbCrLf & $"Powierzchnia: {powKm} km²",
-                            $"N: {wgsMin.Szerokosc:0.000}° - {wgsMax.Szerokosc:0.000}°" & vbCrLf &
-                            $"E: {wgsMin.Dlugosc:0.000}° - {wgsMax.Dlugosc:0.000}°" & vbCrLf & "Układ: PL-1992 (EPSG:2180)")
+                            $"N: {rogi.Min(Function(p) p.Szerokosc):0.000}° - {rogi.Max(Function(p) p.Szerokosc):0.000}°" & vbCrLf &
+                            $"E: {rogi.Min(Function(p) p.Dlugosc):0.000}° - {rogi.Max(Function(p) p.Dlugosc):0.000}°" & vbCrLf & "Układ: PL-1992 (EPSG:2180)")
     End Function
 
     ''' <summary>
@@ -208,6 +222,20 @@ Public Module ObszarKreatora
 
     Public Function ProstokatZPunktow(a As PunktXY, b As PunktXY) As Zasieg
         Return New Zasieg(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y))
+    End Function
+
+    ''' <summary>Przesuwa wskazane boki prostokąta PL-1992. Kierunek 0, 0 oznacza przesunięcie całego prostokąta.</summary>
+    Public Function PrzesunUchwyt(z As Zasieg, kierunekX As Integer, kierunekY As Integer, dx As Double, dy As Double) As Zasieg
+        If kierunekX = 0 AndAlso kierunekY = 0 Then
+            Return New Zasieg(z.XDol + dx, z.YLewy + dy, z.XGora + dx, z.YPrawy + dy)
+        End If
+        Dim minWysokosc = Math.Min(1.0, z.Wysokosc)
+        Dim minSzerokosc = Math.Min(1.0, z.Szerokosc)
+        Return New Zasieg(
+            If(kierunekX < 0, Math.Min(z.XDol + dx, z.XGora - minWysokosc), z.XDol),
+            If(kierunekY < 0, Math.Min(z.YLewy + dy, z.YPrawy - minSzerokosc), z.YLewy),
+            If(kierunekX > 0, Math.Max(z.XGora + dx, z.XDol + minWysokosc), z.XGora),
+            If(kierunekY > 0, Math.Max(z.YPrawy + dy, z.YLewy + minSzerokosc), z.YPrawy))
     End Function
 
 End Module

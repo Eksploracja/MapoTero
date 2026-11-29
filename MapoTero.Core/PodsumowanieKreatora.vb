@@ -4,11 +4,76 @@
 
 Imports System.IO
 
+#Region "Opis celu kreatora"
+
+''' <summary>Szczegóły wybranego celu wyświetlane w kroku 1 obok kart wyboru.</summary>
+Public NotInheritable Class OpisCeluMapy
+    Public Property Tytul As String = ""
+    Public Property Podsumowanie As String = ""
+    Public Property Formaty As String = ""
+    Public Property Aplikacje As String = ""
+    Public Property Mozliwosci As String = ""
+    Public Property Wskazowka As String = ""
+End Class
+
+#End Region
+
 ''' <summary>
 ''' Krok 4 i generowanie w szybkim kreatorze mapy: nazwy plików i folderów, siatka pobierania, sprawdzenie obszaru przed
 ''' generowaniem, opisy szacunku, formatu i wyniku.
 ''' </summary>
 Public Module PodsumowanieKreatora
+
+    ''' <summary>Zwraca czytelne zestawienie formatów, aplikacji i możliwości dla wybranego celu kreatora.</summary>
+    Public Function OpisCeluKreatora(cel As CelMapy) As OpisCeluMapy
+        Select Case cel
+            Case CelMapy.TelefonTablet
+                Return New OpisCeluMapy With {
+                    .Tytul = "Mapa offline na telefon lub tablet",
+                    .Podsumowanie = "Kreator przygotuje kafelkową mapę gotową do użycia w terenie bez dostępu do internetu.",
+                    .Formaty = "MBTiles (zalecany, ze skalami) albo SQLiteDB.",
+                    .Aplikacje = "Locus Map, OsmAnd, OruxMaps, QField.",
+                    .Mozliwosci = "Wiele skal przy oddalaniu i przybliżaniu, opcjonalna ortofotomapa oraz bezpośrednie przesłanie na telefon przez Wi-Fi i kod QR.",
+                    .Wskazowka = "Wybierz ten wariant na wycieczkę pieszą, rowerową lub do nawigacji terenowej na smartfonie."
+                }
+            Case CelMapy.OdbiornikGarmin
+                Return New OpisCeluMapy With {
+                    .Tytul = "Mapa dla odbiornika lub zegarka Garmin",
+                    .Podsumowanie = "Ustawienia są dopasowane do wymagań pamięciowych urządzeń Garmin oraz czytelności na małym ekranie.",
+                    .Formaty = "Garmin KMZ (Custom Maps) albo Garmin JNX (BirdsEye).",
+                    .Aplikacje = "GPSMAP, eTrex, Montana, Edge, Fenix, Epix i BaseCamp.",
+                    .Mozliwosci = "Kontrola limitu kafli KMZ i podziału na tomy, kolejność wyświetlania (DrawOrder), wieloskalowe JNX oraz profil korekty MIP.",
+                    .Wskazowka = "KMZ działa od razu w większości urządzeń przy mniejszych obszarach. JNX sprawdza się przy dużych mapach i kilku skalach."
+                }
+            Case CelMapy.WydrukKomputer
+                Return New OpisCeluMapy With {
+                    .Tytul = "Wydruk, obraz graficzny albo atlas PDF",
+                    .Podsumowanie = "Powstanie pojedynczy arkusz w wysokiej rozdzielczości albo wielostronicowy atlas gotowy do druku.",
+                    .Formaty = "Obraz JPEG, PNG, GeoTIFF (.tif) lub wielostronicowy Atlas PDF.",
+                    .Aplikacje = "Drukarka domowa i ploter, przeglądarka PDF, programy graficzne.",
+                    .Mozliwosci = "Automatyczny dobór rozmiaru papieru (A5–A0) i skali wydruku oraz konfiguracja siatki stron i nakładek w oknie Atlasu.",
+                    .Wskazowka = "Wybierz wariant pojedynczego obrazu dla plakatu lub jednej karty A4/A3, a Atlas PDF do podzielenia większego terenu na strony."
+                }
+            Case CelMapy.ProjektCadGis
+                Return New OpisCeluMapy With {
+                    .Tytul = "Podkład georeferencyjny do GIS lub Avenza Maps",
+                    .Podsumowanie = "Kreator wygeneruje mapę w polskim układzie państwowym albo lekką piramidę kafli do analiz przestrzennych.",
+                    .Formaty = "Kafelkowany GeoTIFF w PL-1992 (EPSG:2180) albo piramida MBTiles.",
+                    .Aplikacje = "QGIS, ArcGIS, Avenza Maps, QField.",
+                    .Mozliwosci = "Wewnętrzne piramidy zmniejszeń w GeoTIFF dla błyskawicznego wczytywania oraz obsługa masek tras GPX/KML/GPKG.",
+                    .Wskazowka = "Dla Avenza Maps i QGIS najlepszy jest GeoTIFF w PL-1992. MBTiles przyda się przy dużych obszarach do szybkiego przeglądania."
+                }
+            Case Else
+                Return New OpisCeluMapy With {
+                    .Tytul = "Podkład rastrowy do projektu CAD",
+                    .Podsumowanie = "Powstanie gotowy pakiet plików z osadzonym obrazem we właściwej skali i układzie geodezyjnym.",
+                    .Formaty = "Rysunek DXF + skrypt SCR (opcjonalnie LISP) + raster JPG/PNG/TIFF z georeferencją i plikiem .prj.",
+                    .Aplikacje = "AutoCAD, ZWCAD, BricsCAD, GstarCAD.",
+                    .Mozliwosci = "Automatyczny dobór strefy PL-2000 (lub PL-1992), kwadratowe piksele pod polecenie -IMAGE oraz bezpieczna podmiana całego pakietu.",
+                    .Wskazowka = "Otwórz wygenerowany plik DXF w programie CAD albo wklej podkład do istniejącego rysunku poleceniem PASTEORIG."
+                }
+        End Select
+    End Function
 
 #Region "Pliki i foldery"
 
@@ -30,6 +95,23 @@ Public Module PodsumowanieKreatora
         czesci.Add(If(String.IsNullOrEmpty(idSzablonu), "kreator", idSzablonu))
         czesci.Add(data.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture))
         Return String.Join("_", czesci)
+    End Function
+
+    ''' <summary>
+    ''' Dopasowuje ścieżkę wybraną przez użytkownika do nowego rozszerzenia: zamienia znane rozszerzenie mapy
+    ''' albo dopisuje nowe, nie ucinając kropek w samej nazwie (np. „Moja.Mapa.2026” → „Moja.Mapa.2026.mbtiles”).
+    ''' </summary>
+    Public Function DopasujRozszerzenieSciezki(sciezka As String, rozszerzenie As String) As String
+        If String.IsNullOrWhiteSpace(sciezka) OrElse String.IsNullOrWhiteSpace(rozszerzenie) Then Return sciezka
+        Dim czyste = sciezka.Trim()
+        If Not rozszerzenie.StartsWith("."c) Then rozszerzenie = "." & rozszerzenie
+        If czyste.EndsWith(rozszerzenie, StringComparison.OrdinalIgnoreCase) Then Return czyste
+        Dim znane As String() = {".mbtiles", ".sqlitedb", ".kmz", ".jnx", ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".dxf", ".gpkg", ".tar"}
+        Dim obecne = Path.GetExtension(czyste)
+        If znane.Any(Function(e) String.Equals(e, obecne, StringComparison.OrdinalIgnoreCase)) Then
+            Return Path.ChangeExtension(czyste, rozszerzenie)
+        End If
+        Return czyste & rozszerzenie
     End Function
 
     ''' <summary>
