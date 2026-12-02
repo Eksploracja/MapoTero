@@ -48,6 +48,7 @@ kafle JPEG o boku najwyżej 1024 px i ograniczoną liczbę kafli (zazwyczaj do 1
 * **Automatyczny podział na tomy:** jeśli mapa w pełnej rozdzielczości wymaga więcej niż 100 kafli, włącz opcję podziału na tomy. Program utworzy spójne części (`_tom1.kmz`, `_tom2.kmz` itd.) bez konieczności sztucznego obniżania rozdzielczości czy obcinania terenu.
 * **Kolejność rysowania (z-order):** możesz określić warstwę wyświetlania mapy w odbiorniku (np. pod wektorową siatką dróg lub na wierzchu).
 * **Korekta obrazu (filtr MIP dla Garmina):** opcja korekcji kontrastu, nasycenia i ostrości zoptymalizowana pod kątem ekranów Memory-In-Pixel, żeby mapa pozostała czytelna w ostrym słońcu.
+* **Siatki na mapie:** w grupie *Siatki na mapie* możesz włączyć linie siatki współrzędnych (PL-1992, PL-2000, UTM, WGS84) oraz siatkę heksagonalną z numerami pól (na kafelkach KMZ rysowane są same linie siatki oraz heksy).
 * **Kopiowanie przez USB:** po wyeksportowaniu `.kmz` możesz kliknąć **Wyślij na telefon...** (gdy Garmin jest podłączony, program zapyta o kopiowanie na urządzenie) albo wybrać z menu *Narzędzia > Kopiuj mapę do Garmina (USB)...*, żeby zapisać plik w folderze `Garmin/CustomMaps`.
 
 ---
@@ -80,7 +81,7 @@ Ten sam układ kafli co dla Garmina, ale bez limitu ich liczby, więc zawsze w p
 w układzie WGS84. Program przelicza mapę z układu pobierania. Obszar KMZ to prostokąt w stopniach wpisany w zasięg siatki,
 więc przy mapie w PL-1992 brzegi mogą być minimalnie przycięte.
 
-Jako [nakładka](../nakladki/) KMZ zapisuje kafle PNG z przezroczystością.
+Jako [nakładka](../nakladki/) KMZ zapisuje kafle PNG z przezroczystością. Obsługuje również nakładanie siatki współrzędnych i siatki heksagonalnej z sekcji *Siatki na mapie*.
 
 ---
 

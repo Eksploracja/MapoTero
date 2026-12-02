@@ -5270,7 +5270,11 @@ Public Class Form1
         Dim srodek1992X = (z.XDol + z.XGora) / 2.0
         Dim srodek1992Y = (z.YLewy + z.YPrawy) / 2.0
         Dim wgs = UkladWspolrzednych.PL1992.DoWgs84(srodek1992X, srodek1992Y)
-        mapa.Position = New GMap.NET.PointLatLng(wgs.Szerokosc, wgs.Dlugosc)
+        Dim granice = ProstokatGeo.Opisany(UkladWspolrzednych.PL1992, z)
+        Dim marginesLon = (granice.Wschod - granice.Zachod) * 0.12, marginesLat = (granice.Polnoc - granice.Poludnie) * 0.12
+        Dim ramka = RectLatLng.FromLTRB(granice.Zachod - marginesLon, granice.Polnoc + marginesLat,
+                                      granice.Wschod + marginesLon, granice.Poludnie - marginesLat)
+        If Not mapa.SetZoomToFitRect(ramka) Then mapa.Position = New PointLatLng(wgs.Szerokosc, wgs.Dlugosc)
         Dim zDocelowy = If(Ustawienia.Uklad.Epsg <> 2180, UkladWspolrzednych.PL1992.PrzeliczZasieg(Ustawienia.Uklad, z), z)
         WpiszPolaZasiegu(Liczba(zDocelowy.XDol), Liczba(zDocelowy.YLewy), Liczba(zDocelowy.XGora), Liczba(zDocelowy.YPrawy))
         WyczyscZnaczniki()

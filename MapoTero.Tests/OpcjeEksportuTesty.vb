@@ -65,6 +65,16 @@ Public Class OpcjeEksportuTesty
     End Sub
 
     <Fact>
+    Public Sub CzyObslugujeSiatkiIRamke_ZgodneZJednoskalowymiFormatami()
+        For Each rodzaj In [Enum].GetValues(GetType(RodzajEksportu)).Cast(Of RodzajEksportu)()
+            Dim oczekiwaneSiatki = (rodzaj = RodzajEksportu.GeoTiff OrElse rodzaj = RodzajEksportu.KmzGarmin OrElse rodzaj = RodzajEksportu.Kmz)
+            Dim oczekiwanaRamka = (rodzaj = RodzajEksportu.GeoTiff)
+            Assert.Equal(oczekiwaneSiatki, OpcjeEksportuUi.CzyObslugujeSiatki(rodzaj))
+            Assert.Equal(oczekiwanaRamka, OpcjeEksportuUi.CzyObslugujeRamkeArkusza(rodzaj))
+        Next
+    End Sub
+
+    <Fact>
     Public Sub EtykietaWysylki_RozpoznajeGarminaKmzITelefon()
         Assert.Equal("Wyślij na Garmina…", OpcjeEksportuUi.EtykietaWysylki("C:\mapy\tatry.jnx"))
         Assert.Equal("Wyślij na urządzenie…", OpcjeEksportuUi.EtykietaWysylki("C:\mapy\tatry.kmz"))

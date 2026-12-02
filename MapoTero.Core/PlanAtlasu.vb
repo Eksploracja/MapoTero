@@ -55,8 +55,7 @@ Public NotInheritable Class PlanAtlasu
     Public Const MaksZakladkaProcent As Integer = 50
     Public Shared ReadOnly Skale As IReadOnlyList(Of Integer) =
         Array.AsReadOnly({1000, 2000, 2500, 5000, 10000, 15000, 25000, 50000, 100000})
-    Public Shared ReadOnly KrokiSiatki As IReadOnlyList(Of Integer) =
-        Array.AsReadOnly({50, 100, 250, 500, 1000, 2000, 5000, 10000})
+    Public Shared ReadOnly KrokiSiatki As IReadOnlyList(Of Integer) = SiatkaKilometrowa.KrokiMetry
 
     Public ReadOnly Property SzerokoscMm As Double
     Public ReadOnly Property WysokoscMm As Double

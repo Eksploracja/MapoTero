@@ -1,5 +1,5 @@
 {
-  "wygenerowano": "2026-11-24",
+  "wygenerowano": "2026-12-01",
   "wersja_programu": "3.19",
   "mikser_miejsce": "Zakopane / Tatry (49.28, 19.98 · 4 m/px)",
   "warstwy": [
@@ -15,6 +15,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_10_1942.webp",
       "miejsce_probki": "Łódź (51.76, 19.46)",
       "zasieg": {
@@ -43,6 +44,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_10_1965.webp",
       "probka_miksu": "obrazy/mikser/skany_map_topograficznych__Raster_10_1965.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -72,6 +74,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_10_1992.webp",
       "miejsce_probki": "Łódź (51.76, 19.46)",
       "zasieg": {
@@ -100,6 +103,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_25_1965.webp",
       "probka_miksu": "obrazy/mikser/skany_map_topograficznych__Raster_25_1965.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -129,6 +133,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_50_1942.webp",
       "miejsce_probki": "Łódź (51.76, 19.46)",
       "zasieg": {
@@ -157,6 +162,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_50_1965.webp",
       "probka_miksu": "obrazy/mikser/skany_map_topograficznych__Raster_50_1965.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -186,6 +192,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_50_1992.webp",
       "miejsce_probki": "Łódź (51.76, 19.46)",
       "zasieg": {
@@ -214,6 +221,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_50_UTM.webp",
       "miejsce_probki": "Łódź (51.76, 19.46)",
       "zasieg": {
@@ -236,6 +244,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/TOPO_SERIA/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/skany_map_topograficznych__Raster_50tys_VMap.webp",
       "probka_miksu": "obrazy/mikser/skany_map_topograficznych__Raster_50tys_VMap.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -259,6 +268,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/WMTS/guest/wmts/TOPO?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/TOPO_WMTS__MAPA_TOPOGRAFICZNA.webp",
       "probka_miksu": "obrazy/mikser/TOPO_WMTS__MAPA_TOPOGRAFICZNA.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -282,6 +292,12 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "OSMapa.pl / © autorzy OpenStreetMap",
+      "adres_uslugi": "https://{s}.tile.openstreetmap.pl/osmapa.pl/{z}/{x}/{y}.png",
+      "subdomeny": [
+        "a",
+        "b",
+        "c"
+      ],
       "obrazek": "obrazy/galeria/OSMapa_PL__osmapa.webp",
       "probka_miksu": "obrazy/mikser/OSMapa_PL__osmapa.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -310,6 +326,12 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "© UMP-pcPL",
+      "adres_uslugi": "http://{s}.tiles.ump.waw.pl/ump_tiles/{z}/{x}/{y}.png",
+      "subdomeny": [
+        "1",
+        "2",
+        "3"
+      ],
       "obrazek": "obrazy/galeria/UMP_pcPL__ump_pcPL.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -337,6 +359,12 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "© OpenTopoMap / autorzy OpenStreetMap",
+      "adres_uslugi": "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+      "subdomeny": [
+        "a",
+        "b",
+        "c"
+      ],
       "obrazek": "obrazy/galeria/OpenTopoMap__opentopomap.webp",
       "probka_miksu": "obrazy/mikser/OpenTopoMap__opentopomap.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -360,6 +388,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Waymarked Trails / © autorzy OpenStreetMap",
+      "adres_uslugi": "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",
       "obrazek": "obrazy/galeria/Waymarked_Trails__hiking.webp",
       "probka_miksu": "obrazy/mikser/Waymarked_Trails__hiking.webp",
       "miejsce_probki": "Tatry / Zakopane (49.25, 19.96)",
@@ -383,6 +412,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Waymarked Trails / © autorzy OpenStreetMap",
+      "adres_uslugi": "https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png",
       "obrazek": "obrazy/galeria/Waymarked_Trails__cycling.webp",
       "probka_miksu": "obrazy/mikser/Waymarked_Trails__cycling.webp",
       "miejsce_probki": "Kraków / Wiślana Trasa Rowerowa (50.05, 19.91)",
@@ -406,6 +436,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Waymarked Trails / © autorzy OpenStreetMap",
+      "adres_uslugi": "https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png",
       "obrazek": "obrazy/galeria/Waymarked_Trails__mtb.webp",
       "miejsce_probki": "Świeradów-Zdrój / Single Track (50.90, 15.35)",
       "zasieg": {
@@ -428,6 +459,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Waymarked Trails / © autorzy OpenStreetMap",
+      "adres_uslugi": "https://tile.waymarkedtrails.org/riding/{z}/{x}/{y}.png",
       "obrazek": "obrazy/galeria/Waymarked_Trails__riding.webp",
       "miejsce_probki": "Jura Krakowsko-Częstochowska (50.56, 19.53)",
       "zasieg": {
@@ -450,6 +482,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Waymarked Trails / © autorzy OpenStreetMap",
+      "adres_uslugi": "https://tile.waymarkedtrails.org/skating/{z}/{x}/{y}.png",
       "obrazek": "obrazy/galeria/Waymarked_Trails__skating.webp",
       "miejsce_probki": "Fläming-Skate k. Berlina (51.99, 13.15)",
       "zasieg": {
@@ -472,6 +505,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Waymarked Trails / © autorzy OpenStreetMap",
+      "adres_uslugi": "https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png",
       "obrazek": "obrazy/galeria/Waymarked_Trails__slopes.webp",
       "probka_miksu": "obrazy/mikser/Waymarked_Trails__slopes.webp",
       "miejsce_probki": "Białka Tatrzańska (49.39, 20.10)",
@@ -495,6 +529,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/WMTS/guest/wmts/BDOT10k?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/BDOT10k_WMTS__BDOT10k.webp",
       "probka_miksu": "obrazy/mikser/BDOT10k_WMTS__BDOT10k.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -518,6 +553,7 @@
       "nakladka": false,
       "zalecany_piksel": 25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/BDOO/WMTS/BDOOzCieniowaniem?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/BDOO_WMTS__BDOOCieniowanie.webp",
       "miejsce_probki": "Tatry / Zakopane (49.25, 19.96)",
       "zasieg": {
@@ -540,6 +576,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/Krajobrazowa/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/krajobrazowa__Krajobrazowa.webp",
       "probka_miksu": "obrazy/mikser/krajobrazowa__Krajobrazowa.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -563,6 +600,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMTS/ShadedRelief?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/numer_mod_terenu_cieniowanie_WMTS__ISOK_Cien.webp",
       "probka_miksu": "obrazy/mikser/numer_mod_terenu_cieniowanie_WMTS__ISOK_Cien.webp",
       "miejsce_probki": "Tatry / Zakopane (49.25, 19.96)",
@@ -586,6 +624,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMTS/Hypsometry?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/numer_mod_terenu_hipsometria_WMTS__Hipsometria.webp",
       "probka_miksu": "obrazy/mikser/numer_mod_terenu_hipsometria_WMTS__Hipsometria.webp",
       "miejsce_probki": "Tatry / Zakopane (49.25, 19.96)",
@@ -609,6 +648,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMTS/HypsometryAndShadedRelief?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/numer_mod_terenu_WMTS__HipsoCien.webp",
       "probka_miksu": "obrazy/mikser/numer_mod_terenu_WMTS__HipsoCien.webp",
       "miejsce_probki": "Tatry / Zakopane (49.25, 19.96)",
@@ -632,6 +672,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/WMS/Szczyty",
       "obrazek": "obrazy/galeria/szczyty__szczyty.webp",
       "miejsce_probki": "Tatry / Zakopane (49.25, 19.96)",
       "zasieg": {
@@ -659,6 +700,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/ortofotomapa_WMTS__ORTOFOTOMAPA.webp",
       "probka_miksu": "obrazy/mikser/ortofotomapa_WMTS__ORTOFOTOMAPA.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -682,6 +724,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/HighResolution?SERVICE=WMTS&REQUEST=GetCapabilities",
       "obrazek": "obrazy/galeria/ortofotomapa_HighResolution_WMTS__ORTOFOTOMAPA.webp",
       "probka_miksu": "obrazy/mikser/ortofotomapa_HighResolution_WMTS__ORTOFOTOMAPA.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -705,6 +748,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution",
       "obrazek": "obrazy/galeria/ortofotomapa__Raster.webp",
       "probka_miksu": "obrazy/mikser/ortofotomapa__Raster.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -728,6 +772,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/TrueOrtho",
       "obrazek": "obrazy/galeria/ortofotomapa_TrueOrtho__PrawdziwaOrtofotomapa.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -756,6 +801,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__m25k_2180.webp",
       "miejsce_probki": "Poznań (52.41, 16.93)",
       "zasieg": {
@@ -784,6 +830,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__wig25k_2180.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -812,6 +859,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__wig100k_2180.webp",
       "probka_miksu": "obrazy/mikser/mapy_historyczne_IHPAN__wig100k_2180.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
@@ -841,6 +889,7 @@
       "nakladka": false,
       "zalecany_piksel": 25,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__wig300k_3857.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -863,6 +912,7 @@
       "nakladka": false,
       "zalecany_piksel": 40,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__wig500k_2180.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -885,6 +935,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__kdr_2180.webp",
       "miejsce_probki": "Kraków (50.06, 19.94)",
       "zasieg": {
@@ -913,6 +964,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__kdr_gb_2180.webp",
       "miejsce_probki": "Kraków (50.06, 19.94)",
       "zasieg": {
@@ -941,6 +993,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__kdwr_2180.webp",
       "miejsce_probki": "Kraków (50.06, 19.94)",
       "zasieg": {
@@ -969,6 +1022,7 @@
       "nakladka": false,
       "zalecany_piksel": 25,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__ukvme_2180.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -997,6 +1051,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__kummersberg_2180.webp",
       "probka_miksu": "obrazy/mikser/mapy_historyczne_IHPAN__kummersberg_2180.webp",
       "miejsce_probki": "Wrocław (51.11, 17.03)",
@@ -1026,6 +1081,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__slask18w_2180.webp",
       "miejsce_probki": "Wrocław (51.11, 17.03)",
       "zasieg": {
@@ -1054,6 +1110,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__schroetter_3857.webp",
       "miejsce_probki": "Olsztyn (53.78, 20.48)",
       "zasieg": {
@@ -1082,6 +1139,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__gilly_3857.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1110,6 +1168,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__textor_3857.webp",
       "miejsce_probki": "Białystok (53.13, 23.17)",
       "zasieg": {
@@ -1138,6 +1197,7 @@
       "nakladka": false,
       "zalecany_piksel": 12,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__gaul_3857.webp",
       "miejsce_probki": "Poznań (52.41, 16.93)",
       "zasieg": {
@@ -1166,6 +1226,7 @@
       "nakladka": false,
       "zalecany_piksel": 12,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__TKKP_126k_3857.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1194,6 +1255,7 @@
       "nakladka": false,
       "zalecany_piksel": 30,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__chrzanowski_3857.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1222,6 +1284,7 @@
       "nakladka": false,
       "zalecany_piksel": 20,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__reymann_3857.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1250,6 +1313,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__dwuwiorstowka_3857.webp",
       "miejsce_probki": "Lublin (51.25, 22.57)",
       "zasieg": {
@@ -1278,6 +1342,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__wig100k_4326_extended.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1305,6 +1370,7 @@
       "nakladka": false,
       "zalecany_piksel": 40,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__wig500k1939_3857.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1327,6 +1393,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "IHPAN / Pastmaps",
+      "adres_uslugi": "https://pastmaps.cenagis.edu.pl/geoserver/ihpan/wms/",
       "obrazek": "obrazy/galeria/mapy_historyczne_IHPAN__wig_1947_1952_3857.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1349,6 +1416,8 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/ZN_ZASIEGI/service.svc/get",
+      "warstwy_wms": "Zabytki_nieruchome_II, Zabytki_nieruchome_III, Zabytki_nieruchome_IV, Zabytki_nieruchome_I",
       "obrazek": "obrazy/galeria/zabytki_zasiegi_NID__Zabytki_nieruchome_I.webp",
       "miejsce_probki": "Kraków Stare Miasto (50.06, 19.94)",
       "zasieg": {
@@ -1371,6 +1440,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/INSPIRE_IMD/service.svc/get",
       "obrazek": "obrazy/galeria/zabytki_NID__Immovable_Monuments.webp",
       "miejsce_probki": "Kraków Stare Miasto (50.06, 19.94)",
       "zasieg": {
@@ -1393,6 +1463,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/INSPIRE_AMD/service.svc/get",
       "obrazek": "obrazy/galeria/zabytki_archeo_NID__Archaeological_Monuments.webp",
       "miejsce_probki": "Kraków Stare Miasto (50.06, 19.94)",
       "zasieg": {
@@ -1415,6 +1486,8 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/ZEN/service.svc/get",
+      "warstwy_wms": "Ewidencja_zabytkow_nieruchomych_II, Ewidencja_zabytkow_nieruchomych_III, Ewidencja_zabytkow_nieruchomych_IV, Ewidencja_zabytkow_nieruchomych_I",
       "obrazek": "obrazy/galeria/zabytki_ewidencja_nieruchomych_NID__Ewidencja_zabytkow_nieruchomych_I.webp",
       "miejsce_probki": "Kraków Stare Miasto (50.06, 19.94)",
       "zasieg": {
@@ -1437,6 +1510,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/ZEA/service.svc/get",
       "obrazek": "obrazy/galeria/zabytki_ewidencja_archeo_NID__Ewidencja_zabytków_archeologicznych.webp",
       "miejsce_probki": "Kraków Stare Miasto (50.06, 19.94)",
       "zasieg": {
@@ -1459,6 +1533,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/INSPIRE_MHD/service.svc/get",
       "obrazek": "obrazy/galeria/zabytki_pomniki_historii_NID__Monuments_of_History.webp",
       "miejsce_probki": "Kraków Stare Miasto (50.06, 19.94)",
       "zasieg": {
@@ -1481,6 +1556,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/INSPIRE_WHD/service.svc/get",
       "obrazek": "obrazy/galeria/zabytki_unesco_NID__World_Heritage_Properties_List.webp",
       "miejsce_probki": "Kraków Stare Miasto (50.06, 19.94)",
       "zasieg": {
@@ -1503,6 +1579,8 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "NID",
+      "adres_uslugi": "https://usluga.zabytek.gov.pl/GCW/service.svc/get",
+      "warstwy_wms": "Groby_i_cmentarze_wojenne_II, Groby_i_cmentarze_wojenne_III, Groby_i_cmentarze_wojenne_I",
       "obrazek": "obrazy/galeria/zabytki_groby_wojenne_NID__Groby_i_cmentarze_wojenne_I.webp",
       "miejsce_probki": "Kraków / Rakowice (50.08, 19.95)",
       "zasieg": {
@@ -1525,6 +1603,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",
       "obrazek": "obrazy/galeria/dzialki_ewid_EGIB__dzialki.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1547,6 +1626,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",
       "obrazek": "obrazy/galeria/dzialki_ewid_EGIB__numery_dzialek.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1569,6 +1649,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",
       "obrazek": "obrazy/galeria/dzialki_ewid_EGIB__budynki.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1591,6 +1672,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",
       "obrazek": "obrazy/galeria/dzialki_ewid_EGIB__uzytki.webp",
       "miejsce_probki": "Łabędzie / pow. drawski (53.65, 15.81)",
       "zasieg": {
@@ -1613,6 +1695,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",
       "obrazek": "obrazy/galeria/dzialki_ewid_EGIB__kontury.webp",
       "miejsce_probki": "Łabędzie / pow. drawski (53.65, 15.81)",
       "zasieg": {
@@ -1635,6 +1718,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",
       "obrazek": "obrazy/galeria/dzialki_ewid_EGIB__obreby.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1657,6 +1741,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_wodociagowy.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1679,6 +1764,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_kanalizacyjny.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1701,6 +1787,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_elektroenergetyczny.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1723,6 +1810,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_gazowy.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1745,6 +1833,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_cieplowniczy.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1767,6 +1856,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_telekomunikacyjny.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1789,6 +1879,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_specjalny.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1811,6 +1902,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_niezidentyfikowany.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1833,6 +1925,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.25,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
       "obrazek": "obrazy/galeria/uzbrojenie_terenu_KIUT__przewod_urzadzenia.webp",
       "miejsce_probki": "Warszawa Centrum (52.23, 21.01)",
       "zasieg": {
@@ -1855,6 +1948,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaSzczegolowychOsnowGeodezyjnych",
       "obrazek": "obrazy/galeria/osnowy_geodezyjne__osnowa-XY.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1877,6 +1971,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaSzczegolowychOsnowGeodezyjnych",
       "obrazek": "obrazy/galeria/osnowy_geodezyjne__osnowa-H.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1899,6 +1994,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaSzczegolowychOsnowGeodezyjnych",
       "obrazek": "obrazy/galeria/osnowy_geodezyjne__osnowa-XYH.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -1921,6 +2017,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__A00_Granice_panstwa.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -1943,6 +2040,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__A01_Granice_wojewodztw.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -1965,6 +2063,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__A02_Granice_powiatow.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -1987,6 +2086,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__A03_Granice_gmin.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2009,6 +2109,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__A04_Granice_miast.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2031,6 +2132,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__A05_Granice_jednostek_ewidencyjnych.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2053,6 +2155,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__A06_Granice_obrebow_ewidencyjnych.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2075,6 +2178,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__R01_Granice_rejonow_statystycznych.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2097,6 +2201,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__R02_Granice_obwodow_spisowych.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2119,6 +2224,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/Administracyjna/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/administracyjna__Administracyjna.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -2141,6 +2247,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/INSPIRE/Addresses",
       "obrazek": "obrazy/galeria/rejestr_granic_punkty_adresowe__AD_Address.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -2163,6 +2270,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WMS/GeographicalNames",
       "obrazek": "obrazy/galeria/rejestr_nazw_geograficznych__M1_UrzedoweNazwyMiejscowosci.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -2185,6 +2293,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WMS/GeographicalNames",
       "obrazek": "obrazy/galeria/rejestr_nazw_geograficznych__M2_PozostaleNazwyMiejscowosci.webp",
       "miejsce_probki": "Podhale (49.45, 20.05)",
       "zasieg": {
@@ -2207,6 +2316,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WMS/GeographicalNames",
       "obrazek": "obrazy/galeria/rejestr_nazw_geograficznych__O1_UrzedoweNazwyObiektowFizjograficznych.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -2229,6 +2339,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WMS/GeographicalNames",
       "obrazek": "obrazy/galeria/rejestr_nazw_geograficznych__O2_ZestandaryzowaneNazwyObiektowFizjograficznych.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -2251,6 +2362,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WMS/GeographicalNames",
       "obrazek": "obrazy/galeria/rejestr_nazw_geograficznych__O3_PozostaleNazwyObiektowFizjograficznych.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -2273,6 +2385,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W03_Morskie_wody_wewnetrzne.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2300,6 +2413,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W02_Morze_terytorialne_RP.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2327,6 +2441,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W01_Linia_podstawowa_morza_terytorialnego.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2354,6 +2469,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W05_Strefa_przylegla.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2381,6 +2497,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W04_Wylaczna_strefa_ekonomiczna.webp",
       "miejsce_probki": "Otwarty Bałtyk (55.15, 17.50)",
       "zasieg": {
@@ -2408,6 +2525,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W06_Morskie_linie_brzegowe.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2435,6 +2553,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W09_Pas_techniczny.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2462,6 +2581,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W08_Pas_ochronny.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2489,6 +2609,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W07_Pas_nadbrzezny.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2516,6 +2637,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__U10_Urzad_morski.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2543,6 +2665,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W11_Port_morski.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2570,6 +2693,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W12_Przystan_morska.webp",
       "miejsce_probki": "Półwysep Helski / Bałtyk (54.78, 18.60)",
       "zasieg": {
@@ -2597,6 +2721,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries",
       "obrazek": "obrazy/galeria/rejestr_granic_jednostki_teryt__W10_Reda.webp",
       "miejsce_probki": "Zatoka Gdańska / Reda (54.45, 18.70)",
       "zasieg": {
@@ -2624,6 +2749,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_ParkiNarodowe.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2646,6 +2772,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_ParkiKrajobrazowe.webp",
       "miejsce_probki": "Mazowiecki Park Krajobrazowy (52.13, 21.33)",
       "zasieg": {
@@ -2668,6 +2795,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_Rezerwaty.webp",
       "miejsce_probki": "Rezerwat Las Kabacki (52.12, 21.06)",
       "zasieg": {
@@ -2690,6 +2818,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_ObszarySpecjalnejOchrony.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2712,6 +2841,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_SpecjalneObszaryOchrony.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2734,6 +2864,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_ObszaryChronionegoKrajobrazu.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2756,6 +2887,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_ZespolyPrzyrodniczoKrajobrazowe.webp",
       "miejsce_probki": "Mazowiecki Park Krajobrazowy (52.13, 21.33)",
       "zasieg": {
@@ -2778,6 +2910,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_UzytkiEkologiczne.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2800,6 +2933,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_StanowiskaDokumentacyjne.webp",
       "miejsce_probki": "Wieliczka / Małopolska (49.98, 20.06)",
       "zasieg": {
@@ -2822,6 +2956,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GDOŚ",
+      "adres_uslugi": "https://sdi.gdos.gov.pl/wms",
       "obrazek": "obrazy/galeria/obszary_chronione_GDOS__GDOS_PomnikiPrzyrody.webp",
       "miejsce_probki": "Warszawa i okolice (52.23, 21.01)",
       "zasieg": {
@@ -2844,6 +2979,7 @@
       "nakladka": false,
       "zalecany_piksel": 32,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL/mapserver/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_BDL__6.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -2866,6 +3002,7 @@
       "nakladka": false,
       "zalecany_piksel": 16,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL/mapserver/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_BDL__5.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -2888,6 +3025,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL/mapserver/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_BDL__4.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -2910,6 +3048,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL/mapserver/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_BDL__3.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -2932,6 +3071,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL/mapserver/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_BDL__1.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -2954,6 +3094,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL/mapserver/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_BDL__2.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -2976,6 +3117,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL/mapserver/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_BDL__0.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -2998,6 +3140,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_Mapa_turystyczna/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Turystyka__0.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3020,6 +3163,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_Mapa_turystyczna/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Turystyka__15.webp",
       "miejsce_probki": "Bory Tucholskie (53.65, 17.95)",
       "zasieg": {
@@ -3042,6 +3186,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_Mapa_turystyczna/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Turystyka__17.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3064,6 +3209,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_Mapa_turystyczna/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Turystyka__1.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3086,6 +3232,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_Mapa_turystyczna/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Turystyka__4.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3108,6 +3255,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_Mapa_turystyczna/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Turystyka__13.webp",
       "miejsce_probki": "Mazowsze / Płońsk (52.51, 20.38)",
       "zasieg": {
@@ -3130,6 +3278,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_dojazdy_pozarowe/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Dojazdy_Ppoz__0.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3152,6 +3301,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_dojazdy_pozarowe/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Dojazdy_Ppoz__1.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3174,6 +3324,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_dojazdy_pozarowe/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Dojazdy_Ppoz__2.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3196,6 +3347,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_mapa_drzewostanow/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Drzewostany__1.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3218,6 +3370,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_mapa_drzewostanow/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Drzewostany__0.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3240,6 +3393,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_mapa_drzewostanow/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Drzewostany__3.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3262,6 +3416,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_mapa_drzewostanow/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Drzewostany__2.webp",
       "miejsce_probki": "Podhale / Nowy Targ (49.48, 20.03)",
       "zasieg": {
@@ -3284,6 +3439,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_mapa_drzewostanow/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Drzewostany__5.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3306,6 +3462,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_mapa_drzewostanow/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Drzewostany__4.webp",
       "miejsce_probki": "Siedlce / Mazowsze (52.20, 22.30)",
       "zasieg": {
@@ -3328,6 +3485,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_mapa_siedlisk/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Siedliska__0.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3350,6 +3508,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_kat_wlasnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Wlasnosc__1.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3372,6 +3531,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_BDL_kat_wlasnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Wlasnosc__0.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3394,6 +3554,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__1.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3416,6 +3577,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__2.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3438,6 +3600,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__3.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3460,6 +3623,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__4.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3482,6 +3646,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__5.webp",
       "miejsce_probki": "Karkonosze / Szklarska Poręba (50.82, 15.52)",
       "zasieg": {
@@ -3504,6 +3669,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__6.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3526,6 +3692,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__7.webp",
       "miejsce_probki": "Szczawnica / Pieniny (49.42, 20.48)",
       "zasieg": {
@@ -3548,6 +3715,7 @@
       "nakladka": true,
       "zalecany_piksel": 4,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__8.webp",
       "miejsce_probki": "Puszcza Białowieska (52.70, 23.70)",
       "zasieg": {
@@ -3570,6 +3738,7 @@
       "nakladka": true,
       "zalecany_piksel": 2,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/arcgis/services/WMS_BDL_kategorie_ochronnosci/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Ochronnosc__9.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3592,6 +3761,7 @@
       "nakladka": true,
       "zalecany_piksel": 8,
       "zrodlo": "Lasy Państwowe (BDL)",
+      "adres_uslugi": "https://mapserver.bdl.lasy.gov.pl/ArcGIS/services/WMS_Obwody_lowieckie/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/Lasy_Panstwowe_Lowiectwo__0.webp",
       "miejsce_probki": "Puszcza Kozienicka (51.48, 21.45)",
       "zasieg": {
@@ -3614,6 +3784,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/HYDRO/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/hydrograficzna_50__Raster.webp",
       "miejsce_probki": "Katowice / Śląsk (50.26, 19.02)",
       "zasieg": {
@@ -3642,6 +3813,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/HYDRO/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/hydrograficzna_50__Raster_enviDMS_50k.webp",
       "miejsce_probki": "Katowice / Śląsk (50.26, 19.02)",
       "zasieg": {
@@ -3670,6 +3842,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/img/guest/SOZO/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/sozologiczna_50__0.webp",
       "miejsce_probki": "Katowice / Śląsk (50.26, 19.02)",
       "zasieg": {
@@ -3698,6 +3871,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/pub/guest/MapaGlebowoRolnicza/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/mapa_glebowo_rolnicza__0.webp",
       "miejsce_probki": "Kujawy / Inowrocław (52.79, 18.26)",
       "zasieg": {
@@ -3720,6 +3894,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "GUGiK / Geoportal",
+      "adres_uslugi": "https://mapy.geoportal.gov.pl/wss/service/pub/guest/MapaGlebowoRolnicza/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/mapa_glebowo_rolnicza__2.webp",
       "miejsce_probki": "Kujawy / Inowrocław (52.77, 18.20)",
       "zasieg": {
@@ -3742,6 +3917,7 @@
       "nakladka": false,
       "zalecany_piksel": 50,
       "zrodlo": "PIG-PIB (Geologia)",
+      "adres_uslugi": "https://cbdgmapa.pgi.gov.pl/arcgis/services/regiony_geograf/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/regiony_fizycznogeograficzne__1.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -3764,6 +3940,7 @@
       "nakladka": false,
       "zalecany_piksel": 25,
       "zrodlo": "PIG-PIB (Geologia)",
+      "adres_uslugi": "https://cbdgmapa.pgi.gov.pl/arcgis/services/regiony_geograf/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/regiony_fizycznogeograficzne__0.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -3786,6 +3963,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "PIG-PIB (Geologia)",
+      "adres_uslugi": "https://cbdgmapa.pgi.gov.pl/arcgis/services/kartografia/smgp50k/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/geologiczna_50_SMGP__0.webp",
       "miejsce_probki": "Katowice / Śląsk (50.26, 19.02)",
       "zasieg": {
@@ -3808,6 +3986,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "PIG-PIB (Geologia)",
+      "adres_uslugi": "https://cbdgmapa.pgi.gov.pl/arcgis/services/kartografia/mlp50k/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/geologiczna_50_litogenetyczna__1.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -3830,6 +4009,7 @@
       "nakladka": false,
       "zalecany_piksel": 70,
       "zrodlo": "PIG-PIB (Geologia)",
+      "adres_uslugi": "https://cbdgmapa.pgi.gov.pl/arcgis/services/kartografia/mgp500k/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/geologiczna_500__0.webp",
       "miejsce_probki": "Warszawa (52.23, 21.01)",
       "zasieg": {
@@ -3852,6 +4032,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://ags.cuzk.gov.cz/arcgis1/rest/services/ZTM_WM/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
       "obrazek": "obrazy/galeria/czechy_topo_WMTS__ZTM_WM.webp",
       "miejsce_probki": "Praga (50.09, 14.42)",
       "zasieg": {
@@ -3874,6 +4055,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://ags.cuzk.gov.cz/arcgis1/services/ZTM/ZTM10/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/czechy_ztm10_wms__0.webp",
       "miejsce_probki": "Praga (50.09, 14.42)",
       "zasieg": {
@@ -3896,6 +4078,7 @@
       "nakladka": false,
       "zalecany_piksel": 2.5,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://ags.cuzk.gov.cz/arcgis1/services/ZTM/ZTM25/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/czechy_ztm25_wms__0.webp",
       "miejsce_probki": "Praga (50.09, 14.42)",
       "zasieg": {
@@ -3918,6 +4101,7 @@
       "nakladka": false,
       "zalecany_piksel": 5,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://ags.cuzk.gov.cz/arcgis1/services/ZTM/ZTM50/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/czechy_ztm50_wms__0.webp",
       "miejsce_probki": "Praga (50.09, 14.42)",
       "zasieg": {
@@ -3940,6 +4124,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
       "obrazek": "obrazy/galeria/czechy_orto_WMTS__ORTOFOTO_WM.webp",
       "miejsce_probki": "Praga (50.09, 14.42)",
       "zasieg": {
@@ -3962,6 +4147,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://ags.cuzk.gov.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer",
       "obrazek": "obrazy/galeria/czechy_orto_wms__0.webp",
       "miejsce_probki": "Praga (50.09, 14.42)",
       "zasieg": {
@@ -3984,6 +4170,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "© Freemap Slovakia / autorzy OpenStreetMap",
+      "adres_uslugi": "https://outdoor.tiles.freemap.sk/{z}/{x}/{y}",
       "obrazek": "obrazy/galeria/slowacja_freemap__outdoor.webp",
       "miejsce_probki": "Poprad / Tatry (49.06, 20.30)",
       "zasieg": {
@@ -4006,6 +4193,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "ÚGKK SR / ZBGIS (Słowacja)",
+      "adres_uslugi": "https://zbgisws.skgeodesy.sk/zmsr_wms/service.svc/get",
       "obrazek": "obrazy/galeria/slowacja_zmsr_wms__1.webp",
       "miejsce_probki": "Poprad / Tatry (49.06, 20.30)",
       "zasieg": {
@@ -4028,6 +4216,7 @@
       "nakladka": false,
       "zalecany_piksel": 4,
       "zrodlo": "ÚGKK SR / ZBGIS (Słowacja)",
+      "adres_uslugi": "https://zbgisws.skgeodesy.sk/zmsr_wms/service.svc/get",
       "obrazek": "obrazy/galeria/slowacja_zmsr_wms__5.webp",
       "miejsce_probki": "Poprad / Tatry (49.06, 20.30)",
       "zasieg": {
@@ -4050,6 +4239,7 @@
       "nakladka": false,
       "zalecany_piksel": 8,
       "zrodlo": "ÚGKK SR / ZBGIS (Słowacja)",
+      "adres_uslugi": "https://zbgisws.skgeodesy.sk/zmsr_wms/service.svc/get",
       "obrazek": "obrazy/galeria/slowacja_zmsr_wms__9.webp",
       "miejsce_probki": "Poprad / Tatry (49.06, 20.30)",
       "zasieg": {
@@ -4072,6 +4262,7 @@
       "nakladka": false,
       "zalecany_piksel": 15,
       "zrodlo": "ÚGKK SR / ZBGIS (Słowacja)",
+      "adres_uslugi": "https://zbgisws.skgeodesy.sk/zmsr_wms/service.svc/get",
       "obrazek": "obrazy/galeria/slowacja_zmsr_wms__13.webp",
       "miejsce_probki": "Poprad / Tatry (49.06, 20.30)",
       "zasieg": {
@@ -4094,6 +4285,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "ÚGKK SR / ZBGIS (Słowacja)",
+      "adres_uslugi": "https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wms/service.svc/get",
       "obrazek": "obrazy/galeria/slowacja_orto_wms__1.webp",
       "miejsce_probki": "Poprad / Tatry (49.06, 20.30)",
       "zasieg": {
@@ -4116,6 +4308,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "ÚGKK SR / ZBGIS (Słowacja)",
+      "adres_uslugi": "https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get",
       "obrazek": "obrazy/galeria/slowacja_dmr_wms__0.webp",
       "miejsce_probki": "Poprad / Tatry (49.06, 20.30)",
       "zasieg": {
@@ -4138,6 +4331,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "BKG basemap.de (Niemcy)",
+      "adres_uslugi": "https://sgx.geodatenzentrum.de/wmts_basemapde/1.0.0/WMTSCapabilities.xml",
       "obrazek": "obrazy/galeria/niemcy_basemapde_WMTS__de_basemapde_web_raster_farbe.webp",
       "miejsce_probki": "Berlin (52.52, 13.41)",
       "zasieg": {
@@ -4160,6 +4354,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "BKG basemap.de (Niemcy)",
+      "adres_uslugi": "https://sgx.geodatenzentrum.de/wmts_basemapde/1.0.0/WMTSCapabilities.xml",
       "obrazek": "obrazy/galeria/niemcy_basemapde_WMTS__de_basemapde_web_raster_grau.webp",
       "miejsce_probki": "Berlin (52.52, 13.41)",
       "zasieg": {
@@ -4182,6 +4377,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://isk.geobasis-bb.de/mapproxy/dtk10farbe/service/wms",
       "obrazek": "obrazy/galeria/niemcy_brandenburgia_dtk10_wms__bb_dtk10_farbe.webp",
       "miejsce_probki": "Poczdam (52.40, 13.07)",
       "zasieg": {
@@ -4204,6 +4400,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://isk.geobasis-bb.de/mapproxy/dtk25farbe/service/wms",
       "obrazek": "obrazy/galeria/niemcy_brandenburgia_dtk25_wms__bb_dtk25_farbe.webp",
       "miejsce_probki": "Poczdam (52.40, 13.07)",
       "zasieg": {
@@ -4226,6 +4423,7 @@
       "nakladka": false,
       "zalecany_piksel": 5,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://isk.geobasis-bb.de/mapproxy/dtk50farbe/service/wms",
       "obrazek": "obrazy/galeria/niemcy_brandenburgia_dtk50_wms__bb_dtk50_farbe.webp",
       "miejsce_probki": "Poczdam (52.40, 13.07)",
       "zasieg": {
@@ -4248,6 +4446,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://isk.geobasis-bb.de/mapproxy/sdop/service/wms",
       "obrazek": "obrazy/galeria/niemcy_brandenburgia_sdop_wms__bb_sdop.webp",
       "miejsce_probki": "Poczdam (52.40, 13.07)",
       "zasieg": {
@@ -4270,6 +4469,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "Serwer map",
+      "adres_uslugi": "https://isk.geobasis-bb.de/mapproxy/dgm/service/wms",
       "obrazek": "obrazy/galeria/niemcy_brandenburgia_dgm_wms__dgmshade.webp",
       "miejsce_probki": "Bad Freienwalde (52.79, 14.03)",
       "zasieg": {
@@ -4292,6 +4492,7 @@
       "nakladka": false,
       "zalecany_piksel": 2.5,
       "zrodlo": "GeoSN (Saksonia)",
+      "adres_uslugi": "https://geodienste.sachsen.de/wms_geosn_dtk-p-color/guest",
       "obrazek": "obrazy/galeria/niemcy_saksonia_dtk_wms__sn_dtk25_p_color.webp",
       "miejsce_probki": "Drezno (51.05, 13.74)",
       "zasieg": {
@@ -4314,6 +4515,7 @@
       "nakladka": false,
       "zalecany_piksel": 5,
       "zrodlo": "GeoSN (Saksonia)",
+      "adres_uslugi": "https://geodienste.sachsen.de/wms_geosn_dtk-p-color/guest",
       "obrazek": "obrazy/galeria/niemcy_saksonia_dtk_wms__sn_dtk50_p_color.webp",
       "miejsce_probki": "Drezno (51.05, 13.74)",
       "zasieg": {
@@ -4336,6 +4538,7 @@
       "nakladka": false,
       "zalecany_piksel": 0.5,
       "zrodlo": "GeoSN (Saksonia)",
+      "adres_uslugi": "https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest",
       "obrazek": "obrazy/galeria/niemcy_saksonia_dop_wms__sn_dop_020.webp",
       "miejsce_probki": "Drezno (51.05, 13.74)",
       "zasieg": {
@@ -4358,6 +4561,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GeoSN (Saksonia)",
+      "adres_uslugi": "https://geodienste.sachsen.de/wms_geosn_hoehe/guest",
       "obrazek": "obrazy/galeria/niemcy_saksonia_hoehe_wms__relief_standard.webp",
       "miejsce_probki": "Szwajcaria Saksońska (50.93, 14.14)",
       "zasieg": {
@@ -4380,6 +4584,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "GeoSN (Saksonia)",
+      "adres_uslugi": "https://geodienste.sachsen.de/wms_geosn_hoehe/guest",
       "obrazek": "obrazy/galeria/niemcy_saksonia_hoehe_wms__hangneigung.webp",
       "miejsce_probki": "Szwajcaria Saksońska (50.93, 14.14)",
       "zasieg": {
@@ -4402,6 +4607,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "NŽT / Geoportal.lt (Litwa)",
+      "adres_uslugi": "https://www.inspire-geoportal.lt/geoserver/ows",
       "obrazek": "obrazy/galeria/litwa_inspire_wms__cp_CP_CadastralParcel.webp",
       "miejsce_probki": "Wilno (54.69, 25.28)",
       "zasieg": {
@@ -4424,6 +4630,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "NŽT / Geoportal.lt (Litwa)",
+      "adres_uslugi": "https://www.inspire-geoportal.lt/geoserver/ows",
       "obrazek": "obrazy/galeria/litwa_inspire_wms__el_EL_ContourLine.webp",
       "miejsce_probki": "Wilno (54.69, 25.28)",
       "zasieg": {
@@ -4446,6 +4653,7 @@
       "nakladka": false,
       "zalecany_piksel": 1,
       "zrodlo": "NŽT / Geoportal.lt (Litwa)",
+      "adres_uslugi": "https://www.inspire-geoportal.lt/geoserver/ows",
       "obrazek": "obrazy/galeria/litwa_inspire_wms__bu_BU_Building_polygon.webp",
       "miejsce_probki": "Wilno (54.69, 25.28)",
       "zasieg": {
@@ -4468,6 +4676,7 @@
       "nakladka": false,
       "zalecany_piksel": 2,
       "zrodlo": "NŽT / Geoportal.lt (Litwa)",
+      "adres_uslugi": "https://www.inspire-geoportal.lt/geoserver/ows",
       "obrazek": "obrazy/galeria/litwa_inspire_wms__tn_TN_RoadTransportNetwork_RoadLink.webp",
       "miejsce_probki": "Wilno (54.69, 25.28)",
       "zasieg": {
@@ -4490,6 +4699,7 @@
       "nakladka": false,
       "zalecany_piksel": 10,
       "zrodlo": "EMODnet Bathymetry",
+      "adres_uslugi": "https://ows.emodnet-bathymetry.eu/wms",
       "obrazek": "obrazy/galeria/baltyk_batymetria_wms__emodnet_mean_atlas_land.webp",
       "miejsce_probki": "Zatoka Gdańska (54.55, 18.85)",
       "zasieg": {
@@ -4517,6 +4727,7 @@
       "nakladka": false,
       "zalecany_piksel": 10,
       "zrodlo": "EMODnet Bathymetry",
+      "adres_uslugi": "https://ows.emodnet-bathymetry.eu/wms",
       "obrazek": "obrazy/galeria/baltyk_batymetria_wms__emodnet_mean_rainbowcolour.webp",
       "miejsce_probki": "Zatoka Gdańska (54.55, 18.85)",
       "zasieg": {
@@ -4544,6 +4755,7 @@
       "nakladka": false,
       "zalecany_piksel": 10,
       "zrodlo": "EMODnet Bathymetry",
+      "adres_uslugi": "https://ows.emodnet-bathymetry.eu/wms",
       "obrazek": "obrazy/galeria/baltyk_batymetria_wms__emodnet_contours.webp",
       "miejsce_probki": "Otwarty Bałtyk (55.05, 17.50)",
       "zasieg": {
@@ -4571,6 +4783,7 @@
       "nakladka": false,
       "zalecany_piksel": 10,
       "zrodlo": "EMODnet Bathymetry",
+      "adres_uslugi": "https://ows.emodnet-bathymetry.eu/wms",
       "obrazek": "obrazy/galeria/baltyk_batymetria_wms__coastlines.webp",
       "miejsce_probki": "Zatoka Gdańska (54.55, 18.85)",
       "zasieg": {

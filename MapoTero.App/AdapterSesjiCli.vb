@@ -235,6 +235,23 @@ Friend NotInheritable Class AdapterSesjiCli
             .Nazwa = Path.GetFileNameWithoutExtension(plikWyjsciowy)
         }
 
+        If OpcjeEksportuUi.CzyObslugujeSiatki(rodzaj) Then
+            If opcje.SiatkaKilometrowa Then
+                Dim km = If(FormSiatkaKilometrowa.OdczytajZSesji(folder, sesja.Uklad), FormSiatkaKilometrowa.Domyslna(sesja.Uklad))
+                If Not OpcjeEksportuUi.CzyObslugujeRamkeArkusza(rodzaj) Then
+                    km = km.Kopia()
+                    km.TylkoRamka = False
+                    km.BialyMarginesMm = 0
+                    km.StopkaRedakcyjna = False
+                    km.Opisy = OpisySiatkiArkusza.Brak
+                End If
+                zadanie.SiatkaKilometrowa = km
+            End If
+            If opcje.SiatkaHeksagonalna Then
+                zadanie.SiatkaHeksagonalna = PanelSiatkiHeksagonalnej.OdczytajZSesji(folder, sesja.Uklad, sesja.Siatka.ZasiegSiatki)
+            End If
+        End If
+
         If zadanie.Piramida Then
             Dim srodek = sesja.Uklad.DoWgs84(sesja.Siatka.ZasiegSiatki.Srodek)
             Dim poziomBazowy = WebMercator.PoziomDlaRozdzielczosci(EksportMapy.PikselWMetrach(zrodlo, sesja.Uklad), srodek.Szerokosc)

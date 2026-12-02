@@ -680,6 +680,48 @@
     return (indeks + 1) + " / " + suma;
   }
 
+  function bezpiecznyAdresHttp(adres) {
+    if (typeof adres !== "string") return "";
+    const czysty = adres.trim();
+    if (!/^https?:\/\/\S+$/i.test(czysty)) return "";
+    return czysty;
+  }
+
+  function etykietaAdresuUslugi(typ) {
+    const t = String(typ || "").trim().toUpperCase();
+    if (t === "XYZ" || t === "TMS") return "Szablon kafelków XYZ";
+    if (t === "WMTS") return "Adres usługi WMTS";
+    if (t === "WMS") return "Adres usługi WMS";
+    return "Adres usługi";
+  }
+
+  function zbudujAdresCapabilities(w) {
+    if (!w) return "";
+    const jawny = bezpiecznyAdresHttp(w.adres_capabilities);
+    if (jawny) return jawny;
+
+    const adres = bezpiecznyAdresHttp(w.adres_uslugi);
+    if (!adres) return "";
+
+    const t = String(w.typ || "WMS").trim().toUpperCase();
+    if (t === "XYZ" || t === "TMS") return "";
+
+    if (t === "WMTS") {
+      if (/[?&]request=getcapabilities/i.test(adres) || /\.xml(\?|$)/i.test(adres)) {
+        return adres;
+      }
+      const sep = adres.indexOf("?") >= 0 ? (/[?&]$/.test(adres) ? "" : "&") : "?";
+      return adres + sep + "SERVICE=WMTS&REQUEST=GetCapabilities";
+    }
+
+    if (/[?&]request=getcapabilities/i.test(adres)) return adres;
+    const oczyszczony = adres
+      .replace(/([?&])(service|request)=[^&]*&?/gi, "$1")
+      .replace(/[?&]+$/, "");
+    const sep = oczyszczony.indexOf("?") >= 0 ? "&" : "?";
+    return oczyszczony + sep + "SERVICE=WMS&REQUEST=GetCapabilities";
+  }
+
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       MAKS_WARSTW_KANAPKI,
@@ -718,7 +760,10 @@
       budujBboxZDwochPunktow,
       obliczNaroznikiBbox,
       znajdzNaroznikPodKursorem,
-      formatujLicznikPozycjiModala
+      formatujLicznikPozycjiModala,
+      bezpiecznyAdresHttp,
+      etykietaAdresuUslugi,
+      zbudujAdresCapabilities
     };
   }
 
@@ -757,6 +802,7 @@
     podgladMikseraZwiniety: false,
     ostatnioUsunieta: null,
     timerCofnij: null,
+    timerKopiujUsluge: 0,
     obszarProgramu: null,
     podgladLat: 52.2297,
     podgladLon: 21.0122,
@@ -1745,6 +1791,11 @@
 
     if (ref.modalCialo) ref.modalCialo.scrollTop = 0;
     if (ref.modalObrazKol) ref.modalObrazKol.scrollTop = 0;
+    if (ref.modalInfoKol) ref.modalInfoKol.scrollTop = 0;
+    if (stan.timerKopiujUsluge) {
+      clearTimeout(stan.timerKopiujUsluge);
+      stan.timerKopiujUsluge = 0;
+    }
 
     ref.modalPanelProbka.innerHTML = "";
     if (w.nakladka) {
@@ -1833,6 +1884,46 @@
       tr.appendChild(td);
       ref.modalTabela.appendChild(tr);
     });
+
+    if (ref.modalUsluga) {
+      ref.modalUsluga.open = false;
+      const adresUslugi = bezpiecznyAdresHttp(w.adres_uslugi);
+      if (!adresUslugi) {
+        ref.modalUsluga.hidden = true;
+      } else {
+        ref.modalUsluga.hidden = false;
+        const typUslugi = (w.typ || "WMS").toUpperCase();
+        ref.modalUslugaSummary.textContent = "Adres usługi źródłowej (" + typUslugi + ")";
+        ref.modalUslugaEtykieta.textContent = etykietaAdresuUslugi(typUslugi) + ":";
+        ref.modalUslugaUrl.textContent = adresUslugi;
+        ref.modalKopiujUsluge.textContent = "📋 Kopiuj adres usługi";
+
+        const capUrl = zbudujAdresCapabilities(w);
+        if (capUrl) {
+          ref.modalLinkCapabilities.href = capUrl;
+          ref.modalLinkCapabilities.hidden = false;
+        } else {
+          ref.modalLinkCapabilities.removeAttribute("href");
+          ref.modalLinkCapabilities.hidden = true;
+        }
+
+        ref.modalUslugaMeta.innerHTML = "";
+        if (Array.isArray(w.subdomeny) && w.subdomeny.length > 0) {
+          ref.modalUslugaMeta.appendChild(
+            el("div", null, "Subdomeny {s}: " + w.subdomeny.join(", "))
+          );
+        }
+        if (w.warstwy_wms) {
+          ref.modalUslugaMeta.appendChild(
+            el("div", null, "Warstwy WMS: " + w.warstwy_wms)
+          );
+        }
+        const wskazowka = (typUslugi === "XYZ" || typUslugi === "TMS")
+          ? "Szablon kafelków można wkleić w QGIS (XYZ Tiles), Locus Map lub OsmAnd."
+          : "Adres usługi można wkleić np. w QGIS lub ArcGIS (połączenie " + typUslugi + ").";
+        ref.modalUslugaMeta.appendChild(el("div", "gw-modal-usluga-wskazowka", wskazowka));
+      }
+    }
 
     odswiezPrzyciskModalaKanapki();
     ref.modalKopiuj.textContent = "Kopiuj nazwę";
@@ -4179,6 +4270,58 @@
     const modalTabela = document.createElement("table");
     modalTabela.className = "gw-modal-tabela";
 
+    const modalUsluga = el("details", "gw-modal-usluga");
+    const modalUslugaSummary = el("summary", "gw-modal-usluga-summary", "Adres usługi źródłowej");
+    const modalUslugaTresc = el("div", "gw-modal-usluga-tresc");
+    const modalUslugaEtykieta = el("div", "gw-modal-usluga-etykieta");
+    const modalUslugaUrl = el("code", "gw-modal-usluga-url");
+    const modalUslugaAkcje = el("div", "gw-modal-usluga-akcje");
+
+    const modalKopiujUsluge = el("button", "gw-btn-prosty gw-btn-kopiuj-usluge", "📋 Kopiuj adres usługi");
+    modalKopiujUsluge.type = "button";
+    modalKopiujUsluge.title = "Skopiuj oryginalny adres usługi źródłowej do schowka";
+    modalKopiujUsluge.addEventListener("click", function () {
+      const w = stan.widoczne[stan.indeksModala];
+      const adres = w ? bezpiecznyAdresHttp(w.adres_uslugi) : "";
+      if (!adres) return;
+      if (stan.timerKopiujUsluge) {
+        clearTimeout(stan.timerKopiujUsluge);
+        stan.timerKopiujUsluge = 0;
+      }
+      kopiujTekstDoSchowka(adres)
+        .then(function () {
+          modalKopiujUsluge.textContent = "Skopiowano!";
+          stan.timerKopiujUsluge = setTimeout(function () {
+            stan.timerKopiujUsluge = 0;
+            modalKopiujUsluge.textContent = "📋 Kopiuj adres usługi";
+          }, 1400);
+        })
+        .catch(function () {
+          modalKopiujUsluge.textContent = "Błąd schowka";
+          stan.timerKopiujUsluge = setTimeout(function () {
+            stan.timerKopiujUsluge = 0;
+            modalKopiujUsluge.textContent = "📋 Kopiuj adres usługi";
+          }, 1400);
+        });
+    });
+
+    const modalLinkCapabilities = el("a", "gw-btn-prosty gw-link-capabilities", "GetCapabilities ↗");
+    modalLinkCapabilities.target = "_blank";
+    modalLinkCapabilities.rel = "noopener noreferrer";
+    modalLinkCapabilities.title = "Otwórz dokument XML opisu usługi (GetCapabilities) w nowej karcie";
+
+    modalUslugaAkcje.appendChild(modalKopiujUsluge);
+    modalUslugaAkcje.appendChild(modalLinkCapabilities);
+
+    const modalUslugaMeta = el("div", "gw-modal-usluga-meta");
+
+    modalUslugaTresc.appendChild(modalUslugaEtykieta);
+    modalUslugaTresc.appendChild(modalUslugaUrl);
+    modalUslugaTresc.appendChild(modalUslugaAkcje);
+    modalUslugaTresc.appendChild(modalUslugaMeta);
+    modalUsluga.appendChild(modalUslugaSummary);
+    modalUsluga.appendChild(modalUslugaTresc);
+
     const modalAkcje = el("div", "gw-modal-akcje");
     const modalLinki = el("div", "gw-modal-linki");
 
@@ -4280,6 +4423,7 @@
     modalInfoKol.appendChild(modalNaglowek);
     modalInfoKol.appendChild(modalSciezka);
     modalInfoKol.appendChild(modalTabela);
+    modalInfoKol.appendChild(modalUsluga);
     modalInfoKol.appendChild(modalAkcje);
 
     modalCialo.appendChild(modalObrazKol);
@@ -4430,8 +4574,16 @@
       tabZasieg: tabZasieg,
       przelaczWidokModala: przelaczWidokModala,
       modalTytul: modalTytul,
+      modalInfoKol: modalInfoKol,
       modalSciezka: modalSciezka,
       modalTabela: modalTabela,
+      modalUsluga: modalUsluga,
+      modalUslugaSummary: modalUslugaSummary,
+      modalUslugaEtykieta: modalUslugaEtykieta,
+      modalUslugaUrl: modalUslugaUrl,
+      modalKopiujUsluge: modalKopiujUsluge,
+      modalLinkCapabilities: modalLinkCapabilities,
+      modalUslugaMeta: modalUslugaMeta,
       modalKanapka: modalKanapka,
       modalOtworzMikser: modalOtworzMikser,
       modalDodaj: modalDodaj,

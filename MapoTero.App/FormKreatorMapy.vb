@@ -2306,9 +2306,8 @@ Public Class FormKreatorMapy
         Dim lewyGorny = punktEkranu(_wybranyZasieg.LewyGorny)
         Dim prawyDolny = punktEkranu(_wybranyZasieg.PrawyDolny)
         Dim obrys = RectangleF.FromLTRB(lewyGorny.X, lewyGorny.Y, prawyDolny.X, prawyDolny.Y)
-        Using tlo As New Pen(Color.White, 3), linia As New Pen(StylOkien.Akcent, 2),
-              wypelnienie As New SolidBrush(Color.FromArgb(45, StylOkien.Akcent))
-            g.FillRectangle(wypelnienie, obrys)
+        ' Tylko obrys (bez półprzezroczystego wypełnienia), aby nie przekłamywać kolorów podglądu stylu mapy.
+        Using tlo As New Pen(Color.White, 3), linia As New Pen(StylOkien.Akcent, 2)
             g.DrawRectangle(tlo, obrys.X, obrys.Y, obrys.Width, obrys.Height)
             g.DrawRectangle(linia, obrys.X, obrys.Y, obrys.Width, obrys.Height)
         End Using
@@ -3024,6 +3023,15 @@ Public Class FormKreatorMapy
                 .Korekta = korekta}
         Else
             _zadaniaPobierania.Add(UtworzZadaniePobierania(zestaw, siatka, folderSesji, korytarz, ukladDocelowy))
+            Dim zapisKm = If(CzySiatkiNaArkuszu() AndAlso _kmArkuszaWlaczona AndAlso _siatkaKmArkusza IsNot Nothing, _siatkaKmArkusza.Kopia(), Nothing)
+            If zapisKm IsNot Nothing AndAlso Not OpcjeEksportuUi.CzyObslugujeRamkeArkusza(_formatDocelowy) Then
+                zapisKm.TylkoRamka = False
+                zapisKm.BialyMarginesMm = 0
+                zapisKm.Opisy = OpisySiatkiArkusza.Brak
+            End If
+            Dim zapisHeks = If(CzySiatkiNaArkuszu() AndAlso _heksyArkuszaWlaczone, _siatkaHeksArkusza, Nothing)
+            If zapisKm IsNot Nothing Then FormSiatkaKilometrowa.ZapiszWSesji(folderSesji, zapisKm)
+            If zapisHeks IsNot Nothing Then PanelSiatkiHeksagonalnej.ZapiszWSesji(folderSesji, zapisHeks)
             If _generujAtlas Then Exit Sub
             Dim czyCad = (_wybranyCel = CelMapy.ProjektCad)
             Dim plikRastra = plikDocelowy
@@ -3051,6 +3059,8 @@ Public Class FormKreatorMapy
                             (Not czyCad AndAlso _formatDocelowy = RodzajEksportu.GeoTiff AndAlso korytarz IsNot Nothing),
                 .FormatArkusza = formatArkusza,
                 .PiramidyGeoTiff = Not czyCad,
+                .SiatkaKilometrowa = zapisKm,
+                .SiatkaHeksagonalna = zapisHeks,
                 .Georeferencja = If(czyCad, New OpcjeGeoreferencji With {.WorldFile = True}, Nothing),
                 .PodzialNaTomy = chkPodzialTomow.Checked,
                 .KolejnoscRysowania = CInt(numDrawOrder.Value)}
@@ -3568,7 +3578,9 @@ Public Class FormKreatorMapy
         Dim podklad As New WarstwaAtlasu(sesja) With {
             .Korekta = If(chkKorektaObrazu.Checked, _opcjeKorekty.Kopia(), New OpcjeKorekcjiMip())
         }
-        Using atlas As New FormAtlasPdf(folder, New List(Of WarstwaAtlasu) From {podklad}, oczekujaceZadanie:=oczekujaceZadanie)
+        Using atlas As New FormAtlasPdf(folder, New List(Of WarstwaAtlasu) From {podklad}, oczekujaceZadanie:=oczekujaceZadanie,
+                                        wstepneHeksy:=If(_heksyArkuszaWlaczone, _siatkaHeksArkusza, Nothing),
+                                        wstepnaSiatkaKm:=If(_kmArkuszaWlaczona, _siatkaKmArkusza, Nothing))
             atlas.ShowDialog(Me)
         End Using
     End Sub
@@ -3590,6 +3602,7 @@ Public Class FormKreatorMapy
         _plikDocelowyCadDxf = ""
         _cadZLisp = False
         _opisMapyCad = ""
+        ResetujSiatkiArkusza()
         pnlSukces.Visible = False
         UstawKrok(1)
     End Sub
@@ -3670,14 +3683,12 @@ Public Class FormKreatorMapy
             If Directory.Exists(_folderWygenerowanejSesji) Then
                 _form1.ZaladujSesjeZFolderu(_folderWygenerowanejSesji)
             End If
-            If _wybranyZasieg.Poprawny Then
-                _form1.CentrujNaZasiegu(_wybranyZasieg)
-            End If
+            PrzywrocZMinimalizacji(_form1)
+            If _wybranyZasieg.Poprawny Then _form1.CentrujNaZasiegu(_wybranyZasieg)
             Dim korytarz = PobierzEfektywnyKorytarz()
             If korytarz IsNot Nothing Then
                 _form1.UstawKorytarz(korytarz)
             End If
-            PrzywrocZMinimalizacji(_form1)
             If Not Form1.TrybOkienBezAktywacji Then
                 SetForegroundWindow(_form1.Handle)
                 _form1.Activate()

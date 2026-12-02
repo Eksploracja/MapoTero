@@ -553,4 +553,107 @@ Public Class PlanAtlasuTesty
         u.PrzywrocDomyslne()
         Assert.True(u.AtlasOtworzPoZapisie)
     End Sub
+
+    <Theory>
+    <InlineData(TrybMieszania.Zwykly)>
+    <InlineData(TrybMieszania.Mnozenie)>
+    Public Sub AtlasPdf_SladTrasyJestRysowanyNadSiatkaKilometrowaNiezaleznieOdMieszania(tryb As TrybMieszania)
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-atlas-zorder-").FullName
+        Try
+            Dim z As New Zasieg(400000, 500000, 402000, 502000)
+            Dim siatka As New Siatka(New Zasieg(398000, 498000, 404000, 504000), 60, 100)
+            Using mapa As New Bitmap(100, 100), g = Graphics.FromImage(mapa)
+                g.Clear(Color.White)
+                mapa.Save(Path.Combine(folder, "_01_01.png"), ImageFormat.Png)
+            End Using
+            Dim uklad = UkladWspolrzednych.PL1992
+            Dim plan As New PlanAtlasu(210, 297, 25000, z, siatka:=True, krokSiatkiMetry:=1000, pelnaSiatka:=True)
+            Dim trasa As New List(Of List(Of PunktXY)) From {
+                New List(Of PunktXY) From {New PunktXY(401000, 499000), New PunktXY(401000, 503000)}}
+            Dim zadanie As New ZadanieEksportu With {
+                .Zrodlo = New ZrodloSegmentow(folder & Path.DirectorySeparatorChar, "_", StylNumeracji.WierszKolumna, "png", siatka),
+                .Uklad = uklad,
+                .SiatkaKilometrowa = New ParametrySiatkiKilometrowej With {
+                    .TrybMieszania = tryb, .KolorLinii = Color.FromArgb(255, Color.Blue), .GruboscLiniiPx = 4.0F}}
+            ' W punkcie przecięcia (401000, 501000) linia trasy (czerwona) leży nad niebieską linią siatki
+            Using img = AtlasPdf.Podglad(zadanie, plan, uklad, trasa, 1, dpiPodgladu:=120)
+                Dim srodekX = img.Width \ 2
+                Dim czerwonyPiks = Enumerable.Range(img.Height \ 3, img.Height \ 3).
+                    Select(Function(y) img.GetPixel(srodekX, y)).
+                    Any(Function(c) c.R > 180 AndAlso c.B < 80)
+                Assert.True(czerwonyPiks, "Ślad trasy został przykryty przez siatkę kilometrową.")
+            End Using
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub AtlasPdf_UwzgledniaNiestandardowyKolorIBrakOpisowSiatki()
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-atlas-stylkm-").FullName
+        Try
+            Dim z As New Zasieg(400000, 500000, 402000, 502000)
+            Dim siatka As New Siatka(New Zasieg(398000, 498000, 404000, 504000), 60, 100)
+            Using mapa As New Bitmap(100, 100), g = Graphics.FromImage(mapa)
+                g.Clear(Color.White)
+                mapa.Save(Path.Combine(folder, "_01_01.png"), ImageFormat.Png)
+            End Using
+            Dim uklad = UkladWspolrzednych.PL1992
+            Dim plan As New PlanAtlasu(210, 297, 25000, z, siatka:=True, krokSiatkiMetry:=1000, pelnaSiatka:=True)
+            Dim zadanie As New ZadanieEksportu With {
+                .Zrodlo = New ZrodloSegmentow(folder & Path.DirectorySeparatorChar, "_", StylNumeracji.WierszKolumna, "png", siatka),
+                .Uklad = uklad,
+                .SiatkaKilometrowa = New ParametrySiatkiKilometrowej With {
+                    .KolorLinii = Color.FromArgb(255, Color.Crimson), .GruboscLiniiPx = 2.0F, .Opisy = OpisySiatkiArkusza.Brak}}
+            Using img = AtlasPdf.Podglad(zadanie, plan, uklad, Nothing, 1, dpiPodgladu:=120)
+                Dim maCzerwonaLinie = Enumerable.Range(50, img.Width - 100).
+                    Any(Function(x) img.GetPixel(x, img.Height \ 2).R > 180 AndAlso img.GetPixel(x, img.Height \ 2).G < 80)
+                Assert.True(maCzerwonaLinie)
+                ' Górny margines poza ramką mapy (y = 8..18) nie ma opisów tekstowych
+                Dim maTekstNaGorze = Enumerable.Range(img.Width \ 4, img.Width \ 2).
+                    Any(Function(x) Enumerable.Range(5, 12).Any(Function(y) img.GetPixel(x, y).R < 100))
+                Assert.False(maTekstNaGorze)
+            End Using
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub AtlasPdf_ZebraIGeograficznaSiatkaWgs84_RenderujePoprawnie()
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-atlas-zebra-wgs84-").FullName
+        Try
+            Dim z As New Zasieg(400000, 500000, 402000, 502000)
+            Dim siatka As New Siatka(New Zasieg(398000, 498000, 404000, 504000), 60, 100)
+            Using mapa As New Bitmap(100, 100), g = Graphics.FromImage(mapa)
+                g.Clear(Color.White)
+                mapa.Save(Path.Combine(folder, "_01_01.png"), ImageFormat.Png)
+            End Using
+            Dim uklad = UkladWspolrzednych.PL1992
+            Dim plan As New PlanAtlasu(210, 297, 25000, z, siatka:=True, pelnaSiatka:=True)
+            Dim zadanie As New ZadanieEksportu With {
+                .Zrodlo = New ZrodloSegmentow(folder & Path.DirectorySeparatorChar, "_", StylNumeracji.WierszKolumna, "png", siatka),
+                .Uklad = uklad,
+                .SiatkaKilometrowa = New ParametrySiatkiKilometrowej With {
+                    .UkladSiatki = UkladSiatkiWydruku.Wgs84Geograficzna,
+                    .KrokSekundy = 60,
+                    .StylRamki = StylRamkiSiatki.NaprzemiennaZebra,
+                    .KolorLinii = Color.FromArgb(255, Color.DarkRed),
+                    .GruboscLiniiPx = 2.0F}}
+            Using img = AtlasPdf.Podglad(zadanie, plan, uklad, Nothing, 1, dpiPodgladu:=120)
+                ' Wewnątrz mapy powinny pojawić się czerwone linie równoleżników/południków WGS84
+                Dim maCzerwoneLinie = Enumerable.Range(100, img.Height - 200).Any(Function(y) _
+                    Enumerable.Range(100, img.Width - 200).Any(Function(x) img.GetPixel(x, y).R > 120 AndAlso img.GetPixel(x, y).G < 60))
+                Assert.True(maCzerwoneLinie)
+                ' Przy lewym marginesie mapy zebra powinna narysować ciemne elementy ramki poza mapą
+                Dim marginesPx = CInt(Math.Round(PlanAtlasu.MarginesSiatkiMm * 120.0 / 25.4))
+                Dim yZebra = marginesPx - 3
+                Dim maSegmentyZebry = Enumerable.Range(marginesPx + 10, img.Width - 2 * marginesPx - 20).
+                    Any(Function(x) img.GetPixel(x, yZebra).R < 60)
+                Assert.True(maSegmentyZebry)
+            End Using
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
 End Class

@@ -51,6 +51,18 @@ Public Class CliTesty
     End Sub
 
     <Fact>
+    Public Sub ParsujArgumenty_FlagiSiatek_UstawiaWlasciwosci()
+        Dim args As String() = {"--sesja", "c:\dane\conf.txt", "--eksport", "geotiff", "--siatka-km", "--siatka-heks"}
+        Dim opcje As OpcjeCli = Nothing
+        Dim blad As String = String.Empty
+        Dim sukces = SilnikCli.ParsujArgumenty(args, opcje, blad)
+
+        Assert.True(sukces)
+        Assert.True(opcje.SiatkaKilometrowa)
+        Assert.True(opcje.SiatkaHeksagonalna)
+    End Sub
+
+    <Fact>
     Public Sub ParsujArgumenty_BrakSesji_ZwracaBlad()
         Dim args As String() = {"--eksport", "mbtiles"}
         Dim opcje As OpcjeCli = Nothing

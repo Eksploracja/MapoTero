@@ -28,6 +28,8 @@ Public NotInheritable Class OpcjeCli
     Public Property FormatEksportu As String = String.Empty ' np. kmz, jnx, mbtiles, sqlitedb, orux, geotiff, gpkg
     Public Property SciezkaWyjsciowa As String = String.Empty
     Public Property SciezkaPoligonu As String = String.Empty
+    Public Property SiatkaKilometrowa As Boolean = False
+    Public Property SiatkaHeksagonalna As Boolean = False
     Public Property TylkoEksport As Boolean = False
     Public Property NadpiszIstniejacy As Boolean = False
     Public Property TrybCichy As Boolean = False
@@ -334,6 +336,12 @@ Public NotInheritable Class SilnikCli
                 Case "--bez-pobierania"
                     wynik.TylkoEksport = True
 
+                Case "--siatka-km"
+                    wynik.SiatkaKilometrowa = True
+
+                Case "--siatka-heks"
+                    wynik.SiatkaHeksagonalna = True
+
                 Case "--nadpisz"
                     wynik.NadpiszIstniejacy = True
 
@@ -365,6 +373,8 @@ Public NotInheritable Class SilnikCli
         Console.WriteLine("  --eksport, -e <format>      Format eksportu: kmz, jnx, mbtiles, sqlitedb, orux, geotiff, gpkg")
         Console.WriteLine("  --wyjscie, -o <plik>        Docelowa ścieżka pliku wynikowego")
         Console.WriteLine("  --poligon, -p <plik>        Opcjonalny plik poligonu KML / GeoJSON")
+        Console.WriteLine("  --siatka-km                 Nanieś siatkę współrzędnych (dla GeoTIFF/PNG/JPEG i KMZ)")
+        Console.WriteLine("  --siatka-heks               Nanieś siatkę heksagonalną (dla GeoTIFF/PNG/JPEG i KMZ)")
         Console.WriteLine("  --bez-pobierania            Pomiń pobieranie segmentów, wykonaj wyłącznie eksport")
         Console.WriteLine("  --nadpisz                   Nadpisz istniejący plik wynikowy")
         Console.WriteLine("  --cicho, -q                 Ogranicz komunikaty postępu (zostawia tylko błędy)")

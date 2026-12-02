@@ -48,6 +48,16 @@ Public Class PodgladGaleriiTesty
         Assert.NotNull(topo)
         Assert.Equal("WMTS", topo.Typ)
         Assert.False(String.IsNullOrWhiteSpace(topo.Obrazek))
+        Assert.False(String.IsNullOrWhiteSpace(topo.AdresUslugi))
+
+        For Each poz In kat.Pozycje
+            Assert.False(String.IsNullOrWhiteSpace(poz.AdresUslugi), $"Brak adresu usługi dla {poz.Zbior}|{poz.Warstwa}")
+            Assert.True(poz.AdresUslugi.StartsWith("http://", StringComparison.OrdinalIgnoreCase) OrElse
+                        poz.AdresUslugi.StartsWith("https://", StringComparison.OrdinalIgnoreCase),
+                        $"Nieprawidłowy protokół adresu usługi dla {poz.Zbior}|{poz.Warstwa}: {poz.AdresUslugi}")
+            Assert.DoesNotContain("request=GetMap", poz.AdresUslugi, StringComparison.OrdinalIgnoreCase)
+            Assert.DoesNotContain("{layer}", poz.AdresUslugi, StringComparison.OrdinalIgnoreCase)
+        Next
 
         Dim raster65 = kat.Znajdz("skany_map_topograficznych", "Raster_10_1965")
         Assert.NotNull(raster65)

@@ -3,6 +3,9 @@ Option Explicit On
 
 Imports System.Drawing
 Imports System.Drawing.Drawing2D
+Imports System.Drawing.Imaging
+Imports System.Runtime.InteropServices
+Imports MapoTero.Core
 Imports System.Globalization
 Imports System.IO
 Imports System.IO.Compression
@@ -14,6 +17,8 @@ Imports System.Xml.Linq
 ''' </summary>
 Public Enum UkladSiatkiWydruku
     Puwg1992 = 2180
+    Pl2000Auto = SiatkaKilometrowa.KodPl2000Auto
+    UtmAuto = SiatkaKilometrowa.KodUtmAuto
     Utm33N = 32633
     Utm34N = 32634
     Utm35N = 32635
@@ -21,19 +26,73 @@ Public Enum UkladSiatkiWydruku
     Pl2000Strefa6 = 2177
     Pl2000Strefa7 = 2178
     Pl2000Strefa8 = 2179
+    Wgs84Geograficzna = SiatkaKilometrowa.KodWgs84
 End Enum
 
 ''' <summary>
 ''' Konfiguracja rysowania siatki kilometrowej z opisem współrzędnych na marginesach arkusza.
 ''' </summary>
+Public Enum OpisySiatkiArkusza
+    GoraILewa
+    WszystkieKrawedzie
+    Brak
+End Enum
+
 Public NotInheritable Class ParametrySiatkiKilometrowej
     Public Property UkladSiatki As UkladSiatkiWydruku = UkladSiatkiWydruku.Puwg1992
     Public Property KrokMetry As Integer = 1000
+    Public Property KrokSekundy As Integer = 0
+    Public Property TylkoRamka As Boolean
+    Public Property BialyMarginesMm As Double
+    Public Property StylRamki As StylRamkiSiatki = StylRamkiSiatki.CienkaLinia
+    Public Property StopkaRedakcyjna As Boolean = False
+    Public Property TytulStopki As String = ""
+    Public Property TrybMieszania As TrybMieszania
     Public Property KolorLinii As Color = Color.FromArgb(165, 25, 65, 130)
     Public Property GruboscLiniiPx As Single = 1.5F
-    Public Property RozmiarCzcionkiPt As Single = 11.0F
+    Public Property RozmiarCzcionkiPt As Single = 9.0F
+    Public Property Opisy As OpisySiatkiArkusza = OpisySiatkiArkusza.GoraILewa
     Public Property OpisujPelneMetry As Boolean = False
     Public Property MarginesEtykietPx As Integer = 10
+
+    Public Function Kopia() As ParametrySiatkiKilometrowej
+        Return New ParametrySiatkiKilometrowej With {
+            .UkladSiatki = UkladSiatki,
+            .KrokMetry = KrokMetry,
+            .KrokSekundy = KrokSekundy,
+            .TylkoRamka = TylkoRamka,
+            .BialyMarginesMm = BialyMarginesMm,
+            .StylRamki = StylRamki,
+            .StopkaRedakcyjna = StopkaRedakcyjna,
+            .TytulStopki = TytulStopki,
+            .TrybMieszania = TrybMieszania,
+            .KolorLinii = KolorLinii,
+            .GruboscLiniiPx = GruboscLiniiPx,
+            .RozmiarCzcionkiPt = RozmiarCzcionkiPt,
+            .Opisy = Opisy,
+            .OpisujPelneMetry = OpisujPelneMetry,
+            .MarginesEtykietPx = MarginesEtykietPx
+        }
+    End Function
+
+    Public Shared Function DomyslnaDlaAtlasu() As ParametrySiatkiKilometrowej
+        Return New ParametrySiatkiKilometrowej With {
+            .UkladSiatki = UkladSiatkiWydruku.Puwg1992,
+            .KrokMetry = 0,
+            .KrokSekundy = 0,
+            .TylkoRamka = True,
+            .BialyMarginesMm = 0,
+            .StylRamki = StylRamkiSiatki.CienkaLinia,
+            .StopkaRedakcyjna = False,
+            .TytulStopki = "",
+            .TrybMieszania = TrybMieszania.Zwykly,
+            .KolorLinii = Color.FromArgb(115, 28, 58, 87),
+            .GruboscLiniiPx = 1.0F,
+            .RozmiarCzcionkiPt = 6.0F,
+            .Opisy = OpisySiatkiArkusza.WszystkieKrawedzie,
+            .OpisujPelneMetry = True
+        }
+    End Function
 End Class
 
 ''' <summary>
@@ -95,6 +154,59 @@ End Class
 ''' </summary>
 Public NotInheritable Class RendererNakladekWydruku
 
+    ''' <summary>Nakłada grafikę w pasach, korzystając z tych samych trybów co warstwy rastrowe.</summary>
+    Public Shared Sub NalozZTrybem(cel As Bitmap, tryb As TrybMieszania, rysuj As Action(Of Graphics, Rectangle))
+        If tryb = TrybMieszania.Zwykly Then
+            Using g = Graphics.FromImage(cel)
+                rysuj(g, New Rectangle(Point.Empty, cel.Size))
+            End Using
+            Return
+        End If
+        Dim szer = cel.Width
+        Dim wysokoscPasa = Math.Max(1, (8 * 1024 * 1024) \ (szer * 4))
+        Dim tlo(szer - 1) As Integer, linie(szer - 1) As Integer
+        For y = 0 To cel.Height - 1 Step wysokoscPasa
+            Dim pole As New Rectangle(0, y, szer, Math.Min(wysokoscPasa, cel.Height - y))
+            Using nakladka As New Bitmap(szer, pole.Height, PixelFormat.Format32bppArgb)
+                If cel.HorizontalResolution > 0 AndAlso cel.VerticalResolution > 0 Then
+                    nakladka.SetResolution(cel.HorizontalResolution, cel.VerticalResolution)
+                End If
+                Using g = Graphics.FromImage(nakladka)
+                    g.TranslateTransform(0, -y)
+                    g.SmoothingMode = SmoothingMode.AntiAlias
+                    rysuj(g, pole)
+                End Using
+                Dim daneLinii = nakladka.LockBits(New Rectangle(0, 0, szer, pole.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
+                Try
+                    Dim daneCelu = cel.LockBits(pole, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb)
+                    Try
+                        For i = 0 To pole.Height - 1
+                            Marshal.Copy(IntPtr.Add(daneLinii.Scan0, i * daneLinii.Stride), linie, 0, szer)
+                            Dim adresTla = IntPtr.Add(daneCelu.Scan0, i * daneCelu.Stride)
+                            Marshal.Copy(adresTla, tlo, 0, szer)
+                            For x = 0 To szer - 1
+                                Dim argb = linie(x)
+                                Dim alfa = (argb >> 24) And 255
+                                If alfa = 0 Then Continue For
+                                tlo(x) = EksportMapy.NalozPikselZTrybem(tlo(x), (argb >> 16) And 255, (argb >> 8) And 255,
+                                                                      argb And 255, alfa / 255.0, tryb)
+                            Next
+                            Marshal.Copy(tlo, 0, adresTla, szer)
+                        Next
+                    Finally
+                        cel.UnlockBits(daneCelu)
+                    End Try
+                Finally
+                    nakladka.UnlockBits(daneLinii)
+                End Try
+            End Using
+        Next
+    End Sub
+
+    Public Shared Function DpiOpisowArkusza(szerPx As Integer, wysPx As Integer) As Double
+        Return Math.Clamp(Math.Min(szerPx, wysPx) / 6.0, 96.0, RamkaArkusza.DpiZapisu)
+    End Function
+
     Public Shared Function DobierzKrokSiatki(arkusz As ZakresArkusza, Optional szerokoscM As Double = 0) As Integer
         Dim szerokosc As Double = If(szerokoscM > 0, szerokoscM, arkusz.SzerokoscPx * arkusz.RozmiarPikselaM)
         Dim docelowy As Double = szerokosc / 8.0
@@ -106,139 +218,215 @@ Public NotInheritable Class RendererNakladekWydruku
         Return 10000
     End Function
 
+    Public Shared Function PrzygotujSiatkeKilometrowa(ukladArkusza As UkladWspolrzednych, zasieg As Zasieg,
+                                                      parametry As ParametrySiatkiKilometrowej) As (
+        Przelicz As Func(Of Double, Double, (E As Double, N As Double)), Zakres As Tuple(Of Double, Double, Double, Double))
+        If parametry Is Nothing Then Return (Nothing, Nothing)
+        If parametry.UkladSiatki = UkladSiatkiWydruku.Wgs84Geograficzna Then
+            If ukladArkusza.Geograficzny Then Return (Nothing, Nothing)
+            Dim przeliczGeo As Func(Of Double, Double, (E As Double, N As Double)) =
+                Function(lon, lat)
+                    Dim ark = ukladArkusza.ZWgs84(New PunktGeo(lat, lon))
+                    Return (E:=ark.Y, N:=ark.X)
+                End Function
+            Dim srodek = zasieg.Srodek
+            Dim probki = {
+                zasieg.LewyGorny, zasieg.PrawyGorny, zasieg.PrawyDolny, zasieg.LewyDolny,
+                New PunktXY(srodek.X, zasieg.YLewy), New PunktXY(srodek.X, zasieg.YPrawy),
+                New PunktXY(zasieg.XGora, srodek.Y), New PunktXY(zasieg.XDol, srodek.Y)
+            }
+            Dim wGeo = probki.Select(Function(p) ukladArkusza.DoWgs84(p)).ToArray()
+            Dim minLon = wGeo.Min(Function(p) p.Dlugosc), maxLon = wGeo.Max(Function(p) p.Dlugosc)
+            Dim minLat = wGeo.Min(Function(p) p.Szerokosc), maxLat = wGeo.Max(Function(p) p.Szerokosc)
+            Dim krokSek = If(parametry.KrokSekundy > 0, parametry.KrokSekundy, SiatkaKilometrowa.DobierzKrokKatowySekundy(Math.Max(maxLon - minLon, maxLat - minLat)))
+            Dim zapasStopnie = krokSek / 3600.0
+            Return (przeliczGeo, Tuple.Create(minLon - zapasStopnie, maxLon + zapasStopnie, minLat - zapasStopnie, maxLat + zapasStopnie))
+        End If
+
+        Dim ukladSiatki = SiatkaKilometrowa.RozwiazUklad(CInt(parametry.UkladSiatki), ukladArkusza, ukladArkusza.DoWgs84(zasieg.Srodek))
+        If ukladArkusza.Epsg = ukladSiatki.Epsg Then Return (Nothing, Nothing)
+
+        Dim przelicz As Func(Of Double, Double, (E As Double, N As Double)) =
+            Function(easting, northing)
+                Dim ark = ukladSiatki.PrzeliczDo(ukladArkusza, New PunktXY(northing, easting))
+                Return (E:=ark.Y, N:=ark.X)
+            End Function
+        Dim srodekX = zasieg.Srodek.X
+        Dim punkty = {zasieg.LewyGorny, zasieg.PrawyGorny, zasieg.PrawyDolny, zasieg.LewyDolny,
+                      New PunktXY(srodekX, zasieg.YLewy), New PunktXY(srodekX, zasieg.YPrawy)}
+        Dim wSiatce = punkty.Select(Function(p) ukladArkusza.PrzeliczDo(ukladSiatki, p)).ToArray()
+        Dim minE = wSiatce.Min(Function(p) p.Y), maxE = wSiatce.Max(Function(p) p.Y)
+        Dim minN = wSiatce.Min(Function(p) p.X), maxN = wSiatce.Max(Function(p) p.X)
+        Dim zapas = If(parametry.KrokMetry > 0, parametry.KrokMetry, DobierzKrokSiatki(New ZakresArkusza(), Math.Max(maxE - minE, maxN - minN)))
+        Return (przelicz, Tuple.Create(minE - zapas, maxE + zapas, minN - zapas, maxN + zapas))
+    End Function
+
+    Public Shared Sub NalozSiatkeKilometrowa(cel As Bitmap, arkusz As ZakresArkusza, parametry As ParametrySiatkiKilometrowej,
+                                               Optional offsetPasaY As Integer = 0,
+                                               Optional przelicz As Func(Of Double, Double, (E As Double, N As Double)) = Nothing,
+                                               Optional zakres As Tuple(Of Double, Double, Double, Double) = Nothing,
+                                               Optional rysujOpisy As Boolean = True,
+                                               Optional dpiOpisow As Double = 0)
+        If parametry.TylkoRamka Then Return
+        If parametry.TrybMieszania = TrybMieszania.Zwykly Then
+            Using g = Graphics.FromImage(cel)
+                RysujSiatkeKilometrowa(g, arkusz, parametry, offsetPasaY, przelicz, zakres, rysujOpisy:=rysujOpisy, dpiOpisow:=dpiOpisow)
+            End Using
+            Return
+        End If
+
+        NalozZTrybem(cel, parametry.TrybMieszania,
+            Sub(g, pas) RysujSiatkeKilometrowa(g, arkusz, parametry, offsetPasaY, przelicz, zakres, rysujOpisy:=False, dpiOpisow:=dpiOpisow))
+        If rysujOpisy AndAlso parametry.Opisy <> OpisySiatkiArkusza.Brak Then
+            Using g = Graphics.FromImage(cel)
+                RysujSiatkeKilometrowa(g, arkusz, parametry, offsetPasaY, przelicz, zakres, rysujLinie:=False, dpiOpisow:=dpiOpisow)
+            End Using
+        End If
+    End Sub
+
     Public Shared Sub RysujSiatkeKilometrowa(
-        g As Graphics,
-        arkusz As ZakresArkusza,
-        parametry As ParametrySiatkiKilometrowej,
+        g As Graphics, arkusz As ZakresArkusza, parametry As ParametrySiatkiKilometrowej,
         Optional offsetPasaY As Integer = 0,
         Optional przeliczZUkSiatkiNaArkusz As Func(Of Double, Double, (E As Double, N As Double)) = Nothing,
-        Optional zakresMetrowySiatki As Tuple(Of Double, Double, Double, Double) = Nothing)
+        Optional zakresMetrowySiatki As Tuple(Of Double, Double, Double, Double) = Nothing,
+        Optional rysujLinie As Boolean = True, Optional rysujOpisy As Boolean = True,
+        Optional dpiOpisow As Double = 0)
 
-        Dim szerokoscDoKroku As Double = If(zakresMetrowySiatki IsNot Nothing, Math.Abs(zakresMetrowySiatki.Item2 - zakresMetrowySiatki.Item1), 0)
-        Dim krok As Integer = If(parametry.KrokMetry > 0, parametry.KrokMetry, DobierzKrokSiatki(arkusz, szerokoscDoKroku))
-        Dim stan As GraphicsState = g.Save()
-
+        Dim czyGeo = (parametry.UkladSiatki = UkladSiatkiWydruku.Wgs84Geograficzna)
+        Dim minE = If(zakresMetrowySiatki?.Item1, arkusz.LewyEastingM)
+        Dim maxE = If(zakresMetrowySiatki?.Item2, arkusz.PrawyEastingM)
+        Dim minN = If(zakresMetrowySiatki?.Item3, arkusz.DolnyNorthingM)
+        Dim maxN = If(zakresMetrowySiatki?.Item4, arkusz.GornyNorthingM)
+        Dim krok = 0
+        Dim krokSek = 0
+        Dim pokazSek = False
+        If czyGeo Then
+            Dim rozpietoscGeo = Math.Max(maxE - minE, maxN - minN)
+            krokSek = If(parametry.KrokSekundy > 0, parametry.KrokSekundy, SiatkaKilometrowa.DobierzKrokKatowySekundy(rozpietoscGeo))
+            krokSek = SiatkaKilometrowa.OgraniczGestoscKrokuKatowego(krokSek, rozpietoscGeo)
+            pokazSek = (krokSek < 60 OrElse krokSek Mod 60 <> 0)
+        Else
+            Dim rozpietosc = If(zakresMetrowySiatki Is Nothing, 0, Math.Abs(zakresMetrowySiatki.Item2 - zakresMetrowySiatki.Item1))
+            krok = If(parametry.KrokMetry > 0, parametry.KrokMetry, DobierzKrokSiatki(arkusz, rozpietosc))
+            krok = SiatkaKilometrowa.OgraniczGestoscKroku(krok, Math.Max(maxE - minE, maxN - minN))
+        End If
+        Dim granice As New RectangleF(0, 0, arkusz.SzerokoscPx, arkusz.WysokoscPx)
+        Dim etykiety As New List(Of EtykietaArkusza)
+        Dim skalaOpisow = If(dpiOpisow > 0, CSng(dpiOpisow / 96.0), 1.0F)
+        Dim rozmiarCzcionkiPx = CSng(parametry.RozmiarCzcionkiPt * If(dpiOpisow > 0, dpiOpisow, CDbl(g.DpiY)) / 72.0)
+        Dim marginesEtykiet = CInt(Math.Round(parametry.MarginesEtykietPx * skalaOpisow))
+        Dim stan = g.Save()
         Try
             g.SmoothingMode = SmoothingMode.AntiAlias
-            g.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit
-
-            If offsetPasaY <> 0 Then
-                g.TranslateTransform(0.0F, -CSng(offsetPasaY))
-            End If
-
-            Dim minE As Double
-            Dim maxE As Double
-            Dim minN As Double
-            Dim maxN As Double
-
-            If zakresMetrowySiatki IsNot Nothing Then
-                minE = Math.Floor(zakresMetrowySiatki.Item1 / krok) * krok
-                maxE = Math.Ceiling(zakresMetrowySiatki.Item2 / krok) * krok
-                minN = Math.Floor(zakresMetrowySiatki.Item3 / krok) * krok
-                maxN = Math.Ceiling(zakresMetrowySiatki.Item4 / krok) * krok
-            Else
-                minE = Math.Floor(arkusz.LewyEastingM / krok) * krok
-                maxE = Math.Ceiling(arkusz.PrawyEastingM / krok) * krok
-                minN = Math.Floor(arkusz.DolnyNorthingM / krok) * krok
-                maxN = Math.Ceiling(arkusz.GornyNorthingM / krok) * krok
-            End If
-
+            If offsetPasaY <> 0 Then g.TranslateTransform(0, -CSng(offsetPasaY))
             Using pioro As New Pen(parametry.KolorLinii, parametry.GruboscLiniiPx),
-                  czcionka As New Font("Segoe UI", parametry.RozmiarCzcionkiPt, FontStyle.Bold)
-
-                Dim eVal As Double = minE
-                While eVal <= maxE
-                    If przeliczZUkSiatkiNaArkusz Is Nothing Then
-                        Dim px As Single = arkusz.MetryNaPiksel(eVal, arkusz.GornyNorthingM).X
-                        If px >= 0 AndAlso px <= arkusz.SzerokoscPx Then
-                            g.DrawLine(pioro, px, 0.0F, px, CSng(arkusz.WysokoscPx))
-                            Dim opis As String = FormatujEtykieteWspolrzednej(eVal, krok, parametry.OpisujPelneMetry)
-                            RysujEtykieteZObwiednia(g, opis, czcionka, px + 4.0F, parametry.MarginesEtykietPx)
-                            RysujEtykieteZObwiednia(g, opis, czcionka, px + 4.0F, CSng(arkusz.WysokoscPx - parametry.MarginesEtykietPx - czcionka.Height))
-                        End If
+                  czcionka As New Font("Segoe UI", rozmiarCzcionkiPx, FontStyle.Regular, GraphicsUnit.Pixel)
+                For Each pionowa In {True, False}
+                    Dim poczatek = If(pionowa, minE, minN)
+                    Dim koniec = If(pionowa, maxE, maxN)
+                    If czyGeo Then
+                        Dim idxOd = CLng(Math.Floor(poczatek * 3600.0 / krokSek))
+                        Dim idxDo = CLng(Math.Ceiling(koniec * 3600.0 / krokSek))
+                        For idx As Long = idxOd To idxDo
+                            Dim wartosc = idx * (krokSek / 3600.0)
+                            Dim punkty = PunktyLiniiSiatki(arkusz, wartosc, pionowa,
+                                                          If(pionowa, minN, minE), If(pionowa, maxN, maxE), przeliczZUkSiatkiNaArkusz)
+                            If punkty.Length = 0 Then Continue For
+                            If rysujLinie Then g.DrawLines(pioro, punkty)
+                            If rysujOpisy AndAlso parametry.Opisy <> OpisySiatkiArkusza.Brak Then
+                                Dim etykieta = SiatkaKilometrowa.FormatujWspolrzednaGeo(wartosc, pionowa, pokazSek)
+                                Dim rozmiar = g.MeasureString(etykieta, czcionka)
+                                DodajEtykiete(etykiety, punkty, granice, pionowa, False, etykieta, rozmiar, marginesEtykiet)
+                                If parametry.Opisy = OpisySiatkiArkusza.WszystkieKrawedzie Then
+                                    DodajEtykiete(etykiety, punkty, granice, pionowa, True, etykieta, rozmiar, marginesEtykiet)
+                                End If
+                            End If
+                        Next
                     Else
-                        RysujKrzywaSiatki(g, pioro, czcionka, arkusz, eVal, minN, maxN, True, przeliczZUkSiatkiNaArkusz, krok, parametry.OpisujPelneMetry, parametry.MarginesEtykietPx)
+                        For wartosc As Double = Math.Floor(poczatek / krok) * krok To Math.Ceiling(koniec / krok) * krok Step krok
+                            Dim punkty = PunktyLiniiSiatki(arkusz, wartosc, pionowa,
+                                                          If(pionowa, minN, minE), If(pionowa, maxN, maxE), przeliczZUkSiatkiNaArkusz)
+                            If punkty.Length = 0 Then Continue For
+                            If rysujLinie Then g.DrawLines(pioro, punkty)
+                            If rysujOpisy AndAlso parametry.Opisy <> OpisySiatkiArkusza.Brak Then
+                                Dim etykieta = FormatujOpisRamki(wartosc, pionowa, parametry.OpisujPelneMetry)
+                                Dim rozmiar = g.MeasureString(etykieta, czcionka)
+                                DodajEtykiete(etykiety, punkty, granice, pionowa, False, etykieta, rozmiar, marginesEtykiet)
+                                If parametry.Opisy = OpisySiatkiArkusza.WszystkieKrawedzie Then
+                                    DodajEtykiete(etykiety, punkty, granice, pionowa, True, etykieta, rozmiar, marginesEtykiet)
+                                End If
+                            End If
+                        Next
                     End If
-                    eVal += krok
-                End While
-
-                Dim nVal As Double = minN
-                While nVal <= maxN
-                    If przeliczZUkSiatkiNaArkusz Is Nothing Then
-                        Dim py As Single = arkusz.MetryNaPiksel(arkusz.LewyEastingM, nVal).Y
-                        If py >= 0 AndAlso py <= arkusz.WysokoscPx Then
-                            g.DrawLine(pioro, 0.0F, py, CSng(arkusz.SzerokoscPx), py)
-                            Dim opis As String = FormatujEtykieteWspolrzednej(nVal, krok, parametry.OpisujPelneMetry)
-                            Dim szerTekstu As Single = g.MeasureString(opis, czcionka).Width
-                            RysujEtykieteZObwiednia(g, opis, czcionka, parametry.MarginesEtykietPx, py - czcionka.Height - 2.0F)
-                            RysujEtykieteZObwiednia(g, opis, czcionka, arkusz.SzerokoscPx - szerTekstu - parametry.MarginesEtykietPx, py - czcionka.Height - 2.0F)
-                        End If
-                    Else
-                        RysujKrzywaSiatki(g, pioro, czcionka, arkusz, nVal, minE, maxE, False, przeliczZUkSiatkiNaArkusz, krok, parametry.OpisujPelneMetry, parametry.MarginesEtykietPx)
-                    End If
-                    nVal += krok
-                End While
+                Next
+                Dim zajete As New List(Of RectangleF)
+                For Each etykieta In etykiety.OrderBy(Function(e) e.OdSrodka)
+                    ' Wybór jest identyczny w każdym pasie, także gdy w danym pasie widać tylko część tekstu.
+                    Dim pole = RectangleF.Inflate(etykieta.Pole, 4 * skalaOpisow, 3 * skalaOpisow)
+                    If Not granice.Contains(pole) OrElse zajete.Any(Function(p) p.IntersectsWith(pole)) Then Continue For
+                    zajete.Add(pole)
+                    RysujEtykieteZObwiednia(g, etykieta.Tekst, czcionka, etykieta.Pole.X, etykieta.Pole.Y, skalaOpisow)
+                Next
             End Using
         Finally
             g.Restore(stan)
         End Try
     End Sub
 
-    Private Shared Sub RysujKrzywaSiatki(
-        g As Graphics,
-        pioro As Pen,
-        czcionka As Font,
-        arkusz As ZakresArkusza,
-        stala As Double,
-        zakresOd As Double,
-        zakresDo As Double,
-        czyPionowa As Boolean,
-        transformacja As Func(Of Double, Double, (E As Double, N As Double)),
-        krok As Integer,
-        pelneMetry As Boolean,
-        marginesEtykietPx As Integer)
-
-        Const probki As Integer = 32
-        Dim punkty As New List(Of PointF)()
-        Dim widocznyPrzynajmniejJeden As Boolean = False
-
-        For i As Integer = 0 To probki
-            Dim t As Double = zakresOd + ((zakresDo - zakresOd) * i) / probki
-            Dim m = If(czyPionowa, transformacja(stala, t), transformacja(t, stala))
-            Dim pt = arkusz.MetryNaPiksel(m.E, m.N)
-            punkty.Add(pt)
-            If pt.X >= -50.0F AndAlso pt.X <= arkusz.SzerokoscPx + 50.0F AndAlso
-               pt.Y >= -50.0F AndAlso pt.Y <= arkusz.WysokoscPx + 50.0F Then
-                widocznyPrzynajmniejJeden = True
+    Friend Shared Function PunktyLiniiSiatki(arkusz As ZakresArkusza, wartosc As Double, pionowa As Boolean,
+                                               zakresOd As Double, zakresDo As Double,
+                                               przelicz As Func(Of Double, Double, (E As Double, N As Double))) As PointF()
+        If przelicz Is Nothing Then
+            Dim p = arkusz.MetryNaPiksel(If(pionowa, wartosc, arkusz.LewyEastingM), If(pionowa, arkusz.GornyNorthingM, wartosc))
+            If pionowa AndAlso p.X >= 0 AndAlso p.X <= arkusz.SzerokoscPx Then
+                Return {p, New PointF(p.X, arkusz.WysokoscPx)}
             End If
-        Next
-
-        If widocznyPrzynajmniejJeden AndAlso punkty.Count >= 2 Then
-            g.DrawLines(pioro, punkty.ToArray())
-
-            ' Etykiety na brzegach dla linii widocznych
-            Dim opis As String = FormatujEtykieteWspolrzednej(stala, krok, pelneMetry)
-            Dim ptPierwszy As PointF? = Nothing
-            Dim ptOstatni As PointF? = Nothing
-            For Each p In punkty
-                If p.X >= 0 AndAlso p.X <= arkusz.SzerokoscPx AndAlso p.Y >= 0 AndAlso p.Y <= arkusz.WysokoscPx Then
-                    If Not ptPierwszy.HasValue Then ptPierwszy = p
-                    ptOstatni = p
-                End If
-            Next
-
-            If ptPierwszy.HasValue Then
-                Dim ex As Single = Math.Max(CSng(marginesEtykietPx), Math.Min(ptPierwszy.Value.X + 4.0F, CSng(arkusz.SzerokoscPx - 70)))
-                Dim ey As Single = Math.Max(CSng(marginesEtykietPx), Math.Min(ptPierwszy.Value.Y - czcionka.Height - 2.0F, CSng(arkusz.WysokoscPx - 25)))
-                RysujEtykieteZObwiednia(g, opis, czcionka, ex, ey)
+            If Not pionowa AndAlso p.Y >= 0 AndAlso p.Y <= arkusz.WysokoscPx Then
+                Return {p, New PointF(arkusz.SzerokoscPx, p.Y)}
             End If
-            If ptOstatni.HasValue AndAlso ptPierwszy.HasValue AndAlso (Math.Abs(ptOstatni.Value.X - ptPierwszy.Value.X) > 100.0F OrElse Math.Abs(ptOstatni.Value.Y - ptPierwszy.Value.Y) > 100.0F) Then
-                Dim ex As Single = Math.Max(CSng(marginesEtykietPx), Math.Min(ptOstatni.Value.X + 4.0F, CSng(arkusz.SzerokoscPx - 70)))
-                Dim ey As Single = Math.Max(CSng(marginesEtykietPx), Math.Min(ptOstatni.Value.Y - czcionka.Height - 2.0F, CSng(arkusz.WysokoscPx - 25)))
-                RysujEtykieteZObwiednia(g, opis, czcionka, ex, ey)
-            End If
+            Return Array.Empty(Of PointF)()
         End If
+        Const probki As Integer = 32
+        Dim punkty(probki) As PointF
+        For i = 0 To probki
+            Dim t = zakresOd + (zakresDo - zakresOd) * i / probki
+            Dim p = If(pionowa, przelicz(wartosc, t), przelicz(t, wartosc))
+            punkty(i) = arkusz.MetryNaPiksel(p.E, p.N)
+        Next
+        Return punkty
+    End Function
+
+    Private Structure EtykietaArkusza
+        Public Tekst As String
+        Public Pole As RectangleF
+        Public OdSrodka As Single
+    End Structure
+
+    Private Shared Sub DodajEtykiete(etykiety As List(Of EtykietaArkusza), punkty As PointF(), granice As RectangleF,
+                                     pionowa As Boolean, przeciwlegla As Boolean, tekst As String, rozmiar As SizeF, margines As Integer)
+        Dim krawedz = If(przeciwlegla, If(pionowa, granice.Bottom, granice.Right), 0)
+        Dim dlugoscKrawedzi = If(pionowa, granice.Width, granice.Height)
+        For i = 1 To punkty.Length - 1
+            Dim p = punkty(i - 1), q = punkty(i)
+            Dim a = If(pionowa, p.Y, p.X), b = If(pionowa, q.Y, q.X)
+            If a = b OrElse krawedz < Math.Min(a, b) OrElse krawedz > Math.Max(a, b) Then Continue For
+            Dim t = (krawedz - a) / (b - a)
+            Dim miejsce = If(pionowa, p.X + (q.X - p.X) * t, p.Y + (q.Y - p.Y) * t)
+            If miejsce < 0 OrElse miejsce > dlugoscKrawedzi Then Continue For
+            Dim x = If(pionowa, miejsce - rozmiar.Width / 2, If(przeciwlegla, granice.Right - rozmiar.Width - margines, margines))
+            Dim y = If(pionowa, If(przeciwlegla, granice.Bottom - rozmiar.Height - margines, margines), miejsce - rozmiar.Height / 2)
+            etykiety.Add(New EtykietaArkusza With {.Tekst = tekst, .Pole = New RectangleF(x, y, rozmiar.Width, rozmiar.Height),
+                                                 .OdSrodka = Math.Abs(miejsce - dlugoscKrawedzi / 2)})
+            Return
+        Next
     End Sub
+
+    Friend Shared Function FormatujOpisRamki(wartoscMetry As Double, pionowa As Boolean, pelneMetry As Boolean) As String
+        Dim wspolrzedna = If(pelneMetry,
+                             FormatujEtykieteWspolrzednej(wartoscMetry, 0, True) & " m",
+                             (wartoscMetry / 1000).ToString("0.###", CultureInfo.InvariantCulture) & " km")
+        Return If(pionowa, "E ", "N ") & wspolrzedna
+    End Function
 
     Public Shared Function FormatujEtykieteWspolrzednej(wartoscMetry As Double, krok As Integer, pelneMetry As Boolean) As String
         If pelneMetry Then
@@ -264,12 +452,13 @@ Public NotInheritable Class RendererNakladekWydruku
         Return If(segs.Count > 0, segs(0), New List(Of (Lon As Double, Lat As Double))())
     End Function
 
-    Private Shared Sub RysujEtykieteZObwiednia(g As Graphics, tekst As String, czcionka As Font, x As Single, y As Single)
+    Private Shared Sub RysujEtykieteZObwiednia(g As Graphics, tekst As String, czcionka As Font, x As Single, y As Single,
+                                               Optional skala As Single = 1.0F)
         Using sciezka As New GraphicsPath(),
-              pioroTla As New Pen(Color.FromArgb(230, 255, 255, 255), 3.2F) With {.LineJoin = LineJoin.Round},
+              pioroTla As New Pen(Color.FromArgb(230, 255, 255, 255), 3.2F * skala) With {.LineJoin = LineJoin.Round},
               pedzelTekstu As New SolidBrush(Color.FromArgb(235, 18, 45, 95))
 
-            Dim rozmiarEm As Single = g.DpiY * czcionka.SizeInPoints / 72.0F
+            Dim rozmiarEm As Single = If(czcionka.Unit = GraphicsUnit.Pixel, czcionka.Size, g.DpiY * czcionka.SizeInPoints / 72.0F)
             sciezka.AddString(tekst, czcionka.FontFamily, CInt(czcionka.Style), rozmiarEm, New PointF(x, y), StringFormat.GenericDefault)
             g.DrawPath(pioroTla, sciezka)
             g.FillPath(pedzelTekstu, sciezka)

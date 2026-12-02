@@ -32,10 +32,13 @@ Partial Public Class FormEksport
     Private _pnlOpcjeKmzGarmin As Panel
     Private _pnlOpcjeGarminKolejnosc As Panel
     Private _pnlOpcjeArkusza As Panel
+    Private _pnlSiatkiMapy As Panel
     Private _pnlOpcjaJakosci As Panel
     Private _pnlDopasujLimit As Panel
     Private _lblHintPoziomy As Label
     Private _lblHintJakosc As Label
+    Private _lblOpisSiatkiKm As Label
+    Private _lblOpisHeksow As Label
 
     Private _grpWygladWarstwy As GroupBox
     Private _lblProfilMip As Label
@@ -369,6 +372,7 @@ Partial Public Class FormEksport
 
         'Arkusz (GeoTIFF / JPEG / PNG)
         _pnlOpcjeArkusza = ZbudujPanelArkusza()
+        _pnlSiatkiMapy = ZbudujPanelSiatek()
 
         'Jakość JPEG
         _pnlOpcjaJakosci = New Panel With {.Size = New Size(516, 24)}
@@ -407,13 +411,13 @@ Partial Public Class FormEksport
 
         _grpOpcjeFormatu.Controls.AddRange({
             _pnlOpcjePiramidy, _pnlKaflePng, _pnlOpcjeKmzGarmin, _pnlOpcjeGarminKolejnosc,
-            _pnlOpcjeArkusza, _pnlOpcjaJakosci, _pnlDopasujLimit
+            _pnlOpcjeArkusza, _pnlSiatkiMapy, _pnlOpcjaJakosci, _pnlDopasujLimit
         })
         Me.Controls.Add(_grpOpcjeFormatu)
     End Sub
 
     Private Function ZbudujPanelArkusza() As Panel
-        Dim panel As New Panel With {.Size = New Size(516, 130)}
+        Dim panel As New Panel With {.Size = New Size(516, 104)}
 
         cmbFormatArkusza = New ComboBox With {
             .Name = "cmbFormatArkusza",
@@ -444,32 +448,23 @@ Partial Public Class FormEksport
         chkArkuszKml = New CheckBox With {.Name = "chkArkuszKml", .AutoSize = True, .Text = ".kml", .Location = New Point(350, 27), .UseVisualStyleBackColor = True}
         ToolTip1.SetToolTip(chkArkuszKml, "Plik nakładki Google Earth (.kml).")
 
-        chkSiatkaKilometrowa = New CheckBox With {.Name = "chkSiatkaKilometrowa", .AutoSize = True, .Text = "Włącz", .Location = New Point(132, 50), .UseVisualStyleBackColor = True}
-        ToolTip1.SetToolTip(chkSiatkaKilometrowa, "Rysuje siatkę kilometrową z opisami współrzędnych na marginesach arkusza.")
-        cmbUkladSiatki = New ComboBox With {.Name = "cmbUkladSiatki", .DropDownStyle = ComboBoxStyle.DropDownList, .FormattingEnabled = True, .Location = New Point(196, 48), .Size = New Size(142, 21)}
-        cmbUkladSiatki.Items.AddRange(New Object() {"Układ arkusza", "PUWG 1992", "UTM 33N", "UTM 34N", "UTM 35N", "PL-2000 strefa 5", "PL-2000 strefa 6", "PL-2000 strefa 7", "PL-2000 strefa 8"})
-        ToolTip1.SetToolTip(cmbUkladSiatki, "Układ współrzędnych siatki kilometrowej.")
-        cmbKrokSiatki = New ComboBox With {.Name = "cmbKrokSiatki", .DropDownStyle = ComboBoxStyle.DropDownList, .FormattingEnabled = True, .Location = New Point(344, 48), .Size = New Size(82, 21)}
-        cmbKrokSiatki.Items.AddRange(New Object() {"Auto", "500 m", "1 km", "2 km", "5 km", "10 km"})
-        ToolTip1.SetToolTip(cmbKrokSiatki, "Gęstość linii siatki kilometrowej.")
-
-        btnSladWydruku = New Button With {.Name = "btnSladWydruku", .Text = "Wybierz GPX/KML…", .Location = New Point(132, 74), .Size = New Size(124, 24), .UseVisualStyleBackColor = True}
+        btnSladWydruku = New Button With {.Name = "btnSladWydruku", .Text = "Wybierz GPX/KML…", .Location = New Point(132, 50), .Size = New Size(124, 24), .UseVisualStyleBackColor = True}
         ToolTip1.SetToolTip(btnSladWydruku, "Wybierz plik śladu GPX, KML lub KMZ do narysowania na arkuszu.")
         lblSladInfo = New Label With {
             .Name = "lblSladInfo",
-            .Location = New Point(262, 78),
+            .Location = New Point(262, 54),
             .Size = New Size(222, 18),
             .ForeColor = SystemColors.ControlDarkDark,
             .AutoEllipsis = True
         }
-        btnUsunSlad = New Button With {.Name = "btnUsunSlad", .Text = "✕", .Location = New Point(490, 74), .Size = New Size(26, 24), .Visible = False, .UseVisualStyleBackColor = True}
+        btnUsunSlad = New Button With {.Name = "btnUsunSlad", .Text = "✕", .Location = New Point(490, 50), .Size = New Size(26, 24), .Visible = False, .UseVisualStyleBackColor = True}
         ToolTip1.SetToolTip(btnUsunSlad, "Usuń ślad trasy z arkusza.")
 
-        _btnAtlasZArkusza = New Button With {.Name = "btnAtlasZArkusza", .Text = "Atlas PDF (A5–A1)…", .Location = New Point(132, 102), .Size = New Size(184, 24), .UseVisualStyleBackColor = True}
+        _btnAtlasZArkusza = New Button With {.Name = "btnAtlasZArkusza", .Text = "Atlas PDF (A5–A1)…", .Location = New Point(132, 78), .Size = New Size(184, 24), .UseVisualStyleBackColor = True}
         ToolTip1.SetToolTip(_btnAtlasZArkusza, "Otwiera Atlas PDF z bieżącą sesją, nakładkami i śladem trasy — wielostronicowy wydruk A5/A4/A3 w skali.")
         AddHandler _btnAtlasZArkusza.Click, AddressOf OtworzAtlasZArkusza
 
-        _btnCadZArkusza = New Button With {.Name = "btnCadZArkusza", .Text = "Eksport do CAD (DXF / SCR)…", .Location = New Point(324, 102), .Size = New Size(192, 24), .UseVisualStyleBackColor = True}
+        _btnCadZArkusza = New Button With {.Name = "btnCadZArkusza", .Text = "Eksport do CAD (DXF / SCR)…", .Location = New Point(324, 78), .Size = New Size(192, 24), .UseVisualStyleBackColor = True}
         ToolTip1.SetToolTip(_btnCadZArkusza, "Otwiera okno Eksport do CAD (DXF, skrypt SCR, LISP) dla bieżącej sesji (automatycznie wybiera właśnie zapisany arkusz).")
         AddHandler _btnCadZArkusza.Click, AddressOf OtworzCadZArkusza
 
@@ -478,12 +473,45 @@ Partial Public Class FormEksport
             cmbFormatArkusza, chkGeoTiffPiramidy,
             New Label With {.AutoSize = True, .Text = "Georeferencja:", .Location = New Point(0, 28)},
             chkArkuszWorldFile, chkArkuszMap, chkArkuszTab, chkArkuszKml,
-            New Label With {.AutoSize = True, .Text = "Siatka km:", .Location = New Point(0, 51)},
-            chkSiatkaKilometrowa, cmbUkladSiatki, cmbKrokSiatki,
-            New Label With {.AutoSize = True, .Text = "Ślad trasy:", .Location = New Point(0, 78)},
+            New Label With {.AutoSize = True, .Text = "Ślad trasy:", .Location = New Point(0, 54)},
             btnSladWydruku, lblSladInfo, btnUsunSlad,
-            New Label With {.AutoSize = True, .Text = "Druk i CAD:", .Location = New Point(0, 107)},
+            New Label With {.AutoSize = True, .Text = "Druk i CAD:", .Location = New Point(0, 83)},
             _btnAtlasZArkusza, _btnCadZArkusza
+        })
+
+        Return panel
+    End Function
+
+    Private Function ZbudujPanelSiatek() As Panel
+        Dim panel As New Panel With {.Size = New Size(516, 54)}
+
+        chkSiatkaKilometrowa = New CheckBox With {.Name = "chkSiatkaKilometrowa", .AutoSize = True, .Text = "Włącz", .Location = New Point(132, 4), .UseVisualStyleBackColor = True}
+        ToolTip1.SetToolTip(chkSiatkaKilometrowa, "Rysuje siatkę kilometrową (na arkuszu z opisami współrzędnych, na kafelkach KMZ same linie).")
+        _btnSiatkaKm = New Button With {.Name = "btnUstawieniaSiatkiKm", .Text = "Ustawienia siatki…", .AutoSize = True,
+                                        .Location = New Point(195, 0), .UseVisualStyleBackColor = True}
+        AddHandler _btnSiatkaKm.Click, AddressOf UstawSiatkeKm
+        _lblOpisSiatkiKm = New Label With {
+            .Location = New Point(324, 5),
+            .Size = New Size(192, 17),
+            .ForeColor = SystemColors.ControlDarkDark,
+            .AutoEllipsis = True
+        }
+
+        _heksy.Location = New Point(132, 27)
+        AddHandler _heksy.UstawieniaKlik, AddressOf UstawHeksy
+        AddHandler _heksy.Zmieniono, AddressOf HeksyZmienione
+        _lblOpisHeksow = New Label With {
+            .Location = New Point(324, 32),
+            .Size = New Size(192, 17),
+            .ForeColor = SystemColors.ControlDarkDark,
+            .AutoEllipsis = True
+        }
+
+        panel.Controls.AddRange({
+            New Label With {.AutoSize = True, .Text = "Siatka km:", .Location = New Point(0, 5)},
+            chkSiatkaKilometrowa, _btnSiatkaKm, _lblOpisSiatkiKm,
+            New Label With {.AutoSize = True, .Text = "Siatka heksagonalna:", .Location = New Point(0, 32)},
+            _heksy, _lblOpisHeksow
         })
 
         Return panel
@@ -788,13 +816,21 @@ Partial Public Class FormEksport
             _grpOpcjeFormatu.Top = goraBloku
             Dim y As Integer = Sy(38)
             For Each p In {_pnlOpcjePiramidy, _pnlKaflePng, _pnlOpcjeKmzGarmin, _pnlOpcjeGarminKolejnosc,
-                           _pnlOpcjeArkusza, _pnlOpcjaJakosci, _pnlDopasujLimit}
+                           _pnlOpcjeArkusza, _pnlSiatkiMapy, _pnlOpcjaJakosci, _pnlDopasujLimit}
                 If p.Visible Then
                     p.Top = y
                     p.Left = Sx(12)
                     y += p.Height + Sy(4)
                 End If
             Next
+            If _pnlSiatkiMapy.Visible Then
+                Dim xKm = _btnSiatkaKm.Right + Sx(8)
+                _lblOpisSiatkiKm.Left = xKm
+                _lblOpisSiatkiKm.Width = Math.Max(0, _pnlSiatkiMapy.Width - xKm)
+                Dim xHeks = _heksy.Right + Sx(8)
+                _lblOpisHeksow.Left = xHeks
+                _lblOpisHeksow.Width = Math.Max(0, _pnlSiatkiMapy.Width - xHeks)
+            End If
             _grpOpcjeFormatu.Height = y + Sy(6)
 
             '2. Wygląd, przezroczystość i nakładki

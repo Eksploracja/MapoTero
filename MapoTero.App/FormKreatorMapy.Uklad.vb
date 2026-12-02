@@ -212,6 +212,8 @@ Partial Public Class FormKreatorMapy
         AddHandler _txtNazwaPliku.TextChanged, AddressOf ZmienNazwePliku
         AddHandler _txtNazwaPliku.Leave, AddressOf ZatwierdzNazwePlikuPoOpuszczeniu
         Wstaw(grpZapis, lblFormatWydruku, lblFormatRastraCad, lblFormatAtlasu, cboFormatAtlasu, _txtNazwaPliku, _lblFolderZapisu)
+        AddHandler _btnSiatkaKm.Click, AddressOf KonfigurujSiatkeKm
+        AddHandler _btnSiatkaHeks.Click, AddressOf KonfigurujSiatkeHeks
         Wstaw(_leweKolumny(pnlKrok4), grpZapis, grpWariant, grpSzczegolowosc, lnkZaawansowane, grpZaawansowane)
         lnkZaawansowane.TabStop = True
         AddHandler lnkZaawansowane.LinkClicked, Sub()
@@ -225,7 +227,8 @@ Partial Public Class FormKreatorMapy
         AddHandler _cboSzczegolowosc.SelectionChangeCommitted, AddressOf ZmienSzczegolowoscKreatora
         _lblSzczegolowosc = New Label With {.AutoEllipsis = True, .TextAlign = ContentAlignment.MiddleLeft}
         Wstaw(grpSzczegolowosc, _cboSzczegolowosc, _lblSzczegolowosc, lnkPikselZalecany)
-        Wstaw(grpZaawansowane, lblRozmiarPiksela, numRozmiarPiksela, lblPikselJednostka, chkWieloskalowa, chkOrtofotomapa, btnUstawieniaSkal)
+        Wstaw(grpZaawansowane, lblRozmiarPiksela, numRozmiarPiksela, lblPikselJednostka, chkWieloskalowa, chkOrtofotomapa,
+              btnUstawieniaSkal, _btnSiatkaKm, _btnSiatkaHeks)
         picPodgladStylu.BorderStyle = BorderStyle.None
 
         _btnWidokCalegoObszaru = Przycisk("Cały obszar", Sub() WybierzWidokStylu(True))
@@ -532,6 +535,21 @@ Partial Public Class FormKreatorMapy
 
         Pozycja(lnkZaawansowane, MarginesTresci, top, w, 22)
         Dim yZaaw = 18
+        Dim siatkiArkusza = CzySiatkiNaArkuszu()
+        _btnSiatkaKm.Visible = siatkiArkusza
+        _btnSiatkaHeks.Visible = siatkiArkusza
+        If siatkiArkusza Then
+            If w >= 350 Then
+                Dim wPrzycisku = (w - 30) \ 2
+                Pozycja(_btnSiatkaKm, 12, yZaaw, wPrzycisku, 28)
+                Pozycja(_btnSiatkaHeks, 18 + wPrzycisku, yZaaw, wPrzycisku, 28)
+                yZaaw += 32
+            Else
+                Pozycja(_btnSiatkaKm, 12, yZaaw, w - 24, 28)
+                Pozycja(_btnSiatkaHeks, 12, yZaaw + 32, w - 24, 28)
+                yZaaw += 64
+            End If
+        End If
         Dim hJednostki = Math.Max(22, WysokoscTekstu(lblPikselJednostka, w - 220))
         Pozycja(lblRozmiarPiksela, 12, yZaaw, 112, 22)
         Pozycja(numRozmiarPiksela, 128, yZaaw - 3, 74, 24)

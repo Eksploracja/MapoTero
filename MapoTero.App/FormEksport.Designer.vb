@@ -80,8 +80,6 @@ Partial Class FormEksport
     Friend WithEvents chkArkuszTab As System.Windows.Forms.CheckBox
     Friend WithEvents chkArkuszKml As System.Windows.Forms.CheckBox
     Friend WithEvents chkSiatkaKilometrowa As System.Windows.Forms.CheckBox
-    Friend WithEvents cmbUkladSiatki As System.Windows.Forms.ComboBox
-    Friend WithEvents cmbKrokSiatki As System.Windows.Forms.ComboBox
     Friend WithEvents btnSladWydruku As System.Windows.Forms.Button
     Friend WithEvents lblSladInfo As System.Windows.Forms.Label
     Friend WithEvents btnUsunSlad As System.Windows.Forms.Button

@@ -1,4 +1,4 @@
-﻿'Copyright (C) <2015>  pajakt
+'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -47,6 +47,10 @@ Public Class FormEksport
     Private _plikSladuArkusza As String = ""
     Private _btnAtlasZArkusza As Button
     Private _btnCadZArkusza As Button
+    Private _btnSiatkaKm As Button
+    Private _ustawieniaSiatkiKm As ParametrySiatkiKilometrowej
+    Private _folderSesjiWczytanych As String = ""
+    Private ReadOnly _heksy As New PanelSiatkiHeksagonalnej()
 
     ''' <summary>Ścieżka do ostatnio wyeksportowanego pliku mapy (dla wysyłki Wi-Fi / eksploratora).</summary>
     Public Shared Property OstatniPlik As String
@@ -150,8 +154,6 @@ Public Class FormEksport
             Else
                 cmbFormatArkusza.SelectedIndex = Math.Max(0, Math.Min(cmbFormatArkusza.Items.Count - 1, CInt(Ustawienia.FormatArkusza)))
             End If
-            If cmbUkladSiatki.SelectedIndex < 0 Then cmbUkladSiatki.SelectedIndex = 0
-            If cmbKrokSiatki.SelectedIndex < 0 Then cmbKrokSiatki.SelectedIndex = 0
             chkArkuszWorldFile.Checked = If(DlaCad, True, Ustawienia.ScalanieWorldFile)
             chkArkuszMap.Checked = Ustawienia.ScalanieMap
             chkArkuszTab.Checked = Ustawienia.ScalanieTab
@@ -287,10 +289,21 @@ Public Class FormEksport
         Dim blad As String = ""
         Dim s = SesjaEksportu.Odczytaj(_folder, blad)
         If s Is Nothing Then
+            _heksy.UstawSesje(Nothing)
+            _ustawieniaSiatkiKm = Nothing
+            _folderSesjiWczytanych = ""
+            chkSiatkaKilometrowa.Checked = False
             Komunikat(blad, Color.Red)
             Exit Sub
         End If
+        Dim zmianaSesji = Not String.Equals(_folderSesjiWczytanych, s.Folder, StringComparison.OrdinalIgnoreCase)
         _sesja = s
+        _folderSesjiWczytanych = s.Folder
+        _heksy.UstawSesje(s)
+        If zmianaSesji Then
+            _ustawieniaSiatkiKm = FormSiatkaKilometrowa.OdczytajZSesji(s.Folder, s.Uklad)
+            chkSiatkaKilometrowa.Checked = False
+        End If
         Dim c = s.Konfiguracja
 
         _lblNazwaSesji.Text = If(String.IsNullOrWhiteSpace(s.Opis), "Sesja mapy", s.Opis)
@@ -460,37 +473,16 @@ Public Class FormEksport
         z.Georeferencja = New OpcjeGeoreferencji With {.WorldFile = chkArkuszWorldFile.Checked, .Map = chkArkuszMap.Checked,
                                                        .Tab = chkArkuszTab.Checked, .Kml = chkArkuszKml.Checked}
         Dim czyArkusz As Boolean = rodzaj = RodzajEksportu.GeoTiff
-        If czyArkusz AndAlso chkSiatkaKilometrowa.Checked Then
-            Dim krokM As Integer = 0
-            Select Case cmbKrokSiatki.SelectedIndex
-                Case 1 : krokM = 500
-                Case 2 : krokM = 1000
-                Case 3 : krokM = 2000
-                Case 4 : krokM = 5000
-                Case 5 : krokM = 10000
-                Case Else : krokM = 0
-            End Select
-            Dim ukSiatki As UkladSiatkiWydruku = UkladSiatkiWydruku.Puwg1992
-            Select Case cmbUkladSiatki.SelectedIndex
-                Case 1 : ukSiatki = UkladSiatkiWydruku.Puwg1992
-                Case 2 : ukSiatki = UkladSiatkiWydruku.Utm33N
-                Case 3 : ukSiatki = UkladSiatkiWydruku.Utm34N
-                Case 4 : ukSiatki = UkladSiatkiWydruku.Utm35N
-                Case 5 : ukSiatki = UkladSiatkiWydruku.Pl2000Strefa5
-                Case 6 : ukSiatki = UkladSiatkiWydruku.Pl2000Strefa6
-                Case 7 : ukSiatki = UkladSiatkiWydruku.Pl2000Strefa7
-                Case 8 : ukSiatki = UkladSiatkiWydruku.Pl2000Strefa8
-                Case Else
-                    If _sesja IsNot Nothing AndAlso Not _sesja.Uklad.Geograficzny Then
-                        ukSiatki = CType(_sesja.Uklad.Epsg, UkladSiatkiWydruku)
-                    Else
-                        ukSiatki = UkladSiatkiWydruku.Puwg1992
-                    End If
-            End Select
-            z.SiatkaKilometrowa = New ParametrySiatkiKilometrowej With {
-                .UkladSiatki = ukSiatki,
-                .KrokMetry = krokM
-            }
+        Dim czySiatki As Boolean = OpcjeEksportuUi.CzyObslugujeSiatki(rodzaj) AndAlso Not DlaCad
+        If czySiatki Then z.SiatkaHeksagonalna = _heksy.Aktywna
+        If czySiatki AndAlso chkSiatkaKilometrowa.Checked Then
+            Dim km = If(_ustawieniaSiatkiKm, FormSiatkaKilometrowa.Domyslna(_sesja.Uklad)).Kopia()
+            If Not OpcjeEksportuUi.CzyObslugujeRamkeArkusza(rodzaj) Then
+                km.TylkoRamka = False
+                km.BialyMarginesMm = 0
+                km.Opisy = OpisySiatkiArkusza.Brak
+            End If
+            z.SiatkaKilometrowa = km
         End If
         If czyArkusz AndAlso Not String.IsNullOrEmpty(_plikSladuArkusza) Then
             z.PlikSladuWydruku = _plikSladuArkusza
@@ -544,7 +536,9 @@ Public Class FormEksport
         _pnlKaflePng.Visible = obslugujePng
         _pnlOpcjeKmzGarmin.Visible = (rodzaj = RodzajEksportu.KmzGarmin)
         _pnlOpcjeGarminKolejnosc.Visible = garmin
+        Dim maSiatki = OpcjeEksportuUi.CzyObslugujeSiatki(rodzaj) AndAlso Not DlaCad
         _pnlOpcjeArkusza.Visible = geotiff
+        _pnlSiatkiMapy.Visible = maSiatki
         _pnlDopasujLimit.Visible = piramida
 
         'Opcje arkusza
@@ -559,9 +553,10 @@ Public Class FormEksport
         chkGeoTiffPiramidy.Checked = tiff AndAlso _piramidyWybrane
         _ustawianiePiramid = False
         chkGeoTiffPiramidy.Enabled = wolny AndAlso geotiff AndAlso tiff
-        chkSiatkaKilometrowa.Enabled = wolny AndAlso geotiff
-        cmbUkladSiatki.Enabled = wolny AndAlso geotiff AndAlso chkSiatkaKilometrowa.Checked
-        cmbKrokSiatki.Enabled = wolny AndAlso geotiff AndAlso chkSiatkaKilometrowa.Checked
+        _heksy.Enabled = wolny AndAlso maSiatki AndAlso _sesja IsNot Nothing
+        chkSiatkaKilometrowa.Enabled = wolny AndAlso maSiatki
+        _btnSiatkaKm.Enabled = wolny AndAlso maSiatki AndAlso _sesja IsNot Nothing
+        AktualizujOpisySiatek(rodzaj)
         btnSladWydruku.Enabled = wolny AndAlso geotiff
         btnUsunSlad.Enabled = wolny AndAlso geotiff AndAlso Not String.IsNullOrEmpty(_plikSladuArkusza)
         btnUsunSlad.Visible = Not String.IsNullOrEmpty(_plikSladuArkusza)
@@ -636,10 +631,25 @@ Public Class FormEksport
 
         Dim z = UtworzZadanie()
         If z.Rodzaj = RodzajEksportu.GeoTiff OrElse z.Rodzaj = RodzajEksportu.TrekBuddy Then
-            Dim sz As Long = _sesja.Siatka.SzerokoscPx, wy As Long = _sesja.Siatka.WysokoscPx
+            Dim siatkaZMarginesem = z.SiatkaKilometrowa
+            If z.Rodzaj = RodzajEksportu.GeoTiff AndAlso siatkaZMarginesem IsNot Nothing AndAlso
+               (siatkaZMarginesem.TylkoRamka OrElse siatkaZMarginesem.StopkaRedakcyjna) AndAlso
+               siatkaZMarginesem.BialyMarginesMm <= 0 Then
+                siatkaZMarginesem = siatkaZMarginesem.Kopia()
+                siatkaZMarginesem.BialyMarginesMm = RamkaArkusza.DomyslnyMarginesMm
+            End If
+            Dim margines = If(z.Rodzaj = RodzajEksportu.GeoTiff,
+                              RamkaArkusza.MarginesPiksele(If(siatkaZMarginesem?.BialyMarginesMm, 0)),
+                              0)
+            Dim marginesDol = If(z.Rodzaj = RodzajEksportu.GeoTiff,
+                                 RamkaArkusza.MarginesDolnyPiksele(siatkaZMarginesem),
+                                 0)
+            Dim sz As Long = _sesja.Siatka.SzerokoscPx + 2L * margines
+            Dim wy As Long = _sesja.Siatka.WysokoscPx + CLng(margines) + CLng(marginesDol)
             Dim bokTb As Integer = MapaTrekBuddy.BokSegmentu
+            Dim dopisekMarginesu = If(marginesDol > margines, " (z marginesem i stopką)", If(margines > 0, " (z marginesem)", ""))
             lblPlan.Text = If(z.Rodzaj = RodzajEksportu.GeoTiff,
-                              "Arkusz " & sz.ToString("N0") & " × " & wy.ToString("N0") & " px, " & cmbFormatArkusza.Text,
+                              "Arkusz " & sz.ToString("N0") & " × " & wy.ToString("N0") & " px, " & cmbFormatArkusza.Text & dopisekMarginesu,
                               "Kafle " & bokTb & " px: " & (((sz + bokTb - 1) \ bokTb) * ((wy + bokTb - 1) \ bokTb)).ToString("N0") & ", JPEG")
             Exit Sub
         End If
@@ -664,7 +674,7 @@ Public Class FormEksport
                                                                     cboKolejnoscGarmin.SelectedIndexChanged, chkPodzialNaTomy.CheckedChanged, nudMaksKafli.ValueChanged,
                                                                     nudPoziomMin.ValueChanged, nudPoziomMax.ValueChanged, chkPng.CheckedChanged,
                                                                     chkNakladka.CheckedChanged, chkBialePodstawa.CheckedChanged, nudJakosc.ValueChanged,
-                                                                    chkSiatkaKilometrowa.CheckedChanged, cmbUkladSiatki.SelectedIndexChanged, cmbKrokSiatki.SelectedIndexChanged
+                                                                    chkSiatkaKilometrowa.CheckedChanged
         If _ladowanie Then Exit Sub
         Dim rb = TryCast(sender, RadioButton)
         If rb IsNot Nothing AndAlso Not rb.Checked Then Exit Sub
@@ -1195,6 +1205,51 @@ Public Class FormEksport
         End If
     End Sub
 
+    Private Sub AktualizujOpisySiatek(rodzaj As RodzajEksportu)
+        If _lblOpisSiatkiKm IsNot Nothing Then
+            If _sesja IsNot Nothing AndAlso chkSiatkaKilometrowa.Checked Then
+                Dim km = If(_ustawieniaSiatkiKm, FormSiatkaKilometrowa.Domyslna(_sesja.Uklad))
+                Dim srodekWgs = _sesja.Uklad.DoWgs84(_sesja.Zrodlo.ZasiegMapy.Srodek)
+                _lblOpisSiatkiKm.Text = FormSiatkaKilometrowa.OpisKrotki(km, Not OpcjeEksportuUi.CzyObslugujeRamkeArkusza(rodzaj), _sesja.Uklad, srodekWgs)
+            Else
+                _lblOpisSiatkiKm.Text = ""
+            End If
+        End If
+        If _lblOpisHeksow IsNot Nothing Then
+            _lblOpisHeksow.Text = PanelSiatkiHeksagonalnej.OpisKrotki(_heksy.Aktywna)
+        End If
+    End Sub
+
+    Private Sub HeksyZmienione(sender As Object, e As EventArgs)
+        If _ladowanie Then Return
+        lblRozmiar.Text = ""
+        UstawWidok()
+    End Sub
+
+    Private Sub UstawSiatkeKm(sender As Object, e As EventArgs)
+        If _sesja Is Nothing OrElse _przerwanie IsNot Nothing Then Return
+        Dim tryb = If(OpcjeEksportuUi.CzyObslugujeRamkeArkusza(WybranyRodzaj), TrybOknaSiatkiKm.Arkusz, TrybOknaSiatkiKm.KafleKmz)
+        Using okno As New FormSiatkaKilometrowa(_sesja.Uklad, _sesja.Zrodlo.ZasiegMapy, _ustawieniaSiatkiKm,
+                                               True, Nothing, UtworzZadanie(), wlaczenieWArkuszu:=Nothing, trybOkna:=tryb)
+            If okno.ShowDialog(Me) <> DialogResult.OK Then Return
+            _ustawieniaSiatkiKm = okno.Wynik
+            Try
+                FormSiatkaKilometrowa.ZapiszWSesji(_sesja.Folder, _ustawieniaSiatkiKm)
+            Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+                MessageBox.Show(Me, "Siatka będzie użyta w bieżącym eksporcie. Nie udało się zapamiętać ustawień w folderze sesji." &
+                                vbCrLf & OpisBledu.Z(ex), "Siatka kilometrowa", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
+            chkSiatkaKilometrowa.Checked = True
+            lblRozmiar.Text = ""
+            UstawWidok()
+        End Using
+    End Sub
+
+    Private Sub UstawHeksy(sender As Object, e As EventArgs)
+        If _sesja Is Nothing OrElse _przerwanie IsNot Nothing Then Return
+        _heksy.Konfiguruj(Me, UtworzZadanie())
+    End Sub
+
     Private Sub OtworzAtlasZArkusza(sender As Object, e As EventArgs)
         If _sesja Is Nothing OrElse _przerwanie IsNot Nothing Then Return
         Dim warstwy As New List(Of WarstwaAtlasu)
@@ -1211,8 +1266,15 @@ Public Class FormEksport
                 .BialePrzezroczyste = p.Warstwa.Zrodlo.BialePrzezroczyste
             })
         Next
-        Using atlas As New FormAtlasPdf(_folder, warstwy, _plikSladuArkusza)
+        Dim wstepnaKm = If(chkSiatkaKilometrowa.Checked, If(_ustawieniaSiatkiKm, FormSiatkaKilometrowa.Domyslna(_sesja.Uklad)), Nothing)
+        Using atlas As New FormAtlasPdf(_folder, warstwy, _plikSladuArkusza, wstepneHeksy:=_heksy.Aktywna, wstepnaSiatkaKm:=wstepnaKm)
             atlas.ShowDialog(Me)
+            _heksy.Przejmij(atlas.UstawieniaHeksow(_sesja.Folder), _heksy.Aktywna IsNot Nothing)
+            Dim zAtlasuKm = atlas.UstawieniaSiatkiKm(_sesja.Folder)
+            If zAtlasuKm IsNot Nothing Then
+                _ustawieniaSiatkiKm = zAtlasuKm
+                UstawWidok()
+            End If
         End Using
     End Sub
 

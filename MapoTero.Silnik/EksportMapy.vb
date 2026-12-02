@@ -1,4 +1,4 @@
-﻿'Copyright (C) <2015>  pajakt
+'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -212,16 +212,20 @@ Public Class ZrodloSegmentow
 
     ''' <summary>Zwraca ścieżkę do istniejącego segmentu najbliżej środka siatki (na potrzeby próbki podglądu korekty).</summary>
     Public Function ZnajdzIstniejacySegmentSrodkowy() As String
-        If _liczbaIstniejacych = 0 Then Return ""
+        Dim segment = ZnajdzIndeksySegmentuSrodkowego()
+        Return If(segment.HasValue, SciezkaSegmentu(segment.Value.Wiersz, segment.Value.Kolumna), "")
+    End Function
+
+    Friend Function ZnajdzIndeksySegmentuSrodkowego() As (Wiersz As Integer, Kolumna As Integer)?
+        If _liczbaIstniejacych = 0 Then Return Nothing
         Dim srW As Integer = _siatka.LiczbaWierszy \ 2 + 1
         Dim srK As Integer = _siatka.LiczbaKolumn \ 2 + 1
 
         ' Najpierw sprawdź segment najbliżej środka
-        Dim sciezkaSrodek = SciezkaSegmentu(srW, srK)
-        If File.Exists(sciezkaSrodek) Then Return sciezkaSrodek
+        If File.Exists(SciezkaSegmentu(srW, srK)) Then Return (srW, srK)
 
         ' Szukaj istniejącego segmentu o najmniejszej odległości kwadratowej od środka
-        Dim najlepszaSciezka As String = ""
+        Dim najlepszy As (Wiersz As Integer, Kolumna As Integer)? = Nothing
         Dim minDystansSq As Long = Long.MaxValue
 
         For w = 1 To _siatka.LiczbaWierszy
@@ -232,14 +236,13 @@ Public Class ZrodloSegmentow
                     Dim dSq As Long = dw * dw + dk * dk
                     If dSq < minDystansSq Then
                         minDystansSq = dSq
-                        najlepszaSciezka = SciezkaSegmentu(w, k)
-                        If dSq = 0 Then Return najlepszaSciezka
+                        najlepszy = (w, k)
                     End If
                 End If
             Next
         Next
 
-        Return najlepszaSciezka
+        Return najlepszy
     End Function
 
     ''' <summary>Nazwa pliku segmentu (bez folderu) - w komunikacie o brakujących segmentach arkusza.</summary>
@@ -487,6 +490,7 @@ Public Class ZadanieEksportu
     Public ReadOnly Property BrakujaceSegmenty As New List(Of String)
     ''' <summary>Arkusz: opcje wektorowej siatki kilometrowej PUWG-92 / UTM nanoszonej na arkusz.</summary>
     Public Property SiatkaKilometrowa As ParametrySiatkiKilometrowej
+    Public Property SiatkaHeksagonalna As NakladkaHeksagonalna
     ''' <summary>Arkusz: ścieżka do pliku GPX/KML ze śladem nanoszonym na arkusz.</summary>
     Public Property PlikSladuWydruku As String = ""
     ''' <summary>Arkusz: styl linii śladu nanoszonego na arkusz.</summary>
@@ -1078,11 +1082,67 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Return Path.Combine(If(String.IsNullOrEmpty(dir), ".", dir), nazwa & sufiks & ext)
     End Function
 
+    Private NotInheritable Class SiatkiKmz
+        Public Property Heksy As NakladkaHeksagonalna
+        Public Property SiatkaKm As ParametrySiatkiKilometrowej
+        Public Property Geometria As (Przelicz As Func(Of Double, Double, (E As Double, N As Double)), Zakres As Tuple(Of Double, Double, Double, Double))
+    End Class
+
+    Private Shared Function PrzygotujSiatkiKmz(z As ZadanieEksportu, obszar As ProstokatGeo) As SiatkiKmz
+        If z.SiatkaHeksagonalna Is Nothing AndAlso z.SiatkaKilometrowa Is Nothing Then Return Nothing
+        Dim wynik As New SiatkiKmz With {.Heksy = z.SiatkaHeksagonalna}
+        If z.SiatkaKilometrowa IsNot Nothing Then
+            Dim km = z.SiatkaKilometrowa.Kopia()
+            km.TylkoRamka = False
+            km.BialyMarginesMm = 0
+            km.StopkaRedakcyjna = False
+            km.Opisy = OpisySiatkiArkusza.Brak
+            Dim zasiegWgs84 As New Zasieg(obszar.Poludnie, obszar.Zachod, obszar.Polnoc, obszar.Wschod)
+            Dim geom = RendererNakladekWydruku.PrzygotujSiatkeKilometrowa(UkladWspolrzednych.Wgs84, zasiegWgs84, km)
+            If km.UkladSiatki = UkladSiatkiWydruku.Wgs84Geograficzna Then
+                If km.KrokSekundy <= 0 Then
+                    Dim szerStopnie = Math.Max(obszar.Wschod - obszar.Zachod, obszar.Polnoc - obszar.Poludnie)
+                    km.KrokSekundy = SiatkaKilometrowa.DobierzKrokKatowySekundy(szerStopnie)
+                End If
+            ElseIf km.KrokMetry <= 0 AndAlso geom.Zakres IsNot Nothing Then
+                Dim szerM = Math.Abs(geom.Zakres.Item2 - geom.Zakres.Item1)
+                km.KrokMetry = RendererNakladekWydruku.DobierzKrokSiatki(New ZakresArkusza(), szerM)
+            End If
+            wynik.SiatkaKm = km
+            wynik.Geometria = geom
+        End If
+        Return wynik
+    End Function
+
+    Private Shared Sub NalozSiatkiNaKafelKmz(bmp As Bitmap, plan As PlanKmz, px As Tuple(Of Integer, Integer, Integer, Integer), siatki As SiatkiKmz)
+        If bmp Is Nothing OrElse siatki Is Nothing Then Return
+        Dim x0 As Integer = px.Item1, y0 As Integer = px.Item2, szerPx As Integer = px.Item3, wysPx As Integer = px.Item4
+        Dim lat0 = plan.Obszar.Polnoc - y0 * plan.PikselSzerokosc
+        Dim lon0 = plan.Obszar.Zachod + x0 * plan.PikselDlugosc
+        If siatki.Heksy IsNot Nothing Then
+            siatki.Heksy.Naloz(bmp, UkladWspolrzednych.Wgs84,
+                                Function(p) New PointF(CSng((p.Y - lon0) / plan.PikselDlugosc),
+                                                       CSng((lat0 - p.X) / plan.PikselSzerokosc)),
+                                Function(x, y) New PunktXY(lat0 - y * plan.PikselSzerokosc,
+                                                           lon0 + x * plan.PikselDlugosc))
+        End If
+        If siatki.SiatkaKm IsNot Nothing Then
+            Dim kafelZakres As New ZakresArkusza With {
+                .SzerokoscPx = szerPx, .WysokoscPx = wysPx,
+                .LewyEastingM = lon0, .GornyNorthingM = lat0,
+                .RozmiarPikselaXM = plan.PikselDlugosc, .RozmiarPikselaYM = plan.PikselSzerokosc}
+            RendererNakladekWydruku.NalozSiatkeKilometrowa(bmp, kafelZakres, siatki.SiatkaKm, 0,
+                                                          siatki.Geometria.Przelicz, siatki.Geometria.Zakres,
+                                                          rysujOpisy:=False)
+        End If
+    End Sub
+
     Private Shared Sub EksportKmz(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken)
         Dim plan = PlanKmz(z)
         Dim warstwy = z.WarstwyRenderowania()
         Dim nadprobkowanie As Integer = LiczbaProbek(z, PikselWMetrach(z) * plan.Pomniejszenie)
         Dim png As Boolean = z.Png
+        Dim siatkiKmz = PrzygotujSiatkiKmz(z, plan.Obszar)
         Dim gotowe As Integer = 0
         Dim zapisane As Integer = 0
 
@@ -1116,6 +1176,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                                                                 plan.Obszar.Zachod + (x0 + x) * plan.PikselDlugosc)
                         Using bmp = RenderujKafelZKorekta(warstwy, px.Item3, px.Item4, nadprobkowanie, f, z.KorekcjaMip)
                             If bmp IsNot Nothing Then
+                                NalozSiatkiNaKafelKmz(bmp, plan, px, siatkiKmz)
                                 kmz.DodajKafel("kafel_" & (w + 1).ToString("D2") & "_" & (k + 1).ToString("D2") & If(png, ".png", ".jpg"),
                                                Koduj(bmp, png, z.JakoscJpeg), plan.ZasiegKafla(w, k))
                                 zapisane += 1
@@ -1142,6 +1203,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                                                             plan.Obszar.Zachod + (x0 + x) * plan.PikselDlugosc)
                     Using bmp = RenderujKafelZKorekta(warstwy, px.Item3, px.Item4, nadprobkowanie, f, z.KorekcjaMip)
                         If bmp IsNot Nothing Then
+                            NalozSiatkiNaKafelKmz(bmp, plan, px, siatkiKmz)
                             kmz.DodajKafel("kafel_" & (w + 1).ToString("D2") & "_" & (k + 1).ToString("D2") & If(png, ".png", ".jpg"),
                                            Koduj(bmp, png, z.JakoscJpeg), plan.ZasiegKafla(w, k))
                             zapisane += 1
@@ -1268,11 +1330,19 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim szerPx = If(przycinany, Math.Max(1L, CLng(Math.Ceiling(zasieg.Szerokosc / s.RozmiarPiksela - 0.000000001))), s.SzerokoscPx)
         Dim wysPx = If(przycinany, Math.Max(1L, CLng(Math.Ceiling(zasieg.Wysokosc / s.RozmiarPiksela - 0.000000001))), s.WysokoscPx)
         Dim trekBuddy As Boolean = z.Rodzaj = RodzajEksportu.TrekBuddy
+        Dim siatkaKm = If(trekBuddy, Nothing, z.SiatkaKilometrowa)
+        If siatkaKm IsNot Nothing AndAlso (siatkaKm.TylkoRamka OrElse siatkaKm.StopkaRedakcyjna) AndAlso siatkaKm.BialyMarginesMm <= 0 Then
+            siatkaKm = siatkaKm.Kopia()
+            siatkaKm.BialyMarginesMm = RamkaArkusza.DomyslnyMarginesMm
+        End If
         Dim format As FormatArkusza = If(trekBuddy, FormatArkusza.Jpeg, z.FormatArkusza)
         'kanał alfa tylko w formatach, które go zapisują (GeoTIFF bezstratny, PNG); JPEG - białe tło
         Dim kanaly As Integer = If(ZapisRastra.ObslugujePrzezroczystosc(format) AndAlso (z.Nakladka OrElse z.KaflePng), 4, 3)
+        Dim margines = RamkaArkusza.MarginesPiksele(If(siatkaKm?.BialyMarginesMm, 0))
+        Dim marginesDol = RamkaArkusza.MarginesDolnyPiksele(siatkaKm)
+        Dim szerZapisuPx = szerPx + 2L * margines, wysZapisuPx = wysPx + CLng(margines) + CLng(marginesDol)
         'rozmiar sprawdzany przed alokacją buforów (dawniej bardzo szeroka mapa kończyła się OverflowException)
-        If szerPx > Integer.MaxValue \ 4 OrElse wysPx > Integer.MaxValue Then
+        If szerZapisuPx > Integer.MaxValue \ 4 OrElse wysZapisuPx > Integer.MaxValue Then
             Throw New ArgumentException("Arkusz " & szerPx & " x " & wysPx & " pikseli jest zbyt duży do zapisu w jednym pliku GeoTIFF")
         End If
         Dim szer As Integer = CInt(szerPx)
@@ -1281,9 +1351,11 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim pikselX = If(przycinany, zasieg.Wysokosc / wys, s.RozmiarPiksela)
         Dim pikselY = If(przycinany, zasieg.Szerokosc / szer, s.RozmiarPiksela)
         Dim maks As Integer = If(trekBuddy, Integer.MaxValue, ZapisRastra.MaksymalnyBok(format))
-        If szer > maks OrElse wys > maks Then
-            Throw New ArgumentException("Arkusz " & szer & " x " & wys & " pikseli przekracza możliwości formatu (maks. " & maks & " pikseli) - wybierz GeoTIFF lub PNG")
+        If szerZapisuPx > maks OrElse wysZapisuPx > maks Then
+            Throw New ArgumentException("Arkusz " & szerZapisuPx & " x " & wysZapisuPx & " pikseli przekracza możliwości formatu (maks. " & maks & " pikseli) - wybierz GeoTIFF lub PNG")
         End If
+        Dim szerZapisu = CInt(szerZapisuPx), wysZapisu = CInt(wysZapisuPx)
+        Dim zasiegZapisu = If(margines > 0, RamkaArkusza.ZasiegZMarginesem(zasieg, margines, marginesDol, pikselX, pikselY), zasieg)
         z.BrakujaceSegmenty.Clear()
 
         Dim warstwy = z.WarstwyRenderowania()
@@ -1292,7 +1364,9 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         'korekta obrazu pasami z sąsiednimi wierszami (bez linii mniejszej ostrości na stykach pasów) - trzy dodatkowe
         'bufory pasa: pas oczekujący, roboczy z wierszami sąsiadów i wynik
         Dim korekta As KorekcjaPasow = If(z.KorekcjaMip IsNot Nothing AndAlso z.KorekcjaMip.Wlaczona, New KorekcjaPasow(szer, kanaly, z.KorekcjaMip), Nothing)
-        Dim pas As Integer = CInt(Math.Max(1L, Math.Min(bok, BudzetPamieciGeoTiff \ (CLng(szer) * (4 + kanaly + If(korekta IsNot Nothing, 3 * kanaly, 0))))))
+        Dim bajtyWiersza = CLng(szer) * (4 + kanaly + If(korekta IsNot Nothing, 3 * kanaly, 0))
+        If margines > 0 Then bajtyWiersza += CLng(szerZapisu) * (4 + kanaly)
+        Dim pas = CInt(Math.Max(1L, Math.Min(bok, BudzetPamieciGeoTiff \ bajtyWiersza)))
         Dim zapiszPas As Action(Of Byte(), Integer) = Nothing
         Dim buforRgb(pas * szer * kanaly - 1) As Byte
         Dim pikseleArgb(pas * szer - 1) As Integer
@@ -1307,56 +1381,17 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
             .SzerokoscPx = szer, .WysokoscPx = wys,
             .LewyEastingM = zasieg.YLewy, .GornyNorthingM = zasieg.XGora,
             .RozmiarPikselaXM = pikselY, .RozmiarPikselaYM = pikselX}
+        Dim aktywneHeksy = If(trekBuddy OrElse z.SiatkaHeksagonalna Is Nothing, Nothing, z.SiatkaHeksagonalna.DlaUkladu(z.Uklad))
         Dim segmentySladu As List(Of List(Of (Lon As Double, Lat As Double))) = Nothing
         If Not String.IsNullOrEmpty(z.PlikSladuWydruku) Then
             segmentySladu = RendererNakladekWydruku.WczytajSegmentySladu(z.PlikSladuWydruku)
         End If
 
-        Dim transformacjaSiatki As Func(Of Double, Double, (E As Double, N As Double)) = Nothing
-        Dim zakresMetrowySiatki As Tuple(Of Double, Double, Double, Double) = Nothing
-        If z.SiatkaKilometrowa IsNot Nothing Then
-            Dim ukladSiatkiDocelowy As UkladWspolrzednych
-            Select Case z.SiatkaKilometrowa.UkladSiatki
-                Case UkladSiatkiWydruku.Utm33N : ukladSiatkiDocelowy = UkladWspolrzednych.Utm33N
-                Case UkladSiatkiWydruku.Utm34N : ukladSiatkiDocelowy = UkladWspolrzednych.Utm34N
-                Case UkladSiatkiWydruku.Utm35N : ukladSiatkiDocelowy = UkladWspolrzednych.Utm35N
-                Case UkladSiatkiWydruku.Pl2000Strefa5 : ukladSiatkiDocelowy = UkladWspolrzednych.PL2000Strefa5
-                Case UkladSiatkiWydruku.Pl2000Strefa6 : ukladSiatkiDocelowy = UkladWspolrzednych.PL2000Strefa6
-                Case UkladSiatkiWydruku.Pl2000Strefa7 : ukladSiatkiDocelowy = UkladWspolrzednych.PL2000Strefa7
-                Case UkladSiatkiWydruku.Pl2000Strefa8 : ukladSiatkiDocelowy = UkladWspolrzednych.PL2000Strefa8
-                Case Else : ukladSiatkiDocelowy = UkladWspolrzednych.PL1992
-            End Select
-
-            If z.Uklad.Geograficzny OrElse z.Uklad.Epsg <> ukladSiatkiDocelowy.Epsg Then
-                Dim uSiatki = ukladSiatkiDocelowy
-                transformacjaSiatki = Function(easting, northing)
-                                          Dim geo = uSiatki.DoWgs84(northing, easting)
-                                          Dim ark = z.Uklad.ZWgs84(geo)
-                                          Return (E:=ark.Y, N:=ark.X)
-                                      End Function
-
-                Dim naroznikiArk = {
-                    New PunktXY(zasieg.XGora, zasieg.YLewy),
-                    New PunktXY(zasieg.XGora, zasieg.YPrawy),
-                    New PunktXY(zasieg.XDol, zasieg.YPrawy),
-                    New PunktXY(zasieg.XDol, zasieg.YLewy),
-                    New PunktXY((zasieg.XGora + zasieg.XDol) / 2.0, zasieg.YLewy),
-                    New PunktXY((zasieg.XGora + zasieg.XDol) / 2.0, zasieg.YPrawy)
-                }
-                Dim minE As Double = Double.MaxValue, maxE As Double = Double.MinValue
-                Dim minN As Double = Double.MaxValue, maxN As Double = Double.MinValue
-                For Each nArk In naroznikiArk
-                    Dim geo = z.Uklad.DoWgs84(nArk)
-                    Dim wUk = uSiatki.ZWgs84(geo)
-                    If wUk.Y < minE Then minE = wUk.Y
-                    If wUk.Y > maxE Then maxE = wUk.Y
-                    If wUk.X < minN Then minN = wUk.X
-                    If wUk.X > maxN Then maxN = wUk.X
-                Next
-                Dim krok As Integer = If(z.SiatkaKilometrowa.KrokMetry > 0, z.SiatkaKilometrowa.KrokMetry, 1000)
-                zakresMetrowySiatki = Tuple.Create(minE - krok, maxE + krok, minN - krok, maxN + krok)
-            End If
-        End If
+        Dim geometriaSiatki = RendererNakladekWydruku.PrzygotujSiatkeKilometrowa(z.Uklad, zasieg, siatkaKm)
+        Dim ramka = If(margines > 0, New RamkaArkusza(arkuszZakres, siatkaKm, margines, RamkaArkusza.DpiZapisu,
+                                                      geometriaSiatki.Przelicz, geometriaSiatki.Zakres, z.Uklad), Nothing)
+        Dim dpiOpisow = RendererNakladekWydruku.DpiOpisowArkusza(szer, wys)
+        Dim skalaNumerowHeks = Math.Max(1.0F, CSng(dpiOpisow / 150.0))
 
         Dim plikTymczasowy As String = z.Plik & ".tmp"
         Dim folderTb As String = If(trekBuddy, FolderRoboczyTrekBuddy(z), "")
@@ -1365,9 +1400,33 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim zapisTb As ZapisRastra = Nothing
         Dim saPiksele = False
         Using zapis As ZapisRastra = If(trekBuddy, New ZapisKafliTrekBuddy(folderTb, nazwaTb, szer, wys, z.JakoscJpeg),
-                                        ZapisRastra.Utworz(format, plikTymczasowy, szer, wys, z.JakoscJpeg, z.Uklad, zasieg, kanaly = 4, z.PiramidyGeoTiff))
+                                        ZapisRastra.Utworz(format, plikTymczasowy, szerZapisu, wysZapisu, z.JakoscJpeg, z.Uklad,
+                                                           zasiegZapisu, kanaly = 4, z.PiramidyGeoTiff, If(ramka Is Nothing, 0, RamkaArkusza.DpiZapisu)))
             zapisTb = zapis
-            Dim maNakladkiWydruku As Boolean = z.SiatkaKilometrowa IsNot Nothing OrElse segmentySladu IsNot Nothing
+
+        Dim nalozGrafike As Action(Of Bitmap, Integer) =
+            Sub(bmp, offsetY)
+                If aktywneHeksy IsNot Nothing Then
+                    aktywneHeksy.NalozNaPasie(bmp, arkuszZakres, z.Uklad, offsetY, skalaNumerow:=skalaNumerowHeks)
+                End If
+                If siatkaKm IsNot Nothing Then
+                    RendererNakladekWydruku.NalozSiatkeKilometrowa(bmp, arkuszZakres, siatkaKm, offsetY,
+                                                                  geometriaSiatki.Przelicz, geometriaSiatki.Zakres,
+                                                                  rysujOpisy:=ramka Is Nothing, dpiOpisow:=dpiOpisow)
+                End If
+                If segmentySladu IsNot Nothing Then
+                    Dim przelicz As Func(Of Double, Double, PointF) =
+                        Function(lon, lat)
+                            Dim xy = z.Uklad.ZWgs84(New PunktGeo(lat, lon))
+                            Return arkuszZakres.MetryNaPiksel(xy.Y, xy.X)
+                        End Function
+                    Using g = Graphics.FromImage(bmp)
+                        RendererNakladekWydruku.RysujSladNaArkuszu(g, segmentySladu, przelicz, If(z.StylSladuWydruku, New StylSladuWydruku()), offsetY)
+                    End Using
+                End If
+            End Sub
+            Dim maLinieSiatki = siatkaKm IsNot Nothing AndAlso Not siatkaKm.TylkoRamka
+            Dim maNakladkiWydruku = maLinieSiatki OrElse segmentySladu IsNot Nothing OrElse aktywneHeksy IsNot Nothing
             Dim wierszDoNalozenia As Integer = 0
             zapiszPas = Sub(b, k)
                             If korekta IsNot Nothing AndAlso maNakladkiWydruku AndAlso k > 0 Then
@@ -1390,21 +1449,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                     Finally
                                         bmpPas.UnlockBits(bd)
                                     End Try
-                                    Using g = Graphics.FromImage(bmpPas)
-                                        If z.SiatkaKilometrowa IsNot Nothing Then
-                                            RendererNakladekWydruku.RysujSiatkeKilometrowa(g, arkuszZakres, z.SiatkaKilometrowa, wierszDoNalozenia, transformacjaSiatki, zakresMetrowySiatki)
-                                        End If
-                                        If segmentySladu IsNot Nothing Then
-                                            Dim segs = segmentySladu
-                                            Dim przelicz As Func(Of Double, Double, PointF) =
-                                                Function(lon, lat)
-                                                    Dim xy = z.Uklad.ZWgs84(New PunktGeo(lat, lon))
-                                                    Return arkuszZakres.MetryNaPiksel(xy.Y, xy.X)
-                                                End Function
-                                            Dim styl = If(z.StylSladuWydruku, New StylSladuWydruku())
-                                            RendererNakladekWydruku.RysujSladNaArkuszu(g, segs, przelicz, styl, wierszDoNalozenia)
-                                        End If
-                                    End Using
+                                    nalozGrafike(bmpPas, wierszDoNalozenia)
                                     Dim bdRead = bmpPas.LockBits(New Rectangle(0, 0, szer, k), Imaging.ImageLockMode.ReadOnly, Imaging.PixelFormat.Format32bppArgb)
                                     Try
                                         Dim wierszBgra(szer * 4 - 1) As Byte
@@ -1426,8 +1471,18 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                 End Using
                                 wierszDoNalozenia += k
                             End If
-                            zapis.ZapiszWiersze(b, k)
+                            If ramka IsNot Nothing Then
+                                If k > 0 Then ramka.ZapiszPas(zapis, b, k)
+                            Else
+                                zapis.ZapiszWiersze(b, k)
+                            End If
                         End Sub
+            If ramka IsNot Nothing Then
+                For y = 0 To margines - 1 Step pas
+                    token.ThrowIfCancellationRequested()
+                    ramka.ZapiszPas(zapis, Nothing, Math.Min(pas, margines - y))
+                Next
+            End If
             'piramidy GeoTIFF dopisywane w Zakoncz dostają ostatnie 10% paska postępu i reagują na Przerwij
             Dim zapisGeoTiff = TryCast(zapis, ZapisGeoTiff)
             Dim udzialPiramid As Integer = If(zapisGeoTiff IsNot Nothing AndAlso zapisGeoTiff.MaPiramidy, 10, 0)
@@ -1510,21 +1565,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                         System.Runtime.InteropServices.Marshal.Copy(pikseleArgb, 0, bd.Scan0, szer * n)
                         bmpPas.UnlockBits(bd)
 
-                        Using g = Graphics.FromImage(bmpPas)
-                            If z.SiatkaKilometrowa IsNot Nothing Then
-                                RendererNakladekWydruku.RysujSiatkeKilometrowa(g, arkuszZakres, z.SiatkaKilometrowa, offsetPasaY, transformacjaSiatki, zakresMetrowySiatki)
-                            End If
-                            If segmentySladu IsNot Nothing Then
-                                Dim segs = segmentySladu
-                                Dim przelicz As Func(Of Double, Double, PointF) =
-                                    Function(lon, lat)
-                                        Dim xy = z.Uklad.ZWgs84(New PunktGeo(lat, lon))
-                                        Return arkuszZakres.MetryNaPiksel(xy.Y, xy.X)
-                                    End Function
-                                Dim styl = If(z.StylSladuWydruku, New StylSladuWydruku())
-                                RendererNakladekWydruku.RysujSladNaArkuszu(g, segs, przelicz, styl, offsetPasaY)
-                            End If
-                        End Using
+                        nalozGrafike(bmpPas, offsetPasaY)
 
                         Dim bdRead = bmpPas.LockBits(New Rectangle(0, 0, szer, n), Imaging.ImageLockMode.ReadOnly, Imaging.PixelFormat.Format32bppArgb)
                         System.Runtime.InteropServices.Marshal.Copy(bdRead.Scan0, pikseleArgb, 0, szer * n)
@@ -1549,13 +1590,19 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                 If korekta IsNot Nothing Then
                     korekta.Dodaj(buforRgb, n, zapiszPas)
                 Else
-                    zapis.ZapiszWiersze(buforRgb, n)
+                    zapiszPas(buforRgb, n)
                 End If
               Next
                 postep?.Report(CInt(w * (100 - udzialPiramid) \ wiersze))
             Next
             If przycinany AndAlso Not saPiksele Then Throw New InvalidOperationException("Brak obrazu mapy w wybranym obszarze.")
             korekta?.Zakoncz(zapiszPas)
+            If ramka IsNot Nothing Then
+                For y = 0 To marginesDol - 1 Step pas
+                    token.ThrowIfCancellationRequested()
+                    ramka.ZapiszPas(zapis, Nothing, Math.Min(pas, marginesDol - y))
+                Next
+            End If
             zapis.Zakoncz()
         End Using
 
@@ -1573,7 +1620,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim nazwaBezRozszerzenia = Path.GetFileNameWithoutExtension(z.Plik)
         Dim rozszerzenie = ZapisRastra.Rozszerzenie(format)
         If z.Georeferencja IsNot Nothing AndAlso z.Georeferencja.Dowolna Then
-            Dim obrazGeoref = ZapisGeoreferencji.Obraz(z.Uklad, zasieg, szer, wys, folderZapisu, Path.GetFileName(z.Plik))
+            Dim obrazGeoref = ZapisGeoreferencji.Obraz(z.Uklad, zasiegZapisu, szerZapisu, wysZapisu, folderZapisu, Path.GetFileName(z.Plik))
             ZapisGeoreferencji.ZapiszPliki(obrazGeoref, folderZapisu, nazwaBezRozszerzenia, rozszerzenie, z.Georeferencja)
             'world file GeoTIFF: programy CAD szukają .tfw (ZapiszPliki tworzy rozszerzenie z pierwszej i ostatniej litery)
             Dim sciezkaTfw = Path.Combine(folderZapisu, nazwaBezRozszerzenia & ".tfw")

@@ -951,6 +951,8 @@ body.gw-bez-scrolla {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .gw-modal-naglowek {
@@ -1010,6 +1012,105 @@ body.gw-bez-scrolla {
   color: #5c5962;
   font-weight: 600;
   width: 38%;
+}
+
+.gw-modal-usluga {
+  border: 1px solid #e6e1e8;
+  border-radius: 5px;
+  background: #f8fafc;
+}
+
+.gw-modal-usluga[hidden],
+.gw-link-capabilities[hidden] {
+  display: none !important;
+}
+
+.gw-modal-usluga-summary {
+  padding: 0.45rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #5c5962;
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  list-style: none;
+}
+
+.gw-modal-usluga-summary::-webkit-details-marker {
+  display: none;
+}
+
+.gw-modal-usluga-summary::before {
+  content: "▸";
+  font-size: 0.78rem;
+  color: #7253ed;
+  transition: transform 0.15s ease;
+}
+
+.gw-modal-usluga[open] > .gw-modal-usluga-summary::before {
+  transform: rotate(90deg);
+}
+
+.gw-modal-usluga-summary:hover {
+  color: #7253ed;
+}
+
+.gw-modal-usluga-tresc {
+  padding: 0.55rem 0.65rem 0.65rem;
+  border-top: 1px solid #e6e1e8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.gw-modal-usluga-etykieta {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #5c5962;
+}
+
+.gw-modal-usluga-url {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #27262b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 0.4rem 0.5rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: all;
+  max-height: 5.5rem;
+  overflow-y: auto;
+}
+
+.gw-modal-usluga-akcje {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+#galeria-warstw-app a.gw-link-capabilities {
+  display: inline-flex;
+  align-items: center;
+}
+
+.gw-modal-usluga-meta {
+  font-size: 0.76rem;
+  color: #5c5962;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.gw-modal-usluga-wskazowka {
+  color: #6b6772;
 }
 
 .gw-modal-akcje {
@@ -2235,6 +2336,11 @@ body.gw-bez-scrolla {
   .gw-modal-info-kol {
     padding: 0.85rem;
     gap: 0.6rem;
+    overflow-y: visible;
+  }
+
+  .gw-modal-usluga-summary {
+    min-height: 40px;
   }
 
   .gw-modal-info-kol > .gw-modal-naglowek {

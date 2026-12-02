@@ -146,6 +146,18 @@ Public Module OpcjeEksportuUi
                rodzaj = RodzajEksportu.Jnx
     End Function
 
+    ''' <summary>Czy wybrany format jednoskalowy obsługuje nakładanie siatki kilometrowej i heksagonalnej.</summary>
+    Public Function CzyObslugujeSiatki(rodzaj As RodzajEksportu) As Boolean
+        Return rodzaj = RodzajEksportu.GeoTiff OrElse
+               rodzaj = RodzajEksportu.KmzGarmin OrElse
+               rodzaj = RodzajEksportu.Kmz
+    End Function
+
+    ''' <summary>Czy wybrany format obsługuje zewnętrzną ramkę arkusza z opisami współrzędnych i białym marginesem.</summary>
+    Public Function CzyObslugujeRamkeArkusza(rodzaj As RodzajEksportu) As Boolean
+        Return rodzaj = RodzajEksportu.GeoTiff
+    End Function
+
     ''' <summary>Czy wybrany format pozwala na przełączenie kafli Web Mercator na bezstratny PNG z przezroczystymi brzegami.</summary>
     Public Function CzyObslugujeKaflePng(rodzaj As RodzajEksportu) As Boolean
         Return rodzaj = RodzajEksportu.MBTiles OrElse

@@ -39,7 +39,7 @@ Public NotInheritable Class AtlasPdf
                 End If
                 For Each nr In numery
                     token.ThrowIfCancellationRequested()
-                    Using strona = RysujStrone(plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi)
+                    Using strona = RysujStrone(plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, heksy:=zadanie.SiatkaHeksagonalna, siatkaKm:=zadanie.SiatkaKilometrowa)
                         pdf.DodajStrone(EksportMapy.Koduj(strona, False, jakosc), strona.Width, strona.Height)
                     End Using
                     zapisane += 1
@@ -90,7 +90,7 @@ Public NotInheritable Class AtlasPdf
         For Each nr In numery
             token.ThrowIfCancellationRequested()
             Dim sciezka = Path.Combine(folder, $"{baza}_{nr.ToString("D" & cyfry, CultureInfo.InvariantCulture)}{ext}")
-            ZapiszObrazStrony(sciezka, plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, czyPng, jakosc)
+            ZapiszObrazStrony(sciezka, plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, czyPng, jakosc, zadanie.SiatkaHeksagonalna, zadanie.SiatkaKilometrowa)
             pliki.Add(sciezka)
             zapisane += 1
             postep?.Report(zapisane)
@@ -100,10 +100,12 @@ Public NotInheritable Class AtlasPdf
 
     Private Shared Sub ZapiszObrazStrony(sciezka As String, plan As PlanAtlasu, arkusz As ArkuszAtlasu, uklad As UkladWspolrzednych,
                                          warstwy As List(Of WarstwaEksportu), trasa As IReadOnlyList(Of List(Of PunktXY)),
-                                         zrodla As String, korekta As OpcjeKorekcjiMip, dpi As Double, czyPng As Boolean, jakosc As Integer)
+                                         zrodla As String, korekta As OpcjeKorekcjiMip, dpi As Double, czyPng As Boolean, jakosc As Integer,
+                                         Optional heksy As NakladkaHeksagonalna = Nothing,
+                                         Optional siatkaKm As ParametrySiatkiKilometrowej = Nothing)
         Dim tmp = sciezka & "." & Guid.NewGuid().ToString("N") & ".tmp"
         Try
-            Using strona = RysujStrone(plan, arkusz, uklad, warstwy, trasa, zrodla, korekta, dpi)
+            Using strona = RysujStrone(plan, arkusz, uklad, warstwy, trasa, zrodla, korekta, dpi, heksy:=heksy, siatkaKm:=siatkaKm)
                 File.WriteAllBytes(tmp, EksportMapy.Koduj(strona, czyPng, jakosc, Color.White, CSng(dpi)))
             End Using
             File.Move(tmp, sciezka, overwrite:=True)
@@ -128,7 +130,8 @@ Public NotInheritable Class AtlasPdf
         Dim maksDpi = maksPx * 25.4 / Math.Max(plan.SzerokoscMm, plan.WysokoscMm)
         Dim efektywneDpi = Math.Min(Math.Clamp(dpiPodgladu, 60, 200), Math.Max(25.0, maksDpi))
         Return RysujStrone(plan, arkusz, uklad, zadanie.WarstwyRenderowania(), trasa,
-                           String.Join(", ", zadanie.Metadane.Zrodla), zadanie.KorekcjaMip, efektywneDpi, podkladPodgladu)
+                           String.Join(", ", zadanie.Metadane.Zrodla), zadanie.KorekcjaMip, efektywneDpi, podkladPodgladu, zadanie.SiatkaHeksagonalna,
+                           zadanie.SiatkaKilometrowa)
     End Function
 
     Public Shared Function CzyArkuszPokryty(arkusz As ArkuszAtlasu, ukladAtlasu As UkladWspolrzednych,
@@ -326,7 +329,10 @@ Public NotInheritable Class AtlasPdf
     Private Shared Function RysujStrone(plan As PlanAtlasu, arkusz As ArkuszAtlasu, uklad As UkladWspolrzednych,
                                        warstwy As List(Of WarstwaEksportu), trasa As IReadOnlyList(Of List(Of PunktXY)),
                                        zrodla As String, korekta As OpcjeKorekcjiMip, dpiStrony As Double,
-                                       Optional podkladPodgladu As (Obraz As Bitmap, Zasieg As Zasieg, Uklad As UkladWspolrzednych)? = Nothing) As Bitmap
+                                       Optional podkladPodgladu As (Obraz As Bitmap, Zasieg As Zasieg, Uklad As UkladWspolrzednych)? = Nothing,
+                                       Optional heksy As NakladkaHeksagonalna = Nothing,
+                                       Optional siatkaKm As ParametrySiatkiKilometrowej = Nothing) As Bitmap
+        Dim trybKm = If(siatkaKm IsNot Nothing, siatkaKm.TrybMieszania, TrybMieszania.Zwykly)
         Dim px As Func(Of Double, Integer) = Function(mm) CInt(Math.Round(mm * dpiStrony / 25.4))
         Dim pxF As Func(Of Double, Single) = Function(mm) Math.Max(1.0F, CSng(mm * dpiStrony / 25.4))
         Dim strona As New Bitmap(Px(plan.SzerokoscMm), Px(plan.WysokoscMm))
@@ -381,6 +387,28 @@ Public NotInheritable Class AtlasPdf
                     End If
                     Using obraz
                         If obraz Is Nothing Then Throw New InvalidDataException($"Arkusz {arkusz.Numer} nie zawiera pobranej mapy. Sprawdź zasięg sesji.")
+                        Dim naObraz As Func(Of PunktXY, PointF) =
+                            Function(p) New PointF(CSng((p.Y - z.YLewy) / z.Szerokosc * mapa.Width),
+                                                   CSng((z.XGora - p.X) / z.Wysokosc * mapa.Height))
+                        If heksy IsNot Nothing Then
+                            Dim aktywneHeksy = heksy.DlaUkladu(uklad)
+                            aktywneHeksy.Naloz(obraz, uklad, Function(p) naObraz(arkusz.NaArkusz(p)),
+                                Function(x, y) arkusz.DoMapy(New PunktXY(z.XGora - y * z.Wysokosc / mapa.Height,
+                                                                       z.YLewy + x * z.Szerokosc / mapa.Width)), CSng(dpiStrony / 150))
+                        End If
+                        If plan.KrokSiatki > 0 AndAlso plan.PelnaSiatka Then
+                            If trybKm <> TrybMieszania.Zwykly Then
+                                RendererNakladekWydruku.NalozZTrybem(obraz, trybKm,
+                                    Sub(gNakladki, pas) SiatkaAtlasu.Rysuj(gNakladki, arkusz, New Rectangle(Point.Empty, mapa.Size),
+                                        plan.KrokSiatki, True, naObraz, dpiStrony, tylkoLinie:=True, styl:=siatkaKm, ukladArkusza:=uklad))
+                            Else
+                                Using gNakladki = Graphics.FromImage(obraz)
+                                    gNakladki.SmoothingMode = SmoothingMode.AntiAlias
+                                    SiatkaAtlasu.Rysuj(gNakladki, arkusz, New Rectangle(Point.Empty, mapa.Size),
+                                        plan.KrokSiatki, True, naObraz, dpiStrony, tylkoLinie:=True, styl:=siatkaKm, ukladArkusza:=uklad)
+                                End Using
+                            End If
+                        End If
                         g.DrawImageUnscaled(obraz, mapa.Left, mapa.Top)
                     End Using
                 End If
@@ -454,7 +482,7 @@ Public NotInheritable Class AtlasPdf
                 End If
                 If arkusz IsNot Nothing Then
                     If plan.KrokSiatki > 0 Then
-                        SiatkaAtlasu.Rysuj(g, arkusz, mapa, plan.KrokSiatki, plan.PelnaSiatka, doStrony, dpiStrony)
+                        SiatkaAtlasu.Rysuj(g, arkusz, mapa, plan.KrokSiatki, False, doStrony, dpiStrony, styl:=siatkaKm, ukladArkusza:=uklad)
                     ElseIf plan.Ramka Then
                         Using ramkaPioro As New Pen(Color.FromArgb(45, 65, 85), pxF(0.28))
                             g.DrawRectangle(ramkaPioro, mapa)
@@ -465,7 +493,10 @@ Public NotInheritable Class AtlasPdf
                     g.DrawRectangle(cienki, mapa)
                     g.DrawString("Drukuj arkusze w rozmiarze rzeczywistym (100%).", tekst, Brushes.DimGray, mapa.Left, mapa.Bottom + Px(3))
                 Else
-                    Dim y = mapa.Bottom + Px(If(plan.KrokSiatki > 0, 5.2, 1.2))
+                    Dim odstepStopki = If(plan.KrokSiatki > 0,
+                                          If(siatkaKm IsNot Nothing AndAlso siatkaKm.StylRamki = StylRamkiSiatki.NaprzemiennaZebra, 6.4, 5.2),
+                                          1.2)
+                    Dim y = mapa.Bottom + Px(odstepStopki)
                     If plan.Opisy Then
                         Dim podpis = If(plan.Tytul <> "", plan.Tytul & "  •  ", "") & $"{arkusz.Numer}/{plan.Arkusze.Count}  •  1:{plan.Skala:N0}"
                         Dim opisSasiadow = plan.OpisSasiadow(arkusz)
@@ -493,11 +524,21 @@ Public NotInheritable Class AtlasPdf
                         y += Px(6)
                     End If
                     If plan.KrokSiatki > 0 Then
-                        Dim ukladSiatki = OpisUkladuSiatki(uklad)
                         Dim azymut = (arkusz.Kat * 180 / Math.PI + 360) Mod 360
                         Dim orientacja = If(Math.Abs(arkusz.Kat) < 0.00001, "↑ N siatki", $"Góra arkusza {azymut:0.#}° od N siatki")
-                        g.DrawString($"{ukladSiatki}  •  {plan.KrokSiatki / 1000:0.##} km  •  {orientacja}",
-                                     tekst, Brushes.DimGray, mapa.Left, y)
+                        If siatkaKm IsNot Nothing AndAlso siatkaKm.UkladSiatki = UkladSiatkiWydruku.Wgs84Geograficzna Then
+                            Dim nar = arkusz.Narozniki().Select(Function(p) uklad.DoWgs84(p)).ToArray()
+                            Dim rozpGeo = Math.Max(nar.Max(Function(p) p.Dlugosc) - nar.Min(Function(p) p.Dlugosc),
+                                                   nar.Max(Function(p) p.Szerokosc) - nar.Min(Function(p) p.Szerokosc))
+                            Dim krokSek = If(siatkaKm.KrokSekundy > 0, siatkaKm.KrokSekundy, SiatkaKilometrowa.DobierzKrokKatowySekundy(rozpGeo))
+                            krokSek = SiatkaKilometrowa.OgraniczGestoscKrokuKatowego(krokSek, rozpGeo)
+                            g.DrawString($"WGS 84 (geograficzna)  •  {SiatkaKilometrowa.FormatujKrokKatowy(krokSek)}  •  {orientacja}",
+                                         tekst, Brushes.DimGray, mapa.Left, y)
+                        Else
+                            Dim ukladSiatki = OpisUkladuSiatki(uklad)
+                            g.DrawString($"{ukladSiatki}  •  {plan.KrokSiatki / 1000:0.##} km  •  {orientacja}",
+                                         tekst, Brushes.DimGray, mapa.Left, y)
+                        End If
                     End If
                 End If
             End Using
@@ -587,6 +628,25 @@ Public NotInheritable Class AtlasPdf
             Next
         Next
         Return NakladanieObrazow.DoBitmapy(dst, szer, wys)
+    End Function
+
+    Public Shared Function ProbkaPodkladu(zadanie As ZadanieEksportu, zasieg As Zasieg, uklad As UkladWspolrzednych,
+                                         szerokosc As Integer, wysokosc As Integer,
+                                         Optional podklad As (Obraz As Bitmap, Zasieg As Zasieg, Uklad As UkladWspolrzednych)? = Nothing) As Bitmap
+        If podklad.HasValue Then Return RysujPodkladPodgladu(podklad.Value, zasieg, uklad, szerokosc, wysokosc)
+        Return RysujMape(zadanie.WarstwyRenderowania(), zasieg, uklad, szerokosc, wysokosc, zadanie.KorekcjaMip)
+    End Function
+
+    Public Shared Function SrodekProbkiSiatki(zadanie As ZadanieEksportu, uklad As UkladWspolrzednych, obszar As Zasieg) As PunktXY
+        For Each warstwa In zadanie.WarstwyRenderowania()
+            Dim indeksy = warstwa.Zrodlo.ZnajdzIndeksySegmentuSrodkowego()
+            If Not indeksy.HasValue Then Continue For
+            Dim z = warstwa.Uklad.PrzeliczZasieg(uklad, warstwa.Zrodlo.Siatka.Segment(indeksy.Value.Wiersz, indeksy.Value.Kolumna))
+            Dim przeciecie As New Zasieg(Math.Max(z.XDol, obszar.XDol), Math.Max(z.YLewy, obszar.YLewy),
+                                          Math.Min(z.XGora, obszar.XGora), Math.Min(z.YPrawy, obszar.YPrawy))
+            If przeciecie.Poprawny Then Return przeciecie.Srodek
+        Next
+        Return obszar.Srodek
     End Function
 
     Private Shared Function RysujMape(warstwy As List(Of WarstwaEksportu), z As Zasieg, uklad As UkladWspolrzednych,

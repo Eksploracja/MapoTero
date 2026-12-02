@@ -184,6 +184,7 @@ Public Class UstawieniaProgramu
     Public Property AtlasUkladSiatki As Integer
     Public Property AtlasFormaSiatki As Integer
     Public Property AtlasKrokSiatki As Integer
+    Public Property AtlasTrybSiatki As Integer
     Public Property AtlasOtworzPoZapisie As Boolean = True
     Public Property AtlasFormatZapisu As Integer
     Public Property AtlasPapierSzerMm As Integer = 210
@@ -313,9 +314,10 @@ Public Class UstawieniaProgramu
         AtlasMarginesOprawyMm = Math.Max(1, Math.Min(CInt(PlanAtlasu.MaksMarginesOprawyMm), u.Calkowita("atlas_margines_oprawy_mm", AtlasMarginesOprawyMm)))
         AtlasPominPuste = u.Logiczna("atlas_pomin_puste", AtlasPominPuste)
         AtlasWypelnijPuste = u.Logiczna("atlas_wypelnij_puste", AtlasWypelnijPuste)
-        AtlasUkladSiatki = Math.Max(0, Math.Min(10, u.Calkowita("atlas_uklad_siatki", AtlasUkladSiatki)))
+        AtlasUkladSiatki = Math.Max(0, Math.Min(11, u.Calkowita("atlas_uklad_siatki", AtlasUkladSiatki)))
         AtlasFormaSiatki = Math.Max(0, Math.Min(1, u.Calkowita("atlas_forma_siatki", AtlasFormaSiatki)))
-        AtlasKrokSiatki = Math.Max(0, Math.Min(PlanAtlasu.KrokiSiatki.Count, u.Calkowita("atlas_krok_siatki", AtlasKrokSiatki)))
+        AtlasKrokSiatki = Math.Max(0, Math.Min(Math.Max(PlanAtlasu.KrokiSiatki.Count, SiatkaKilometrowa.KrokiSekundy.Count), u.Calkowita("atlas_krok_siatki", AtlasKrokSiatki)))
+        AtlasTrybSiatki = Math.Clamp(u.Calkowita("atlas_tryb_siatki", 0), 0, TrybyMieszaniaSiatek.Nazwy.Length - 1)
         AtlasOtworzPoZapisie = u.Logiczna("atlas_otworz_po_zapisie", AtlasOtworzPoZapisie)
         AtlasFormatZapisu = Math.Max(0, Math.Min(2, u.Calkowita("atlas_format_zapisu", AtlasFormatZapisu)))
         'co najmniej jeden plik wynikowy - inaczej przycisk Eksportuj byłby nieaktywny bez widocznej przyczyny
@@ -413,6 +415,7 @@ Public Class UstawieniaProgramu
         u.Ustaw("atlas_uklad_siatki", AtlasUkladSiatki)
         u.Ustaw("atlas_forma_siatki", AtlasFormaSiatki)
         u.Ustaw("atlas_krok_siatki", AtlasKrokSiatki)
+        u.Ustaw("atlas_tryb_siatki", AtlasTrybSiatki)
         u.Ustaw("atlas_otworz_po_zapisie", AtlasOtworzPoZapisie)
         u.Ustaw("atlas_format_zapisu", AtlasFormatZapisu)
         u.Ustaw("atlas_papier_szer_mm", AtlasPapierSzerMm)
@@ -478,6 +481,7 @@ Public Class UstawieniaProgramu
         AtlasUkladSiatki = 0
         AtlasFormaSiatki = 0
         AtlasKrokSiatki = 0
+        AtlasTrybSiatki = 0
         AtlasOtworzPoZapisie = True
         AtlasFormatZapisu = 0
         AtlasPapierSzerMm = 210

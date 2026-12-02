@@ -46,6 +46,7 @@ Każda karta w galerii prezentuje jedną warstwę mapową wraz z jej miniaturą,
 * **Podgląd i zasięg:** kliknij kartę warstwy (albo przycisk szczegółów), aby otworzyć okno z dwiema zakładkami:
   * **Próbka mapy** pokazuje rzeczywisty fragment mapy pobrany z serwera w wybranym miejscu i skali.
   * **Zasięg na mapie** wyświetla obszar pokrycia warstwy (np. całą Polskę, pojedyncze województwo lub pas przygraniczny) na czytelnej mapie wektorowej.
+* **Adres usługi źródłowej (dla chętnych):** w oknie szczegółów warstwy pod tabelą parametrów znajduje się zwinięta domyślnie sekcja **Adres usługi źródłowej**. Po jej rozwinięciu możesz podejrzeć i skopiować oryginalny adres serwera (`WMS`, `WMTS` lub szablon kafelków `XYZ`), otworzyć dokument `GetCapabilities` (dla `WMS`/`WMTS`) oraz sprawdzić ewentualne subdomeny lub nazwy warstw w usłudze.
 * **Szybkie wysłanie jednej warstwy:** przycisk **Wyślij** na karcie od razu dodaje tę warstwę do listy *Wybrane warstwy* w otwartym programie MapoTero.
 
 ---

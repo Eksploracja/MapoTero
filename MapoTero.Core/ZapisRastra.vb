@@ -98,13 +98,13 @@ Public MustInherit Class ZapisRastra
     ''' </summary>
     Public Shared Function Utworz(format As FormatArkusza, sciezka As String, szerokosc As Integer, wysokosc As Integer, jakoscJpeg As Integer,
                                   uklad As UkladWspolrzednych, zasieg As Zasieg, Optional przezroczystosc As Boolean = False,
-                                  Optional piramidy As Boolean = True) As ZapisRastra
+                                  Optional piramidy As Boolean = True, Optional dpi As Integer = 0) As ZapisRastra
         Dim kanaly As Integer = If(przezroczystosc AndAlso ObslugujePrzezroczystosc(format), 4, 3)
         Select Case format
-            Case FormatArkusza.Jpeg : Return New ZapisJpeg(sciezka, szerokosc, wysokosc, jakoscJpeg)
-            Case FormatArkusza.Png : Return New ZapisPng(sciezka, szerokosc, wysokosc, kanaly)
-            Case FormatArkusza.GeoTiffJpeg : Return New ZapisGeoTiff(sciezka, szerokosc, wysokosc, True, jakoscJpeg, uklad, zasieg, 3, piramidy)
-            Case Else : Return New ZapisGeoTiff(sciezka, szerokosc, wysokosc, False, jakoscJpeg, uklad, zasieg, kanaly, piramidy)
+            Case FormatArkusza.Jpeg : Return New ZapisJpeg(sciezka, szerokosc, wysokosc, jakoscJpeg, dpi)
+            Case FormatArkusza.Png : Return New ZapisPng(sciezka, szerokosc, wysokosc, kanaly, dpi)
+            Case FormatArkusza.GeoTiffJpeg : Return New ZapisGeoTiff(sciezka, szerokosc, wysokosc, True, jakoscJpeg, uklad, zasieg, 3, piramidy, dpi)
+            Case Else : Return New ZapisGeoTiff(sciezka, szerokosc, wysokosc, False, jakoscJpeg, uklad, zasieg, kanaly, piramidy, dpi)
         End Select
     End Function
 
@@ -123,7 +123,7 @@ Public Class ZapisPng
     Private _adlerB As UInteger = 0
     Private _zakonczony As Boolean
 
-    Public Sub New(sciezka As String, szerokosc As Integer, wysokosc As Integer, Optional kanaly As Integer = 3)
+    Public Sub New(sciezka As String, szerokosc As Integer, wysokosc As Integer, Optional kanaly As Integer = 3, Optional dpi As Integer = 0)
         MyBase.New(szerokosc, wysokosc, kanaly)
         _plik = New FileStream(sciezka, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16)
         Try
@@ -135,6 +135,14 @@ Public Class ZapisPng
             ihdr(9) = CByte(If(kanaly = 4, 6, 2))   'RGBA albo RGB
             ihdr(10) = 0 : ihdr(11) = 0 : ihdr(12) = 0
             ZapiszFragment(_plik, "IHDR", ihdr, ihdr.Length)
+            If dpi > 0 Then
+                Dim phys(8) As Byte
+                Dim pikseleNaMetr = CUInt(Math.Round(dpi / 0.0254))
+                ZapiszBE(phys, 0, pikseleNaMetr)
+                ZapiszBE(phys, 4, pikseleNaMetr)
+                phys(8) = 1
+                ZapiszFragment(_plik, "pHYs", phys, phys.Length)
+            End If
 
             _idat = New StrumienFragmentow(_plik, "IDAT")
             'nagłówek zlib (deflate, okno 32 kB)
@@ -337,7 +345,7 @@ Public Class ZapisJpeg
     Private ReadOnly _wierszBufor(0)() As Byte
     Private _zakonczony As Boolean
 
-    Public Sub New(sciezka As String, szerokosc As Integer, wysokosc As Integer, jakosc As Integer)
+    Public Sub New(sciezka As String, szerokosc As Integer, wysokosc As Integer, jakosc As Integer, Optional dpi As Integer = 0)
         MyBase.New(szerokosc, wysokosc)
         If szerokosc > 65500 OrElse wysokosc > 65500 Then
             Throw New ArgumentException("Format JPEG pozwala na obraz o boku najwyżej 65500 pikseli - wybierz GeoTIFF lub PNG")
@@ -347,6 +355,11 @@ Public Class ZapisJpeg
             _jpeg = New jpeg_compress_struct(New jpeg_error_mgr()) With {
                 .Image_width = szerokosc, .Image_height = wysokosc, .Input_components = 3, .In_color_space = J_COLOR_SPACE.JCS_RGB}
             _jpeg.jpeg_set_defaults()
+            If dpi > 0 Then
+                _jpeg.Density_unit = DensityUnit.DotsInch
+                _jpeg.X_density = CShort(dpi)
+                _jpeg.Y_density = CShort(dpi)
+            End If
             _jpeg.jpeg_set_quality(Math.Max(1, Math.Min(100, jakosc)), True)
             _jpeg.jpeg_stdio_dest(_plik)
             _jpeg.jpeg_start_compress(True)
@@ -453,7 +466,8 @@ Public Class ZapisGeoTiff
     End Class
 
     Public Sub New(sciezka As String, szerokosc As Integer, wysokosc As Integer, kompresjaJpeg As Boolean, jakosc As Integer,
-                   uklad As UkladWspolrzednych, zasieg As Zasieg, Optional kanaly As Integer = 3, Optional piramidy As Boolean = True)
+                   uklad As UkladWspolrzednych, zasieg As Zasieg, Optional kanaly As Integer = 3, Optional piramidy As Boolean = True,
+                   Optional dpi As Integer = 0)
         MyBase.New(szerokosc, wysokosc, If(kompresjaJpeg, 3, kanaly))
         If String.IsNullOrWhiteSpace(sciezka) Then Throw New ArgumentException("Pusta ścieżka pliku.", NameOf(sciezka))
         If kompresjaJpeg AndAlso Me.Kanaly <> 3 Then
@@ -479,6 +493,11 @@ Public Class ZapisGeoTiff
             If _tiff Is Nothing Then Throw New IOException("Nie można utworzyć pliku " & _sciezka)
             KonfigurujKatalog(_tiff, szerokosc, wysokosc, Me.Kanaly, kompresjaJpeg, _jakosc, czyPiramida:=False)
             ZapiszTagiGeoTiff(_tiff, szerokosc, wysokosc, uklad, zasieg)
+            If dpi > 0 Then
+                _tiff.SetField(TiffTag.RESOLUTIONUNIT, ResUnit.INCH)
+                _tiff.SetField(TiffTag.XRESOLUTION, CDbl(dpi))
+                _tiff.SetField(TiffTag.YRESOLUTION, CDbl(dpi))
+            End If
 
             If piramidy Then
                 Dim w = szerokosc, h = wysokosc, n = 1

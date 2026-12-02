@@ -23,8 +23,14 @@ Friend NotInheritable Class FormAtlasPdf
     Private ReadOnly _formatZapisu As ComboBox = Lista("PDF (jeden plik)", "Obrazy JPEG (folder)", "Obrazy PNG (folder)")
     Private ReadOnly _siatka As ComboBox = Lista(
         "Brak", "PL-1992", "PL-2000 automatycznie", "PL-2000 strefa 5", "PL-2000 strefa 6", "PL-2000 strefa 7", "PL-2000 strefa 8",
-        "UTM automatycznie", "UTM 33N", "UTM 34N", "UTM 35N")
+        "UTM automatycznie", "UTM 33N", "UTM 34N", "UTM 35N", "WGS84 (stopnie / minuty)")
+    Private ReadOnly _heksy As New PanelSiatkiHeksagonalnej()
+    Private ReadOnly _wstepneHeksy As NakladkaHeksagonalna
+    Private ReadOnly _wstepnaSiatkaKm As ParametrySiatkiKilometrowej
+    Private _stylSiatkiKm As ParametrySiatkiKilometrowej = ParametrySiatkiKilometrowej.DomyslnaDlaAtlasu()
+    Private ReadOnly _btnWygladSiatkiKm As New Button With {.Text = "Wygląd i opisy…", .AutoSize = True, .Enabled = False}
     Private ReadOnly _formaSiatki As ComboBox = Lista("Tylko ramka", "Pełna siatka")
+    Private ReadOnly _trybSiatkiKm As ComboBox = Lista(TrybyMieszaniaSiatek.Nazwy)
     Private ReadOnly _krokSiatki As ComboBox = Lista("Automatyczny", "50 m", "100 m", "250 m", "500 m", "1 km", "2 km", "5 km", "10 km")
     Private ReadOnly _tytul As New TextBox With {.Width = 192, .PlaceholderText = "Opcjonalny tytuł atlasu"}
     Private ReadOnly _zakresArkuszy As New TextBox With {.Width = 192, .PlaceholderText = "Wszystkie (np. 1, 3-5)"}
@@ -60,8 +66,9 @@ Friend NotInheritable Class FormAtlasPdf
     Private ReadOnly _trybPrzesuwania As New CheckBox With {.Text = "✋ Przesuń mapę", .Appearance = Appearance.Button, .AutoSize = True, .Height = 28, .Enabled = False}
     Private ReadOnly _resetPrzesuniecia As New Button With {.Text = "↺ Wyśrodkuj", .AutoSize = True, .Height = 28, .Visible = False}
     Private ReadOnly _statusPodgladu As New Label With {.AutoSize = True, .ForeColor = StylOkien.TekstPomocniczy, .Margin = New Padding(8, 7, 4, 0)}
-    Private ReadOnly _pasekInfoWmts As New Panel With {.Dock = DockStyle.Fill, .Visible = False, .BackColor = StylOkien.OstrzezenieTlo, .Padding = New Padding(12, 6, 12, 6), .AutoSize = True}
-    Private ReadOnly _lblInfoWmts As New Label With {.AutoSize = True, .ForeColor = StylOkien.OstrzezenieTekst, .Dock = DockStyle.Fill}
+    Private ReadOnly _pasekInfoWmts As New Panel With {.Dock = DockStyle.Fill, .Height = 42, .Margin = Padding.Empty, .Visible = False,
+                                                       .BackColor = StylOkien.OstrzezenieTlo, .Padding = New Padding(12, 5, 12, 5)}
+    Private ReadOnly _lblInfoWmts As New Label With {.AutoEllipsis = True, .ForeColor = StylOkien.OstrzezenieTekst, .Dock = DockStyle.Fill}
     Private ReadOnly _pasekPracy As New Panel With {.Dock = DockStyle.Fill, .Visible = False, .BackColor = StylOkien.InfoTlo, .Padding = New Padding(12, 6, 12, 6), .AutoSize = True}
     Private ReadOnly _etykietaPracy As New Label With {.AutoSize = True, .ForeColor = StylOkien.TekstNaglowka, .Anchor = AnchorStyles.Left}
     Private ReadOnly _postepPracy As New ProgressBar With {.Width = 180, .Height = 16, .Anchor = AnchorStyles.Right, .MarqueeAnimationSpeed = 28}
@@ -84,6 +91,7 @@ Friend NotInheritable Class FormAtlasPdf
     Private ReadOnly _poczatkowyPlikTrasy As String
     Private _oczekujaceZadanie As ZadaniePobierania
     Private _podkladPodgladu As Bitmap
+    Private _pobieraniePodkladu As Task
     Private _zasiegPodkladu As Zasieg
     Private _ukladPodkladu As UkladWspolrzednych
     Private _ctsPodklad As CancellationTokenSource
@@ -102,6 +110,7 @@ Friend NotInheritable Class FormAtlasPdf
     Private _renderowanie As Task(Of Bitmap)
     Private _zmianaListy As Boolean
     Private _aktualizujeKontrolki As Boolean
+    Private _krokSiatkiCzyGeo As Boolean
     Private _wersja As Integer
     Private _przesuniecieMapyX As Double
     Private _przesuniecieMapyY As Double
@@ -113,11 +122,14 @@ Friend NotInheritable Class FormAtlasPdf
     Private _liczbaBrakujacychUzupelnienia As Integer
 
     Public Sub New(folder As String, Optional wstepneWarstwy As List(Of WarstwaAtlasu) = Nothing, Optional plikTrasy As String = "",
-                   Optional oczekujaceZadanie As ZadaniePobierania = Nothing)
+                   Optional oczekujaceZadanie As ZadaniePobierania = Nothing, Optional wstepneHeksy As NakladkaHeksagonalna = Nothing,
+                   Optional wstepnaSiatkaKm As ParametrySiatkiKilometrowej = Nothing)
         _folderStartowy = folder
         _wstepneWarstwy = wstepneWarstwy
         _poczatkowyPlikTrasy = If(plikTrasy, "")
         _oczekujaceZadanie = oczekujaceZadanie
+        _wstepneHeksy = wstepneHeksy
+        _wstepnaSiatkaKm = wstepnaSiatkaKm
         Text = "Atlas PDF"
         KeyPreview = True
         StartPosition = FormStartPosition.CenterParent
@@ -180,10 +192,14 @@ Friend NotInheritable Class FormAtlasPdf
             _pominPuste.Checked = Ustawienia.AtlasPominPuste
             _wypelnijPuste.Checked = Ustawienia.AtlasWypelnijPuste
             _siatka.SelectedIndex = Math.Max(0, Math.Min(_siatka.Items.Count - 1, Ustawienia.AtlasUkladSiatki))
+            OdswiezListeKrokowSiatki(CzyWybranaSiatkaGeo())
             _formaSiatki.SelectedIndex = Math.Max(0, Math.Min(1, Ustawienia.AtlasFormaSiatki))
             _formaSiatki.Enabled = _siatka.SelectedIndex > 0
             _krokSiatki.SelectedIndex = Math.Max(0, Math.Min(_krokSiatki.Items.Count - 1, Ustawienia.AtlasKrokSiatki))
             _krokSiatki.Enabled = _siatka.SelectedIndex > 0
+            _trybSiatkiKm.SelectedIndex = Math.Clamp(Ustawienia.AtlasTrybSiatki, 0, _trybSiatkiKm.Items.Count - 1)
+            _trybSiatkiKm.Enabled = _siatka.SelectedIndex > 0 AndAlso _formaSiatki.SelectedIndex = 1
+            _btnWygladSiatkiKm.Enabled = _siatka.SelectedIndex > 0
             _otworzPoZapisie.Checked = Ustawienia.AtlasOtworzPoZapisie
             AktualizujEtykietyZapisu()
         Finally
@@ -225,11 +241,23 @@ Friend NotInheritable Class FormAtlasPdf
         Dim wierszZakladki = WierszOpcji(_zakladka, _procentZakladki, New Label With {.Text = "%", .AutoSize = True})
         _opcje.Controls.AddRange({_skorowidz, _autoobrotSkorowidza, _ramka, _opisy, _podzialka, wierszOprawy, _pominPuste, wierszWypelniania, wierszZakladki})
 
-        Naglowek("Siatka współrzędnych")
+        Naglowek("Siatki na mapie")
         Dim siatki = UtworzTabelePol()
-        Pole(siatki, "Układ siatki", _siatka)
+        Pole(siatki, "Siatka kilometrowa", _siatka)
         Pole(siatki, "Rysowanie", _formaSiatki)
         Pole(siatki, "Krok siatki", _krokSiatki)
+        Pole(siatki, "Mieszanie linii km", _trybSiatkiKm)
+        Pole(siatki, "Styl siatki km", _btnWygladSiatkiKm)
+        AddHandler _btnWygladSiatkiKm.Click, AddressOf KonfigurujWygladSiatkiKm
+        Pole(siatki, "Siatka heksagonalna", _heksy).MaximumSize = New Size(104, 0)
+        AddHandler _heksy.UstawieniaKlik, Sub()
+                                             If _plan IsNot Nothing AndAlso _cts Is Nothing Then
+                                                 _heksy.Konfiguruj(Me, _zadanie, AddressOf KopiaPodkladuHeksow, _uklad)
+                                             End If
+                                         End Sub
+        AddHandler _heksy.Zmieniono, Sub()
+                                        If Not _aktualizujeKontrolki AndAlso _plan IsNot Nothing AndAlso _cts Is Nothing Then Zaplanuj()
+                                    End Sub
         _opcje.Controls.Add(siatki)
         _opcje.Controls.Add(_otworzPoZapisie)
 
@@ -265,6 +293,7 @@ Friend NotInheritable Class FormAtlasPdf
         ukladOkna.Controls.Add(New Panel With {.Dock = DockStyle.Fill, .BackColor = StylOkien.LiniaSeparatora}, 1, 0)
 
         Dim prawaStrona As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 6, .Margin = Padding.Empty}
+        prawaStrona.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
         prawaStrona.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         prawaStrona.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         prawaStrona.RowStyles.Add(New RowStyle(SizeType.AutoSize))
@@ -284,9 +313,6 @@ Friend NotInheritable Class FormAtlasPdf
 
         _pasekInfoWmts.Controls.Add(_lblInfoWmts)
         _pasekInfoWmts.Controls.Add(New Panel With {.Dock = DockStyle.Bottom, .Height = 1, .BackColor = StylOkien.LiniaSeparatora})
-        AddHandler _pasekInfoWmts.SizeChanged, Sub()
-                                                   _lblInfoWmts.MaximumSize = New Size(Math.Max(200, _pasekInfoWmts.ClientSize.Width - 24), 0)
-                                               End Sub
         prawaStrona.Controls.Add(_pasekInfoWmts, 0, 1)
 
         Dim tabelaPracy As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 3, .AutoSize = True}
@@ -354,7 +380,7 @@ Friend NotInheritable Class FormAtlasPdf
                                                  If Not _aktualizujeKontrolki AndAlso CzyPapierWlasny() Then Zaplanuj()
                                              End Sub
         Next
-        For Each kontrolka In {_orientacja, _formaSiatki, _krokSiatki}
+        For Each kontrolka In {_orientacja, _formaSiatki, _krokSiatki, _trybSiatkiKm}
             AddHandler kontrolka.SelectedIndexChanged, Sub()
                                                            If Not _aktualizujeKontrolki Then Zaplanuj()
                                                        End Sub
@@ -376,11 +402,21 @@ Friend NotInheritable Class FormAtlasPdf
         AddHandler _formatZapisu.SelectedIndexChanged, Sub()
                                                            If Not _aktualizujeKontrolki Then AktualizujEtykietyZapisu()
                                                        End Sub
+        AddHandler _formaSiatki.SelectedIndexChanged,
+            Sub() _trybSiatkiKm.Enabled = _siatka.SelectedIndex > 0 AndAlso _formaSiatki.SelectedIndex = 1
         AddHandler _siatka.SelectedIndexChanged, Sub()
                                                     If _aktualizujeKontrolki Then Return
                                                     Dim wlaczona = _siatka.SelectedIndex > 0
+                                                    _aktualizujeKontrolki = True
+                                                    Try
+                                                        OdswiezListeKrokowSiatki(CzyWybranaSiatkaGeo())
+                                                    Finally
+                                                        _aktualizujeKontrolki = False
+                                                    End Try
                                                     _formaSiatki.Enabled = wlaczona
                                                     _krokSiatki.Enabled = wlaczona
+                                                    _trybSiatkiKm.Enabled = wlaczona AndAlso _formaSiatki.SelectedIndex = 1
+                                                    _btnWygladSiatkiKm.Enabled = wlaczona
                                                     Zaplanuj()
                                                 End Sub
         AddHandler _tytul.TextChanged, Sub()
@@ -562,11 +598,152 @@ Friend NotInheritable Class FormAtlasPdf
         CancelButton = _zamknij
     End Sub
 
+    Friend Function UstawieniaHeksow(folder As String) As NakladkaHeksagonalna
+        Return _heksy.UstawieniaDlaFolderu(folder)
+    End Function
+
+    Friend Function UstawieniaSiatkiKm(folder As String) As ParametrySiatkiKilometrowej
+        If Not String.Equals(_sesja?.Folder, folder, StringComparison.OrdinalIgnoreCase) Then Return Nothing
+        If _siatka.SelectedIndex <= 0 Then Return Nothing
+        Dim czyGeo = CzyWybranaSiatkaGeo()
+        Dim krokReczny = If(Not czyGeo AndAlso _krokSiatki.SelectedIndex > 0, PlanAtlasu.KrokiSiatki(_krokSiatki.SelectedIndex - 1), 0)
+        Dim krokSekReczny = If(czyGeo AndAlso _krokSiatki.SelectedIndex > 0, SiatkaKilometrowa.KrokiSekundy(_krokSiatki.SelectedIndex - 1), 0)
+        Return ZbudujParametrySiatkiKm(krokReczny, krokSekReczny)
+    End Function
+
+    Private Function CzyWybranaSiatkaGeo() As Boolean
+        Return _siatka.SelectedIndex = 11
+    End Function
+
+    Private Sub OdswiezListeKrokowSiatki(czyGeo As Boolean)
+        If _krokSiatkiCzyGeo = czyGeo AndAlso _krokSiatki.Items.Count > 1 Then Return
+        _krokSiatkiCzyGeo = czyGeo
+        _krokSiatki.Items.Clear()
+        _krokSiatki.Items.Add("Automatyczny")
+        If czyGeo Then
+            For Each s In SiatkaKilometrowa.KrokiSekundy
+                _krokSiatki.Items.Add(SiatkaKilometrowa.FormatujKrokKatowy(s))
+            Next
+        Else
+            For Each k In PlanAtlasu.KrokiSiatki
+                _krokSiatki.Items.Add(FormatujKrok(k))
+            Next
+        End If
+        _krokSiatki.SelectedIndex = 0
+    End Sub
+
+    Private Function AktualnyKodUkladuSiatki() As Integer
+        Select Case _siatka.SelectedIndex
+            Case 1 : Return 2180
+            Case 2 : Return SiatkaKilometrowa.KodPl2000Auto
+            Case 3 : Return 2176
+            Case 4 : Return 2177
+            Case 5 : Return 2178
+            Case 6 : Return 2179
+            Case 7 : Return SiatkaKilometrowa.KodUtmAuto
+            Case 8 : Return 32633
+            Case 9 : Return 32634
+            Case 10 : Return 32635
+            Case 11 : Return SiatkaKilometrowa.KodWgs84
+            Case Else : Return 0
+        End Select
+    End Function
+
+    Private Shared Function IndeksDlaKoduSiatki(kod As Integer) As Integer
+        Select Case kod
+            Case 2180 : Return 1
+            Case SiatkaKilometrowa.KodPl2000Auto : Return 2
+            Case 2176 : Return 3
+            Case 2177 : Return 4
+            Case 2178 : Return 5
+            Case 2179 : Return 6
+            Case SiatkaKilometrowa.KodUtmAuto : Return 7
+            Case 32633 : Return 8
+            Case 32634 : Return 9
+            Case 32635 : Return 10
+            Case SiatkaKilometrowa.KodWgs84 : Return 11
+            Case Else : Return 1
+        End Select
+    End Function
+
+    Private Function ZbudujParametrySiatkiKm(krokReczny As Integer, Optional krokSekReczny As Integer = 0) As ParametrySiatkiKilometrowej
+        Dim p = _stylSiatkiKm.Kopia()
+        Dim kod = AktualnyKodUkladuSiatki()
+        If kod > 0 Then p.UkladSiatki = CType(kod, UkladSiatkiWydruku)
+        p.KrokMetry = If(kod = SiatkaKilometrowa.KodWgs84, 0, krokReczny)
+        p.KrokSekundy = If(kod = SiatkaKilometrowa.KodWgs84, krokSekReczny, 0)
+        p.TylkoRamka = (_formaSiatki.SelectedIndex = 0)
+        p.BialyMarginesMm = 0
+        p.StopkaRedakcyjna = False
+        p.TrybMieszania = CType(Math.Max(0, _trybSiatkiKm.SelectedIndex), TrybMieszania)
+        Return p
+    End Function
+
+    Private Sub ZastosujSiatkeKm(parametry As ParametrySiatkiKilometrowej, tylkoStyl As Boolean)
+        If parametry Is Nothing Then Return
+        _stylSiatkiKm = parametry.Kopia()
+        If tylkoStyl Then Return
+        _aktualizujeKontrolki = True
+        Try
+            _siatka.SelectedIndex = IndeksDlaKoduSiatki(CInt(parametry.UkladSiatki))
+            Dim czyGeo = (parametry.UkladSiatki = UkladSiatkiWydruku.Wgs84Geograficzna)
+            OdswiezListeKrokowSiatki(czyGeo)
+            _formaSiatki.SelectedIndex = If(parametry.TylkoRamka, 0, 1)
+            Dim idxKroku = If(czyGeo,
+                              SiatkaKilometrowa.KrokiSekundy.ToList().IndexOf(parametry.KrokSekundy),
+                              PlanAtlasu.KrokiSiatki.ToList().IndexOf(parametry.KrokMetry))
+            _krokSiatki.SelectedIndex = If(idxKroku >= 0, idxKroku + 1, 0)
+            _trybSiatkiKm.SelectedIndex = Math.Clamp(CInt(parametry.TrybMieszania), 0, _trybSiatkiKm.Items.Count - 1)
+            Dim wlaczona = _siatka.SelectedIndex > 0
+            _formaSiatki.Enabled = wlaczona
+            _krokSiatki.Enabled = wlaczona
+            _trybSiatkiKm.Enabled = wlaczona AndAlso _formaSiatki.SelectedIndex = 1
+            _btnWygladSiatkiKm.Enabled = wlaczona
+        Finally
+            _aktualizujeKontrolki = False
+        End Try
+    End Sub
+
+    Private Sub KonfigurujWygladSiatkiKm(sender As Object, e As EventArgs)
+        If _sesja Is Nothing OrElse _uklad Is Nothing OrElse _plan Is Nothing OrElse _cts IsNot Nothing Then Return
+        Dim czyGeo = CzyWybranaSiatkaGeo()
+        Dim krokReczny = If(Not czyGeo AndAlso _krokSiatki.SelectedIndex > 0, PlanAtlasu.KrokiSiatki(_krokSiatki.SelectedIndex - 1), 0)
+        Dim krokSekReczny = If(czyGeo AndAlso _krokSiatki.SelectedIndex > 0, SiatkaKilometrowa.KrokiSekundy(_krokSiatki.SelectedIndex - 1), 0)
+        Dim aktualna = ZbudujParametrySiatkiKm(krokReczny, krokSekReczny)
+        Dim obszar = _plan.ObwiedniaArkuszy()
+        If Not obszar.Poprawny Then obszar = _sesja.Siatka.Obszar
+        Dim kopiaPodkladu = KopiujBitmape(_podkladPodgladu)
+        Dim podklad As (Obraz As Bitmap, Zasieg As Zasieg, Uklad As UkladWspolrzednych)? =
+            If(kopiaPodkladu IsNot Nothing, (kopiaPodkladu, _zasiegPodkladu, _ukladPodkladu),
+               CType(Nothing, (Obraz As Bitmap, Zasieg As Zasieg, Uklad As UkladWspolrzednych)?))
+        Using obrazPodkladu = kopiaPodkladu,
+              okno As New FormSiatkaKilometrowa(_uklad, obszar, aktualna, True, podklad, _zadanie,
+                                                wlaczenieWArkuszu:=Nothing, trybOkna:=TrybOknaSiatkiKm.Atlas)
+            If okno.ShowDialog(Me) <> DialogResult.OK Then Return
+            ZastosujSiatkeKm(okno.Wynik, tylkoStyl:=False)
+            Try
+                FormSiatkaKilometrowa.ZapiszWSesji(_sesja.Folder, _stylSiatkiKm)
+            Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+                MessageBox.Show(Me, "Styl siatki będzie użyty w bieżącym atlasie. Nie udało się zapamiętać ustawień w folderze sesji." &
+                                vbCrLf & OpisBledu.Z(ex), "Siatka kilometrowa", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
+            Zaplanuj()
+        End Using
+    End Sub
+
     Protected Overrides Sub OnShown(e As EventArgs)
         MyBase.OnShown(e)
         If _wstepneWarstwy IsNot Nothing AndAlso _wstepneWarstwy.Count > 0 Then
             _kompozycja = _wstepneWarstwy.Select(Function(w) w.Kopia()).ToList()
             _sesja = _kompozycja(0).Sesja
+            _heksy.UstawSesje(_sesja)
+            _heksy.Przejmij(_wstepneHeksy, True)
+            If _wstepnaSiatkaKm IsNot Nothing Then
+                ZastosujSiatkeKm(_wstepnaSiatkaKm, tylkoStyl:=False)
+            Else
+                Dim zSesjiKm = FormSiatkaKilometrowa.OdczytajZSesji(_sesja.Folder, _sesja.Uklad)
+                If zSesjiKm IsNot Nothing Then ZastosujSiatkeKm(zSesjiKm, tylkoStyl:=True)
+            End If
             _warstwy.Text = $"Warstwy i korekta ({_kompozycja.Count})…"
             _warstwy.Enabled = True
             UstawTraseSesji()
@@ -579,7 +756,7 @@ Friend NotInheritable Class FormAtlasPdf
             PokazZrodlo()
             Zaplanuj()
             If _oczekujaceZadanie IsNot Nothing AndAlso Not Form1.TrybTestowyBezSieci Then
-                PobierzPodkladPodgladuAsync()
+                _pobieraniePodkladu = PobierzPodkladPodgladuAsync()
             End If
         Else
             Dim uwaga = ""
@@ -682,6 +859,8 @@ Friend NotInheritable Class FormAtlasPdf
             _kompozycja.Insert(0, podklad)
             _warstwy.Text = $"Warstwy i korekta ({_kompozycja.Count})…"
             _sesja = sesja
+            Dim zSesjiKm = FormSiatkaKilometrowa.OdczytajZSesji(sesja.Folder, sesja.Uklad)
+            _stylSiatkiKm = If(zSesjiKm, ParametrySiatkiKilometrowej.DomyslnaDlaAtlasu())
             _oczekujaceZadanie = Nothing
             _pasekInfoWmts.Visible = False
             _podkladPodgladu?.Dispose()
@@ -909,11 +1088,12 @@ Friend NotInheritable Class FormAtlasPdf
     Private Sub Zaplanuj()
         If _cts IsNot Nothing AndAlso Not _trwaZapis Then _cts.Cancel()
         _plan = Nothing
+        _heksy.UstawSesje(_sesja)
         If _sesja Is Nothing Then Return
         Try
             Dim indeksSiatki = _siatka.SelectedIndex
-            ' 0: Brak, 1: PL-1992, 2: PL-2000 auto, 3..6: PL-2000 5..8, 7: UTM auto, 8..10: UTM 33N..35N
-            Dim kody = {0, 2180, 0, 2176, 2177, 2178, 2179, 0, 32633, 32634, 32635}
+            ' 0: Brak, 1: PL-1992, 2: PL-2000 auto, 3..6: PL-2000 5..8, 7: UTM auto, 8..10: UTM 33N..35N, 11: WGS84
+            Dim kody = {0, 2180, 0, 2176, 2177, 2178, 2179, 0, 32633, 32634, 32635, SiatkaKilometrowa.KodWgs84}
             Dim ukladSesji = _sesja.Uklad
             Dim siatkaWlaczona = indeksSiatki > 0
             Dim srodek = SrodekAtlasu()
@@ -930,7 +1110,7 @@ Friend NotInheritable Class FormAtlasPdf
                 _aktualizujeKontrolki = False
             End Try
             Select Case indeksSiatki
-                Case 0
+                Case 0, 11
                     _uklad = If(ukladSesji.Geograficzny, UkladWspolrzednych.PL1992, ukladSesji)
                 Case 2
                     _uklad = _sugerowanyPl2000
@@ -972,12 +1152,20 @@ Friend NotInheritable Class FormAtlasPdf
             Dim skalaDocelowa = If(_skala.SelectedIndex = 0,
                                    PlanAtlasu.SugerowanaSkala(szer, wys, obszar, _trasa, _opisy.Checked, _podzialka.Checked, siatkaWlaczona, zakladka, oprawaMm),
                                    stalaSkala)
-            Dim krokReczny = If(_krokSiatki.SelectedIndex > 0, PlanAtlasu.KrokiSiatki(_krokSiatki.SelectedIndex - 1), 0)
+            Dim czyGeo = (indeksSiatki = 11)
+            Dim krokReczny = If(Not czyGeo AndAlso _krokSiatki.SelectedIndex > 0, PlanAtlasu.KrokiSiatki(_krokSiatki.SelectedIndex - 1), 0)
+            Dim krokSekReczny = If(czyGeo AndAlso _krokSiatki.SelectedIndex > 0, SiatkaKilometrowa.KrokiSekundy(_krokSiatki.SelectedIndex - 1), 0)
             _aktualizujeKontrolki = True
             Try
                 _orientacja.Items(0) = If(poziom, "Automatyczna (Pozioma)", "Automatyczna (Pionowa)")
                 _skala.Items(0) = $"Automatyczna (1:{skalaDocelowa:N0})"
-                _krokSiatki.Items(0) = $"Automatyczny ({FormatujKrok(PlanAtlasu.DomyslnyKrokSiatki(skalaDocelowa))})"
+                If czyGeo Then
+                    Dim szacStopnie = (szer / 1000.0 * skalaDocelowa) / 71500.0
+                    Dim autoSek = SiatkaKilometrowa.DobierzKrokKatowySekundy(szacStopnie)
+                    _krokSiatki.Items(0) = $"Automatyczny ({SiatkaKilometrowa.FormatujKrokKatowy(autoSek)})"
+                Else
+                    _krokSiatki.Items(0) = $"Automatyczny ({FormatujKrok(PlanAtlasu.DomyslnyKrokSiatki(skalaDocelowa))})"
+                End If
                 If _skala.SelectedIndex = 0 OrElse Not CzySkalaWlasna() Then
                     _mianownik.Value = Math.Clamp(skalaDocelowa, CInt(_mianownik.Minimum), CInt(_mianownik.Maximum))
                 End If
@@ -996,7 +1184,8 @@ Friend NotInheritable Class FormAtlasPdf
                                    _autoobrotSkorowidza.Checked, _ramka.Checked)
             AktualizujBrakiUzupelnienia()
             _zadanie = New ZadanieEksportu With {.Zrodlo = _kompozycja(0).Sesja.Zrodlo, .Uklad = ukladSesji,
-                                               .KorekcjaMip = _kompozycja(0).Korekta.Kopia()}
+                                               .KorekcjaMip = _kompozycja(0).Korekta.Kopia(), .SiatkaHeksagonalna = _heksy.Aktywna,
+                                               .SiatkaKilometrowa = If(siatkaWlaczona, ZbudujParametrySiatkiKm(krokReczny, krokSekReczny), Nothing)}
             For i = 0 To _kompozycja.Count - 1
                 Dim warstwa = _kompozycja(i)
                 Dim sesja = warstwa.Sesja
@@ -1046,8 +1235,23 @@ Friend NotInheritable Class FormAtlasPdf
             Dim etykieta = If(_siatka.SelectedIndex = 7, "Siatka UTM", "Sugerowana siatka UTM")
             tekst &= vbLf & $"{etykieta} {_sugerowanyUtm.OznaczenieStrefyUtm()}"
         End If
-        If _plan.KrokSiatki > 0 Then tekst &= vbLf & $"Odstęp siatki: {FormatujKrok(_plan.KrokSiatki)}"
-        Dim gestosc = PlanAtlasu.OstrzezenieGestosciSiatki(_plan)
+        If _plan.KrokSiatki > 0 Then
+            If CzyWybranaSiatkaGeo() Then
+                Dim szacStopnie = _plan.Arkusze(0).Zasieg.Szerokosc / 71500.0
+                Dim sek = If(_krokSiatki.SelectedIndex > 0,
+                             SiatkaKilometrowa.KrokiSekundy(_krokSiatki.SelectedIndex - 1),
+                             SiatkaKilometrowa.DobierzKrokKatowySekundy(szacStopnie))
+                tekst &= vbLf & $"Odstęp siatki WGS84: {SiatkaKilometrowa.FormatujKrokKatowy(sek)}"
+            Else
+                tekst &= vbLf & $"Odstęp siatki: {FormatujKrok(_plan.KrokSiatki)}"
+            End If
+        End If
+        Dim heksy = _heksy.Aktywna
+        If heksy IsNot Nothing Then
+            Dim rozstawMm = heksy.Siatka.Rozstaw * 1000 / _plan.Skala
+            tekst &= vbLf & $"Heks na wydruku: ok. {rozstawMm:0.##} mm między bokami"
+        End If
+        Dim gestosc = If(CzyWybranaSiatkaGeo(), "", PlanAtlasu.OstrzezenieGestosciSiatki(_plan))
         If gestosc <> "" Then tekst &= vbLf & gestosc
         Dim pikselM = If(_sesja.Uklad.Geograficzny,
                          _sesja.Siatka.RozmiarPiksela * 111320 * Math.Cos(SrodekAtlasu().Szerokosc * Math.PI / 180),
@@ -1210,7 +1414,14 @@ Friend NotInheritable Class FormAtlasPdf
         End Try
     End Sub
 
-    Private Async Sub PobierzPodkladPodgladuAsync()
+    Private Async Function KopiaPodkladuHeksow() As Task(Of (Obraz As Bitmap, Zasieg As Zasieg, Uklad As UkladWspolrzednych)?)
+        If _pobieraniePodkladu IsNot Nothing Then Await _pobieraniePodkladu
+        Dim obraz = KopiujBitmape(_podkladPodgladu)
+        If obraz Is Nothing Then Return Nothing
+        Return (obraz, _zasiegPodkladu, _ukladPodkladu)
+    End Function
+
+    Private Async Function PobierzPodkladPodgladuAsync() As Task
         Dim zadanie = _oczekujaceZadanie
         If zadanie Is Nothing OrElse IsDisposed Then Return
         _ctsPodklad?.Cancel()
@@ -1227,7 +1438,8 @@ Friend NotInheritable Class FormAtlasPdf
             Dim piksel = Math.Max(obszar.Szerokosc / 760.0, obszar.Wysokosc / 760.0)
             Dim pikselDocelowy = zadanie.Siatka.RozmiarPiksela
             If ZarzadcaSzablonow.CzyZawieraAutomatyczneWmtsTopo(zestaw) AndAlso piksel > pikselDocelowy * 1.15 Then
-                _lblInfoWmts.Text = $"Uwaga do podglądu: warstwa TOPO_WMTS automatycznie dobiera skalę (podgląd pokazuje cały obszar przy ~{piksel:0.#} m/px, a plik końcowy zostanie pobrany przy {pikselDocelowy:0.##} m/px – np. 1:10 000 zamiast 1:25 000). Jeśli chcesz mieć pełną kontrolę nad skalą mapy, wybierz w oknie głównym konkretną warstwę WMS z grupy 'Skany map topograficznych GUGiK'."
+                _lblInfoWmts.Text = $"TOPO_WMTS dobiera skalę automatycznie. Podgląd: {piksel:0.#} m/px. Zapis: {pikselDocelowy:0.##} m/px."
+                _toolTip.SetToolTip(_lblInfoWmts, "Mapa w podglądzie może pochodzić z innej skali niż plik końcowy. Aby wybrać konkretną skalę, użyj warstwy WMS z grupy Skany map topograficznych GUGiK.")
                 _pasekInfoWmts.Visible = True
             Else
                 _pasekInfoWmts.Visible = False
@@ -1262,7 +1474,7 @@ Friend NotInheritable Class FormAtlasPdf
         Catch
             ' Podgląd tła jest opcjonalny — układ stron działa również bez niego.
         End Try
-    End Sub
+    End Function
 
     Private Async Function PobierzOczekujacaSesjeAsync() As Task(Of Boolean)
         Dim zadanie = _oczekujaceZadanie
@@ -1623,10 +1835,16 @@ Friend NotInheritable Class FormAtlasPdf
             _pominPuste.Checked = True
             _wypelnijPuste.Checked = False
             _siatka.SelectedIndex = 0
+            OdswiezListeKrokowSiatki(False)
+            _heksy.Wylacz()
+            _stylSiatkiKm = ParametrySiatkiKilometrowej.DomyslnaDlaAtlasu()
+            _btnWygladSiatkiKm.Enabled = False
             _formaSiatki.SelectedIndex = 0
             _formaSiatki.Enabled = False
             _krokSiatki.SelectedIndex = 0
             _krokSiatki.Enabled = False
+            _trybSiatkiKm.SelectedIndex = 0
+            _trybSiatkiKm.Enabled = False
             _otworzPoZapisie.Checked = True
             _powiekszenie100.Checked = False
             _trybPrzesuwania.Checked = False
@@ -1681,6 +1899,7 @@ Friend NotInheritable Class FormAtlasPdf
         Ustawienia.AtlasUkladSiatki = _siatka.SelectedIndex
         Ustawienia.AtlasFormaSiatki = _formaSiatki.SelectedIndex
         Ustawienia.AtlasKrokSiatki = _krokSiatki.SelectedIndex
+        Ustawienia.AtlasTrybSiatki = Math.Max(0, _trybSiatkiKm.SelectedIndex)
         Ustawienia.AtlasOtworzPoZapisie = _otworzPoZapisie.Checked
         _timer.Dispose()
         _tytulTimer.Dispose()

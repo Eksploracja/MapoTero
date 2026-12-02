@@ -76,6 +76,9 @@ Public Class PozycjaGaleriiWarstw
     <JsonPropertyName("zrodlo")>
     Public Property Zrodlo As String = ""
 
+    <JsonPropertyName("adres_uslugi")>
+    Public Property AdresUslugi As String = ""
+
     <JsonPropertyName("obrazek")>
     Public Property Obrazek As String = ""
 

@@ -80,12 +80,15 @@ jeśli arkusz ma wstawiać program CAD bez obsługi GeoTIFF.
 
 ---
 
-## Opcje arkusza: siatka kilometrowa i ślad trasy
+## Opcje arkusza: siatki współrzędnych, stopka redakcyjna i ślad trasy
 
-Po wybraniu formatu **Arkusz** poniżej sekcji formatu pojawia się panel *Opcje arkusza*:
+Po wybraniu formatu **Arkusz** poniżej sekcji formatu pojawiają się panele *Opcje arkusza* oraz *Siatki na mapie*:
 
-* **Siatka km:** rysuje na mapie siatkę kilometrową wraz z opisem współrzędnych na marginesach arkusza. Możesz wybrać układ siatki (*Układ arkusza*, *PUWG 1992*, *UTM 33N–35N*, *PL-2000* strefy *5–8*) oraz krok linii (*Auto*, *500 m*, *1 km*, *2 km*, *5 km*, *10 km*).
+* **Siatka km / geograficzna:** włącza wektorową siatkę współrzędnych (**PL-1992**, **PL-2000** z automatycznym doborem strefy i strefami **5–8**, **UTM** z automatycznym doborem strefy i strefami **33N–35N**, oraz **WGS84** w stopniach i minutach). W oknie *Ustawienia siatki...* z podglądem na żywo dobierzesz krok linii (*50 m–10 km* lub *15″–1°*), rysowanie samej ramki albo pełnej siatki, kolor, grubość, krycie i tryb mieszania. Możesz też włączyć **biały margines** (300 DPI dla wydruku 100%), topograficzny styl ramki **Zebra** (naprzemienne czarno-białe segmenty co jedno oczko siatki z cienką obwódką) oraz opcjonalną **stopkę redakcyjną** z tytułem, opisem skali i podziałką liniową.
+* **Siatka heksagonalna:** nakłada siatkę sześciokątną z opcjonalną numeracją pól w układzie mapy lub innym układzie metrycznym.
 * **Ślad trasy...:** wczytuje plik GPX, KML lub KMZ i rysuje jego trasę bezpośrednio na scalonym arkuszu (przydatne przy przygotowywaniu map do druku).
+
+Ustawienia obu siatek zapisują się w folderze sesji (`siatka_kilometrowa.txt` oraz `siatka_heksagonalna.txt`), więc po otwarciu kolejnego eksportu, kreatora lub Atlasu PDF program odtwarza je automatycznie. W trybie wiersza poleceń (CLI) te same nakładki włączają flagi `--siatka-km` i `--siatka-heks`.
 
 ---
 
