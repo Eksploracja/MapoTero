@@ -372,7 +372,9 @@ Public Class NakladkaWydrukuTesty
         Assert.True((2.0 * 3600.0) / krokKat <= SiatkaKilometrowa.MaksLiniiNaOs)
 
         Assert.Equal(1000.0, SiatkaKilometrowa.DobierzPodzialkeMetry(5000.0))
-        Assert.Equal(10.0, SiatkaKilometrowa.DobierzPodzialkeMetry(20.0))
+        ' MT-040: odcinek podziałki najwyżej 1/4 szerokości mapy także dla map węższych niż 40 m
+        Assert.Equal(5.0, SiatkaKilometrowa.DobierzPodzialkeMetry(20.0))
+        Assert.Equal(1.0, SiatkaKilometrowa.DobierzPodzialkeMetry(6.0))
     End Sub
 
     <Fact>

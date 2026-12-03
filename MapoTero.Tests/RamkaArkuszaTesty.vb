@@ -9,6 +9,30 @@ Imports MapoTero.Core
 Imports Xunit
 
 Public Class RamkaArkuszaTesty
+    <Theory>
+    <InlineData(UkladSiatkiWydruku.UtmAuto, "UTM 34N")>
+    <InlineData(UkladSiatkiWydruku.Pl2000Auto, "PL-2000 str. 7")>
+    Public Sub StopkaRedakcyjna_PodajeRozwiazanyUkladSiatki(uklad As UkladSiatkiWydruku, oczekiwany As String)
+        ' MT-037: arkusz PL-1992 w Warszawie, siatka „auto” - dawniej stopka pokazywała „UTM -30420N” i „PL-2000 auto”
+        Dim arkusz As New ZakresArkusza With {.SzerokoscPx = 2000, .WysokoscPx = 2000, .RozmiarPikselaM = 1,
+                                             .LewyEastingM = 636000, .GornyNorthingM = 488000}
+        Dim parametry As New ParametrySiatkiKilometrowej With {.UkladSiatki = uklad, .KrokMetry = 500,
+                                                              .StopkaRedakcyjna = True, .BialyMarginesMm = 6}
+        Dim ramka As New RamkaArkusza(arkusz, parametry, RamkaArkusza.MarginesPiksele(6), 300, ukladArkusza:=UkladWspolrzednych.PL1992)
+        Assert.StartsWith(oczekiwany & " ", ramka.PodtytulStopki)
+    End Sub
+
+    <Fact>
+    Public Sub KrokSiatkiWInnymUkladzie_NieZawyzonyPrzezZapas()
+        ' MT-042: zakres siatki UTM na arkuszu PL-1992 jest poszerzony o krok z każdej strony; dobór kroku z tej
+        ' szerokości dawał 1000 m zamiast 500 m dla obszaru 3,8 km
+        Dim zasieg As New Zasieg(486000, 636000, 489800, 639800)
+        Dim parametry As New ParametrySiatkiKilometrowej With {.UkladSiatki = UkladSiatkiWydruku.UtmAuto}
+        Dim geometria = RendererNakladekWydruku.PrzygotujSiatkeKilometrowa(UkladWspolrzednych.PL1992, zasieg, parametry)
+        Dim szerokosc = RendererNakladekWydruku.SzerokoscSiatkiBezZapasu(geometria.Zakres, parametry)
+        Assert.InRange(szerokosc, 3700.0, 3950.0)
+        Assert.Equal(500, RendererNakladekWydruku.DobierzKrokSiatki(New ZakresArkusza(), szerokosc))
+    End Sub
     <Fact>
     Public Sub OpisyMieszczaSieNaCzterechMarginesachPozaKreskami()
         Const m As Integer = 71

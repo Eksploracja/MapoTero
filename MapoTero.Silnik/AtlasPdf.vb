@@ -435,7 +435,10 @@ Public NotInheritable Class AtlasPdf
                         Dim punkty = If(arkusz Is Nothing,
                                         linia.Select(przeksztalcNaSkorowidz).ToList(),
                                         linia.Select(Function(p) arkusz.NaArkusz(p)).ToList())
-                        linieStrony.Add(punkty.Select(doStrony).ToArray())
+                        ' ślad przycinany do strony - punkty daleko poza nią przepełniały współrzędne GDI+ (MT-060)
+                        Dim graniceStrony = g.VisibleClipBounds
+                        graniceStrony.Inflate(32.0F, 32.0F)
+                        linieStrony.AddRange(RendererNakladekWydruku.PrzytnijLamanaDoObrazu(punkty.Select(doStrony).ToList(), graniceStrony))
                     Next
                     For Each pts In linieStrony
                         g.DrawLines(sladObwodka, pts)

@@ -1105,7 +1105,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                     km.KrokSekundy = SiatkaKilometrowa.DobierzKrokKatowySekundy(szerStopnie)
                 End If
             ElseIf km.KrokMetry <= 0 AndAlso geom.Zakres IsNot Nothing Then
-                Dim szerM = Math.Abs(geom.Zakres.Item2 - geom.Zakres.Item1)
+                Dim szerM = RendererNakladekWydruku.SzerokoscSiatkiBezZapasu(geom.Zakres, km)
                 km.KrokMetry = RendererNakladekWydruku.DobierzKrokSiatki(New ZakresArkusza(), szerM)
             End If
             wynik.SiatkaKm = km

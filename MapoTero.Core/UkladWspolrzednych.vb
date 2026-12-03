@@ -156,6 +156,8 @@ Public NotInheritable Class UkladWspolrzednych
     End Function
 
     Public Function OznaczenieStrefyUtm() As String
+        ' tylko kody UTM WGS84 (32601-32660, 32701-32760); dla innych układów powstawało np. „-30420N” (MT-037)
+        If Epsg < 32601 OrElse Epsg > 32760 OrElse (Epsg > 32660 AndAlso Epsg < 32701) Then Return ""
         Dim poludnie = Epsg >= 32701
         Return (Epsg - If(poludnie, 32700, 32600)).ToString(CultureInfo.InvariantCulture) & If(poludnie, "S", "N")
     End Function

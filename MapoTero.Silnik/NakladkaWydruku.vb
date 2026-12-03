@@ -207,6 +207,28 @@ Public NotInheritable Class RendererNakladekWydruku
         Return Math.Clamp(Math.Min(szerPx, wysPx) / 6.0, 96.0, RamkaArkusza.DpiZapisu)
     End Function
 
+    ''' <summary>
+    ''' Szerokość wschód-zachód zakresu siatki z <see cref="PrzygotujSiatkeKilometrowa"/> bez zapasu, który ta funkcja
+    ''' dodaje z każdej strony. Krok siatki dobierany z szerokości z zapasem wychodził o stopień za duży (MT-042).
+    ''' </summary>
+    Public Shared Function SzerokoscSiatkiBezZapasu(zakres As Tuple(Of Double, Double, Double, Double), parametry As ParametrySiatkiKilometrowej) As Double
+        If zakres Is Nothing Then Return 0
+        Dim szerE = Math.Abs(zakres.Item2 - zakres.Item1)
+        Dim zapas As Double = 0
+        If parametry IsNot Nothing AndAlso parametry.KrokMetry > 0 Then
+            zapas = parametry.KrokMetry
+        Else
+            ' zapas = DobierzKrokSiatki(większa rozpiętość bez zapasu) - jedyny krok k spełniający ten warunek
+            Dim rozpietosc = Math.Max(szerE, Math.Abs(zakres.Item4 - zakres.Item3))
+            For Each k In KrokiSiatki
+                If rozpietosc - 2 * k > 0 AndAlso DobierzKrokSiatki(New ZakresArkusza(), rozpietosc - 2 * k) = k Then zapas = k : Exit For
+            Next
+        End If
+        Return Math.Max(0, szerE - 2 * zapas)
+    End Function
+
+    Private Shared ReadOnly KrokiSiatki As Integer() = {100, 250, 500, 1000, 2000, 5000, 10000}
+
     Public Shared Function DobierzKrokSiatki(arkusz As ZakresArkusza, Optional szerokoscM As Double = 0) As Integer
         Dim szerokosc As Double = If(szerokoscM > 0, szerokoscM, arkusz.SzerokoscPx * arkusz.RozmiarPikselaM)
         Dim docelowy As Double = szerokosc / 8.0
@@ -306,7 +328,7 @@ Public NotInheritable Class RendererNakladekWydruku
             krokSek = SiatkaKilometrowa.OgraniczGestoscKrokuKatowego(krokSek, rozpietoscGeo)
             pokazSek = (krokSek < 60 OrElse krokSek Mod 60 <> 0)
         Else
-            Dim rozpietosc = If(zakresMetrowySiatki Is Nothing, 0, Math.Abs(zakresMetrowySiatki.Item2 - zakresMetrowySiatki.Item1))
+            Dim rozpietosc = SzerokoscSiatkiBezZapasu(zakresMetrowySiatki, parametry)
             krok = If(parametry.KrokMetry > 0, parametry.KrokMetry, DobierzKrokSiatki(arkusz, rozpietosc))
             krok = SiatkaKilometrowa.OgraniczGestoscKroku(krok, Math.Max(maxE - minE, maxN - minN))
         End If
@@ -555,41 +577,21 @@ Public NotInheritable Class RendererNakladekWydruku
                       .EndCap = LineCap.Round
                   }
 
+                ' odcinki przycinane do widocznego pasa (z zapasem na grubość linii) - dawniej punkty dalej niż
+                ' 100 000 px były odrzucane razem z odcinkami przechodzącymi przez obraz (MT-041)
+                Dim granice = g.VisibleClipBounds
+                granice.Inflate(styl.GruboscLiniiPx + 16.0F, styl.GruboscLiniiPx + 16.0F)
                 For Each seg As List(Of (Lon As Double, Lat As Double)) In segmentyWgs84
                     If seg.Count < 2 Then Continue For
-                    Dim bezpieczny = Function(p As PointF) As Boolean
-                                         Return Single.IsFinite(p.X) AndAlso Single.IsFinite(p.Y) AndAlso
-                                                Math.Abs(p.X) <= 100000.0F AndAlso Math.Abs(p.Y - offsetPasaY) <= 100000.0F
-                                     End Function
-                    Dim pierwszyPunkt As PointF? = Nothing
-                    Dim ostatniPunkt As PointF? = Nothing
-                    Dim podsegment As New List(Of PointF)(seg.Count)
-
-                    For i As Integer = 0 To seg.Count - 1
-                        Dim pt = przeliczWgs84NaPiksel(seg(i).Lon, seg(i).Lat)
-                        If i = 0 Then pierwszyPunkt = pt
-                        If i = seg.Count - 1 Then ostatniPunkt = pt
-                        If bezpieczny(pt) Then
-                            podsegment.Add(pt)
-                        ElseIf podsegment.Count >= 2 Then
-                            Dim arr = podsegment.ToArray()
-                            g.DrawLines(pioroObwiedni, arr)
-                            g.DrawLines(pioroWnetrza, arr)
-                            podsegment.Clear()
-                        Else
-                            podsegment.Clear()
-                        End If
+                    Dim punkty = seg.Select(Function(p) przeliczWgs84NaPiksel(p.Lon, p.Lat)).ToList()
+                    For Each czesc In PrzytnijLamanaDoObrazu(punkty, granice)
+                        g.DrawLines(pioroObwiedni, czesc)
+                        g.DrawLines(pioroWnetrza, czesc)
                     Next
 
-                    If podsegment.Count >= 2 Then
-                        Dim arr = podsegment.ToArray()
-                        g.DrawLines(pioroObwiedni, arr)
-                        g.DrawLines(pioroWnetrza, arr)
-                    End If
-
                     If styl.RysujZnacznikiStartKoniec Then
-                        If pierwszyPunkt.HasValue AndAlso bezpieczny(pierwszyPunkt.Value) Then RysujZnacznikPunktu(g, pierwszyPunkt.Value, Color.ForestGreen)
-                        If ostatniPunkt.HasValue AndAlso bezpieczny(ostatniPunkt.Value) Then RysujZnacznikPunktu(g, ostatniPunkt.Value, Color.Crimson)
+                        If granice.Contains(punkty(0)) Then RysujZnacznikPunktu(g, punkty(0), Color.ForestGreen)
+                        If granice.Contains(punkty(punkty.Count - 1)) Then RysujZnacznikPunktu(g, punkty(punkty.Count - 1), Color.Crimson)
                     End If
                 Next
             End Using
@@ -597,6 +599,13 @@ Public NotInheritable Class RendererNakladekWydruku
             g.Restore(stan)
         End Try
     End Sub
+
+    ''' <summary>Części łamanej w prostokącie (współrzędne pikseli) - bezpieczne dla GDI+ przy punktach daleko poza obrazem.</summary>
+    Friend Shared Function PrzytnijLamanaDoObrazu(punkty As IList(Of PointF), granice As RectangleF) As List(Of PointF())
+        Dim lista = punkty.Select(Function(p) (X:=CDbl(p.X), Y:=CDbl(p.Y))).ToList()
+        Return PrzycinanieOdcinkow.PrzytnijLamana(lista, granice.Left, granice.Top, granice.Right, granice.Bottom).
+            Select(Function(c) c.Select(Function(p) New PointF(CSng(p.X), CSng(p.Y))).ToArray()).ToList()
+    End Function
 
     Private Shared Sub RysujZnacznikPunktu(g As Graphics, p As PointF, kolor As Color)
         Const promien As Single = 6.0F

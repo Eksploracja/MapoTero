@@ -499,7 +499,7 @@ Friend NotInheritable Class FormSiatkaKilometrowa
                         .RozmiarPikselaXM = _zasieg.Szerokosc / obraz.Width,
                         .RozmiarPikselaYM = _zasieg.Wysokosc / obraz.Height}
                     Dim geomPelna = RendererNakladekWydruku.PrzygotujSiatkeKilometrowa(_ukladMapy, _zasieg, parametry)
-                    Dim rozpietosc = If(geomPelna.Zakres Is Nothing, _zasieg.Szerokosc, Math.Abs(geomPelna.Zakres.Item2 - geomPelna.Zakres.Item1))
+                    Dim rozpietosc = If(geomPelna.Zakres Is Nothing, _zasieg.Szerokosc, RendererNakladekWydruku.SzerokoscSiatkiBezZapasu(geomPelna.Zakres, parametry))
                     parametry.KrokMetry = RendererNakladekWydruku.DobierzKrokSiatki(tymczasowyArkusz, rozpietosc)
                 End If
                 Dim arkusz As New ZakresArkusza With {

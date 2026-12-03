@@ -19,6 +19,13 @@ Public NotInheritable Class RamkaArkusza
     Private ReadOnly _stopka As Boolean
     Private ReadOnly _tytulStopki As String
     Private ReadOnly _podtytulStopki As String = ""
+
+    ''' <summary>Drugi wiersz stopki redakcyjnej (układ siatki, krok, skala) - do testów.</summary>
+    Friend ReadOnly Property PodtytulStopki As String
+        Get
+            Return _podtytulStopki
+        End Get
+    End Property
     Private ReadOnly _podzialkaPx As Single
     Private ReadOnly _podzialkaTekst As String = ""
     Private ReadOnly _etykiety As New List(Of SiatkaAtlasu.EtykietaRamki)
@@ -85,7 +92,7 @@ Public NotInheritable Class RamkaArkusza
             krokSek = SiatkaKilometrowa.OgraniczGestoscKrokuKatowego(krokSek, rozpietoscGeo)
             pokazSek = (krokSek < 60 OrElse krokSek Mod 60 <> 0)
         Else
-            Dim szerokoscSiatki = If(zakres Is Nothing, 0, Math.Abs(zakres.Item2 - zakres.Item1))
+            Dim szerokoscSiatki = RendererNakladekWydruku.SzerokoscSiatkiBezZapasu(zakres, parametry)
             krok = If(parametry.KrokMetry > 0, parametry.KrokMetry, RendererNakladekWydruku.DobierzKrokSiatki(arkusz, szerokoscSiatki))
             krok = SiatkaKilometrowa.OgraniczGestoscKroku(krok, Math.Max(maxE - minE, maxN - minN))
         End If
@@ -93,8 +100,16 @@ Public NotInheritable Class RamkaArkusza
         If _stopka Then
             Dim szerokoscM = WyznaczSzerokoscMetrowaArkusza(arkusz, ukladArkusza)
             Dim krokTekst = If(czyGeo, SiatkaKilometrowa.FormatujKrokKatowy(krokSek), SiatkaKilometrowa.FormatujKrok(krok))
-            Dim ukladTekst = SiatkaKilometrowa.SkrotUkladu(CInt(parametry.UkladSiatki), ukladArkusza)
-            Dim skalaMianownik = CInt(Math.Round(szerokoscM / Math.Max(0.001, arkusz.SzerokoscPx / dpi * 0.0254)))
+            ' opis ma podać układ siatki (np. strefę UTM dla środka arkusza), a nie układ arkusza - dawniej przy
+            ' siatce „UTM auto” na arkuszu PL-1992 stopka pokazywała „UTM -30420N” (MT-037)
+            Dim ukladSiatki = ukladArkusza
+            If ukladArkusza IsNot Nothing Then
+                Dim srodek As New PunktXY((arkusz.DolnyNorthingM + arkusz.GornyNorthingM) / 2, (arkusz.LewyEastingM + arkusz.PrawyEastingM) / 2)
+                ukladSiatki = SiatkaKilometrowa.RozwiazUklad(CInt(parametry.UkladSiatki), ukladArkusza, ukladArkusza.DoWgs84(srodek))
+            End If
+            Dim ukladTekst = SiatkaKilometrowa.SkrotUkladu(CInt(parametry.UkladSiatki), ukladSiatki)
+            Dim skalaD = Math.Round(szerokoscM / Math.Max(0.001, arkusz.SzerokoscPx / dpi * 0.0254))
+            Dim skalaMianownik = If(Double.IsFinite(skalaD) AndAlso skalaD <= Integer.MaxValue, CInt(Math.Max(0.0, skalaD)), 0)
             _podtytulStopki = $"{ukladTekst} · siatka {krokTekst}"
             If skalaMianownik >= 100 Then
                 _podtytulStopki &= String.Format(CultureInfo.InvariantCulture, " · ok. 1:{0:N0} ({1} DPI)", skalaMianownik, CInt(Math.Round(dpi))).Replace(","c, " "c)
@@ -241,8 +256,9 @@ Public NotInheritable Class RamkaArkusza
               pedzelCiemny As New SolidBrush(Color.FromArgb(32, 40, 48))
             g.DrawLine(liniaPodzialu, xLewo, yLinii, xPrawo, yLinii)
 
-            Dim szerSkali = If(_mapa.Width >= px(26) AndAlso _podzialkaPx >= 12.0F,
-                               Math.Min(_podzialkaPx, _mapa.Width * 0.35F), 0.0F)
+            ' pasek dłuższy niż 35% szerokości mapy jest pomijany - dawniej przycinano go bez zmiany opisu (MT-040)
+            Dim szerSkali = If(_mapa.Width >= px(26) AndAlso _podzialkaPx >= 12.0F AndAlso _podzialkaPx <= _mapa.Width * 0.35F,
+                               _podzialkaPx, 0.0F)
             Dim xPrawoTekstu = If(szerSkali > 0, xPrawo - szerSkali - px(4), xPrawo)
             Dim szerTekstu = Math.Max(0.0F, xPrawoTekstu - xLewo)
             If szerTekstu > 20.0F Then

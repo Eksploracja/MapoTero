@@ -76,8 +76,9 @@ Public Module SiatkaKilometrowa
 
     Public Function DobierzPodzialkeMetry(szerokoscMapyM As Double) As Double
         If szerokoscMapyM <= 0 OrElse Not Double.IsFinite(szerokoscMapyM) Then Return 10
-        Dim kandydaci As Double() = {10, 20, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000}
-        Dim wynik As Double = 10
+        ' 1, 2, 5 m: mapy węższe niż 40 m dostawały odcinek 10 m, dłuższy niż 1/4 mapy (MT-040)
+        Dim kandydaci As Double() = {1, 2, 5, 10, 20, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000}
+        Dim wynik As Double = kandydaci(0)
         Dim limit = szerokoscMapyM * 0.25
         For Each k In kandydaci
             If k <= limit Then wynik = k
