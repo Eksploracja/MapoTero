@@ -80,6 +80,18 @@ Public Class WarstwaWmsInfo
         Dim n As String = Nazwa.ToLowerInvariant()
         Dim t As String = Tytul.ToLowerInvariant()
         If n.Contains("orto") OrElse t.Contains("orto") Then Return 0.25
+        ' skala w tytule odczytywana jako liczba - dawniej „1:1000” zawierało „1:100” i dostawało 8 m/px,
+        ' a „1:5000” zawierało „1:50” i dostawało 4 m/px (MT-022)
+        Dim mSkala = Regex.Match(t, "1\s*:\s*(\d[\d\s ]*)")
+        Dim mianownik As Long
+        If mSkala.Success AndAlso Long.TryParse(Regex.Replace(mSkala.Groups(1).Value, "[\s ]", ""), NumberStyles.None, CultureInfo.InvariantCulture, mianownik) AndAlso mianownik > 0 Then
+            If mianownik >= 100000 Then Return 8.0
+            If mianownik >= 50000 Then Return 4.0
+            If mianownik >= 25000 Then Return 2.0
+            If mianownik >= 10000 Then Return 1.0
+            If mianownik >= 5000 Then Return 0.5
+            Return 0.25
+        End If
         'od najmniejszej skali - "100" zawiera "10", a "1:100" zawiera "1:10" (warstwa 1:100 000 dostawała piksel 1 m)
         If n.Contains("100") OrElse t.Contains("1:100") Then Return 8.0
         If n.Contains("50") OrElse t.Contains("1:50") Then Return 4.0
@@ -91,11 +103,15 @@ Public Class WarstwaWmsInfo
 
     ''' <summary>Sprawdza, czy warstwa deklaruje obsługę danego kodu EPSG (uwzględnia dziedziczenie z rodziców).</summary>
     Public Function ObslugujeEpsg(epsg As Integer) As Boolean
-        Dim szukany As String = "EPSG:" & epsg.ToString(CultureInfo.InvariantCulture)
         Dim w As WarstwaWmsInfo = Me
         While w IsNot Nothing
             For Each c In w.ObslugiwaneCrs
-                If c.IndexOf(szukany, StringComparison.OrdinalIgnoreCase) >= 0 Then Return True
+                ' kod porównywany dokładnie (końcowa liczba po „EPSG”): EPSG:2180, urn:ogc:def:crs:EPSG::2180,
+                ' http://www.opengis.net/def/crs/EPSG/0/2180; dawniej „EPSG:218” pasowało do „EPSG:2180” (MT-022)
+                If c Is Nothing OrElse c.IndexOf("EPSG", StringComparison.OrdinalIgnoreCase) < 0 Then Continue For
+                Dim m = Regex.Match(c, "(\d+)\s*$")
+                Dim kod As Integer
+                If m.Success AndAlso Integer.TryParse(m.Groups(1).Value, NumberStyles.None, CultureInfo.InvariantCulture, kod) AndAlso kod = epsg Then Return True
             Next
             w = w.Rodzic
         End While

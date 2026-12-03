@@ -99,9 +99,21 @@ Public NotInheritable Class Wms
         baza = DopisParametrPrzedLayers(baza, "REQUEST", "GetMap")
         baza = DopisParametrPrzedLayers(baza, "VERSION", Wersja(adres))
 
+        ' parametry ustalane przez program nie mogą wystąpić w zapytaniu dwa razy (serwery różnie traktują
+        ' powtórzenia) - adres zbioru map mógł je już zawierać (MT-020)
+        baza = Regex.Replace(baza, "(?<=[?&])(bbox|width|height|format)=[^&]*(&|$)", "", RegexOptions.IgnoreCase).TrimEnd("&"c)
+        Dim maStyle As Boolean = Regex.IsMatch(baza, "[?&]styles=", RegexOptions.IgnoreCase)
+
         Dim lista As New List(Of String)
+        Dim istniejaceWarstwy As New HashSet(Of String)(StringComparer.Ordinal)
+        Dim mIstniejace = Regex.Match(baza, "[?&]layers=([^&]*)", RegexOptions.IgnoreCase)
+        If mIstniejace.Success Then
+            For Each n In mIstniejace.Groups(1).Value.Split(","c)
+                If n <> "" Then istniejaceWarstwy.Add(Uri.UnescapeDataString(n))
+            Next
+        End If
         For Each w In warstwy
-            If Not String.IsNullOrEmpty(w) Then lista.Add(Uri.EscapeDataString(w))
+            If Not String.IsNullOrEmpty(w) AndAlso istniejaceWarstwy.Add(w) Then lista.Add(Uri.EscapeDataString(w))
         Next
         Dim nowe As String = String.Join(",", lista)
         If nowe <> "" Then
@@ -128,7 +140,7 @@ Public NotInheritable Class Wms
         End If
 
         Dim fmt As String = If(format.StartsWith("image/", StringComparison.OrdinalIgnoreCase), format, "image/" & format)
-        Dim wynik As String = baza & nowe & "&bbox=" & bbox & "&format=" & fmt & "&styles=&width=" &
+        Dim wynik As String = baza & nowe & "&bbox=" & bbox & "&format=" & fmt & If(maStyle, "", "&styles=") & "&width=" &
                               szerokoscPx.ToString(CultureInfo.InvariantCulture) & "&height=" & wysokoscPx.ToString(CultureInfo.InvariantCulture)
         If przezroczystosc AndAlso CzyFormatZPrzezroczystoscia(format) AndAlso
            Not Regex.IsMatch(baza, "[?&]transparent=", RegexOptions.IgnoreCase) Then wynik &= "&transparent=TRUE"

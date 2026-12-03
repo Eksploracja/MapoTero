@@ -158,10 +158,18 @@ Public NotInheritable Class NakladanieObrazow
                         Dim w01 = (1.0 - tx) * ty
                         Dim w11 = tx * ty
 
-                        Dim a = CInt(Math.Round(((c00 >> 24) And &HFF) * w00 + ((c10 >> 24) And &HFF) * w10 + ((c01 >> 24) And &HFF) * w01 + ((c11 >> 24) And &HFF) * w11))
-                        Dim r = CInt(Math.Round(((c00 >> 16) And &HFF) * w00 + ((c10 >> 16) And &HFF) * w10 + ((c01 >> 16) And &HFF) * w01 + ((c11 >> 16) And &HFF) * w11))
-                        Dim g = CInt(Math.Round(((c00 >> 8) And &HFF) * w00 + ((c10 >> 8) And &HFF) * w10 + ((c01 >> 8) And &HFF) * w01 + ((c11 >> 8) And &HFF) * w11))
-                        Dim b = CInt(Math.Round((c00 And &HFF) * w00 + (c10 And &HFF) * w10 + (c01 And &HFF) * w01 + (c11 And &HFF) * w11))
+                        ' kolory ważone kryciem (alfa przemnożona): przezroczyste piksele (zwykle czarne 0,0,0,0) nie
+                        ' przyciemniają brzegów nakładek PNG po reprojekcji (MT-039)
+                        Dim a00 = ((c00 >> 24) And &HFF) * w00, a10 = ((c10 >> 24) And &HFF) * w10
+                        Dim a01 = ((c01 >> 24) And &HFF) * w01, a11 = ((c11 >> 24) And &HFF) * w11
+                        Dim sumaA = a00 + a10 + a01 + a11
+                        Dim a = CInt(Math.Round(sumaA))
+                        Dim r As Integer = 0, g As Integer = 0, b As Integer = 0
+                        If sumaA > 0 Then
+                            r = CInt(Math.Round((((c00 >> 16) And &HFF) * a00 + ((c10 >> 16) And &HFF) * a10 + ((c01 >> 16) And &HFF) * a01 + ((c11 >> 16) And &HFF) * a11) / sumaA))
+                            g = CInt(Math.Round((((c00 >> 8) And &HFF) * a00 + ((c10 >> 8) And &HFF) * a10 + ((c01 >> 8) And &HFF) * a01 + ((c11 >> 8) And &HFF) * a11) / sumaA))
+                            b = CInt(Math.Round(((c00 And &HFF) * a00 + (c10 And &HFF) * a10 + (c01 And &HFF) * a01 + (c11 And &HFF) * a11) / sumaA))
+                        End If
                         wynik(rowBase + px) = (Math.Clamp(a, 0, 255) << 24) Or (Math.Clamp(r, 0, 255) << 16) Or (Math.Clamp(g, 0, 255) << 8) Or Math.Clamp(b, 0, 255)
                     Next
                 Next

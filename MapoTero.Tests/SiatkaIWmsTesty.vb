@@ -2,6 +2,7 @@
 'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
+Imports System.Text.RegularExpressions
 Imports MapoTero.Core
 Imports Xunit
 
@@ -115,6 +116,45 @@ Public Class WmsTesty
         'WMS 1.1.1 - zawsze wschód, północ
         Dim z4 = Wms.ZapytanieGetMap("http://s/wms?version=1.1.1&SRS=EPSG:2180&layers=", {"A"}, UkladWspolrzednych.PL1992, z, "png", 250, 250, False)
         Assert.Contains("&bbox=600000,500000,600500,500500&", z4)
+    End Sub
+
+    <Fact>
+    Public Sub ParametryZAdresu_NiePowtarzajaSie()
+        ' MT-020: warstwa już obecna w adresie nie jest dopisywana drugi raz, a bbox/format/width/height z adresu
+        ' zastępowane są wartościami programu; własne styles z adresu zostają
+        Dim u = Wms.ZapytanieGetMap("http://s/wms?version=1.3.0&CRS=EPSG:2180&format=image/gif&styles=szary&layers=X1,X2&width=10",
+                                    {"X2", "P", "P"}, UkladWspolrzednych.PL1992, New Zasieg(0, 0, 1, 1), "png", 5, 6, False)
+        Assert.Contains("layers=X1,X2,P&", u)
+        Assert.Equal(1, Regex.Matches(u, "[?&]format=").Count)
+        Assert.Equal(1, Regex.Matches(u, "[?&]width=").Count)
+        Assert.Equal(1, Regex.Matches(u, "[?&]styles=").Count)
+        Assert.Contains("format=image/png", u)
+        Assert.Contains("styles=szary", u)
+        Assert.Contains("width=5&height=6", u)
+    End Sub
+
+    <Theory>
+    <InlineData("Mapa zasadnicza 1:1000", 0.25)>
+    <InlineData("Mapa 1:5000", 0.5)>
+    <InlineData("Mapa 1:25 000", 2.0)>
+    <InlineData("Mapa 1:100 000", 8.0)>
+    Public Sub ZalecanyRozmiarPiksela_SkalaZTytuluJakoLiczba(tytul As String, piksel As Double)
+        ' MT-022: dawniej „1:1000” dostawało 8 m/px, a „1:5000” 4 m/px
+        Assert.Equal(piksel, New WarstwaWmsInfo With {.Nazwa = "warstwa", .Tytul = tytul}.ZalecanyRozmiarPiksela())
+    End Sub
+
+    <Theory>
+    <InlineData("EPSG:2180", 2180, True)>
+    <InlineData("urn:ogc:def:crs:EPSG::2180", 2180, True)>
+    <InlineData("http://www.opengis.net/def/crs/EPSG/0/2180", 2180, True)>
+    <InlineData("EPSG:21800", 2180, False)>
+    <InlineData("EPSG:2180", 218, False)>
+    <InlineData("CRS:84", 84, False)>
+    Public Sub ObslugujeEpsg_PorownujeKodDokladnie(crs As String, epsg As Integer, oczekiwane As Boolean)
+        ' MT-022: dawniej porównanie fragmentu tekstu („EPSG:218” pasowało do „EPSG:2180”)
+        Dim w As New WarstwaWmsInfo With {.Nazwa = "a"}
+        w.ObslugiwaneCrs.Add(crs)
+        Assert.Equal(oczekiwane, w.ObslugujeEpsg(epsg))
     End Sub
 
     <Fact>

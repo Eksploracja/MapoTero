@@ -722,6 +722,12 @@ Public NotInheritable Class PobieranieSegmentow
         Return Tuple.Create(CType(Nothing, Byte()), opis)
     End Function
 
+    ''' <summary>Wymiar obrazu zapytania zastępczego: co najmniej bok, najwyżej 2048 px; liczba ograniczana przed CInt.</summary>
+    Private Shared Function OgraniczWymiarWms(wartosc As Double, bok As Integer) As Integer
+        If Not Double.IsFinite(wartosc) OrElse wartosc <= bok Then Return bok
+        Return Math.Max(bok, CInt(Math.Min(Math.Max(2048.0, bok), Math.Ceiling(wartosc))))
+    End Function
+
     Private Shared Async Function PobierzIPrzeliczWmsAsync(z As ZadaniePobierania, g As GrupaZapytania, ukladZrodla As UkladWspolrzednych,
                                                            zasiegCelu As Zasieg, bok As Integer, format As String, przezroczyste As Boolean,
                                                            token As CancellationToken, Optional uzyjRegulatora As Boolean = True) As Task(Of Tuple(Of Integer(), String))
@@ -730,15 +736,25 @@ Public NotInheritable Class PobieranieSegmentow
             Return Tuple.Create(CType(Nothing, Integer()), "niepoprawny zasięg układu zastępczego")
         End If
         Dim szerZrodla As Integer = bok, wysZrodla As Integer = bok
-        If ukladZrodla.Geograficzny <> z.Uklad.Geograficzny Then
+        If ukladZrodla.Geograficzny AndAlso Not z.Uklad.Geograficzny Then
+            ' sesja metryczna, serwer zastępczy w stopniach: rozmiar źródła = stopnie * metry/stopień / metry na piksel
             Dim mSz As Double, mDl As Double
             Georeferencja.MetrowNaStopien(zasiegZrodla.Srodek.X, mSz, mDl)
             Dim pikselCelu = Math.Max(0.0001, zasiegCelu.Wysokosc / bok)
-            If mDl > 0 Then szerZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(zasiegZrodla.Szerokosc * mDl / pikselCelu))))
-            If mSz > 0 Then wysZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(zasiegZrodla.Wysokosc * mSz / pikselCelu))))
+            If mDl > 0 Then szerZrodla = OgraniczWymiarWms(zasiegZrodla.Szerokosc * mDl / pikselCelu, bok)
+            If mSz > 0 Then wysZrodla = OgraniczWymiarWms(zasiegZrodla.Wysokosc * mSz / pikselCelu, bok)
+        ElseIf z.Uklad.Geograficzny AndAlso Not ukladZrodla.Geograficzny Then
+            ' sesja WGS84, serwer zastępczy metryczny: piksel celu w stopniach przeliczony na metry. Dawniej metrowa
+            ' współrzędna trafiała do MetrowNaStopien jako szerokość geograficzna, a CInt przepełniał się (MT-028)
+            Dim mSz As Double, mDl As Double
+            Georeferencja.MetrowNaStopien(zasiegCelu.Srodek.X, mSz, mDl)
+            Dim pikselCeluE = zasiegCelu.Szerokosc * mDl / bok
+            Dim pikselCeluN = zasiegCelu.Wysokosc * mSz / bok
+            If pikselCeluE > 0 Then szerZrodla = OgraniczWymiarWms(zasiegZrodla.Szerokosc / pikselCeluE, bok)
+            If pikselCeluN > 0 Then wysZrodla = OgraniczWymiarWms(zasiegZrodla.Wysokosc / pikselCeluN, bok)
         ElseIf zasiegCelu.Szerokosc > 0 AndAlso zasiegCelu.Wysokosc > 0 Then
-            szerZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(bok * Math.Max(1.0, zasiegZrodla.Szerokosc / zasiegCelu.Szerokosc)))))
-            wysZrodla = Math.Max(bok, Math.Min(2048, CInt(Math.Ceiling(bok * Math.Max(1.0, zasiegZrodla.Wysokosc / zasiegCelu.Wysokosc)))))
+            szerZrodla = OgraniczWymiarWms(bok * Math.Max(1.0, zasiegZrodla.Szerokosc / zasiegCelu.Szerokosc), bok)
+            wysZrodla = OgraniczWymiarWms(bok * Math.Max(1.0, zasiegZrodla.Wysokosc / zasiegCelu.Wysokosc), bok)
         End If
         Dim adres = Wms.ZapytanieGetMap(g.Adres, g.Warstwy, ukladZrodla, zasiegZrodla, format, szerZrodla, wysZrodla, z.ZamienOsie, przezroczyste)
         Dim obraz = Await PobierzObrazInternalAsync(adres, z.LimitCzasuSekundy, token, z.IgnorujSsl OrElse g.IgnorujSsl, uzyjRegulatora).ConfigureAwait(False)

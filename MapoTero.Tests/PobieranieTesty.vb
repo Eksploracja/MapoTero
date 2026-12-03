@@ -135,6 +135,40 @@ Public Class PobieranieTesty
     End Function
 
     <Fact>
+    Public Async Function FallbackWms_SesjaWgs84OdrzuconaPrzezSerwer_PrzeliczaZPl1992() As Task
+        ' MT-028: serwer odrzuca EPSG:4326, program pobiera w PL-1992 i przelicza; dawniej rozmiar obrazu zastępczego
+        ' liczony był z metrów jak ze stopni i CInt rzucał OverflowException
+        Dim folder = NowyFolder()
+        Dim png = ObrazPng(64)
+        Dim zapytania As New List(Of String)
+        Using serwer As New SerwerTestowy(Function(w)
+                                              SyncLock zapytania
+                                                  zapytania.Add(w)
+                                              End SyncLock
+                                              If w.IndexOf("EPSG:4326", StringComparison.OrdinalIgnoreCase) >= 0 Then
+                                                  Return Tuple.Create(200, "text/xml", System.Text.Encoding.UTF8.GetBytes(
+                                                      "<ServiceExceptionReport><ServiceException code=""InvalidCRS"">CRS not supported</ServiceException></ServiceExceptionReport>"))
+                                              End If
+                                              Return Tuple.Create(200, "image/png", png)
+                                          End Function)
+            Try
+                Dim z = Zadanie(serwer.Adres, folder)
+                z.Uklad = UkladWspolrzednych.Wgs84
+                z.Siatka = New Siatka(New Zasieg(52.22, 21.0, 52.23, 21.01), 0.00015625, 64)
+                z.LiczbaWatkow = 1
+                Dim wynik = Await PobieranieSegmentow.PobierzAsync(z, Nothing, CancellationToken.None)
+                Assert.Equal(0, wynik.Nieudane)
+                Dim zastepcze = zapytania.Where(Function(q) q.IndexOf("EPSG:2180", StringComparison.OrdinalIgnoreCase) >= 0).ToList()
+                Assert.NotEmpty(zastepcze)
+                ' obszar 0,01° x 0,01° (ok. 680 m x 1100 m) przy pikselu ok. 11-17 m: obraz zastępczy kilkadziesiąt px, czyli minimum 64
+                Assert.All(zastepcze, Sub(q) Assert.Matches("width=(6[4-9]|[7-9]\d|1\d\d)&", q))
+            Finally
+                Usun(folder)
+            End Try
+        End Using
+    End Function
+
+    <Fact>
     Public Async Function KompletSegmentow_BezBledowIZPlikiemKoordynat() As Task
         Dim folder = NowyFolder()
         Dim png = ObrazPng(64)
