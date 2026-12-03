@@ -249,11 +249,13 @@ Friend Module SiatkaAtlasu
                     Next
                 Next
             Else
+                Dim rozpietosc = Math.Max(narozniki.Max(Function(p) p.X) - narozniki.Min(Function(p) p.X),
+                                         narozniki.Max(Function(p) p.Y) - narozniki.Min(Function(p) p.Y))
+                Dim krokWspolny = SiatkaKilometrowa.OgraniczGestoscKroku(krok, rozpietosc)
                 For Each wschod In {True, False}
                     Dim os As Func(Of PunktXY, Double) = Function(p) If(wschod, p.Y, p.X)
                     Dim min = narozniki.Min(os), max = narozniki.Max(os)
-                    Dim krokOsi = SiatkaKilometrowa.OgraniczGestoscKroku(krok, max - min)
-                    For wspolrzedna As Double = Math.Ceiling(min / krokOsi) * krokOsi To max Step krokOsi
+                    For wspolrzedna As Double = Math.Ceiling(min / krokWspolny) * krokWspolny To max Step krokWspolny
                         Dim przeciecia As New List(Of (Punkt As PointF, Krawedz As Integer))
                         For i = 0 To 3
                             Dim a = narozniki(i), b = narozniki((i + 1) Mod 4)
@@ -266,7 +268,7 @@ Friend Module SiatkaAtlasu
                         If przeciecia.Count <> 2 Then Continue For
                         If pelna Then g.DrawLine(linia, przeciecia(0).Punkt, przeciecia(1).Punkt)
                         If tylkoLinie Then Continue For
-                        Dim idxKomorki = CLng(Math.Round(wspolrzedna / krokOsi))
+                        Dim idxKomorki = CLng(Math.Round(wspolrzedna / krokWspolny))
                         For Each pr In przeciecia
                             If czyZebra AndAlso ((wschod AndAlso (pr.Krawedz = 0 OrElse pr.Krawedz = 2)) OrElse
                                                  (Not wschod AndAlso (pr.Krawedz = 1 OrElse pr.Krawedz = 3))) Then
@@ -275,7 +277,7 @@ Friend Module SiatkaAtlasu
                             End If
                         Next
                         If trybOpisow = OpisySiatkiArkusza.Brak Then Continue For
-                        Dim tekst = RendererNakladekWydruku.FormatujEtykieteWspolrzednej(wspolrzedna, krok, pelneMetry)
+                        Dim tekst = RendererNakladekWydruku.FormatujEtykieteWspolrzednej(wspolrzedna, krokWspolny, pelneMetry)
                         If Not pelneMetry AndAlso Math.Abs(wspolrzedna) >= 1000.0 Then tekst &= " km"
                         If Math.Abs(Math.Sin(arkusz.Kat)) > 0.00001 Then tekst = If(wschod, "E ", "N ") & tekst
                         For Each p In przeciecia

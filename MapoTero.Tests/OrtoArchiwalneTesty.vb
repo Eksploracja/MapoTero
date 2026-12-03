@@ -140,6 +140,21 @@ Public Class OrtoArchiwalneTesty
     End Sub
 
     <Fact>
+    Public Sub ParsujOdpowiedzWfs_OtworNieZakrywaInnejCzesciArkusza()
+        Dim xml = "<FeatureCollection xmlns:gml='http://www.opengis.net/gml/3.2'><member><SkorowidzOrtofomapy2001>" &
+            "<akt_rok>2001</akt_rok><piksel>0.75</piksel><gml:MultiSurface><gml:surfaceMember><gml:Polygon>" &
+            "<gml:exterior><gml:LinearRing><gml:posList>486000 636000 487000 636000 487000 637000 486000 637000 486000 636000</gml:posList></gml:LinearRing></gml:exterior>" &
+            "<gml:interior><gml:LinearRing><gml:posList>486200 636200 486800 636200 486800 636800 486200 636800 486200 636200</gml:posList></gml:LinearRing></gml:interior>" &
+            "</gml:Polygon></gml:surfaceMember><gml:surfaceMember><gml:Polygon>" &
+            "<gml:exterior><gml:LinearRing><gml:posList>486400 636400 486600 636400 486600 636600 486400 636600 486400 636400</gml:posList></gml:LinearRing></gml:exterior>" &
+            "</gml:Polygon></gml:surfaceMember></gml:MultiSurface></SkorowidzOrtofomapy2001></member></FeatureCollection>"
+        Dim arkusze = OrtoArchiwalne.ParsujOdpowiedzWfs(xml)
+        Assert.Single(Assert.Single(arkusze).DodatkoweObrysy1992)
+        Assert.Equal(0, OrtoArchiwalne.ObliczPokrycieProcent(arkusze, New Zasieg(486250, 636250, 486350, 636350)))
+        Assert.Equal(100, OrtoArchiwalne.ObliczPokrycieProcent(arkusze, New Zasieg(486425, 636425, 486575, 636575)))
+    End Sub
+
+    <Fact>
     Public Sub GrupujWarianty_RozdzielaRozdzielczosciKoloryIDobieraUslugeWms()
         Dim obszar As New Zasieg(486000, 636000, 487000, 637000)
         Dim arkusze = New List(Of ArkuszOrtoArchiwalnej) From {

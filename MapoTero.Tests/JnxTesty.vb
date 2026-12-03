@@ -146,8 +146,10 @@ Public Class JnxTesty
         End Try
     End Sub
 
-    <Fact>
-    Public Sub EksportDoJnxZSegmentow()
+    <Theory>
+    <InlineData(False)>
+    <InlineData(True)>
+    Public Sub EksportDoJnxZSegmentow(przytnij As Boolean)
         Dim folder = Path.Combine(Path.GetTempPath(), "MapoTero_JnxTest_" & Guid.NewGuid().ToString("N")) & Path.DirectorySeparatorChar
         Directory.CreateDirectory(folder)
         Dim plikJnx = folder & "wynik.jnx"
@@ -165,7 +167,7 @@ Public Class JnxTesty
             Next
 
             Dim siatka As New Siatka(New Zasieg(487000, 637000, 487512, 637512), 1.0, 256)
-            Dim zrodlo As New ZrodloSegmentow(folder, "_", StylNumeracji.WierszKolumna, "jpg", siatka)
+            Dim zrodlo As New ZrodloSegmentow(folder, "_", StylNumeracji.WierszKolumna, "jpg", siatka, przytnijDoObszaru:=przytnij)
             Dim m As New MetadaneMapy With {.Tytul = "Test JNX", .DataPobrania = New Date(2026, 11, 15)}
             Dim zad As New ZadanieEksportu With {
                 .Rodzaj = RodzajEksportu.Jnx,
@@ -196,6 +198,14 @@ Public Class JnxTesty
             Assert.Equal(2, liczbaPoziomow)
             Assert.Equal(50, zOrder)
             Assert.Equal("Test JNX", tytul)
+            If przytnij Then
+                Dim poprzedniaMapa = File.ReadAllBytes(plikJnx)
+                Assert.ThrowsAny(Of OperationCanceledException)(
+                    Sub() EksportMapy.Eksportuj(zad, Nothing, New CancellationToken(True)))
+                Assert.Equal(poprzedniaMapa, File.ReadAllBytes(plikJnx))
+                Assert.Empty(Directory.GetDirectories(folder))
+                Assert.Empty(Directory.GetFiles(folder, "*.tmp"))
+            End If
         Finally
             If Directory.Exists(folder) Then
                 Try
@@ -337,6 +347,41 @@ Public Class JnxTesty
             Assert.Equal(jpegB, ZapisJnx.OdczytajKafel(p2, 0, 1))
         Finally
             File.Delete(p1) : File.Delete(p2)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub BuforJnx_ZachowujeKolejnoscIWymiaryOrazSprzataPoAnulowaniu()
+        Dim folder = Directory.CreateTempSubdirectory("MapoTero-jnx-").FullName
+        Dim plik = Path.Combine(folder, "mapa.jnx")
+        Dim zasieg As New ProstokatGeo(52.1, 52.0, 21.1, 21.0)
+        Dim jpegA As Byte() = {&HFF, &HD8, 1, 2}
+        Dim jpegB As Byte() = {&HFF, &HD8, 3, 4, 5}
+        Try
+            Using bufor As New BuforKafliJnx(plik, 52.0)
+                bufor.Dodaj(15, zasieg, jpegA, 42, 64)
+                bufor.Dodaj(16, zasieg, jpegB)
+                bufor.Zapisz(plik, "Mapa", 30, CancellationToken.None)
+            End Using
+            Assert.Equal(plik, Assert.Single(Directory.GetFiles(folder)))
+            Assert.Equal(jpegA, ZapisJnx.OdczytajKafel(plik, 0, 0))
+            Assert.Equal(jpegB, ZapisJnx.OdczytajKafel(plik, 1, 0))
+            Dim wzor = Path.Combine(folder, "wzor.jnx")
+            Dim poziomA As New PoziomJnx(ZapisJnx.SkalaDlaPoziomu(15, 52.0))
+            Dim poziomB As New PoziomJnx(ZapisJnx.SkalaDlaPoziomu(16, 52.0))
+            poziomA.Kafle.Add(New KafelJnx(zasieg, jpegA, 42, 64))
+            poziomB.Kafle.Add(New KafelJnx(zasieg, jpegB))
+            ZapisJnx.Zapisz(wzor, "Mapa", 30, {poziomA, poziomB})
+            Assert.Equal(File.ReadAllBytes(wzor), File.ReadAllBytes(plik))
+
+            Using bufor As New BuforKafliJnx(plik, 52.0)
+                bufor.Dodaj(15, zasieg, jpegB)
+                Assert.ThrowsAny(Of OperationCanceledException)(Sub() bufor.Zapisz(plik, "Mapa", 30, New CancellationToken(True)))
+            End Using
+            Assert.Equal(2, Directory.GetFiles(folder).Length)
+            Assert.Equal(File.ReadAllBytes(wzor), File.ReadAllBytes(plik))
+        Finally
+            Directory.Delete(folder, recursive:=True)
         End Try
     End Sub
 

@@ -83,6 +83,7 @@ End Class
 ''' poprzez syntetyczną usługę <see cref="UslugaWmts"/>, bez pobierania dokumentu GetCapabilities.
 ''' </summary>
 Public NotInheritable Class KafleXyz
+    Friend Const MaksPoziom As Integer = 22
 
     Private Const PolosR As Double = 6378137.0
     Private Const PolowaSwiata As Double = Math.PI * PolosR
@@ -194,15 +195,15 @@ Public NotInheritable Class KafleXyz
         Dim nazwy = If(nazwyWarstw, Array.Empty(Of String)()).Where(Function(n) Not String.IsNullOrEmpty(n)).Distinct(StringComparer.Ordinal).ToList()
         If nazwy.Count = 0 Then nazwy.Add("mapa")
 
-        Dim minZ As Integer = Math.Max(0, Math.Min(22, bazowe.ZMin))
-        Dim maxZ As Integer = Math.Max(minZ, Math.Min(22, bazowe.ZMax))
+        Dim minZ As Integer = Math.Clamp(bazowe.ZMin, 0, MaksPoziom)
+        Dim maxZ As Integer = Math.Clamp(bazowe.ZMax, minZ, MaksPoziom)
         Dim rozmiarKafla As Integer = Math.Max(64, bazowe.RozmiarKafla)
         If opcjeWarstw IsNot Nothing Then
             For Each n In nazwy
                 Dim ow As OpcjeKafliXyz = Nothing
                 If opcjeWarstw.TryGetValue(n, ow) AndAlso ow IsNot Nothing Then
                     minZ = Math.Min(minZ, Math.Max(0, ow.ZMin))
-                    maxZ = Math.Max(maxZ, Math.Min(22, ow.ZMax))
+                    maxZ = Math.Max(maxZ, Math.Min(MaksPoziom, ow.ZMax))
                 End If
             Next
         End If
@@ -466,8 +467,8 @@ Public NotInheritable Class KafleXyz
 
             Dim zMin As Integer = CalkowitaJson(root, "minzoom", 0)
             Dim zMax As Integer = CalkowitaJson(root, "maxzoom", 18)
-            wynik.Opcje.ZMin = Math.Max(0, Math.Min(22, zMin))
-            wynik.Opcje.ZMax = Math.Max(wynik.Opcje.ZMin, Math.Min(22, zMax))
+            wynik.Opcje.ZMin = Math.Clamp(zMin, 0, MaksPoziom)
+            wynik.Opcje.ZMax = Math.Clamp(zMax, wynik.Opcje.ZMin, MaksPoziom)
             wynik.Opcje.Atrybucja = Regex.Replace(TekstJson(root, "attribution"), "<[^>]+>", "").Trim()
 
             Dim boundsEl As JsonElement
@@ -528,18 +529,21 @@ Public NotInheritable Class KafleXyz
             For Each ts In tileSets.Elements().Where(Function(x) x.Name.LocalName = "TileSet")
                 Dim ordStr = ts.Attribute("order")?.Value
                 Dim ord As Integer
-                If Integer.TryParse(ordStr, NumberStyles.Integer, CultureInfo.InvariantCulture, ord) Then
-                    zList.Add(ord)
-                End If
-                If bazowyHref = "" Then
+                If Not Integer.TryParse(ordStr, NumberStyles.Integer, CultureInfo.InvariantCulture, ord) Then Continue For
+                zList.Add(ord)
+                If ord >= 0 AndAlso ord <= MaksPoziom AndAlso bazowyHref = "" Then
                     Dim href = ts.Attribute("href")?.Value
                     If Not String.IsNullOrWhiteSpace(href) Then bazowyHref = href.Trim()
                 End If
             Next
         End If
         If zList.Count > 0 Then
-            wynik.Opcje.ZMin = Math.Max(0, zList.Min())
-            wynik.Opcje.ZMax = Math.Min(22, zList.Max())
+            Dim obslugiwane = zList.Where(Function(z) z >= 0 AndAlso z <= MaksPoziom).ToArray()
+            If obslugiwane.Length = 0 Then
+                Throw New FormatException($"Usługa TMS nie udostępnia poziomów powiększenia w zakresie 0–{MaksPoziom}.")
+            End If
+            wynik.Opcje.ZMin = obslugiwane.Min()
+            wynik.Opcje.ZMax = obslugiwane.Max()
         End If
 
         Dim bazaUrl As String = ""

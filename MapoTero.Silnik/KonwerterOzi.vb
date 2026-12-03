@@ -376,36 +376,33 @@ Public NotInheritable Class KonwerterOzi
                 Throw New InvalidOperationException($"Mapa wymaga {kafle.Count} kafli, a plik JNX może mieć najwyżej {MaksKafliJnx}. Podziel skan na mniejsze arkusze.")
             End If
             Dim srodekSz = (ozi.ZasiegWgs84.Polnoc + ozi.ZasiegWgs84.Poludnie) / 2.0
-            'poziomy od przeglądowego do szczegółowego - jak w eksporcie JNX z okna eksportu
-            Dim poziomy As New SortedDictionary(Of Integer, PoziomJnx)
-            Dim licznik = 0
-            For Each k In kafle
-                token.ThrowIfCancellationRequested()
-                Dim dane = KafelMercatora(srcBmp, ozi, k.X, k.Y, k.Z, jakosc, korekta)
-                If dane IsNot Nothing Then
-                    Dim poziom As PoziomJnx = Nothing
-                    If Not poziomy.TryGetValue(k.Z, poziom) Then
-                        poziom = New PoziomJnx(ZapisJnx.SkalaDlaPoziomu(k.Z, srodekSz))
-                        poziomy(k.Z) = poziom
+            Using bufor As New BuforKafliJnx(plikWyjsciowy, srodekSz)
+                Dim licznik = 0
+                For Each k In kafle
+                    token.ThrowIfCancellationRequested()
+                    Dim dane = KafelMercatora(srcBmp, ozi, k.X, k.Y, k.Z, jakosc, korekta)
+                    If dane IsNot Nothing Then
+                        Dim zasieg As New ProstokatGeo(WebMercator.Szerokosc(k.Y * 256.0, k.Z), WebMercator.Szerokosc((k.Y + 1) * 256.0, k.Z),
+                                                      WebMercator.Dlugosc((k.X + 1) * 256.0, k.Z), WebMercator.Dlugosc(k.X * 256.0, k.Z))
+                        bufor.Dodaj(k.Z, zasieg, dane)
                     End If
-                    poziom.Kafle.Add(New KafelJnx(New ProstokatGeo(WebMercator.Szerokosc(k.Y * 256.0, k.Z), WebMercator.Szerokosc((k.Y + 1) * 256.0, k.Z),
-                                                                   WebMercator.Dlugosc((k.X + 1) * 256.0, k.Z), WebMercator.Dlugosc(k.X * 256.0, k.Z)), dane))
+                    licznik += 1
+                    postep?.Report(CInt(licznik * 100L / kafle.Count))
+                Next
+
+                If bufor.Pusty Then
+                    Throw New InvalidOperationException("Nie wygenerowano żadnych kafli - kalibracja nie pokrywa obrazu mapy.")
                 End If
-                licznik += 1
-                postep?.Report(CInt(licznik * 100L / kafle.Count))
-            Next
 
-            If poziomy.Count = 0 Then
-                Throw New InvalidOperationException("Nie wygenerowano żadnych kafli - kalibracja nie pokrywa obrazu mapy.")
-            End If
-
-            Dim tytul = If(String.IsNullOrEmpty(ozi.Tytul), Path.GetFileNameWithoutExtension(plikWyjsciowy), ozi.Tytul)
-            Try
-                ZapisJnx.Zapisz(plikWyjsciowy, tytul, kolejnosc, poziomy.Values.ToList())
-            Catch
-                UsunPlikBezpiecznie(plikWyjsciowy)
-                Throw
-            End Try
+                Dim tytul = If(String.IsNullOrEmpty(ozi.Tytul), Path.GetFileNameWithoutExtension(plikWyjsciowy), ozi.Tytul)
+                token.ThrowIfCancellationRequested()
+                Try
+                    bufor.Zapisz(plikWyjsciowy, tytul, kolejnosc, token)
+                Catch
+                    UsunPlikBezpiecznie(plikWyjsciowy)
+                    Throw
+                End Try
+            End Using
         End Using
     End Sub
 

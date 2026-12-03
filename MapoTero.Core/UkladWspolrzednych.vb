@@ -341,7 +341,7 @@ Public NotInheritable Class UkladWspolrzednych
             Select Case Epsg
                 Case 2180 : nazwaWkt = "ETRS_1989_Poland_CS92"
                 Case 2176 To 2179 : nazwaWkt = "ETRS_1989_Poland_CS2000_Zone_" & (Epsg - 2171).ToString(ci)
-                Case Else : nazwaWkt = "WGS_1984_UTM_Zone_" & (Epsg - 32600).ToString(ci) & "N"
+                Case Else : nazwaWkt = "WGS_1984_UTM_Zone_" & OznaczenieStrefyUtm()
             End Select
             Dim geog As String = If(Epsg >= 32600, geogWgs84, geogGrs80)
             Return String.Format(ci,

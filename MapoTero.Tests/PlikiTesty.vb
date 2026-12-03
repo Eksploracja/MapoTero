@@ -397,6 +397,43 @@ Public Class PlikiSesjiTesty
             Directory.Delete(folder, True)
         End Try
     End Sub
+
+    <Fact>
+    Public Sub ZapisAtomowy_BlokadaPlikuZachowujeDaneIUsuwaPlikTymczasowy()
+        Dim folder = Directory.CreateTempSubdirectory("MapoTero-zapis-").FullName
+        Try
+            Dim sciezka = Path.Combine(folder, "segment.png")
+            File.WriteAllBytes(sciezka, {CByte(42)})
+            Using blokada = File.Open(sciezka, FileMode.Open, FileAccess.Read, FileShare.None)
+                Dim blad = Record.Exception(Sub() ZapisAtomowy.Bajty(sciezka, {CByte(11)}, zezwalajNaZapisBezposredni:=False))
+                Assert.True(TypeOf blad Is IOException OrElse TypeOf blad Is UnauthorizedAccessException)
+            End Using
+            Assert.Equal({CByte(42)}, File.ReadAllBytes(sciezka))
+            Assert.Equal(sciezka, Assert.Single(Directory.GetFiles(folder)))
+        Finally
+            Directory.Delete(folder, recursive:=True)
+        End Try
+    End Sub
+
+    <Theory>
+    <InlineData(-5, -10, 1, 0)>
+    <InlineData(21, 10000000, 20, 300)>
+    <InlineData(3, 5, 3, 5)>
+    Public Sub WczytajUstawienia_OgraniczaLiczbeProbIPrzerwe(proby As Integer, przerwa As Integer, oczekiwaneProby As Integer, oczekiwanaPrzerwa As Integer)
+        Dim plik = Path.GetTempFileName()
+        Try
+            Dim zapis As New PlikUstawien()
+            zapis.Ustaw("iloscProbPobrania", proby)
+            zapis.Ustaw("przerwaMiedzyProbami", przerwa)
+            zapis.Zapisz(plik, Encoding.ASCII)
+            Dim wczytane As New MapoTero.UstawieniaProgramu()
+            wczytane.Wczytaj(plik)
+            Assert.Equal(oczekiwaneProby, wczytane.IloscProbPobrania)
+            Assert.Equal(oczekiwanaPrzerwa, wczytane.PrzerwaMiedzyProbami)
+        Finally
+            File.Delete(plik)
+        End Try
+    End Sub
 End Class
 
 Public Class GeoreferencjaTesty

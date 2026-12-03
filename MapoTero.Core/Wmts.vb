@@ -186,6 +186,7 @@ Public Class UslugaWmts
     Public ReadOnly Property Zestawy As New List(Of ZestawMacierzyWmts)
     ''' <summary>Adres operacji GetTile w trybie KVP; pusty, gdy usługa udostępnia kafle tylko w trybie REST.</summary>
     Public Property AdresKvp As String = ""
+    Friend Property AdresKvpZDokumentu As Boolean
 
     ''' <summary>
     ''' Wyszukuje warstwę według identyfikatora, z tolerancją na wielkość liter, tytuł
@@ -343,14 +344,24 @@ Public Class UslugaWmts
                     Dim kodowania = eg.Descendants().Where(Function(x) x.Name.LocalName = "Value").Select(Function(x) x.Value.Trim()).ToList()
                     If kodowania.Count = 0 OrElse kodowania.Any(Function(k) k.Equals("KVP", StringComparison.OrdinalIgnoreCase)) Then
                         Dim href = Atrybut(eg, "href")
-                        u.AdresKvp = If(Not String.IsNullOrEmpty(href) AndAlso Not WmsCapabilities.JestAdresemLokalnym(href), href, If(adresCapabilities, ""))
+                        If String.IsNullOrEmpty(href) OrElse WmsCapabilities.JestAdresemLokalnym(href) Then
+                            u.AdresKvpZDokumentu = True
+                            u.AdresKvp = If(adresCapabilities, "")
+                            Continue For
+                        End If
+                        u.AdresKvpZDokumentu = False
+                        u.AdresKvp = href
                         Exit For
                     End If
                 Next
+                If Not u.AdresKvpZDokumentu AndAlso u.AdresKvp <> "" Then Exit For
             Next
         End If
         'usługa bez szablonów REST lub z brakującym KVP - próba KVP pod adresem dokumentu
-        If u.AdresKvp = "" AndAlso u.Warstwy.Any(Function(w) w.Szablony.Count = 0) Then u.AdresKvp = If(adresCapabilities, "")
+        If u.AdresKvp = "" AndAlso u.Warstwy.Any(Function(w) w.Szablony.Count = 0) Then
+            u.AdresKvp = If(adresCapabilities, "")
+            u.AdresKvpZDokumentu = True
+        End If
         Return u
     End Function
 
@@ -517,8 +528,8 @@ Public Class PlanWmts
             Throw New InvalidOperationException("obszar segmentów leży poza zasięgiem kafli warstwy WMTS """ & identyfikatorWarstwy & """")
         End If
 
-        'tryb KVP albo REST (gdy usługa nie udostępnia KVP)
-        If usluga.AdresKvp <> "" OrElse Warstwa.Szablony.Count = 0 Then
+        'Zapasowy adres dokumentu jest tylko dla warstw bez szablonu REST.
+        If (usluga.AdresKvp <> "" AndAlso Not usluga.AdresKvpZDokumentu) OrElse Warstwa.Szablony.Count = 0 Then
             Format = Wmts.WybierzFormat(Warstwa.Formaty, formatSegmentow)
         Else
             Format = Wmts.WybierzFormat(Warstwa.Szablony.Select(Function(s) s.Format).ToList(), formatSegmentow)

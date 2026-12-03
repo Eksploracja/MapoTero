@@ -320,6 +320,10 @@ Public Class FormZaawansowanyMbtiles
             End If
         End If
 
+        If _warstwy.Any(Function(item) TenSamFolder(item.Folder, folder)) Then
+            Loguj("Sesja jest już na liście: " & folder, SystemColors.ControlText)
+            Return
+        End If
         Dim w As New WarstwaWielowarstwowa With {.Folder = folder}
         Dim blad As String = ""
         If Not w.WczytajSesje(blad) Then

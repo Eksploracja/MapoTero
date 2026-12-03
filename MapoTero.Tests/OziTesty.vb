@@ -390,6 +390,17 @@ Public Class OziTesty
             Dim docelowyMbtiles = Path.Combine(folderDocelowy, "arkusz_a.mbtiles")
             Assert.True(File.Exists(docelowyMbtiles))
             Assert.True(New FileInfo(docelowyMbtiles).Length > 1000)
+
+            Dim wynikJnx = KonwerterOzi.KonwertujWsadowo({plikMap1}, folderDocelowy,
+                                                         FormatKonwersjiOzi.Jnx, 50, 80, False, Nothing, CancellationToken.None)
+            Assert.Equal(1, wynikJnx.Sukcesy)
+            Dim docelowyJnx = Path.Combine(folderDocelowy, "arkusz_a.jnx")
+            Dim wersja, poziomy, kolejnosc, produkt As Integer
+            Dim tytul As String = ""
+            Assert.True(ZapisJnx.WeryfikujJnx(docelowyJnx, wersja, poziomy, kolejnosc, produkt, tytul))
+            Assert.True(poziomy > 0)
+            Assert.NotEmpty(ZapisJnx.OdczytajKafel(docelowyJnx, 0, 0))
+            Assert.Empty(Directory.GetFiles(folderDocelowy, "*.tmp"))
         Finally
             If Directory.Exists(folderZrodlowy) Then Directory.Delete(folderZrodlowy, True)
             If Directory.Exists(folderDocelowy) Then Directory.Delete(folderDocelowy, True)

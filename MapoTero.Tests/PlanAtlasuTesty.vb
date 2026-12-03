@@ -7,6 +7,22 @@ Imports MapoTero.Core
 Imports Xunit
 
 Public Class PlanAtlasuTesty
+    <Fact>
+    Public Sub SiatkaArkusza_OgraniczaGestoscJednakowymKrokiemObuOsi()
+        Dim arkusz = ArkuszAtlasu.DoSkorowidza(New Zasieg(0, 0, 30, 1000), kat:=0)
+        Dim przeciecia As New List(Of PunktXY)
+        Using obraz As New Bitmap(1000, 30), g = Graphics.FromImage(obraz)
+            SiatkaAtlasu.Rysuj(g, arkusz, New Rectangle(0, 0, obraz.Width, obraz.Height), 5, True,
+                             Function(p)
+                                 przeciecia.Add(p)
+                                 Return New PointF(CSng(p.Y), CSng(30 - p.X))
+                             End Function, 150, tylkoLinie:=True)
+        End Using
+        Assert.Contains(przeciecia, Function(p) p.X = 15 AndAlso p.Y = 0)
+        Assert.Contains(przeciecia, Function(p) p.X = 0 AndAlso p.Y = 15)
+        Assert.DoesNotContain(przeciecia, Function(p) p.X = 5 OrElse p.Y = 5)
+    End Sub
+
     <Theory>
     <InlineData(500706.7, 4)>
     <InlineData(500706.701, 5)>

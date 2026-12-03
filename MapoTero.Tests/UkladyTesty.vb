@@ -7,6 +7,13 @@ Imports Xunit
 
 Public Class UkladyTesty
 
+    <Fact>
+    Public Sub WktUtm_DlaPoludniaPodajeWlasciwyNumerIPolkule()
+        Dim uklad = UkladWspolrzednych.SugerujUtm(New PunktGeo(-33, 18))
+        Assert.Equal(32734, uklad.Epsg)
+        Assert.Contains("WGS_1984_UTM_Zone_34S", uklad.Wkt)
+    End Sub
+
     'wartości wzorcowe: PROJ 9.8 (pyproj), punkty siatki obejmującej Polskę; X - północ, Y - wschód [m]
     <Theory>
     <InlineData(2180, 49.2, 14.2, 159148.3840, 150488.3878)>

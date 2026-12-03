@@ -24,6 +24,9 @@
 * Skrypty SCR wskazują pełne ścieżki rastrów, więc można je uruchomić w rysunku zapisanym w innym folderze. Przy eksporcie SCR lub LISP program ostrzega o rastrach z niekwadratowymi pikselami.
 * Poprawiona kolejność warstw MBTiles przekazywanych z kreatora. Poprawki eksportu KMZ, JNX i TrekBuddy oraz ochrony istniejących plików przy przerwaniu konwersji OziExplorer i GeoTIFF.
 * Transfer Wi-Fi zgłasza brak lub blokadę pliku przed rozpoczęciem pobierania. Przy kopiowaniu na Garmina dysk stały trafia na listę po wykryciu pliku urządzenia lub mapy bazowej.
+* Przycięte mapy JNX i konwersja OziExplorer do JNX zapisują kafle na dysku podczas pracy, ograniczając zużycie pamięci przy dużych mapach.
+* Nakładka śladu na arkusz przyjmuje również `gx:Track` z KML i KMZ. Atlas PDF utrzymuje ten sam krok siatki w obu osiach, a Historyczne ortofotomapy uwzględniają otwory w pokryciu arkuszy.
+* Kreator serwerów wykrywa powiększenia XYZ do poziomu 22 i poprawnie wybiera szablon REST dla WMTS z adresem KVP wskazującym na serwer lokalny. Ponowne dodanie folderu sesji do kompilatora MBTiles pomija sesję już widoczną na liście.
 
 ## Co zrobisz w MapoTero?
 

@@ -3528,6 +3528,7 @@ Public Class FormKreatorMapy
             End If
 
         Catch ex As OperationCanceledException
+            If IsDisposed OrElse Disposing Then Exit Function
             Dim pozostale = PoliczWszystkieBrakiWZadaniach()
             Dim calkowite = If(sumaSegmentow > 0, CInt(sumaSegmentow), _zadaniaPobierania.Sum(Function(zp) CInt(zp.Siatka.LiczbaSegmentow)))
             pbPostep.Style = ProgressBarStyle.Blocks

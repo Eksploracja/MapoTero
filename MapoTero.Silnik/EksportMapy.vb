@@ -46,8 +46,7 @@ Public Class ZrodloSegmentow
     Private ReadOnly _istnieje(,) As Boolean
     Private ReadOnly _liczbaIstniejacych As Integer
 
-    'pamięć podręczna zdekodowanych segmentów (BGRA, wierszami): klucz = wiersz * 100000 + kolumna (Long - przy ponad
-    '21474 wierszach klucz typu Integer się przepełniał); Nothing - brak pliku
+    'Pamięć podręczna zdekodowanych segmentów (BGRA, wierszami). Indeks liniowy ma krok równy szerokości siatki.
     Private ReadOnly _pamiec As New Dictionary(Of Long, LinkedListNode(Of KeyValuePair(Of Long, Byte())))
     Private ReadOnly _kolejnosc As New LinkedList(Of KeyValuePair(Of Long, Byte()))
     Private ReadOnly _maksSegmentow As Integer
@@ -343,7 +342,7 @@ Public Class ZrodloSegmentow
     ''' pod nią, więc wielowątkowe renderowanie kafli (kompilator MBTiles) czekało na jeden wątek dekodujący.
     ''' </summary>
     Friend Function Segment(wiersz As Integer, kolumna As Integer) As Byte()
-        Dim klucz As Long = wiersz * 100000L + kolumna
+        Dim klucz As Long = CLng(wiersz) * _siatka.LiczbaKolumn + kolumna
         Dim genStart As Integer = Volatile.Read(_pokolenie)
         Dim thr = _ostatniWatek.Value
         If thr IsNot Nothing AndAlso thr.Item1 = klucz AndAlso thr.Item2 = genStart Then Return thr.Item3
@@ -699,6 +698,8 @@ Public NotInheritable Class EksportMapy
                 eksport()
             ElseIf z.Rodzaj = RodzajEksportu.TrekBuddy Then
                 EksportGeoTiff(z, postep, token)
+            ElseIf z.Rodzaj = RodzajEksportu.Jnx AndAlso z.Zrodlo.PrzytnijDoObszaru Then
+                EksportPrzycietegoJnx(z, postep, token)
             Else
                 Eksportuj(z, postep, token)
             End If
@@ -749,16 +750,14 @@ Public NotInheritable Class EksportMapy
     End Function
 
     Public Shared Sub Eksportuj(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken)
-        If z.Rodzaj = RodzajEksportu.TrekBuddy Then
-            'Kafle i archiwum robocze tworzymy w osobnym folderze także przy bezpośrednim eksporcie.
+        If z.Rodzaj = RodzajEksportu.TrekBuddy OrElse (z.Rodzaj = RodzajEksportu.Jnx AndAlso z.Zrodlo.PrzytnijDoObszaru) Then
+            'Kafle i plik roboczy tworzymy w osobnym folderze także przy bezpośrednim eksporcie.
             EksportujBezpiecznie(z, postep, token)
             Return
         End If
         Try
             If z.Rodzaj = RodzajEksportu.GeoTiff Then
                 EksportGeoTiff(z, postep, token)
-            ElseIf z.Rodzaj = RodzajEksportu.Jnx AndAlso z.Zrodlo.PrzytnijDoObszaru Then
-                EksportPrzycietegoJnx(z, postep, token)
             ElseIf z.Piramida Then
                 EksportPiramidy(z, postep, token)
             Else
@@ -1807,44 +1806,43 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim obszar = ProstokatGeo.Wpisany(z.Uklad, z.Zrodlo.ZasiegMapy)
         If Not obszar.Poprawny Then obszar = ProstokatGeo.Opisany(z.Uklad, z.Zrodlo.ZasiegMapy)
         Dim szerokoscGeo = (obszar.Polnoc + obszar.Poludnie) / 2
-        Dim poziomy As New List(Of PoziomJnx)
         Dim plany = Enumerable.Range(z.PoziomMin, z.PoziomMax - z.PoziomMin + 1).
             Select(Function(p) New PlanKmz(obszar, WebMercator.RozmiarPiksela(szerokoscGeo, p), 256, 0)).ToList()
         Dim wszystkie = plany.Sum(Function(p) CLng(p.LiczbaKafli))
         Dim gotowe As Long = 0
-        For i = 0 To plany.Count - 1
-            Dim plan = plany(i)
-            Dim zoom = z.PoziomMin + i
-            ' Mapa wieloskalowa: każdy poziom rysowany ze źródła swojej skali (np. WIG 1:300 000 przy oddaleniu)
-            Dim warstwy = z.WarstwyRenderowania(zoom)
-            If warstwy Is Nothing Then
-                gotowe += plan.LiczbaKafli
-                Continue For
-            End If
-            Dim poziom As New PoziomJnx(ZapisJnx.SkalaDlaPoziomu(zoom, szerokoscGeo))
-            Dim probki = LiczbaProbek(warstwy, WebMercator.RozmiarPiksela(szerokoscGeo, zoom))
-            For w = 0 To plan.Wiersze - 1
-                For k = 0 To plan.Kolumny - 1
-                    token.ThrowIfCancellationRequested()
-                    Dim px = plan.PikseleKafla(w, k)
-                    Dim zasieg = plan.ZasiegKafla(w, k)
-                    Dim przelicz = Function(x As Double, y As Double) New PunktGeo(zasieg.Polnoc - y * plan.PikselSzerokosc,
-                                                                                 zasieg.Zachod + x * plan.PikselDlugosc)
-                    Using bmp = RenderujKafelZKorekta(warstwy, px.Item3, px.Item4, probki, przelicz, z.KorekcjaMip)
-                        If bmp IsNot Nothing Then
-                            poziom.Kafle.Add(New KafelJnx(zasieg, Koduj(bmp, False, z.JakoscJpeg), CShort(bmp.Width), CShort(bmp.Height)))
-                        End If
-                    End Using
-                    gotowe += 1
-                    postep?.Report(CInt(gotowe * 100 \ wszystkie))
+        Using bufor As New BuforKafliJnx(z.Plik, szerokoscGeo)
+            For i = 0 To plany.Count - 1
+                Dim plan = plany(i)
+                Dim zoom = z.PoziomMin + i
+                'Każdy poziom mapy wieloskalowej korzysta z osobnego źródła.
+                Dim warstwy = z.WarstwyRenderowania(zoom)
+                If warstwy Is Nothing Then
+                    gotowe += plan.LiczbaKafli
+                    Continue For
+                End If
+                Dim probki = LiczbaProbek(warstwy, WebMercator.RozmiarPiksela(szerokoscGeo, zoom))
+                For w = 0 To plan.Wiersze - 1
+                    For k = 0 To plan.Kolumny - 1
+                        token.ThrowIfCancellationRequested()
+                        Dim px = plan.PikseleKafla(w, k)
+                        Dim zasieg = plan.ZasiegKafla(w, k)
+                        Dim przelicz = Function(x As Double, y As Double) New PunktGeo(zasieg.Polnoc - y * plan.PikselSzerokosc,
+                                                                                     zasieg.Zachod + x * plan.PikselDlugosc)
+                        Using bmp = RenderujKafelZKorekta(warstwy, px.Item3, px.Item4, probki, przelicz, z.KorekcjaMip)
+                            If bmp IsNot Nothing Then
+                                bufor.Dodaj(zoom, zasieg, Koduj(bmp, False, z.JakoscJpeg), CShort(bmp.Width), CShort(bmp.Height))
+                            End If
+                        End Using
+                        gotowe += 1
+                        postep?.Report(CInt(gotowe * 100 \ wszystkie))
+                    Next
                 Next
             Next
-            If poziom.Kafle.Count > 0 Then poziomy.Add(poziom)
-        Next
-        If poziomy.Count = 0 Then
-            Throw New InvalidOperationException("Brak kafli do zapisania w formacie JNX.")
-        End If
-        ZapisJnx.Zapisz(z.Plik, z.Nazwa, z.KolejnoscRysowania, poziomy)
+            If bufor.Pusty Then
+                Throw New InvalidOperationException("Brak kafli do zapisania w formacie JNX.")
+            End If
+            bufor.Zapisz(z.Plik, z.Nazwa, z.KolejnoscRysowania, token)
+        End Using
     End Sub
 
     ''' <summary>Kafel poziomu niższego złożony z czterech kafli poziomu wyższego (pomniejszenie 2x).</summary>

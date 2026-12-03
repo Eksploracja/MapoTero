@@ -12,6 +12,28 @@ Imports Xunit
 
 Public Class NakladkaWydrukuTesty
 
+    <Theory>
+    <InlineData(False)>
+    <InlineData(True)>
+    Public Sub SladWydruku_CzytaGxTrackTakzeZKmz(kmz As Boolean)
+        Dim plik = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") & If(kmz, ".kmz", ".kml"))
+        Dim kml = "<kml xmlns='http://www.opengis.net/kml/2.2' xmlns:gx='http://www.google.com/kml/ext/2.2'>" &
+                  "<Placemark><gx:Track><gx:coord>20 51 3</gx:coord><gx:coord>21 52 6</gx:coord></gx:Track></Placemark></kml>"
+        Try
+            If kmz Then
+                Using zip = ZipFile.Open(plik, ZipArchiveMode.Create),
+                      zapis As New StreamWriter(zip.CreateEntry("doc.kml").Open())
+                    zapis.Write(kml)
+                End Using
+            Else
+                File.WriteAllText(plik, kml)
+            End If
+            Assert.Equal({(20.0, 51.0), (21.0, 52.0)}, Assert.Single(RendererNakladekWydruku.WczytajSegmentySladu(plik)))
+        Finally
+            File.Delete(plik)
+        End Try
+    End Sub
+
     <Fact>
     Public Sub DobierzKrokSiatki_DlaRoznychSzerokosci_ZwracaSensownyKrok()
         ' Arkusz 8000m szerokości: docelowy = 8000 / 8 = 1000m -> krok 1000

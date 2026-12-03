@@ -117,15 +117,19 @@ Public NotInheritable Class ZapisAtomowy
     End Sub
 
     Public Shared Sub Bajty(sciezka As String, dane() As Byte)
-        Dim tymczasowy As String = sciezka & "." & Guid.NewGuid().ToString("N").Substring(0, 8) & ".tmp"
+        Bajty(sciezka, dane, zezwalajNaZapisBezposredni:=True)
+    End Sub
+
+    Public Shared Sub Bajty(sciezka As String, dane() As Byte, zezwalajNaZapisBezposredni As Boolean)
+        Dim tymczasowy As String = sciezka & "." & Guid.NewGuid().ToString("N") & ".tmp"
         Try
-            File.WriteAllBytes(tymczasowy, dane)
-        Catch ex As UnauthorizedAccessException
-            'folder bez prawa tworzenia plików, choć sam plik można nadpisać - zapis bezpośredni jak dawniej
-            File.WriteAllBytes(sciezka, dane)
-            Return
-        End Try
-        Try
+            Try
+                File.WriteAllBytes(tymczasowy, dane)
+            Catch ex As UnauthorizedAccessException When zezwalajNaZapisBezposredni
+                'Folder bez prawa tworzenia plików, choć sam plik można nadpisać.
+                File.WriteAllBytes(sciezka, dane)
+                Return
+            End Try
             File.Move(tymczasowy, sciezka, overwrite:=True)
         Catch
             Try

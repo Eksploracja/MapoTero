@@ -624,9 +624,7 @@ Public NotInheritable Class PobieranieSegmentow
 
     ''' <summary>Zapis przez plik tymczasowy - przerwany zapis nie zostawia uszkodzonego segmentu.</summary>
     Private Shared Sub ZapiszPlik(plikDocelowy As String, dane() As Byte)
-        Dim tymczasowy As String = plikDocelowy & "." & Guid.NewGuid().ToString("N") & ".tmp"
-        File.WriteAllBytes(tymczasowy, dane)
-        File.Move(tymczasowy, plikDocelowy, overwrite:=True)
+        ZapisAtomowy.Bajty(plikDocelowy, dane, zezwalajNaZapisBezposredni:=False)
     End Sub
 
     ''' <summary>

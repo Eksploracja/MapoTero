@@ -260,14 +260,7 @@ Public Class Korytarz
                         If c.Name.LocalName = "coordinates" Then k.DodajLinie(WspolrzedneKml(c.Value))
                     Next
                 Case "Track"
-                    Dim lista As New List(Of PunktGeo)
-                    For Each c In el.Elements()
-                        If c.Name.LocalName <> "coord" Then Continue For
-                        Dim cz = c.Value.Split(New Char() {" "c, ChrW(9)}, StringSplitOptions.RemoveEmptyEntries)
-                        Dim dl As Double, sz As Double
-                        If cz.Length >= 2 AndAlso Liczba(cz(0), dl) AndAlso Liczba(cz(1), sz) Then lista.Add(New PunktGeo(sz, dl))
-                    Next
-                    k.DodajLinie(lista)
+                    k.DodajLinie(WspolrzedneSladuKml(el))
             End Select
         Next
         'sam punkt (Point) - korytarz wokół punktu
@@ -280,6 +273,20 @@ Public Class Korytarz
             Next
         End If
         Return k
+    End Function
+
+    ''' <summary>Punkty pojedynczego śladu gx:Track we współrzędnych WGS84.</summary>
+    Public Shared Function WspolrzedneSladuKml(slad As XElement) As List(Of PunktGeo)
+        Dim lista As New List(Of PunktGeo)
+        For Each c In slad.Elements()
+            If c.Name.LocalName <> "coord" Then Continue For
+            Dim cz = c.Value.Split(New Char() {" "c, ChrW(9), ChrW(10), ChrW(13)}, StringSplitOptions.RemoveEmptyEntries)
+            Dim dl As Double, sz As Double
+            If cz.Length >= 2 AndAlso Liczba(cz(0), dl) AndAlso Liczba(cz(1), sz) AndAlso Math.Abs(dl) <= 180 AndAlso Math.Abs(sz) <= 90 Then
+                lista.Add(New PunktGeo(sz, dl))
+            End If
+        Next
+        Return lista
     End Function
 
     ''' <summary>Współrzędne KML: krotki "długość,szerokość[,wysokość]" rozdzielone białymi znakami.</summary>

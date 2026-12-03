@@ -526,7 +526,7 @@ Public Class ListaWarstw
         If e.Button = MouseButtons.Left AndAlso i >= 0 Then
             Dim r = ProstokatMiejsca(i)
             If ProstokatKrzyzyka(r).Contains(e.Location) Then
-                _zaznaczona = i
+                Zaznaczona = i
                 RaiseEvent UsuniecieZadane(Me, EventArgs.Empty)
                 Exit Sub
             End If

@@ -44,6 +44,7 @@ Public Class ArkuszOrtoArchiwalnej
     Public ReadOnly Property Obrys1992 As New List(Of PunktXY)()
     ''' <summary>Wszystkie obrysy wieloczęściowego arkusza w układzie PL-1992 (gdy geometria ma więcej niż jedną część).</summary>
     Public ReadOnly Property DodatkoweObrysy1992 As New List(Of List(Of PunktXY))()
+    Friend ReadOnly Property OtworyWedlugObrysu As New Dictionary(Of List(Of PunktXY), List(Of List(Of PunktXY)))()
 End Class
 
 ''' <summary>
@@ -335,6 +336,8 @@ Public NotInheritable Class OrtoArchiwalne
 
     Private Shared Sub OdczytajGeometrieWfs(el As XElement, ark As ArkuszOrtoArchiwalnej)
         Dim posListy = el.Descendants().Where(Function(d) String.Equals(d.Name.LocalName, "posList", StringComparison.OrdinalIgnoreCase)).ToList()
+        Dim obrysy As New Dictionary(Of XElement, List(Of PunktXY))()
+        Dim otwory As New List(Of (Czesc As XElement, Punkty As List(Of PunktXY)))()
         Dim minX = Double.PositiveInfinity
         Dim minY = Double.PositiveInfinity
         Dim maxX = Double.NegativeInfinity
@@ -343,11 +346,18 @@ Public NotInheritable Class OrtoArchiwalne
         For Each pl In posListy
             Dim punkty = ParsujParyWspolrzednych(pl.Value)
             If punkty.Count < 3 Then Continue For
+            Dim czesc = pl.Ancestors().FirstOrDefault(Function(d) d.Name.LocalName = "Polygon" OrElse d.Name.LocalName = "PolygonPatch")
+            If pl.Ancestors().Any(Function(d) d.Name.LocalName = "interior" OrElse d.Name.LocalName = "innerBoundaryIs") Then
+                If czesc IsNot Nothing Then otwory.Add((czesc, punkty))
+                Continue For
+            End If
             If ark.Obrys1992.Count = 0 Then
                 ark.Obrys1992.AddRange(punkty)
+                punkty = ark.Obrys1992
             Else
                 ark.DodatkoweObrysy1992.Add(punkty)
             End If
+            If czesc IsNot Nothing Then obrysy.TryAdd(czesc, punkty)
             For Each p In punkty
                 If p.X < minX Then minX = p.X
                 If p.X > maxX Then maxX = p.X
@@ -358,6 +368,16 @@ Public NotInheritable Class OrtoArchiwalne
 
         If ark.Obrys1992.Count >= 3 AndAlso maxX > minX AndAlso maxY > minY Then
             ark.Zasieg1992 = New Zasieg(minX, minY, maxX, maxY)
+            For Each otwor In otwory
+                Dim obrys As List(Of PunktXY) = Nothing
+                If Not obrysy.TryGetValue(otwor.Czesc, obrys) Then Continue For
+                Dim lista As List(Of List(Of PunktXY)) = Nothing
+                If Not ark.OtworyWedlugObrysu.TryGetValue(obrys, lista) Then
+                    lista = New List(Of List(Of PunktXY))()
+                    ark.OtworyWedlugObrysu.Add(obrys, lista)
+                End If
+                lista.Add(otwor.Punkty)
+            Next
             Exit Sub
         End If
 
@@ -375,6 +395,7 @@ Public NotInheritable Class OrtoArchiwalne
         If Not z.Poprawny Then Exit Sub
         ark.Zasieg1992 = z
         ark.Obrys1992.Clear()
+        ark.DodatkoweObrysy1992.Clear()
         ark.Obrys1992.Add(New PunktXY(z.XDol, z.YLewy))
         ark.Obrys1992.Add(New PunktXY(z.XGora, z.YLewy))
         ark.Obrys1992.Add(New PunktXY(z.XGora, z.YPrawy))
@@ -439,11 +460,17 @@ Public NotInheritable Class OrtoArchiwalne
             Return False
         End If
         If ark.Obrys1992.Count < 3 Then Return True
-        If CzyPunktWPierscieniu(p, ark.Obrys1992) Then Return True
+        If CzyPunktWCzesciArkusza(p, ark, ark.Obrys1992) Then Return True
         For Each dodatkowy In ark.DodatkoweObrysy1992
-            If dodatkowy.Count >= 3 AndAlso CzyPunktWPierscieniu(p, dodatkowy) Then Return True
+            If dodatkowy.Count >= 3 AndAlso CzyPunktWCzesciArkusza(p, ark, dodatkowy) Then Return True
         Next
         Return False
+    End Function
+
+    Private Shared Function CzyPunktWCzesciArkusza(p As PunktXY, ark As ArkuszOrtoArchiwalnej, obrys As List(Of PunktXY)) As Boolean
+        If Not CzyPunktWPierscieniu(p, obrys) Then Return False
+        Dim otwory As List(Of List(Of PunktXY)) = Nothing
+        Return Not ark.OtworyWedlugObrysu.TryGetValue(obrys, otwory) OrElse Not otwory.Any(Function(o) CzyPunktWPierscieniu(p, o))
     End Function
 
     Private Shared Function CzyPunktWPierscieniu(p As PunktXY, obrys As IList(Of PunktXY)) As Boolean

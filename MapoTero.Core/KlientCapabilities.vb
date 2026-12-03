@@ -537,9 +537,9 @@ Public NotInheritable Class KlientCapabilities
                 End While
             End If
 
-            'wykrywanie zMax w zakresie [zBase..20]
+            'Sonda używa tego samego górnego limitu co definicje XYZ/TMS.
             Dim zMax As Integer = zBase
-            Dim loMax As Integer = zBase + 1, hiMax As Integer = 20
+            Dim loMax As Integer = zBase + 1, hiMax As Integer = KafleXyz.MaksPoziom
             While loMax <= hiMax
                 Dim mid As Integer = (loMax + hiMax) \ 2
                 Dim odpMid = Await SprobujPobierzAsync(AdresKaflaDoProby(szablonNorm, subdomeny, mid, srodek, wykryteTms),

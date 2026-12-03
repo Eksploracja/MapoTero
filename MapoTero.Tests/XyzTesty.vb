@@ -161,6 +161,9 @@ Public Class XyzTesty
         Assert.Equal("https://example.org/tms/1.0.0/krakow/{z}/{x}/{-y}.png", tms.Szablon)
         Assert.Equal(10, tms.Opcje.ZMin)
         Assert.Equal(15, tms.Opcje.ZMax)
+        Assert.Equal(15, KafleXyz.ParsujTmsXml(xml.Replace("order=""10""", "order=""23""")).Opcje.ZMin)
+        Assert.Throws(Of FormatException)(Function() KafleXyz.ParsujTmsXml(xml.Replace("order=""10""", "order=""23""").
+                                                                           Replace("order=""15""", "order=""24""")))
 
         Dim nieMercator = "<TileMap><SRS>EPSG:2180</SRS><TileSets><TileSet order=""0""/></TileSets></TileMap>"
         Assert.Throws(Of FormatException)(Function() KafleXyz.ParsujTmsXml(nieMercator))
@@ -203,7 +206,7 @@ Public Class XyzTesty
     <Fact>
     Public Async Function KlientCapabilities_SondaXyzTms512PxOrazTileJson() As Task
         Dim kafel512 = PngBytes(512)
-        'symulacja serwera TMS z zoomem 4..16 i kafelkami 512x512 px (zwykły {y} daje 404, TMS {-y} działa)
+        'symulacja serwera TMS z zoomem 4..22 i kafelkami 512x512 px (zwykły {y} daje 404, TMS {-y} działa)
         Using h As New MockHttpHandler(
             Function(uri)
                 Dim czesci = uri.AbsolutePath.Trim("/"c).Split("/"c)
@@ -212,7 +215,7 @@ Public Class XyzTesty
                 Dim maks As Integer = (1 << z) - 1
                 'środek Polski ma w XYZ wiersz ~maks*0.33, w TMS (~maks*0.67)
                 Dim jestTmsY As Boolean = (z = 0) OrElse (y > maks \ 2)
-                If z >= 4 AndAlso z <= 16 AndAlso jestTmsY Then
+                If z >= 4 AndAlso z <= 22 AndAlso jestTmsY Then
                     Dim r As New HttpResponseMessage(HttpStatusCode.OK) With {.Content = New ByteArrayContent(kafel512)}
                     r.Content.Headers.ContentType = New Headers.MediaTypeHeaderValue("image/png")
                     Return r
@@ -224,7 +227,7 @@ Public Class XyzTesty
             Assert.True(wynik.Sukces, wynik.KomunikatBledu)
             Assert.Equal(TypUslugiMapowej.Tms, wynik.Typ)
             Assert.Equal(4, wynik.OpcjeKafli.ZMin)
-            Assert.Equal(16, wynik.OpcjeKafli.ZMax)
+            Assert.Equal(22, wynik.OpcjeKafli.ZMax)
             Assert.Equal(512, wynik.OpcjeKafli.RozmiarKafla)
             Assert.NotNull(wynik.PrzykladowyKafel)
             Assert.Single(wynik.UslugaWmts.Warstwy)

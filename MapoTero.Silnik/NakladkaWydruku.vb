@@ -526,7 +526,12 @@ Public NotInheritable Class RendererNakladekWydruku
                 If lista.Count >= 2 Then wynik.Add(lista)
             Next
         ElseIf ext = ".kml" Then
-            For Each ls As XElement In doc.Descendants().Where(Function(e) e.Name.LocalName = "LineString")
+            For Each ls As XElement In doc.Descendants().Where(Function(e) e.Name.LocalName = "LineString" OrElse e.Name.LocalName = "Track")
+                If ls.Name.LocalName = "Track" Then
+                    Dim slad = Korytarz.WspolrzedneSladuKml(ls).Select(Function(p) (Lon:=p.Dlugosc, Lat:=p.Szerokosc)).ToList()
+                    If slad.Count >= 2 Then wynik.Add(slad)
+                    Continue For
+                End If
                 Dim coords As XElement = ls.Elements().FirstOrDefault(Function(e) e.Name.LocalName = "coordinates")
                 If coords Is Nothing Then Continue For
 

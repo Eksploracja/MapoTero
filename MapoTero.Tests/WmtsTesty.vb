@@ -164,6 +164,18 @@ Public Class WmtsTesty
         Assert.Equal("https://serwer.pl/rest/ORTO/default/EPSG:2180/EPSG:2180:14/11/12/2024.jpg", p.AdresKafla(11, 12))
     End Sub
 
+    <Theory>
+    <InlineData(True)>
+    <InlineData(False)>
+    Public Sub LokalnyAdresKvp_JestZastepowanySzablonemRestLubAdresemDokumentu(rest As Boolean)
+        Dim adresDokumentu = "https://serwer.pl/wmts"
+        Dim xml = Capabilities(rest:=rest).Replace("https://serwer.pl/wmts/orto?", "http://localhost/wmts?")
+        Dim u = UslugaWmts.Wczytaj(xml, adresDokumentu)
+        Dim p As New PlanWmts(u, "ORTOFOTOMAPA", UkladWspolrzednych.PL1992, Obszar, 0.25, "jpeg")
+        Assert.Equal(adresDokumentu, u.AdresKvp)
+        Assert.StartsWith(If(rest, "https://serwer.pl/rest/", adresDokumentu & "?SERVICE=WMTS"), p.AdresKafla(11, 12))
+    End Sub
+
     <Fact>
     Public Sub OgraniczeniaZakresuKafli()
         Dim u = UslugaWmts.Wczytaj(Capabilities(limity:=True), "")
