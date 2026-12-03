@@ -27,6 +27,10 @@
 * Przycięte mapy JNX i konwersja OziExplorer do JNX zapisują kafle na dysku podczas pracy, ograniczając zużycie pamięci przy dużych mapach.
 * Nakładka śladu na arkusz przyjmuje również `gx:Track` z KML i KMZ. Atlas PDF utrzymuje ten sam krok siatki w obu osiach, a Historyczne ortofotomapy uwzględniają otwory w pokryciu arkuszy.
 * Kreator serwerów wykrywa powiększenia XYZ do poziomu 22 i poprawnie wybiera szablon REST dla WMTS z adresem KVP wskazującym na serwer lokalny. Ponowne dodanie folderu sesji do kompilatora MBTiles pomija sesję już widoczną na liście.
+* Wielowarstwowy MBTiles i eksport do CAD obsługują sesje pobrane w trybie TrekBuddy (dawniej warstwa lub rysunek wychodziły puste). Kompilator MBTiles zgłasza błąd zamiast zapisywać bazę bez kafli, a w programie LISP polecenie U cofa całe wstawienie mapy.
+* Konwerter GeoTIFF nie obcina pasa przy północnej krawędzi szerokich arkuszy i nie bierze układu bazowego za układ mapy w plikach z układem użytkownika.
+* Wyszukiwarka rozpoznaje współrzędne typu „50.0614, E 19.9366”. GeoJSON z nagłówkiem CRS w postaci adresu OGC, KMZ z innym rozszerzeniem oraz GeoPackage w ETRS89 są wczytywane poprawnie.
+* Kreator serwerów lepiej obsługuje nietypowe odpowiedzi GetCapabilities (kilka bloków DCPType, adresy lokalne w szablonach WMTS, formaty z parametrem MIME). Ślad trasy na arkuszu nie dzieli się na fragmenty.
 
 ## Co zrobisz w MapoTero?
 
