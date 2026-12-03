@@ -241,7 +241,14 @@ Public NotInheritable Class KlientCapabilities
     ''' <summary>Tworzy adres GetCapabilities dla WMS z zachowaniem istniejących parametrów niestandardowych (np. token, key).</summary>
     Public Shared Function AdresCapabilitiesWms(adres As String) As String
         Dim a = adres.Trim()
-        If Regex.IsMatch(a, "[?&]request=getcapabilities", RegexOptions.IgnoreCase) Then Return a
+        If Regex.IsMatch(a, "[?&]request=getcapabilities", RegexOptions.IgnoreCase) Then
+            ' adres WMTS (SERVICE=WMTS, VERSION=1.0.0) po nieudanej próbie WMTS trafiał do WMS bez zmian (MT-BUG-041)
+            a = Regex.Replace(a, "(?<=[?&])version=1\.0\.0(&|$)", "", RegexOptions.IgnoreCase).TrimEnd("&"c)
+            If Regex.IsMatch(a, "[?&]service=", RegexOptions.IgnoreCase) Then
+                Return Regex.Replace(a, "(?<=[?&])service=[^&]*", "SERVICE=WMS", RegexOptions.IgnoreCase)
+            End If
+            Return a & "&SERVICE=WMS"
+        End If
         a = Regex.Replace(a, "(?<=[?&])(service|request)=[^&]*&?", "", RegexOptions.IgnoreCase).TrimEnd("&"c, "?"c)
         Dim separator As String = If(a.Contains("?"), "&", "?")
         If a.EndsWith("?", StringComparison.Ordinal) OrElse a.EndsWith("&", StringComparison.Ordinal) Then separator = ""

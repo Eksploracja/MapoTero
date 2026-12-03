@@ -325,8 +325,12 @@ Public Class UslugaWmts
                 w.Powiazania.Add(p)
             Next
             For Each er In Dzieci(ew, "ResourceURL")
-                If Atrybut(er, "resourceType").Equals("tile", StringComparison.OrdinalIgnoreCase) Then
-                    w.Szablony.Add(New SzablonKafla With {.Format = Atrybut(er, "format"), .Szablon = Atrybut(er, "template")})
+                ' pusty szablon albo adres wewnętrzny serwera (localhost, 10.x, 192.168.x) nie zadziała u użytkownika,
+                ' a byłby wybrany przed działającym adresem KVP (MT-BUG-043)
+                Dim szablonRest = Atrybut(er, "template")
+                If Atrybut(er, "resourceType").Equals("tile", StringComparison.OrdinalIgnoreCase) AndAlso
+                   Not String.IsNullOrWhiteSpace(szablonRest) AndAlso Not WmsCapabilities.JestAdresemLokalnym(szablonRest) Then
+                    w.Szablony.Add(New SzablonKafla With {.Format = Atrybut(er, "format"), .Szablon = szablonRest})
                 End If
             Next
             For Each ed In Dzieci(ew, "Dimension")

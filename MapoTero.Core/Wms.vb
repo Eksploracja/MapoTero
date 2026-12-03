@@ -29,7 +29,8 @@ Public NotInheritable Class Wms
     ''' </summary>
     Public Shared Function UzupelnijAdres(adres As String) As String
         If adres Is Nothing Then Return adres
-        If adres.IndexOf("service=", StringComparison.OrdinalIgnoreCase) >= 0 Then Return adres
+        ' parametr SERVICE, a nie dowolny tekst „service=” (np. myservice=1) - MT-BUG-042
+        If Regex.IsMatch(adres, "[?&]service=", RegexOptions.IgnoreCase) Then Return adres
         Dim znak As Integer = adres.IndexOf("?"c)
         If znak < 0 Then Return adres & "?SERVICE=WMS&"
         Return adres.Substring(0, znak + 1) & "SERVICE=WMS&" & adres.Substring(znak + 1)
@@ -96,6 +97,9 @@ Public NotInheritable Class Wms
                                            zasieg As Zasieg, format As String, szerokoscPx As Integer, wysokoscPx As Integer,
                                            zamienOsie As Boolean, Optional przezroczystosc As Boolean = False) As String
         Dim baza As String = UstawUklad(UzupelnijAdres(adres), uklad)
+        ' adres zbioru map z REQUEST=GetCapabilities (wklejony adres usługi) dawał zapytanie GetMap z błędnym
+        ' REQUEST - DopisParametrPrzedLayers nie zmienia istniejącego parametru (MT-BUG-042)
+        baza = Regex.Replace(baza, "(?<=[?&]request=)[^&]*", "GetMap", RegexOptions.IgnoreCase)
         baza = DopisParametrPrzedLayers(baza, "REQUEST", "GetMap")
         baza = DopisParametrPrzedLayers(baza, "VERSION", Wersja(adres))
 
@@ -140,6 +144,9 @@ Public NotInheritable Class Wms
         End If
 
         Dim fmt As String = If(format.StartsWith("image/", StringComparison.OrdinalIgnoreCase), format, "image/" & format)
+        ' format z parametrem MIME („image/png; mode=8bit” z MapServera): spacja i średnik zakodowane, bo część
+        ' serwerów traktuje średnik jak separator parametrów (MT-BUG-042)
+        fmt = fmt.Replace(" ", "%20").Replace(";", "%3B")
         Dim wynik As String = baza & nowe & "&bbox=" & bbox & "&format=" & fmt & If(maStyle, "", "&styles=") & "&width=" &
                               szerokoscPx.ToString(CultureInfo.InvariantCulture) & "&height=" & wysokoscPx.ToString(CultureInfo.InvariantCulture)
         If przezroczystosc AndAlso CzyFormatZPrzezroczystoscia(format) AndAlso

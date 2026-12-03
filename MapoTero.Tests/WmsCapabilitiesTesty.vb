@@ -234,4 +234,62 @@ Public Class WmsCapabilitiesTesty
         Assert.Equal(oczekiwany, KlientCapabilities.AdresCapabilitiesWmsZAdresuPliku(adres))
     End Sub
 
+    <Fact>
+    Public Sub Wczytaj_Bbox2180TylkoDlaKodu2180IKolejnyDcpType()
+        ' MT-BUG-044: BoundingBox EPSG:21800 nie jest zasięgiem PL-1992; pierwszy DCPType z adresem lokalnym jest pomijany
+        Dim xml = "<?xml version=""1.0"" encoding=""UTF-8""?>
+<WMS_Capabilities version=""1.3.0"" xmlns:xlink=""http://www.w3.org/1999/xlink"">
+  <Service><Title>Test</Title></Service>
+  <Capability>
+    <Request><GetMap><Format>image/png</Format>
+      <DCPType><HTTP><Get><OnlineResource xlink:href=""http://localhost:8080/wms?""/></Get></HTTP></DCPType>
+      <DCPType><HTTP><Get><OnlineResource xlink:href=""https://mapy.example.pl/wms?""/></Get></HTTP></DCPType>
+    </GetMap></Request>
+    <Layer><Title>Root</Title>
+      <Layer><Name>a</Name><Title>A</Title>
+        <BoundingBox CRS=""EPSG:21800"" minx=""1"" miny=""2"" maxx=""3"" maxy=""4""/>
+      </Layer>
+    </Layer>
+  </Capability>
+</WMS_Capabilities>"
+        Dim info = WmsCapabilities.Wczytaj(xml, "https://mapy.example.pl/wms")
+        Assert.Equal("https://mapy.example.pl/wms?", info.AdresGetMap)
+        Assert.False(info.ZnajdzWarstwe("a").Zasieg2180.HasValue)
+    End Sub
+
+    <Theory>
+    <InlineData("ewidencja_1000", 0.5)>
+    <InlineData("warstwa_2025", 0.5)>
+    <InlineData("topo_100", 8.0)>
+    <InlineData("mapa_10", 1.0)>
+    Public Sub ZalecanyRozmiarPiksela_LiczbaWNazwieJakoCalaLiczba(nazwa As String, oczekiwany As Double)
+        ' MT-BUG-044: „ewidencja_1000” zawierało „100” (8 m/px), a „warstwa_2025” zawierało „25” (2 m/px)
+        Dim w As New WarstwaWmsInfo With {.Nazwa = nazwa, .Tytul = "Warstwa"}
+        Dim domyslny = New WarstwaWmsInfo With {.Nazwa = "x", .Tytul = "Warstwa"}.ZalecanyRozmiarPiksela()
+        Assert.Equal(If(oczekiwany = 0.5, domyslny, oczekiwany), w.ZalecanyRozmiarPiksela())
+    End Sub
+
+    <Fact>
+    Public Sub ZapytanieGetMap_ZastepujeRequestIKodujeFormatZParametrem()
+        ' MT-BUG-042: adres z REQUEST=GetCapabilities i format MIME z parametrem
+        Dim url = Wms.ZapytanieGetMap("https://s.pl/wms?SERVICE=WMS&REQUEST=GetCapabilities", {"a"}, UkladWspolrzednych.PL1992,
+                                      New Zasieg(300000, 200000, 301000, 201000), "image/png; mode=8bit", 256, 256, False)
+        Assert.Contains("REQUEST=GetMap", url)
+        Assert.DoesNotContain("GetCapabilities", url)
+        Assert.Contains("format=image/png%3B%20mode=8bit", url)
+        Assert.DoesNotContain(" ", url)
+        Assert.Contains("SERVICE=WMS", Wms.UzupelnijAdres("https://s.pl/wms?myservice=1"))
+    End Sub
+
+    <Fact>
+    Public Sub AdresCapabilitiesWms_AdresWmtsZamienianyNaWms()
+        ' MT-BUG-041: po nieudanej próbie WMTS adres z SERVICE=WMTS trafiał do WMS bez zmian
+        Assert.Equal("https://s.pl/ows?SERVICE=WMS&REQUEST=GetCapabilities",
+                     KlientCapabilities.AdresCapabilitiesWms("https://s.pl/ows?SERVICE=WMTS&REQUEST=GetCapabilities&VERSION=1.0.0"))
+        Assert.Equal("https://s.pl/ows?REQUEST=GetCapabilities&SERVICE=WMS",
+                     KlientCapabilities.AdresCapabilitiesWms("https://s.pl/ows?REQUEST=GetCapabilities"))
+        Assert.Equal("https://s.pl/wms?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1",
+                     KlientCapabilities.AdresCapabilitiesWms("https://s.pl/wms?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1"))
+    End Sub
+
 End Class

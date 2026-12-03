@@ -93,10 +93,12 @@ Public Class WarstwaWmsInfo
             Return 0.25
         End If
         'od najmniejszej skali - "100" zawiera "10", a "1:100" zawiera "1:10" (warstwa 1:100 000 dostawała piksel 1 m)
-        If n.Contains("100") OrElse t.Contains("1:100") Then Return 8.0
-        If n.Contains("50") OrElse t.Contains("1:50") Then Return 4.0
-        If n.Contains("25") OrElse t.Contains("1:25") Then Return 2.0
-        If n.Contains("10") OrElse t.Contains("1:10") Then Return 1.0
+        ' liczba w nazwie jako osobna liczba - „ewidencja_1000” zawierało „100”, a „warstwa_2025” zawierało „25” (MT-BUG-044)
+        Dim liczbaWNazwie = Function(wartosc As String) Regex.IsMatch(n, "(?<!\d)" & wartosc & "(?!\d)")
+        If liczbaWNazwie("100") OrElse t.Contains("1:100") Then Return 8.0
+        If liczbaWNazwie("50") OrElse t.Contains("1:50") Then Return 4.0
+        If liczbaWNazwie("25") OrElse t.Contains("1:25") Then Return 2.0
+        If liczbaWNazwie("10") OrElse t.Contains("1:10") Then Return 1.0
         If n.Contains("dzialk") OrElse t.Contains("działk") OrElse n.Contains("budyn") Then Return 0.5
         Return 1.0
     End Function
@@ -240,16 +242,18 @@ Public NotInheritable Class WmsCapabilities
                     If Not String.IsNullOrEmpty(fmt) AndAlso Not u.Formaty.Contains(fmt) Then u.Formaty.Add(fmt)
                 Next
 
-                Dim secDcp = Dziecko(secGetMap, "DCPType")
-                Dim secHttp = If(secDcp IsNot Nothing, Dziecko(secDcp, "HTTP"), Nothing)
-                Dim secGet = If(secHttp IsNot Nothing, Dziecko(secHttp, "Get"), Nothing)
-                Dim secRes = If(secGet IsNot Nothing, Dziecko(secGet, "OnlineResource"), Nothing)
-                If secRes IsNot Nothing Then
+                ' wszystkie bloki DCPType - pierwszy bywa adresem POST albo adresem wewnętrznym serwera (MT-BUG-044)
+                For Each secDcp In Dzieci(secGetMap, "DCPType")
+                    Dim secHttp = Dziecko(secDcp, "HTTP")
+                    Dim secGet = If(secHttp IsNot Nothing, Dziecko(secHttp, "Get"), Nothing)
+                    Dim secRes = If(secGet IsNot Nothing, Dziecko(secGet, "OnlineResource"), Nothing)
+                    If secRes Is Nothing Then Continue For
                     Dim href As String = AtrybutXlink(secRes, "href")
                     If Not String.IsNullOrEmpty(href) AndAlso Not JestAdresemLokalnym(href) Then
                         u.AdresGetMap = href
+                        Exit For
                     End If
-                End If
+                Next
             End If
         End If
 
@@ -317,7 +321,8 @@ Public NotInheritable Class WmsCapabilities
         For Each ebb In Dzieci(el, "BoundingBox")
             Dim crs = Atrybut(ebb, "CRS")
             If String.IsNullOrEmpty(crs) Then crs = Atrybut(ebb, "SRS")
-            If crs.IndexOf("2180", StringComparison.OrdinalIgnoreCase) >= 0 Then
+            ' kod 2180 jako cała liczba - IndexOf trafiał też w EPSG:21800, 32180 i 102180 (MT-BUG-044)
+            If Regex.IsMatch(crs, "(?<!\d)2180(?!\d)") Then
                 Dim minx = LiczbaD(Atrybut(ebb, "minx"), 0)
                 Dim miny = LiczbaD(Atrybut(ebb, "miny"), 0)
                 Dim maxx = LiczbaD(Atrybut(ebb, "maxx"), 0)
