@@ -642,7 +642,7 @@ Partial Public Class Form1
                                            .Width = Px(22), .TextAlign = ContentAlignment.MiddleCenter,
                                            .Cursor = Cursors.Hand, .BackColor = Color.White,
                                            .Font = _czcionkaRobocza, .AccessibleRole = AccessibleRole.PushButton}
-        Dim lupaWarstw = UtworzIkoneLupy(16)
+        Dim lupaWarstw = UtworzIkoneLupy(Px(16)) ' przy wysokim DPI ikona 16 px była za mała (MT-064)
         _zasobyUkladu.Add(lupaWarstw)
         txtSzukajWarstwy.Font = _czcionkaPolSzukania
         txtSzukajWarstwy.AutoSize = False

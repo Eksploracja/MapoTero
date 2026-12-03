@@ -472,10 +472,11 @@ Public Class Form1
             btnScalanie.Enabled = True
         End If
 
-        'serwery WMS (np. Geoportal) wymagają TLS 1.2 - na starszych wersjach Windows nie jest on domyślnie włączony;
+        'serwery WMS (np. Geoportal) wymagają TLS 1.2 - .NET Framework nie włączał go domyślnie. W .NET 10 domyślne
+        'SystemDefault obsługuje TLS 1.2 i 1.3, a dopisanie Tls12 zostawiało dla WebRequest i GMap.NET tylko TLS 1.2 (MT-070);
         'domyślnie .NET Framework ogranicza też liczbę jednoczesnych połączeń z serwerem do 2
-        Net.ServicePointManager.SecurityProtocol = Net.ServicePointManager.SecurityProtocol Or Net.SecurityProtocolType.Tls12
 #If Not NETCOREAPP Then
+        Net.ServicePointManager.SecurityProtocol = Net.ServicePointManager.SecurityProtocol Or Net.SecurityProtocolType.Tls12
         Net.ServicePointManager.DefaultConnectionLimit = 16
 #End If
 
@@ -4926,6 +4927,7 @@ Public Class Form1
             g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
             g.PixelOffsetMode = Drawing2D.PixelOffsetMode.HighQuality
             g.Clear(Color.Transparent)
+            g.ScaleTransform(rozmiar / 16.0F, rozmiar / 16.0F) ' rysunek w siatce 16 px (MT-070)
             Dim kartka() As PointF = {New PointF(2.5!, 1.5!), New PointF(9.5!, 1.5!), New PointF(12.5!, 4.5!),
                                       New PointF(12.5!, 14.5!), New PointF(2.5!, 14.5!)}
             Using pedzel As New SolidBrush(Color.White)
@@ -5052,6 +5054,8 @@ Public Class Form1
             g.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic
             g.PixelOffsetMode = Drawing2D.PixelOffsetMode.HighQuality
             g.Clear(Color.Transparent)
+            ' rysunek w siatce 16 px skalowany do rozmiaru ikony - dawniej przy Px(16) lupa zajmowała tylko róg bitmapy (MT-070)
+            g.ScaleTransform(rozmiar / 16.0F, rozmiar / 16.0F)
 
             ' Lekki błękit wewnątrz soczewki
             Using pedzelSzkla As New SolidBrush(Color.FromArgb(40, 0, 120, 215))
