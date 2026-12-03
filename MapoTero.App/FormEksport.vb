@@ -103,6 +103,10 @@ Public Class FormEksport
     Public Sub New()
         InitializeComponent()
         ZbudujUkladOkna()
+        SuspendLayout()
+        AutoScaleDimensions = New SizeF(96.0!, 96.0!)
+        AutoScaleMode = AutoScaleMode.Dpi
+        ResumeLayout(True)
     End Sub
 
     Protected Overrides Sub ScaleControl(factor As SizeF, specified As BoundsSpecified)

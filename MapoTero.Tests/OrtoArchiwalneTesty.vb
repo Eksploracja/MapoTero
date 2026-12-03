@@ -47,6 +47,19 @@ Public Class OrtoArchiwalneTesty
         Assert.Equal({"gugik:SkorowidzOrtofomapy2025", "gugik:SkorowidzOrtofomapy2001", "gugik:SkorowidzOrtofomapy1979"}, warstwy)
     End Sub
 
+    <Theory>
+    <InlineData("https://geoportal.gov.pl/plik.tif?nr=1", True)>
+    <InlineData("http://geoportal.gov.pl/plik.tif", True)>
+    <InlineData("file:///C:/plik.tif", False)>
+    <InlineData("C:\plik.tif", False)>
+    <InlineData("ftp://geoportal.gov.pl/plik.tif", False)>
+    <InlineData("//geoportal.gov.pl/plik.tif", False)>
+    <InlineData("https:///plik.tif", False)>
+    <InlineData("", False)>
+    Public Sub LinkDoGeotiff_WymagaPelnegoAdresuHttp(adres As String, poprawny As Boolean)
+        Assert.Equal(poprawny, OrtoArchiwalne.CzyBezpiecznyUrlHttp(adres))
+    End Sub
+
     <Fact>
     Public Sub BudujZapytanieWfs_UzywaPoprawnejKolejnosciOsiEpsg2180()
         Dim z As New Zasieg(486000, 636000, 487000, 637000)

@@ -121,6 +121,8 @@ Friend NotInheritable Class FormAtlasPdf
     Private _biezacePrzesunieciePx As Point
     Private _liczbaBrakujacychUzupelnienia As Integer
 
+    Private ReadOnly _fontNaglowka As New Font(Font, FontStyle.Bold)
+
     Public Sub New(folder As String, Optional wstepneWarstwy As List(Of WarstwaAtlasu) = Nothing, Optional plikTrasy As String = "",
                    Optional oczekujaceZadanie As ZadaniePobierania = Nothing, Optional wstepneHeksy As NakladkaHeksagonalna = Nothing,
                    Optional wstepnaSiatkaKm As ParametrySiatkiKilometrowej = Nothing)
@@ -133,7 +135,6 @@ Friend NotInheritable Class FormAtlasPdf
         Text = "Atlas PDF"
         KeyPreview = True
         StartPosition = FormStartPosition.CenterParent
-        AutoScaleMode = AutoScaleMode.Font
         ClientSize = New Size(1120, 730)
         MinimumSize = New Size(820, 560)
 
@@ -596,6 +597,10 @@ Friend NotInheritable Class FormAtlasPdf
                                 End If
                             End Sub
         CancelButton = _zamknij
+        SuspendLayout()
+        AutoScaleDimensions = New SizeF(96.0!, 96.0!)
+        AutoScaleMode = AutoScaleMode.Dpi
+        ResumeLayout(True)
     End Sub
 
     Friend Function UstawieniaHeksow(folder As String) As NakladkaHeksagonalna
@@ -731,6 +736,12 @@ Friend NotInheritable Class FormAtlasPdf
         End Using
     End Sub
 
+    Protected Overrides Sub OnLoad(e As EventArgs)
+        MyBase.OnLoad(e)
+        Dim ekran = Screen.FromControl(Me).WorkingArea
+        MinimumSize = New Size(Math.Min(MinimumSize.Width, ekran.Width), Math.Min(MinimumSize.Height, ekran.Height))
+    End Sub
+
     Protected Overrides Sub OnShown(e As EventArgs)
         MyBase.OnShown(e)
         If _wstepneWarstwy IsNot Nothing AndAlso _wstepneWarstwy.Count > 0 Then
@@ -808,7 +819,7 @@ Friend NotInheritable Class FormAtlasPdf
         Dim kontener As New TableLayoutPanel With {.AutoSize = True, .ColumnCount = 1, .Width = 304,
                                                    .Margin = New Padding(0, If(pierwszy, 2, 12), 0, 4)}
         Dim etykieta As New Label With {.Text = tekst, .AutoSize = True, .ForeColor = StylOkien.TekstNaglowka,
-                                        .Font = New Font(Font, FontStyle.Bold), .Margin = New Padding(0, 0, 0, 3)}
+                                        .Font = _fontNaglowka, .Margin = New Padding(0, 0, 0, 3)}
         Dim linia As New Panel With {.Width = 304, .Height = 1, .BackColor = StylOkien.LiniaSeparatora, .Margin = Padding.Empty}
         kontener.Controls.Add(etykieta, 0, 0)
         kontener.Controls.Add(linia, 0, 1)
@@ -1913,5 +1924,13 @@ Friend NotInheritable Class FormAtlasPdf
         _toolTip.Dispose()
         WstawObraz(Nothing)
         MyBase.OnFormClosed(e)
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        Try
+            MyBase.Dispose(disposing)
+        Finally
+            If disposing Then _fontNaglowka.Dispose()
+        End Try
     End Sub
 End Class

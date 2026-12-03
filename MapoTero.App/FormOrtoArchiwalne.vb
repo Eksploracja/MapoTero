@@ -129,7 +129,6 @@ Public Class FormOrtoArchiwalne
         _fontEtykiety = New Font(Font.FontFamily, 8.25!, FontStyle.Bold)
 
         Text = "Historyczne ortofotomapy (Geoportal)"
-        AutoScaleMode = AutoScaleMode.Font
         StartPosition = FormStartPosition.CenterParent
         ShowInTaskbar = False
         MinimizeBox = False
@@ -185,12 +184,12 @@ Public Class FormOrtoArchiwalne
         _lvwNaloty.CheckBoxes = True
         _lvwNaloty.HideSelection = False
         _lvwNaloty.MultiSelect = False
-        _lvwNaloty.Columns.Add("Rok", 68)
-        _lvwNaloty.Columns.Add("Piksel", 62)
-        _lvwNaloty.Columns.Add("Barwa", 52)
-        _lvwNaloty.Columns.Add("Pokrycie", 66)
-        _lvwNaloty.Columns.Add("Dostępność", 146)
-        _lvwNaloty.Columns.Add("Źródło", 142)
+        _lvwNaloty.Columns.Add("Rok", LogicalToDeviceUnits(68))
+        _lvwNaloty.Columns.Add("Piksel", LogicalToDeviceUnits(62))
+        _lvwNaloty.Columns.Add("Barwa", LogicalToDeviceUnits(52))
+        _lvwNaloty.Columns.Add("Pokrycie", LogicalToDeviceUnits(66))
+        _lvwNaloty.Columns.Add("Dostępność", LogicalToDeviceUnits(146))
+        _lvwNaloty.Columns.Add("Źródło", LogicalToDeviceUnits(142))
         AddHandler _lvwNaloty.SelectedIndexChanged, AddressOf LvwNaloty_SelectedIndexChanged
         AddHandler _lvwNaloty.ItemCheck, AddressOf LvwNaloty_ItemCheck
         AddHandler _lvwNaloty.DoubleClick, AddressOf LvwNaloty_DoubleClick
@@ -367,16 +366,25 @@ Public Class FormOrtoArchiwalne
         CancelButton = _btnZamknij
         StylOkien.StylDialogu(Me, _btnDodaj, pokazIkone:=True)
 
-        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.OrtoArchiwalne)
+        SuspendLayout()
+        AutoScaleDimensions = New SizeF(96.0!, 96.0!)
+        AutoScaleMode = AutoScaleMode.Dpi
+        ResumeLayout(True)
         PomocProgramu.ZamykanieKlawiszemEsc(Me)
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
         MyBase.OnLoad(e)
+        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.OrtoArchiwalne)
+        _silnikPodgladu.Bok = _picPodglad.ClientSize.Width
         Dim roboczy = Screen.FromControl(Me).WorkingArea
         If Width > roboczy.Width OrElse Height > roboczy.Height Then
-            MinimumSize = New Size(Math.Min(MinimumSize.Width, roboczy.Width), Math.Min(MinimumSize.Height, roboczy.Height))
-            Size = New Size(Math.Min(Width, roboczy.Width), Math.Min(Height, roboczy.Height))
+            'Prawy podgląd i dolne przyciski mają pozostać dostępne przez przewijanie.
+            For Each kontrolka As Control In Controls
+                kontrolka.Anchor = AnchorStyles.Top Or AnchorStyles.Left
+            Next
+            MinimumSize = New Size(Math.Min(Width, roboczy.Width), Math.Min(Height, roboczy.Height))
+            PomocProgramu.DopasujDoEkranu(Me)
         End If
     End Sub
 
@@ -583,7 +591,7 @@ Public Class FormOrtoArchiwalne
             sb.Append(" (WMS uzupełni brakujące fragmenty starszym zdjęciem)")
         End If
         sb.AppendLine()
-        Dim liczbaLinkow = w.Arkusze.Where(Function(a) Not String.IsNullOrWhiteSpace(a.UrlDoPobrania)).Count()
+        Dim liczbaLinkow = w.Arkusze.Where(Function(a) OrtoArchiwalne.CzyBezpiecznyUrlHttp(a.UrlDoPobrania)).Count()
         sb.Append("Arkusze w skorowidzu: ").Append(w.LiczbaArkuszy)
         If w.SumaRozmiaruMb > 0 Then
             sb.Append(" (ok. ").Append(w.SumaRozmiaruMb.ToString("0.#", CultureInfo.GetCultureInfo("pl-PL"))).Append(" MB)")
@@ -729,7 +737,7 @@ Public Class FormOrtoArchiwalne
 
         Dim zasieg = AktualnyBadanyZasieg()
         Dim punkt = AktualnySrodekPodgladu()
-        Dim piksel = OrtoArchiwalne.ObliczPikselPodgladu(WybranyTrybPodgladu(), zasieg, w.PikselMetry, BokPodgladu)
+        Dim piksel = OrtoArchiwalne.ObliczPikselPodgladu(WybranyTrybPodgladu(), zasieg, w.PikselMetry, _silnikPodgladu.Bok)
         _ostatniPikselPodgladu = piksel
 
         Dim zestaw = UtworzZestawJednejWarstwy(w, piksel)
@@ -946,36 +954,37 @@ Public Class FormOrtoArchiwalne
         End If
 
         Dim zoom = _poziomyZoomu(_indeksZoomu)
-        Dim powiekszony = PodgladWarstwSilnik.ZastosujZoom(_bazaPodgladu, zoom, BokPodgladu, BokPodgladu,
+        Dim bok = _silnikPodgladu.Bok
+        Dim powiekszony = PodgladWarstwSilnik.ZastosujZoom(_bazaPodgladu, zoom, bok, bok,
                                                              przesuniecieX:=_deltaPrzeciagania.X, przesuniecieY:=_deltaPrzeciagania.Y)
 
         Dim biezacyWariant = WybranyWariantListy()
         If _wariantPorownania IsNot Nothing AndAlso biezacyWariant IsNot Nothing AndAlso
            biezacyWariant IsNot _wariantPorownania AndAlso _bazaPorownania IsNot Nothing Then
-            Using bmpPor = PodgladWarstwSilnik.ZastosujZoom(_bazaPorownania, zoom, BokPodgladu, BokPodgladu,
+            Using bmpPor = PodgladWarstwSilnik.ZastosujZoom(_bazaPorownania, zoom, bok, bok,
                                                               przesuniecieX:=_deltaPrzeciagania.X, przesuniecieY:=_deltaPrzeciagania.Y)
                 Using g = Graphics.FromImage(powiekszony)
                     If _podgladPrawymPrzyciskiem Then
                         g.DrawImageUnscaled(bmpPor, 0, 0)
                         RysujEtykieteRoku(g, _wariantPorownania.Rok.ToString("0000", CultureInfo.InvariantCulture) & " (przypięty)", poPrawej:=False)
                     Else
-                        Dim xPodzial = Math.Clamp(CInt(Math.Round(BokPodgladu * _trkPorownaj.Value / 100.0)), 0, BokPodgladu)
+                        Dim xPodzial = Math.Clamp(CInt(Math.Round(bok * _trkPorownaj.Value / 100.0)), 0, bok)
                         If xPodzial > 0 Then
-                            Dim wycinek As New Rectangle(0, 0, xPodzial, BokPodgladu)
+                            Dim wycinek As New Rectangle(0, 0, xPodzial, bok)
                             g.DrawImage(bmpPor, wycinek, wycinek, GraphicsUnit.Pixel)
                         End If
-                        If xPodzial > 0 AndAlso xPodzial < BokPodgladu Then
+                        If xPodzial > 0 AndAlso xPodzial < bok Then
                             Using bialePioro As New Pen(Color.FromArgb(210, Color.White), 3.0!)
-                                g.DrawLine(bialePioro, xPodzial, 0, xPodzial, BokPodgladu)
+                                g.DrawLine(bialePioro, xPodzial, 0, xPodzial, bok)
                             End Using
                             Using ciemnePioro As New Pen(Color.FromArgb(220, 30, 30, 30), 1.0!)
-                                g.DrawLine(ciemnePioro, xPodzial, 0, xPodzial, BokPodgladu)
+                                g.DrawLine(ciemnePioro, xPodzial, 0, xPodzial, bok)
                             End Using
                         End If
                         If xPodzial > 45 Then
                             RysujEtykieteRoku(g, _wariantPorownania.Rok.ToString("0000", CultureInfo.InvariantCulture), poPrawej:=False)
                         End If
-                        If BokPodgladu - xPodzial > 45 Then
+                        If bok - xPodzial > 45 Then
                             RysujEtykieteRoku(g, biezacyWariant.Rok.ToString("0000", CultureInfo.InvariantCulture), poPrawej:=True)
                         End If
                     End If
@@ -998,7 +1007,7 @@ Public Class FormOrtoArchiwalne
         Dim rozmiar = g.MeasureString(tekst, _fontEtykiety)
         Dim w = CInt(Math.Ceiling(rozmiar.Width)) + 10
         Dim h = CInt(Math.Ceiling(rozmiar.Height)) + 4
-        Dim x = If(poPrawej, BokPodgladu - w - 6, 6)
+        Dim x = If(poPrawej, _silnikPodgladu.Bok - w - 6, 6)
         Dim rect As New Rectangle(x, 6, w, h)
         Using tlo As New SolidBrush(Color.FromArgb(170, 20, 20, 20))
             g.FillRectangle(tlo, rect)
@@ -1013,8 +1022,8 @@ Public Class FormOrtoArchiwalne
 
         Dim effPiksel = Math.Max(0.001, _ostatniPikselPodgladu) / Math.Max(0.001, zoom)
         Dim srodekProbki = probka.Value.Srodek
-        Dim sx = BokPodgladu / 2.0 + _deltaPrzeciagania.X
-        Dim sy = BokPodgladu / 2.0 + _deltaPrzeciagania.Y
+        Dim sx = _silnikPodgladu.Bok / 2.0 + _deltaPrzeciagania.X
+        Dim sy = _silnikPodgladu.Bok / 2.0 + _deltaPrzeciagania.Y
 
         Dim lewy = CSng(sx + (badany.YLewy - srodekProbki.Y) / effPiksel)
         Dim prawy = CSng(sx + (badany.YPrawy - srodekProbki.Y) / effPiksel)
@@ -1050,7 +1059,8 @@ Public Class FormOrtoArchiwalne
     Private Sub OtworzLinkiGeoTiff_Click(sender As Object, e As EventArgs)
         Dim w = WybranyWariantListy()
         If w Is Nothing Then Exit Sub
-        Dim linki = w.Arkusze.Select(Function(a) a.UrlDoPobrania).Where(Function(u) Not String.IsNullOrWhiteSpace(u)).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+        Dim linki = w.Arkusze.Select(Function(a) a.UrlDoPobrania).Where(AddressOf OrtoArchiwalne.CzyBezpiecznyUrlHttp).
+            Distinct(StringComparer.OrdinalIgnoreCase).ToList()
         If linki.Count = 0 Then Exit Sub
         If linki.Count > 3 Then
             Dim odp = MessageBox.Show("Wybrany nalot przecina " & linki.Count & " arkuszy GeoTIFF. Otworzyć wszystkie linki w przeglądarce?",
@@ -1070,7 +1080,7 @@ Public Class FormOrtoArchiwalne
     Private Sub KopiujLinkiGeoTiff_Click(sender As Object, e As EventArgs)
         Dim w = WybranyWariantListy()
         If w Is Nothing Then Exit Sub
-        Dim linie = w.Arkusze.Where(Function(a) Not String.IsNullOrWhiteSpace(a.UrlDoPobrania)).
+        Dim linie = w.Arkusze.Where(Function(a) OrtoArchiwalne.CzyBezpiecznyUrlHttp(a.UrlDoPobrania)).
             Select(Function(a) If(String.IsNullOrWhiteSpace(a.Godlo), a.UrlDoPobrania, a.Godlo & vbTab & a.UrlDoPobrania)).
             ToList()
         If linie.Count = 0 Then Exit Sub

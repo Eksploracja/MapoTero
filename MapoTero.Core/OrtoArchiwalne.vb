@@ -307,6 +307,13 @@ Public NotInheritable Class OrtoArchiwalne
         Return wynik
     End Function
 
+    Public Shared Function CzyBezpiecznyUrlHttp(adres As String) As Boolean
+        Dim uri As Uri = Nothing
+        Return Uri.IsWellFormedUriString(adres, UriKind.Absolute) AndAlso
+            Uri.TryCreate(adres, UriKind.Absolute, uri) AndAlso uri.Host.Length > 0 AndAlso
+            (uri.Scheme = Uri.UriSchemeHttp OrElse uri.Scheme = Uri.UriSchemeHttps)
+    End Function
+
     Private Shared Function PobierzPole(rodzic As XElement, nazwaPola As String) As String
         For Each c In rodzic.Elements()
             If String.Equals(c.Name.LocalName, nazwaPola, StringComparison.OrdinalIgnoreCase) Then

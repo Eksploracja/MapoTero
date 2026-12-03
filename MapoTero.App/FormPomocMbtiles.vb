@@ -687,10 +687,13 @@ Public Module PomocProgramu
     Friend ReadOnly WymiarProjektanta As New SizeF(6.0!, 13.0!)
 
     ''' <summary>
-    ''' Skala, o jaką WinForms przeskalował okno względem projektu (AutoScaleMode.Font: bieżąca czcionka / 6 x 13).
-    ''' Już przy 100% DPI domyślna czcionka Segoe UI 9 daje ok. 1,17 x 1,15; przy skalowaniu ekranu - więcej.
+    ''' Skala okna względem wymiarów projektu (czcionka 6 x 13 albo 96 DPI).
     ''' </summary>
     Friend Function SkalaProjektanta(form As Form) As SizeF
+        If form.AutoScaleMode = AutoScaleMode.Dpi Then
+            Dim skala = form.DeviceDpi / 96.0!
+            Return New SizeF(skala, skala)
+        End If
         If form.AutoScaleMode = AutoScaleMode.Font Then
             Dim biezace As SizeF = form.CurrentAutoScaleDimensions
             If biezace.Width > 0 AndAlso biezace.Height > 0 Then
@@ -708,9 +711,7 @@ Public Module PomocProgramu
         Dim btn As New Button()
         btn.Name = "btnPomoc"
         btn.Text = "Pomoc"
-        'położenie i rozmiar podawane są w jednostkach projektanta (czcionka 6 x 13); okno jest już przeskalowane do
-        'bieżącej czcionki (Segoe UI 9 albo większej przy skalowaniu ekranu), więc przycisk skalowany jest tak samo -
-        'dawniej trafiał w położenie z projektu, a więc w środek przeskalowanego okna
+        'Okno jest już przeskalowane, więc późno dodany przycisk potrzebuje tej samej skali.
         Dim skala As SizeF = SkalaProjektanta(form)
         Dim sx As Single = skala.Width, sy As Single = skala.Height
         btn.Size = New Size(CInt(Math.Round(75 * sx)), CInt(Math.Round(26 * sy)))
