@@ -50,15 +50,10 @@ Public Class CzytnikPlikuVb
 
     ''' <summary>Następne pole w postaci tekstu (cudzysłowy usunięte). Wyjątek EndOfStreamException na końcu pliku.</summary>
     Public Function Nastepne() As String
-        'pomija spacje i tabulatory przed polem
-        While _pozycja < _tekst.Length AndAlso (_tekst(_pozycja) = " "c OrElse _tekst(_pozycja) = ChrW(9))
-            _pozycja += 1
-        End While
-        'pomija znaki końca poprzednich wierszy (wiele kolejnych CR/LF)
-        While _pozycja < _tekst.Length AndAlso (_tekst(_pozycja) = ChrW(13) OrElse _tekst(_pozycja) = ChrW(10))
-            _pozycja += 1
-        End While
-        While _pozycja < _tekst.Length AndAlso (_tekst(_pozycja) = " "c OrElse _tekst(_pozycja) = ChrW(9))
+        'pomija spacje, tabulatory i znaki końca wierszy przed polem w jednej pętli - pusty wiersz ze spacjami
+        '(np. po ręcznej edycji conf.txt) dawał puste pole i przesuwał wszystkie dalsze (MT-BUG-038)
+        While _pozycja < _tekst.Length AndAlso (_tekst(_pozycja) = " "c OrElse _tekst(_pozycja) = ChrW(9) OrElse
+                                                 _tekst(_pozycja) = ChrW(13) OrElse _tekst(_pozycja) = ChrW(10))
             _pozycja += 1
         End While
         If _pozycja >= _tekst.Length Then Throw New EndOfStreamException("Koniec pliku")

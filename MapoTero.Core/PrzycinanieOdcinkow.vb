@@ -21,7 +21,10 @@ Public Module PrzycinanieOdcinkow
     Public Function Przytnij(ByRef x1 As Double, ByRef y1 As Double, ByRef x2 As Double, ByRef y2 As Double,
                              xMin As Double, yMin As Double, xMax As Double, yMax As Double) As Boolean
         If Not (Double.IsFinite(x1) AndAlso Double.IsFinite(y1) AndAlso Double.IsFinite(x2) AndAlso Double.IsFinite(y2)) Then Return False
+        If Not (Double.IsFinite(xMin) AndAlso Double.IsFinite(yMin) AndAlso Double.IsFinite(xMax) AndAlso Double.IsFinite(yMax)) OrElse
+           xMin > xMax OrElse yMin > yMax Then Return False
         Dim dx = x2 - x1, dy = y2 - y1
+        If Not (Double.IsFinite(dx) AndAlso Double.IsFinite(dy)) Then Return False
         Dim t0 As Double = 0, t1 As Double = 1
         Dim p() As Double = {-dx, dx, -dy, dy}
         Dim q() As Double = {x1 - xMin, xMax - x1, y1 - yMin, yMax - y1}
@@ -39,9 +42,12 @@ Public Module PrzycinanieOdcinkow
                 End If
             End If
         Next
+        ' koniec wewnątrz prostokąta zostaje bez przeliczenia - x1 + 1.0 * (x2 - x1) różni się czasem od x2 ostatnim
+        ' bitem, a PrzytnijLamana porównuje dokładnie i dzieliła wtedy ciągły ślad na części (MT-BUG-002)
         Dim nx1 = x1 + t0 * dx, ny1 = y1 + t0 * dy
         Dim nx2 = x1 + t1 * dx, ny2 = y1 + t1 * dy
-        x1 = nx1 : y1 = ny1 : x2 = nx2 : y2 = ny2
+        If t1 < 1 Then x2 = nx2 : y2 = ny2
+        If t0 > 0 Then x1 = nx1 : y1 = ny1
         Return True
     End Function
 

@@ -339,7 +339,8 @@ Public Class PlikKalibracjiOzi
 
         If Not String.IsNullOrEmpty(sciezkaObrazu) AndAlso File.Exists(sciezkaObrazu) Then
             kandydat = sciezkaObrazu
-        ElseIf obrazWPliku <> "" AndAlso File.Exists(obrazWPliku) Then
+        ElseIf obrazWPliku <> "" AndAlso Path.IsPathFullyQualified(obrazWPliku) AndAlso File.Exists(obrazWPliku) Then
+            ' sama nazwa albo ścieżka względna dotyczy folderu pliku .map, nie bieżącego folderu programu (MT-BUG-029)
             kandydat = obrazWPliku
         Else
             Dim nazwa = Path.GetFileName(obrazWPliku.Replace("\"c, Path.DirectorySeparatorChar))

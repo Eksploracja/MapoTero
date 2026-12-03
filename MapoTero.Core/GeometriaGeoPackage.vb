@@ -31,6 +31,10 @@ Public NotInheritable Class GeometriaWektorowa
 
     ''' <summary>Układ programu o danym kodzie EPSG albo Nothing (UkladWspolrzednych.ZKodu przy nieznanym kodzie zwraca PL-1992).</summary>
     Private Shared Function ZnanyUklad(epsg As Integer) As UkladWspolrzednych
+        ' ETRS89 (4258) i ETRS89 / UTM 33N-35N (25833-25835) jak w GeoJSON (Poligony): w Polsce różnica względem
+        ' WGS84 i WGS84 / UTM poniżej 1 m; dane GUGiK i pliki z QGIS często mają te kody (MT-BUG-023)
+        If epsg = 4258 Then epsg = 4326
+        If epsg >= 25833 AndAlso epsg <= 25835 Then epsg += 32633 - 25833
         Return UkladWspolrzednych.Wszystkie.FirstOrDefault(Function(u) u.Epsg = epsg)
     End Function
 

@@ -56,6 +56,10 @@ Public Module SiatkaKilometrowa
             Return String.Format(CultureInfo.InvariantCulture, "{0}′{1:00}″", sekundy \ 60, sekundy Mod 60)
         End If
         If sekundy Mod 3600 = 0 Then Return String.Format(CultureInfo.InvariantCulture, "{0}°", sekundy \ 3600)
+        ' krok 15″ x 241 = 3615″ pokazywany był jako „1°00′” (MT-BUG-005)
+        If sekundy Mod 60 <> 0 Then
+            Return String.Format(CultureInfo.InvariantCulture, "{0}°{1:00}′{2:00}″", sekundy \ 3600, (sekundy Mod 3600) \ 60, sekundy Mod 60)
+        End If
         Return String.Format(CultureInfo.InvariantCulture, "{0}°{1:00}′", sekundy \ 3600, (sekundy Mod 3600) \ 60)
     End Function
 

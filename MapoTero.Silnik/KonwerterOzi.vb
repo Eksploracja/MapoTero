@@ -559,7 +559,9 @@ Public NotInheritable Class KonwerterOzi
                 End If
                 Dim biezacyIndeks = i
 
-                Dim postepPliku = New Progress(Of Integer)(Sub(pct)
+                ' raport synchroniczny: Progress bez kontekstu synchronizacji (wątek roboczy) wysyłał raporty na pulę wątków
+                ' w dowolnej kolejności, więc pasek postępu cofał się po rozpoczęciu kolejnego pliku (MT-BUG-030)
+                Dim postepPliku = New PostepBezposredni(Of Integer)(Sub(pct)
                                                               Dim calkowity = CInt(Math.Round(((biezacyIndeks + (pct / 100.0)) / CDbl(Math.Max(1, lacznie))) * 100.0))
                                                               postep?.Report(New RaportPostepuWsadowego With {
                                                                   .IndeksPliku = nrPliku,
@@ -595,4 +597,19 @@ Public NotInheritable Class KonwerterOzi
         Return wynik
     End Function
 
+End Class
+
+''' <summary>IProgress wywołujący akcję od razu w wątku raportującym.</summary>
+Friend NotInheritable Class PostepBezposredni(Of T)
+    Implements IProgress(Of T)
+
+    Private ReadOnly _akcja As Action(Of T)
+
+    Public Sub New(akcja As Action(Of T))
+        _akcja = akcja
+    End Sub
+
+    Public Sub Report(value As T) Implements IProgress(Of T).Report
+        _akcja(value)
+    End Sub
 End Class
