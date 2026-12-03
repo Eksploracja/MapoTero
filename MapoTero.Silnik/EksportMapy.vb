@@ -695,7 +695,13 @@ Public NotInheritable Class EksportMapy
         Dim zachowajKopie As Boolean = False
         Try
             z.Plik = Path.Combine(roboczy, Path.GetFileName(pelnyCel))
-            If eksport Is Nothing Then Eksportuj(z, postep, token) Else eksport()
+            If eksport IsNot Nothing Then
+                eksport()
+            ElseIf z.Rodzaj = RodzajEksportu.TrekBuddy Then
+                EksportGeoTiff(z, postep, token)
+            Else
+                Eksportuj(z, postep, token)
+            End If
             token.ThrowIfCancellationRequested()
             If z.Rodzaj = RodzajEksportu.OruxMaps Then
                 Dim baza = Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)
@@ -743,8 +749,13 @@ Public NotInheritable Class EksportMapy
     End Function
 
     Public Shared Sub Eksportuj(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken)
+        If z.Rodzaj = RodzajEksportu.TrekBuddy Then
+            'Kafle i archiwum robocze tworzymy w osobnym folderze także przy bezpośrednim eksporcie.
+            EksportujBezpiecznie(z, postep, token)
+            Return
+        End If
         Try
-            If z.Rodzaj = RodzajEksportu.GeoTiff OrElse z.Rodzaj = RodzajEksportu.TrekBuddy Then
+            If z.Rodzaj = RodzajEksportu.GeoTiff Then
                 EksportGeoTiff(z, postep, token)
             ElseIf z.Rodzaj = RodzajEksportu.Jnx AndAlso z.Zrodlo.PrzytnijDoObszaru Then
                 EksportPrzycietegoJnx(z, postep, token)
@@ -768,8 +779,6 @@ Public NotInheritable Class EksportMapy
     Public Shared Sub UsunWynik(z As ZadanieEksportu)
         If z.Rodzaj = RodzajEksportu.TrekBuddy Then
             If File.Exists(z.Plik) Then File.Delete(z.Plik)
-            Dim folderMapy = FolderRoboczyTrekBuddy(z)
-            If Directory.Exists(folderMapy) Then Directory.Delete(folderMapy, True)
         ElseIf z.Rodzaj = RodzajEksportu.GeoTiff Then
             'arkusz zapisywany jest do pliku tymczasowego i podmieniany na końcu - przerwanie albo błąd nie usuwa
             'poprzedniego, kompletnego arkusza o tej samej nazwie (jak dawniej w oknie scalania)
@@ -1324,16 +1333,6 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
     Friend Shared Property BudzetPamieciGeoTiff As Long = 256L * 1024 * 1024
 
     ''' <summary>
-    ''' Folder roboczy mapy TrekBuddy obok archiwum .tar (usuwany po spakowaniu). Nazwa z dopiskiem „.tar.robocze”:
-    ''' dawniej folder nazywał się jak plik bez rozszerzenia, więc eksport do D:\Mapy\Kaszuby.tar usuwał istniejący
-    ''' folder D:\Mapy\Kaszuby (okna programu eksportują w folderze tymczasowym, ale metoda Eksportuj jest publiczna).
-    ''' Nazwa folderu nie trafia do archiwum.
-    ''' </summary>
-    Friend Shared Function FolderRoboczyTrekBuddy(z As ZadanieEksportu) As String
-        Return Path.Combine(Path.GetDirectoryName(z.Plik), Path.GetFileName(z.Plik) & ".robocze")
-    End Function
-
-    ''' <summary>
     ''' Arkusz (GeoTIFF, JPEG, PNG) albo mapa TrekBuddy: mapa podstawowa z nakładkami renderowana pasami wierszy w układzie
     ''' sesji. TrekBuddy tnie te same pasy na kafle 512 px (ZapisKafliTrekBuddy).
     ''' </summary>
@@ -1413,9 +1412,8 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim skalaNumerowHeks = Math.Max(1.0F, CSng(dpiOpisow / 150.0))
 
         Dim plikTymczasowy As String = z.Plik & ".tmp"
-        Dim folderTb As String = If(trekBuddy, FolderRoboczyTrekBuddy(z), "")
+        Dim folderTb As String = If(trekBuddy, z.Plik & ".robocze", "")
         Dim nazwaTb As String = ZapisKafliTrekBuddy.NazwaWArchiwum(Path.GetFileNameWithoutExtension(z.Plik))
-        If trekBuddy AndAlso Directory.Exists(folderTb) Then Directory.Delete(folderTb, True)
         Dim zapisTb As ZapisRastra = Nothing
         Dim saPiksele = False
         Using zapis As ZapisRastra = If(trekBuddy, New ZapisKafliTrekBuddy(folderTb, nazwaTb, szer, wys, z.JakoscJpeg),

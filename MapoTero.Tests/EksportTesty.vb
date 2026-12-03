@@ -531,19 +531,40 @@ Public Class EksportTesty
         End Try
     End Sub
 
-    <Fact>
-    Public Sub EksportTrekBuddy_FolderONazwiePliku_NieJestUsuwany()
-        ' dawniej folder roboczy nazywał się jak plik .tar bez rozszerzenia i był usuwany razem z zawartością
+    <Theory>
+    <InlineData("Kaszuby")>
+    <InlineData("Kaszuby.tar.robocze")>
+    Public Sub EksportTrekBuddy_FolderUzytkownika_NieJestUsuwany(nazwaFolderu As String)
         Dim folder = NowyFolder()
         Try
             UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.ForestGreen))
-            Dim folderUzytkownika = folder & "Kaszuby"
+            Dim folderUzytkownika = Path.Combine(folder, nazwaFolderu)
             Directory.CreateDirectory(folderUzytkownika)
             File.WriteAllText(Path.Combine(folderUzytkownika, "conf.txt"), "sesja")
             Dim z = Zadanie(RodzajEksportu.TrekBuddy, Zrodlo(folder, "png"), folder & "Kaszuby.tar")
             EksportMapy.Eksportuj(z, Nothing, CancellationToken.None)
             Assert.True(File.Exists(folder & "Kaszuby.tar"))
-            Assert.True(File.Exists(Path.Combine(folderUzytkownika, "conf.txt")))
+            Assert.Equal("sesja", File.ReadAllText(Path.Combine(folderUzytkownika, "conf.txt")))
+            Assert.Single(Directory.GetDirectories(folder))
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub EksportTrekBuddy_PrzerwanieZachowujePoprzednieArchiwum()
+        Dim folder = NowyFolder()
+        Try
+            UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.ForestGreen))
+            Dim plikTar = Path.Combine(folder, "mapa.tar")
+            File.WriteAllText(plikTar, "poprzedni eksport")
+            Dim z = Zadanie(RodzajEksportu.TrekBuddy, Zrodlo(folder, "png"), plikTar)
+
+            Assert.ThrowsAny(Of OperationCanceledException)(
+                Sub() EksportMapy.Eksportuj(z, Nothing, New CancellationToken(canceled:=True)))
+
+            Assert.Equal("poprzedni eksport", File.ReadAllText(plikTar))
+            Assert.Empty(Directory.GetDirectories(folder))
         Finally
             Usun(folder)
         End Try

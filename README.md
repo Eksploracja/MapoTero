@@ -14,6 +14,17 @@
 
 ![Główne okno programu MapoTero](pomoc/obrazy/03-okno-glowne.png)
 
+## Aktualności
+
+**Poprawki po audycie wersji 3.19**
+
+* Dokładniejsze rozpoznawanie układów współrzędnych map OziExplorer, plików `.prj`, GeoJSON i GeoPackage oraz poprawione opisy siatek i ślady tras na wydrukach.
+* Poprawki pobierania WMS i podglądu warstw w WGS84. Podkład mapy może korzystać z TLS 1.3, a UMP-pcPL jest pobierana przez HTTPS.
+* Eksport mapy, Atlas PDF i Historyczne ortofotomapy uwzględniają skalowanie Windows. Atlas przerywa zapis PDF po anulowaniu pobierania, a odnośniki do arkuszy GeoTIFF są otwierane przez HTTP lub HTTPS.
+* Skrypty SCR wskazują pełne ścieżki rastrów, więc można je uruchomić w rysunku zapisanym w innym folderze. Przy eksporcie SCR lub LISP program ostrzega o rastrach z niekwadratowymi pikselami.
+* Poprawiona kolejność warstw MBTiles przekazywanych z kreatora. Poprawki eksportu KMZ, JNX i TrekBuddy oraz ochrony istniejących plików przy przerwaniu konwersji OziExplorer i GeoTIFF.
+* Transfer Wi-Fi zgłasza brak lub blokadę pliku przed rozpoczęciem pobierania. Przy kopiowaniu na Garmina dysk stały trafia na listę po wykryciu pliku urządzenia lub mapy bazowej.
+
 ## Co zrobisz w MapoTero?
 
 | Zastosowanie | Formaty wyjściowe | Przykładowe aplikacje i urządzenia |
