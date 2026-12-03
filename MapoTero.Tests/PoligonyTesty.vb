@@ -2,6 +2,7 @@ Option Strict On
 Option Explicit On
 
 Imports System.IO
+Imports System.Text
 Imports MapoTero.Core
 Imports Xunit
 
@@ -155,6 +156,34 @@ Imports Xunit
                    """features"":[{""type"":""Feature"",""geometry"":{""type"":""Polygon"",""coordinates"":[[" &
                    String.Format(ci, "[{0},{1}],[{2},{1}],[{2},{3}],[{0},{3}],[{0},{1}]", x0, y0, x0 + 1000, y0 + 1000) & "]]}}]}"
         End Function
+
+        <Theory>
+        <InlineData("http://www.opengis.net/def/crs/EPSG/0/2180")>
+        <InlineData("urn:ogc:def:crs:EPSG:9.9.1:2180")>
+        <InlineData("urn:ogc:def:crs:EPSG:2020:2180")>
+        <InlineData("EPSG:2180")>
+        Public Sub ParserGeoJson_NaglowekCrsZWersjaLubUri_RozpoznajePl1992(nazwa As String)
+            ' MT-BUG-015: identyfikatory OGC z numerem wersji i adresy HTTP dawniej trafiały do heurystyki
+            Dim zestaw = ParserPoligonu.ParsujGeoJson(GeoJsonZNaglowkiem(nazwa, 500000, 400000))
+            Assert.Equal(RodzinaUkladuPoligonu.Pl1992, zestaw.WykrytyUklad)
+        End Sub
+
+        <Fact>
+        Public Sub WczytajZPliku_KmlWWindows1250_ZachowujePoligon()
+            ' MT-BUG-016: KML czytany wg deklaracji encoding, nie jako UTF-8
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)
+            Dim kml = "<?xml version=""1.0"" encoding=""windows-1250""?><kml xmlns=""http://www.opengis.net/kml/2.2""><Placemark>" &
+                      "<name>Łąka żółta</name><Polygon><outerBoundaryIs><LinearRing><coordinates>19,50 19.1,50 19.1,50.1 19,50.1 19,50" &
+                      "</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>"
+            Dim sciezka = Path.Combine(Path.GetTempPath(), "mt_" & Guid.NewGuid().ToString("N") & ".kml")
+            Try
+                File.WriteAllBytes(sciezka, Encoding.GetEncoding(1250).GetBytes(kml))
+                Dim zestaw = ParserPoligonu.WczytajZPliku(sciezka)
+                Assert.Equal(RodzinaUkladuPoligonu.Wgs84, zestaw.WykrytyUklad)
+            Finally
+                File.Delete(sciezka)
+            End Try
+        End Sub
 
         <Fact>
         Public Sub ParserGeoJson_Etrs89Utm34N_TraktowanyJakUtm34N()

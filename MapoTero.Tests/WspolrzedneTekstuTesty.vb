@@ -15,6 +15,11 @@ Public Class WspolrzedneTekstuTesty
     <InlineData("19.9366, 50.0614", 50.0614, 19.9366)>
     <InlineData("50°03'41.0""N 19°56'11.8""E", 50.061389, 19.936611)>
     <InlineData("50° 3.684' N, 19° 56.196' E", 50.0614, 19.9366)>
+    <InlineData("50.0614, E 19.9366", 50.0614, 19.9366)>
+    <InlineData("50.0614 E19.9366", 50.0614, 19.9366)>
+    <InlineData("19.9366E 50.0614N", 50.0614, 19.9366)>
+    <InlineData("19.9366 50.0614N", 50.0614, 19.9366)>
+    <InlineData("19°56'11.8"" 50°03'41.0""N", 50.061389, 19.936611)>
     Public Sub Wgs84_RozpoznajeZapisyStopni(tekst As String, szer As Double, dl As Double)
         Dim p = WspolrzedneTekstu.Rozpoznaj(tekst)
         Assert.NotNull(p)
@@ -57,6 +62,9 @@ Public Class WspolrzedneTekstuTesty
     <InlineData("-50°03'41.0"" 19°56'11.8""")>
     <InlineData("50°03'41.0"" -19°56'11.8""")>
     <InlineData("")>
+    <InlineData("50°03'41""N 19°56'11""N")>
+    <InlineData("50°75'20""N 19°56'11""E")>
+    <InlineData("50.06N 19.94N")>
     Public Sub NieWspolrzedne_ZwracaNothing(tekst As String)
         Assert.Null(WspolrzedneTekstu.Rozpoznaj(tekst))
     End Sub

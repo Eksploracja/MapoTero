@@ -92,6 +92,14 @@ Public Class KorytarzTesty
         Dim k = Korytarz.ZKmz(dane)
         Assert.Single(k.Linie)
         Assert.Equal(54.1, k.Linie(0)(1).Szerokosc, 9)
+        ' KMZ zapisany z innym rozszerzeniem rozpoznawany po sygnaturze ZIP (MT-BUG-013)
+        Dim sciezka = Path.Combine(Path.GetTempPath(), "mt_" & Guid.NewGuid().ToString("N") & ".zip")
+        Try
+            File.WriteAllBytes(sciezka, dane)
+            Assert.Single(Korytarz.WczytajTrase(sciezka).Linie)
+        Finally
+            File.Delete(sciezka)
+        End Try
     End Sub
 
     <Fact>

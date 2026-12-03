@@ -106,7 +106,8 @@ Public Class Korytarz
         'deklaracja encoding="ISO-8859-2" / "windows-1250" wymaga stron kodowych spoza .NET
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)
         Dim k As Korytarz
-        If Path.GetExtension(sciezka).Equals(".kmz", StringComparison.OrdinalIgnoreCase) Then
+        ' KMZ także po sygnaturze ZIP („PK”), gdy plik ma inne rozszerzenie (np. pobrany jako .zip) - MT-BUG-013
+        If Path.GetExtension(sciezka).Equals(".kmz", StringComparison.OrdinalIgnoreCase) OrElse CzyArchiwumZip(sciezka) Then
             k = ZKmz(File.ReadAllBytes(sciezka))
         Else
             'odczyt wg deklaracji encoding dokumentu - File.ReadAllText zakładał UTF-8, więc nazwy tras z plików GPX/KML
@@ -117,6 +118,14 @@ Public Class Korytarz
         End If
         If k.Nazwa = "" Then k.Nazwa = Path.GetFileNameWithoutExtension(sciezka)
         Return k
+    End Function
+
+    Private Shared Function CzyArchiwumZip(sciezka As String) As Boolean
+        Using fs = File.OpenRead(sciezka)
+            Dim naglowek(3) As Byte
+            Return fs.Read(naglowek, 0, 4) = 4 AndAlso naglowek(0) = &H50 AndAlso naglowek(1) = &H4B AndAlso
+                   naglowek(2) = 3 AndAlso naglowek(3) = 4
+        End Using
     End Function
 
     ''' <summary>Trasa z dokumentu GPX albo KML.</summary>
@@ -685,7 +694,8 @@ Public Class Korytarz
         sb.AppendLine("  </trk>")
         sb.AppendLine("</gpx>")
 
-        File.WriteAllText(sciezka, sb.ToString(), New UTF8Encoding(False))
+        ' zapis atomowy jak w Zapisz - błąd w trakcie nie zostawia uciętego pliku GPX (MT-BUG-018)
+        ZapisAtomowy.Tekst(sciezka, sb.ToString(), New UTF8Encoding(False))
     End Sub
 
 #End Region

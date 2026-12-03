@@ -4,6 +4,7 @@ Option Explicit On
 Imports System.Globalization
 Imports System.IO
 Imports System.Linq
+Imports System.Text
 Imports System.Text.Json
 Imports System.Text.RegularExpressions
 
@@ -419,7 +420,12 @@ Imports System.Text.RegularExpressions
             Dim ext As String = Path.GetExtension(sciezka).ToLowerInvariant()
             Select Case ext
                 Case ".kml"
-                    Return ParsujKml(File.ReadAllText(sciezka))
+                    ' odczyt wg deklaracji encoding (windows-1250, ISO-8859-2) jak w Korytarz.WczytajTrase - File.ReadAllText
+                    ' zakładał UTF-8 i psuł polskie znaki w nazwach (MT-BUG-016)
+                    Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)
+                    Using fs = File.OpenRead(sciezka)
+                        Return ParsujKml(XDocument.Load(fs))
+                    End Using
                 Case ".geojson", ".json"
                     Return ParsujGeoJson(File.ReadAllText(sciezka))
                 Case Else
@@ -428,7 +434,10 @@ Imports System.Text.RegularExpressions
         End Function
 
         Public Shared Function ParsujKml(trescXml As String) As ZestawPoligonow
-            Dim doc As XDocument = XDocument.Parse(trescXml)
+            Return ParsujKml(XDocument.Parse(trescXml))
+        End Function
+
+        Private Shared Function ParsujKml(doc As XDocument) As ZestawPoligonow
             Dim wielokaty As New List(Of Wielokat)()
 
             For Each elemPoligon As XElement In doc.Descendants().Where(Function(e) e.Name.LocalName = "Polygon")
@@ -519,7 +528,7 @@ Imports System.Text.RegularExpressions
             End If
 
             Dim nazwa As String = If(nameElem.GetString(), String.Empty)
-            Dim m As Match = Regex.Match(nazwa, "EPSG[:]{1,2}(\d{4,6})", RegexOptions.IgnoreCase)
+            Dim m As Match = Regex.Match(nazwa, "EPSG(?:/[^/]*/|:[^:]*:|:)(\d{4,6})\b", RegexOptions.IgnoreCase)
             If m.Success Then
                 Dim kod = Integer.Parse(m.Groups(1).Value, CultureInfo.InvariantCulture)
                 Select Case kod

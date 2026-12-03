@@ -45,8 +45,25 @@ Public Module WspolrzedneTekstu
         Dim a = Liczba(liczby(0).Value)
         Dim b = Liczba(liczby(1).Value)
         Dim yPrzedX = Regex.IsMatch(t, "(?i)(?:^|[\s,;])Y\s*[=:]?\s*[-+\d].*(?:[\s,;])X\s*[=:]?\s*[-+\d]")
-        Dim pierwszyKierunek = Regex.Match(t, "[NSEWnsew]")
-        Dim odwrotnie = yPrzedX OrElse (pierwszyKierunek.Success AndAlso "EeWw".Contains(pierwszyKierunek.Value) AndAlso pierwszyKierunek.Index < liczby(1).Index)
+        ' kierunek należy do liczby, przy której stoi: litera przed pierwszą liczbą oznacza zapis z literami przed liczbami
+        ' („N 50.06 E 19.94”), inaczej litery stoją po liczbach („50.06N 19.94E”). Dawniej decydowała pierwsza litera
+        ' w tekście, więc w „50.0614, E 19.9366” program zamieniał osie i odrzucał punkt (MT-BUG-008)
+        Dim literyPrzed = Regex.IsMatch(t.Substring(0, liczby(0).Index), "[NSEWnsew]")
+        Dim kierunekLiczby = Function(m As Match) As String
+                                 Dim k As Match = If(literyPrzed,
+                                     Regex.Match(t.Substring(0, m.Index), "([NSEWnsew])\s*$"),
+                                     Regex.Match(t.Substring(m.Index + m.Length), "^\s*([NSEWnsew])"))
+                                 Return If(k.Success, k.Groups(1).Value.ToUpperInvariant(), "")
+                             End Function
+        Dim k1 = kierunekLiczby(liczby(0)), k2 = kierunekLiczby(liczby(1))
+        If Not literyPrzed Then
+            ' „50.06 E19.94”: litera oddzielona od pierwszej liczby, a przyklejona do drugiej jest jej przedrostkiem
+            Dim koniec1 = liczby(0).Index + liczby(0).Length
+            Dim miedzy = Regex.Match(t.Substring(koniec1, liczby(1).Index - koniec1), "^[\s,;]+([NSEWnsew])$")
+            If miedzy.Success Then k1 = "" : k2 = miedzy.Groups(1).Value.ToUpperInvariant()
+        End If
+        If k1 <> "" AndAlso k2 <> "" AndAlso ("NS".Contains(k1) = "NS".Contains(k2)) Then Return Nothing
+        Dim odwrotnie = yPrzedX OrElse k1 = "E" OrElse k1 = "W" OrElse k2 = "N" OrElse k2 = "S"
 
         If Math.Abs(a) <= 180 AndAlso Math.Abs(b) <= 180 Then
             If odwrotnie OrElse (Math.Abs(a) > 90 AndAlso Math.Abs(b) <= 90) Then
@@ -89,9 +106,17 @@ Public Module WspolrzedneTekstu
                           If m.Groups("znak").Value = "-" OrElse k = "S" OrElse k = "W" Then v = -v
                           Return v
                       End Function
+        ' minuty i sekundy poniżej 60 (MT-BUG-008)
+        For Each m In {m1, m2}
+            For Each grupa In {"min", "sek"}
+                If m.Groups(grupa).Success AndAlso Liczba(m.Groups(grupa).Value) >= 60 Then Return Nothing
+            Next
+        Next
         Dim a = wartosc(m1), b = wartosc(m2)
-        Dim k1 = kierunek(m1)
-        If k1 = "E" OrElse k1 = "W" Then
+        Dim k1 = kierunek(m1), k2 = kierunek(m2)
+        ' dwie współrzędne tej samej osi („50°N 19°N”) to nie punkt
+        If k1 <> "" AndAlso k2 <> "" AndAlso ("NS".Contains(k1) = "NS".Contains(k2)) Then Return Nothing
+        If k1 = "E" OrElse k1 = "W" OrElse k2 = "N" OrElse k2 = "S" Then
             Dim tmp = a : a = b : b = tmp
         End If
         If Not WOkolicyPolski(a, b) Then Return Nothing
