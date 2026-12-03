@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -41,38 +41,11 @@ Public Class MapaTrekBuddy
     End Function
 
     ''' <summary>Nazwa używana, gdy przedrostek (i dopisek) są puste.</summary>
-    Private Const NazwaDomyslna As String = "mapa"
+    Private Const NazwaDomyslna As String = FolderMapyTrekBuddy.NazwaDomyslnaMapy
 
     ''' <summary>Dopisek nie był częścią conf.txt. Pierwszeństwo ma jednoznacznie rozpoznany folder zapisanej mapy.</summary>
     Friend Shared Function ZnajdzFolderMapy(folder As String, prefiks As String, rozszerzenie As String, siatka As Siatka) As String
-        If Not Directory.Exists(folder) Then Return Nothing
-        Dim pref As String = If(prefiks, "")
-        Dim nazwa = If(pref = "", NazwaDomyslna, pref)
-        Dim rozsz = If(rozszerzenie, "").Trim().TrimStart("."c)
-        Dim sprawdzSegmenty = (rozsz <> "" AndAlso siatka IsNot Nothing AndAlso siatka.Poprawna AndAlso siatka.BokSegmentuPx > 0)
-        Dim wzorzec As New System.Text.RegularExpressions.Regex(
-            "^" & System.Text.RegularExpressions.Regex.Escape(pref) & "_([0-9]+)_([0-9]+)$")
-        Dim pasujace As New List(Of String)
-        For Each kandydat In Directory.EnumerateDirectories(folder).Prepend(folder)
-            Dim setFolder = Path.Combine(kandydat, "set")
-            If Not Directory.Exists(setFolder) Then Continue For
-            Dim maPliki = File.Exists(Path.Combine(kandydat, nazwa & ".map")) OrElse
-                          File.Exists(Path.Combine(kandydat, nazwa & ".set"))
-            If Not maPliki AndAlso sprawdzSegmenty Then
-                maPliki = Directory.EnumerateFiles(setFolder, "*." & rozsz).Any(
-                    Function(plik)
-                        Dim m = wzorzec.Match(Path.GetFileNameWithoutExtension(plik))
-                        Dim x As Long, y As Long
-                        Return m.Success AndAlso Long.TryParse(m.Groups(1).Value, x) AndAlso Long.TryParse(m.Groups(2).Value, y) AndAlso
-                            x < siatka.SzerokoscPx AndAlso y < siatka.WysokoscPx AndAlso x Mod siatka.BokSegmentuPx = 0 AndAlso y Mod siatka.BokSegmentuPx = 0
-                    End Function)
-            End If
-            If maPliki Then pasujace.Add(kandydat)
-        Next
-        If pasujace.Count > 1 Then
-            Throw New IOException("W folderze sesji znaleziono kilka folderów pasujących do mapy TrekBuddy: " & String.Join(", ", pasujace))
-        End If
-        Return pasujace.SingleOrDefault()
+        Return FolderMapyTrekBuddy.Znajdz(folder, prefiks, rozszerzenie, siatka)
     End Function
 
     ''' <summary>

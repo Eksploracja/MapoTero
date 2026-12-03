@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
@@ -518,6 +518,10 @@ Public Class EksportCadTesty
         Assert.Contains(wyr, Function(x) x.StartsWith("(defun c:MAPOTERO_WSTAW"))
         Assert.Contains(wyr, Function(x) x.StartsWith("(defun mt:blad"))
         Assert.Contains("(command ""_.ZOOM"" ""_Window"" ""_non"" (mt:ucs (car mt:okno)) ""_non"" (mt:ucs (cadr mt:okno)))", program)
+        'powiększenie w grupie UNDO i przed przywróceniem CMDECHO - polecenie U cofa całe wstawienie (MT-BUG-037)
+        Dim wstaw = wyr.First(Function(x) x.StartsWith("(defun c:MAPOTERO_WSTAW"))
+        Assert.True(wstaw.IndexOf("_.ZOOM", StringComparison.Ordinal) < wstaw.IndexOf("""_.UNDO"" ""_End""", StringComparison.Ordinal))
+        Assert.True(wstaw.IndexOf("""_.UNDO"" ""_End""", StringComparison.Ordinal) < wstaw.IndexOf("(mt:przywroc)", StringComparison.Ordinal))
         Dim rastry = wyr.First(Function(x) x.StartsWith("(setq mt:rastry"))
         Assert.Contains("(""MT_test__01_01"" ""C:\\mapy\\sesja\\_01_01.jpg"" 637000.0 487256.0 256.0 nil)", rastry)
         Assert.Contains("""C:\\mapy z \""cudzys", rastry)
@@ -678,6 +682,39 @@ Public Class EksportCadTesty
             'zaznaczenie równe siatce - tylko obrys
             c.XGora = "487512" : c.YPrawy = "637512"
             Assert.False(EksportCad.ZSesji(folder, c, StylNumeracji.WierszKolumna, False).ObszarZaznaczenia.HasValue)
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub ZadanieZSesjiTrekBuddy_SegmentyZPodfolderuSet()
+        Dim folder = NowyFolder()
+        Try
+            Dim c As New KonfiguracjaSesji With {.Folder = folder, .RodzajMapy = "ortofotomapa", .XDol = "487000", .YLewy = "637000",
+                                                 .XGora = "487512", .YPrawy = "637512", .BokSegmentuPx = "256", .RozmiarPiksela = "1",
+                                                 .Format = "image/png", .Prefiks = "las", .UkladEpsg = 2180, .TrekBuddy = True}
+            'bez folderu mapy - uwaga zamiast cichego rysunku bez rastrów
+            Dim bezMapy = EksportCad.ZSesji(folder, c, StylNumeracji.WierszKolumna, True)
+            Assert.Empty(bezMapy.Rastry)
+            Assert.Contains(bezMapy.Uwagi, Function(u) u.Contains("TrekBuddy"))
+
+            Dim folderSet = Path.Combine(folder, "las", "set")
+            Directory.CreateDirectory(folderSet)
+            File.WriteAllText(Path.Combine(folder, "las", "las.map"), "OziExplorer Map Data File")
+            For Each n In {"las_0_0.png", "las_256_0.png", "las_256_256.png"}
+                Using bmp As New Bitmap(256, 256)
+                    bmp.Save(Path.Combine(folderSet, n), ImageFormat.Png)
+                End Using
+            Next
+            Dim z = EksportCad.ZSesji(folder, c, StylNumeracji.WierszKolumna, True)
+            Assert.Equal(3, z.Rastry.Count)
+            Assert.Empty(z.Uwagi)
+            'las_256_0 - kolumna 2, wiersz 1 (górny)
+            Dim r = z.Rastry.Single(Function(x) x.NazwaPliku = "las_256_0.png")
+            Assert.Equal(Path.Combine(folderSet, "las_256_0.png"), r.SciezkaPliku)
+            Assert.Equal(637256.0, r.Zasieg.YLewy)
+            Assert.Equal(487256.0, r.Zasieg.XDol)
         Finally
             Directory.Delete(folder, True)
         End Try

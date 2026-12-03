@@ -769,4 +769,85 @@ Public Class KompilatorMbtilesTesty
         End Try
     End Function
 
+    <Fact>
+    Public Sub WczytajSesje_TrekBuddy_CzytaSegmentyZPodfolderuSet()
+        Dim folder = NowyFolder()
+        Try
+            Dim c As New KonfiguracjaSesji With {.Folder = folder, .RodzajMapy = "Testowa", .XDol = "487000", .YLewy = "637000",
+                                                 .XGora = "487512", .YPrawy = "637512", .RozmiarPiksela = "1", .BokSegmentuPx = "256",
+                                                 .UkladEpsg = 2180, .Format = "png", .Prefiks = "las", .Numeracja = "1", .TrekBuddy = True}
+            c.Warstwy(0) = "W1"
+            c.LiczbaWarstw = 1
+            c.Zapisz(Path.Combine(folder, "conf.txt"), System.Text.Encoding.UTF8)
+            Dim folderSet = Path.Combine(folder, "las", "set")
+            Directory.CreateDirectory(folderSet)
+            For Each n In {"las_0_0.png", "las_256_0.png", "las_0_256.png", "las_256_256.png"}
+                Using bmp As New Bitmap(256, 256)
+                    bmp.Save(Path.Combine(folderSet, n), ImageFormat.Png)
+                End Using
+            Next
+            Dim w As New WarstwaWielowarstwowa With {.Folder = folder, .PoziomMin = 15, .PoziomMax = 15}
+            Dim blad As String = ""
+            Assert.True(w.WczytajSesje(blad), blad)
+            Assert.Equal(4, w.Zrodlo.LiczbaSegmentow)
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub Kompilacja_BezSegmentow_ZglaszaBladZamiastPustejBazy()
+        Dim folder = NowyFolder()
+        Try
+            Dim sesja = Path.Combine(folder, "sesja") & Path.DirectorySeparatorChar
+            Directory.CreateDirectory(sesja)
+            UtworzSesje(sesja, 487000, 637000, 487512, 637512, 1.0, Color.Red)
+            For Each f In Directory.GetFiles(sesja, "*.png")
+                File.Delete(f)
+            Next
+            Dim w As New WarstwaWielowarstwowa With {.Folder = sesja, .PoziomMin = 15, .PoziomMax = 15, .Wlaczona = True}
+            Dim blad As String = ""
+            Assert.True(w.WczytajSesje(blad), blad)
+            Dim plik = Path.Combine(folder, "pusta.mbtiles")
+            Dim ex = Assert.Throws(Of InvalidOperationException)(
+                Sub() KompilatorMbtiles.KompilujAsync(New List(Of WarstwaWielowarstwowa) From {w},
+                    New OpcjeKompilatoraMbtiles With {.PlikDocelowy = plik, .PoziomMin = 15, .PoziomMax = 15},
+                    Nothing, CancellationToken.None).GetAwaiter().GetResult())
+            Assert.Contains("segmentów", ex.Message)
+            Assert.False(File.Exists(plik))
+            Assert.False(File.Exists(plik & ".tmp"))
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub Metadane_ZakresPoziomowZWarstw()
+        Dim folder = NowyFolder()
+        Try
+            Dim sesja = Path.Combine(folder, "sesja") & Path.DirectorySeparatorChar
+            Directory.CreateDirectory(sesja)
+            UtworzSesje(sesja, 487000, 637000, 487512, 637512, 1.0, Color.Red)
+            Dim w As New WarstwaWielowarstwowa With {.Folder = sesja, .PoziomMin = 14, .PoziomMax = 15, .Wlaczona = True}
+            Dim blad As String = ""
+            Assert.True(w.WczytajSesje(blad), blad)
+            Dim plik = Path.Combine(folder, "zakres.mbtiles")
+            KompilatorMbtiles.KompilujAsync(New List(Of WarstwaWielowarstwowa) From {w},
+                New OpcjeKompilatoraMbtiles With {.PlikDocelowy = plik, .PoziomMin = 8, .PoziomMax = 18,
+                                                  .FormatKafli = FormatKafliMbtiles.TylkoPng, .SzybkaPiramidaWPasmach = False},
+                Nothing, CancellationToken.None).GetAwaiter().GetResult()
+            Using pol As New SQLiteConnection("Data Source=" & plik & ";Version=3;Pooling=False;")
+                pol.Open()
+                Using cmd As New SQLiteCommand("SELECT value FROM metadata WHERE name = 'minzoom';", pol)
+                    Assert.Equal("14", CStr(cmd.ExecuteScalar()))
+                End Using
+                Using cmd As New SQLiteCommand("SELECT value FROM metadata WHERE name = 'maxzoom';", pol)
+                    Assert.Equal("15", CStr(cmd.ExecuteScalar()))
+                End Using
+            End Using
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
 End Class

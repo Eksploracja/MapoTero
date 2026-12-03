@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -139,10 +139,21 @@ Public NotInheritable Class EksportCad
 
         If wstawSegmenty Then
             Dim rozszerzenie As String = Wms.RozszerzeniePliku(konfiguracja.Format)
+            ' sesja TrekBuddy: segmenty w podfolderze set\ mapy, nazwane wg położenia w pikselach - dawniej rysunek
+            ' takiej sesji nie miał żadnego rastra i program o tym nie informował (MT-BUG-034)
+            Dim folderSegmentow As String = folder
+            If konfiguracja.TrekBuddy Then
+                Dim folderMapy = FolderMapyTrekBuddy.Znajdz(folder, konfiguracja.Prefiks, rozszerzenie, siatka)
+                If folderMapy Is Nothing Then
+                    z.Uwagi.Add("Nie znaleziono folderu mapy TrekBuddy (z podfolderem set) w folderze sesji - rysunek nie zawiera segmentów.")
+                Else
+                    folderSegmentow = Path.Combine(folderMapy, "set")
+                End If
+            End If
             'jedno odczytanie listy plików zamiast sprawdzania każdego pola siatki (siatka może mieć miliony segmentów)
             Dim pliki As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-            If Directory.Exists(folder) Then
-                For Each p In Directory.EnumerateFiles(folder, z.Prefiks & "*." & rozszerzenie)
+            If Directory.Exists(folderSegmentow) AndAlso (Not konfiguracja.TrekBuddy OrElse folderSegmentow <> folder) Then
+                For Each p In Directory.EnumerateFiles(folderSegmentow, z.Prefiks & "*." & rozszerzenie)
                     pliki.Add(Path.GetFileName(p))
                 Next
             End If
@@ -151,7 +162,8 @@ Public NotInheritable Class EksportCad
                 If pliki.Count = 0 Then Exit For
                 For k = 1 To siatka.LiczbaKolumn
                     If z.SegmentyKorytarza IsNot Nothing AndAlso Not z.SegmentyKorytarza.Contains(siatka.NumerKolejny(w, k) - 1) Then Continue For
-                    Dim nazwa As String = siatka.NazwaSegmentu(z.Prefiks, numeracja, w, k) & "." & rozszerzenie
+                    Dim nazwa As String = If(konfiguracja.TrekBuddy, siatka.NazwaSegmentuTrekBuddy(z.Prefiks, w, k),
+                                             siatka.NazwaSegmentu(z.Prefiks, numeracja, w, k)) & "." & rozszerzenie
                     If Not pliki.Contains(nazwa) Then Continue For
                     If z.Rastry.Count >= MaksRastrow Then
                         Throw New InvalidDataException("Sesja zawiera ponad " & MaksRastrow.ToString("N0", CultureInfo.CurrentCulture) &
@@ -160,7 +172,7 @@ Public NotInheritable Class EksportCad
                     End If
                     'wymiary z nagłówka pliku: rysunek CAD musi podać rzeczywistą liczbę pikseli obrazu, a plik uszkodzony
                     '(np. odpowiedź serwera z błędem zapisana jako obraz) zostałby w programie CAD pokazany jako brakujący
-                    Dim sciezka As String = Path.Combine(folder, nazwa)
+                    Dim sciezka As String = Path.Combine(folderSegmentow, nazwa)
                     Dim naglowek As NaglowekObrazu
                     Try
                         naglowek = NaglowekObrazu.Odczytaj(sciezka)
@@ -1268,9 +1280,9 @@ Public NotInheritable Class EksportCad
     (progn
       (mt:warstwa ""MAPOTERO_OPIS"" 7)
       (foreach o mt:opis (mt:tekst ""MAPOTERO_OPIS"" (car o) mt:wysokosc-opisu (cadr o) nil))))
+  (command ""_.ZOOM"" ""_Window"" ""_non"" (mt:ucs (car mt:okno)) ""_non"" (mt:ucs (cadr mt:okno)))
   (command ""_.UNDO"" ""_End"")
   (mt:przywroc)
-  (command ""_.ZOOM"" ""_Window"" ""_non"" (mt:ucs (car mt:okno)) ""_non"" (mt:ucs (cadr mt:okno)))
   (princ (strcat ""\nMapoTero: wstawiono rastrow: "" (itoa mt:wstawione)
                  (if (> mt:brak 0) (strcat "", pominieto (brak pliku): "" (itoa mt:brak)) """")))
   (princ))

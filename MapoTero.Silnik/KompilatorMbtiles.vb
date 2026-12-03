@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 '
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -85,15 +85,16 @@ Public Class WarstwaWielowarstwowa
             Siatka = New Siatka(New Zasieg(Wartosc(c.XDol), Wartosc(c.YLewy),
                                            Wartosc(c.XGora), Wartosc(c.YPrawy)),
                                 Wartosc(c.RozmiarPiksela), WartoscCalkowita(c.BokSegmentuPx))
-            If Not Siatka.Poprawna Then
+            If Not Siatka.Poprawna OrElse Siatka.ZbytDuza Then
                 blad = "Niepoprawne parametry siatki w pliku conf.txt."
                 Return False
             End If
 
             Dim styl = Siatka.StylZTekstu(If(c.Numeracja = "", UstawieniaSilnika.NumeracjaDomyslna.Invoke(), c.Numeracja))
-            Dim rozszerzenie = Wms.RozszerzeniePliku(c.Format)
-            Zrodlo = New ZrodloSegmentow(Folder.TrimEnd(Path.DirectorySeparatorChar) & Path.DirectorySeparatorChar,
-                                         c.Prefiks, styl, rozszerzenie, Siatka)
+            ' przez ZSesji, jak okno Eksport mapy: sesja TrekBuddy ma segmenty w podfolderze set\ mapy, a bezpośrednie
+            ' New ZrodloSegmentow szukało ich w folderze sesji i warstwa wychodziła pusta (MT-BUG-033)
+            Zrodlo = ZrodloSegmentow.ZSesji(Folder.TrimEnd(Path.DirectorySeparatorChar) & Path.DirectorySeparatorChar,
+                                            c, styl, Siatka)
             Zrodlo.BialePrzezroczyste = BialePrzezroczyste
 
             Dim kat = KatalogWarstw.Instancja
@@ -516,6 +517,7 @@ Public NotInheritable Class KompilatorMbtiles
 
         ' Wyliczenie łącznej szacunkowej liczby kafli do paska postępu
         Dim lacznieKafli As Long = 0
+        Dim poziomZDanymiMin As Integer = Integer.MaxValue, poziomZDanymiMax As Integer = Integer.MinValue
         For p = minZ To maxZ
             Dim aktywne = WarstwyDlaPoziomu(warstwy, p)
             If aktywne.Count = 0 AndAlso opcje.WypelnijLukiWarstwaNizsza Then
@@ -529,15 +531,21 @@ Public NotInheritable Class KompilatorMbtiles
             End If
             If aktywne.Count > 0 Then
                 lacznieKafli += WebMercator.LiczbaKafli(WyznaczObszarWgs84(aktywne), p)
+                poziomZDanymiMin = Math.Min(poziomZDanymiMin, p)
+                poziomZDanymiMax = Math.Max(poziomZDanymiMax, p)
             End If
         Next
         lacznieKafli = Math.Max(1, lacznieKafli)
+        ' minzoom/maxzoom w metadanych - poziomy, na których jest warstwa, a nie zakres z opcji (MT-BUG-035)
+        If poziomZDanymiMin > poziomZDanymiMax Then
+            Throw New InvalidOperationException("Żadna włączona warstwa nie obejmuje wybranego zakresu poziomów powiększenia.")
+        End If
         Dim przetworzoneKafle As Long = 0
         Dim zapisaneKafle As Long = 0
 
         ' Utworzenie bazy MBTiles - wspólny zapis z eksportem mapy (dawniej własna kopia poleceń SQL)
         Dim opisMapy As New OpisMbtiles With {.Nazwa = opcje.NazwaMapy, .Opis = opcje.OpisMapy, .Atrybucja = opcje.Atrybucja,
-                                              .Png = opcje.FormatKafli <> FormatKafliMbtiles.TylkoJpeg, .PoziomMin = minZ, .PoziomMax = maxZ,
+                                              .Png = opcje.FormatKafli <> FormatKafliMbtiles.TylkoJpeg, .PoziomMin = poziomZDanymiMin, .PoziomMax = poziomZDanymiMax,
                                               .Obszar = obszarGlobalny, .Wersja = "1.3"}
         Using magazyn As MagazynKafli = If(opcje.Format = RodzajEksportu.GeoPackage,
                                            DirectCast(New MagazynGeoPackage(plikTmp, opisMapy), MagazynKafli),
@@ -681,8 +689,12 @@ Public NotInheritable Class KompilatorMbtiles
             End If
 
             ' Zamknięcie w trybie DELETE (zgodność z Androidem i kartami microSD)
-            If zapisaneKafle = 0 AndAlso warstwy.Any(Function(w) w.Zrodlo IsNot Nothing AndAlso w.Zrodlo.PrzytnijDoObszaru) Then
-                Throw New InvalidOperationException("Brak obrazu mapy w wybranym obszarze.")
+            ' pusta baza nie jest wynikiem - dawniej sesja bez segmentów (albo w niewłaściwym folderze) dawała
+            ' MBTiles bez kafli i komunikat o sukcesie (MT-BUG-035)
+            If zapisaneKafle = 0 Then
+                Throw New InvalidOperationException(If(warstwy.Any(Function(w) w.Zrodlo IsNot Nothing AndAlso w.Zrodlo.PrzytnijDoObszaru),
+                    "Brak obrazu mapy w wybranym obszarze.",
+                    "Brak obrazu mapy: warstwy nie mają pobranych segmentów na wybranych poziomach powiększenia."))
             End If
             magazyn.ZakonczZapis()
         End Using
