@@ -118,7 +118,9 @@ Public NotInheritable Class KonwerterGeoTiff
             ' Odwrotna transformacja afiniczna: z układu współrzędnych GeoTIFF na piksel rastra
             ' X = A*px + B*py + C (wschód), Y = D*px + E*py + F (północ)
             Dim det = geo.A * geo.E - geo.B * geo.D
-            If Math.Abs(det) < 0.000000000001 Then
+            ' próg względny: stały próg 1e-12 odrzucał GeoTIFF-y w EPSG:4326 o pikselu poniżej ok. 11 cm (MT-056)
+            Dim skalaDet = Math.Max(Math.Abs(geo.A) + Math.Abs(geo.B), Math.Abs(geo.D) + Math.Abs(geo.E))
+            If Not Double.IsFinite(det) OrElse skalaDet = 0 OrElse Math.Abs(det) < 0.000000001 * skalaDet * skalaDet Then
                 Throw New InvalidOperationException("Niepoprawna macierz georeferencji GeoTIFF (wyznacznik bliski 0).")
             End If
 
@@ -173,9 +175,9 @@ Public NotInheritable Class KonwerterGeoTiff
                 .Nazwa = Path.GetFileNameWithoutExtension(sciezkaWyjscia)
             }
 
-            Try
-                EksportMapy.UsunWynik(zadanie)
-
+            ' wynik powstaje w folderze tymczasowym i dopiero na końcu zastępuje poprzedni plik - dawniej UsunWynik
+            ' na starcie kasował poprzedni plik, więc przerwana konwersja go niszczyła (MT-056)
+            EksportMapy.EksportujWFolderzeRoboczym(zadanie, token, Sub()
                 If rodzaj = RodzajEksportu.Kmz Then
                     Dim pikselMetry As Double
                     If epsg = 4326 Then
@@ -194,7 +196,7 @@ Public NotInheritable Class KonwerterGeoTiff
                     If tomy IsNot Nothing AndAlso tomy.Count > 1 Then
                         Dim lacznie = Math.Max(1, tomy.Sum(Function(t) t.LiczbaKafli))
                         For Each tom In tomy
-                            Dim plikTomu = EksportMapy.NazwaPlikuTomu(sciezkaWyjscia, tom.Numer, tomy.Count)
+                            Dim plikTomu = EksportMapy.NazwaPlikuTomu(zadanie.Plik, tom.Numer, tomy.Count)
                             Dim nazwaTomu = zadanie.Nazwa & " (Tom " & tom.Numer & " z " & tomy.Count & ")"
                             Using kmz As New ZapisKmz(plikTomu, nazwaTomu, kolejnoscGarmin)
                                 For Each kfl In tom.Kafle
@@ -218,7 +220,7 @@ Public NotInheritable Class KonwerterGeoTiff
                         Next
                     Else
                         Dim lacznie = Math.Max(1, plan.Wiersze * plan.Kolumny)
-                        Using kmz As New ZapisKmz(sciezkaWyjscia, zadanie.Nazwa, kolejnoscGarmin)
+                        Using kmz As New ZapisKmz(zadanie.Plik, zadanie.Nazwa, kolejnoscGarmin)
                             For w = 0 To plan.Wiersze - 1
                                 For k = 0 To plan.Kolumny - 1
                                     token.ThrowIfCancellationRequested()
@@ -299,14 +301,7 @@ Public NotInheritable Class KonwerterGeoTiff
                 Finally
                     System.Data.SQLite.SQLiteConnection.ClearAllPools()
                 End Try
-            Catch
-                Try
-                    System.Data.SQLite.SQLiteConnection.ClearAllPools()
-                    EksportMapy.UsunWynik(zadanie)
-                Catch
-                End Try
-                Throw
-            End Try
+            End Sub)
         End Using
     End Sub
 

@@ -200,6 +200,27 @@ Public Class ZapisKafliTrekBuddy
     Private _pasOd As Integer
     Private ReadOnly _pliki As New List(Of String)
 
+    ''' <summary>
+    ''' Nazwa mapy wewnątrz archiwum .tar (przedrostek kafli, pliki .map i .set). Format USTAR przyjmuje nazwę pliku
+    ''' do 100 bajtów, a nazwa kafla to nazwa mapy z dopiskiem „_x_y.jpg” - długa nazwa pliku wybrana przez
+    ''' użytkownika przerywała eksport. Nazwa jest skracana do 60 bajtów UTF-8 tylko wtedy, gdy jest dłuższa (MT-054).
+    ''' </summary>
+    Public Shared Function NazwaWArchiwum(nazwaPliku As String) As String
+        Dim nazwa = MapaTrekBuddy.BezpiecznaNazwa(nazwaPliku).Trim("."c, " "c)
+        If nazwa = "" Then Return "mapa"
+        Const MaksBajtow As Integer = 60
+        Dim kodowanie = System.Text.Encoding.UTF8
+        If kodowanie.GetByteCount(nazwa) <= MaksBajtow Then Return nazwa
+        Dim sb As New System.Text.StringBuilder()
+        Dim e = Globalization.StringInfo.GetTextElementEnumerator(nazwa)
+        While e.MoveNext()
+            Dim znak = e.GetTextElement()
+            If kodowanie.GetByteCount(sb.ToString() & znak) > MaksBajtow Then Exit While
+            sb.Append(znak)
+        End While
+        Return sb.ToString().TrimEnd("."c, " "c)
+    End Function
+
     ''' <param name="folderMapy">Folder roboczy mapy (powstaje w nim podfolder set).</param>
     ''' <param name="nazwa">Nazwa mapy - przedrostek nazw kafli i nazwa plików .map i .set.</param>
     Public Sub New(folderMapy As String, nazwa As String, szerokosc As Integer, wysokosc As Integer, jakosc As Integer)
@@ -298,6 +319,12 @@ Public Class ZapisKafliTrekBuddy
             End Try
             Throw
         End Try
-        Directory.Delete(folderMapy, True)
+        ' archiwum jest już gotowe - folder roboczy, którego nie da się usunąć (np. zablokowany przez antywirusa),
+        ' nie może oznaczyć całego eksportu jako nieudanego (MT-054)
+        Try
+            Directory.Delete(folderMapy, True)
+        Catch ex As IOException
+        Catch ex As UnauthorizedAccessException
+        End Try
     End Sub
 End Class

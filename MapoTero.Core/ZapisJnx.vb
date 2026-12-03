@@ -90,6 +90,21 @@ Imports System.Text
         End Function
 
         ''' <summary>Generuje deterministyczny identyfikator ProductID na podstawie nazwy mapy.</summary>
+        ''' <summary>
+        ''' GUID mapy z tytułu i zasięgu: różne mapy mają różne GUID, a ponowny eksport tej samej mapy - ten sam.
+        ''' Dawniej każdy plik JNX miał GUID złożony z samych zer (MT-018). Długość napisu (36 znaków) jest stała,
+        ''' więc przesunięcia w pliku się nie zmieniają.
+        ''' </summary>
+        Public Shared Function GuidMapy(tytul As String, polnoc As Double, poludnie As Double, wschod As Double, zachod As Double) As String
+            Dim ci = Globalization.CultureInfo.InvariantCulture
+            Dim tekst = String.Join("|", If(tytul, ""), polnoc.ToString("R", ci), poludnie.ToString("R", ci), wschod.ToString("R", ci), zachod.ToString("R", ci))
+            Dim skrot = System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(tekst))
+            Return New Guid(skrot).ToString("D").ToUpperInvariant()
+        End Function
+
+        ''' <summary>Największa liczba kafli w jednym pliku JNX obsługiwana przez urządzenia Garmin.</summary>
+        Public Const MaksKafli As Integer = 50000
+
         Public Shared Function GenerujProductId(nazwa As String) As Short
             If String.IsNullOrEmpty(nazwa) Then Return 1
             Dim h As Integer = 17
@@ -120,6 +135,13 @@ Imports System.Text
                                  dane As IEnumerable(Of Byte()), Optional productId As Short = 0, Optional grupa As String = "")
             If poziomy Is Nothing OrElse poziomy.Count = 0 Then
                 Throw New ArgumentException("Plik JNX musi zawierać co najmniej jeden poziom powiększenia.", NameOf(poziomy))
+            End If
+
+            ' urządzenia Garmin nie wyświetlają plików z większą liczbą kafli; dawniej limit sprawdzał tylko konwerter Ozi (MT-057)
+            Dim wszystkieKafle = poziomy.Sum(Function(p) CLng(p.Kafle.Count))
+            If wszystkieKafle > MaksKafli Then
+                Throw New InvalidOperationException(String.Format(Globalization.CultureInfo.CurrentCulture,
+                    "Mapa wymaga {0:N0} kafli, a plik JNX może mieć najwyżej {1:N0}. Zmniejsz obszar lub liczbę poziomów powiększenia.", wszystkieKafle, MaksKafli))
             End If
 
             Dim liczbaPoziomow As Integer = poziomy.Count
@@ -185,7 +207,7 @@ Imports System.Text
                 Dim bajtyOpisu As Byte()
                 Using msOpis As New MemoryStream(), bwOpis As New BinaryWriter(msOpis, Encoding.UTF8)
                     bwOpis.Write(9) ' Wersja sekcji opisu = 9
-                    ZapiszNapisZZerem(bwOpis, "00000000-0000-0000-0000-000000000000") ' GUID
+                    ZapiszNapisZZerem(bwOpis, GuidMapy(tytul, polnoc, poludnie, wschod, zachod))
                     ZapiszNapisZZerem(bwOpis, tytul)
                     bwOpis.Write(CByte(0)) ' Pusty napis
                     bwOpis.Write(idProd)

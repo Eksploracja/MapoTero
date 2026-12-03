@@ -151,6 +151,51 @@ Public Class KonwerterMapyTesty
         End Try
     End Sub
 
+    <Fact>
+    Public Sub KonwertujPlikGeoTiff_Wgs84WysokaRozdzielczosc_IPrzerwanieZachowujePoprzedni()
+        ' MT-056: piksel 0,0000008° (ok. 5-9 cm) był odrzucany przez stały próg wyznacznika 1e-12, a przerwana
+        ' konwersja kasowała poprzedni plik wynikowy (UsunWynik na starcie)
+        Dim folder = Path.Combine(Path.GetTempPath(), "MapoTero_GeoTiffWgs_" & Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(folder)
+        Try
+            Dim plikTif = Path.Combine(folder, "dron.tif")
+            Const Bok As Integer = 32
+            Using zapis = ZapisRastra.Utworz(FormatArkusza.GeoTiff, plikTif, Bok, Bok, 90, UkladWspolrzednych.Wgs84,
+                                             New Zasieg(52.0, 21.0, 52.0 + Bok * 0.0000008, 21.0 + Bok * 0.0000008),
+                                             przezroczystosc:=False, piramidy:=False)
+                Dim rgb(Bok * Bok * 3 - 1) As Byte
+                For i = 0 To rgb.Length - 1
+                    rgb(i) = CByte(60 + (i Mod 120))
+                Next
+                zapis.ZapiszWiersze(rgb, Bok)
+                zapis.Zakoncz()
+            End Using
+
+            Dim wynik = Path.Combine(folder, "dron.mbtiles")
+            Global.MapoTero.KonwerterGeoTiff.KonwertujPlikGeoTiff(
+                plikTif, wynik, RodzajEksportu.MBTiles, 4326, 21, 21, 90, False, Nothing, CancellationToken.None, Nothing, 50)
+            Assert.True(File.Exists(wynik))
+            Assert.NotNull(PobierzPierwszyKafel(wynik))
+            SQLiteConnection.ClearAllPools()
+
+            Dim poprzedni = Path.Combine(folder, "poprzedni.mbtiles")
+            File.WriteAllText(poprzedni, "poprzednia-mapa")
+            Using cts As New CancellationTokenSource()
+                cts.Cancel()
+                Assert.ThrowsAny(Of OperationCanceledException)(
+                    Sub() Global.MapoTero.KonwerterGeoTiff.KonwertujPlikGeoTiff(
+                        plikTif, poprzedni, RodzajEksportu.MBTiles, 4326, 21, 21, 90, False, Nothing, cts.Token, Nothing, 50))
+            End Using
+            Assert.Equal("poprzednia-mapa", File.ReadAllText(poprzedni))
+        Finally
+            SQLiteConnection.ClearAllPools()
+            Try
+                Directory.Delete(folder, True)
+            Catch
+            End Try
+        End Try
+    End Sub
+
     Private Shared Function PobierzPierwszyKafel(plikMbtiles As String) As Byte()
         Using conn As New SQLiteConnection($"Data Source={plikMbtiles};Version=3;Read Only=True;")
             conn.Open()

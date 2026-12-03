@@ -698,6 +698,10 @@ Public NotInheritable Class KompilatorMbtiles
     ''' </summary>
     Private Shared Function PrzeniesWynik(plikTmp As String, plikDocelowy As String) As String
         Try
+            ' SQLite przy otwarciu nowej bazy zastosowałby do niej stare dzienniki poprzedniej bazy (MT-045)
+            For Each dziennik In {plikDocelowy & "-wal", plikDocelowy & "-shm", plikDocelowy & "-journal"}
+                If File.Exists(dziennik) Then File.Delete(dziennik)
+            Next
             File.Move(plikTmp, plikDocelowy, overwrite:=True)
             Return plikDocelowy
         Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException

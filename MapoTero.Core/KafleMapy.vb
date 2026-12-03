@@ -328,57 +328,79 @@ Public Class PlanKmz
         Dim mSz As Double, mDl As Double
         Georeferencja.MetrowNaStopien((obszar.Polnoc + obszar.Poludnie) / 2, mSz, mDl)
 
+        ' wymiary obrazu i siatki kafli przy danym pomniejszeniu; Nothing - liczby nie mieszczą się w Integer
+        Dim wymiary = Function(s As Double) As (W As Integer, H As Integer, K As Integer, R As Integer)?
+                          Dim pSz As Double = pikselMetry * s / mSz
+                          Dim pDl As Double = pikselMetry * s / mDl
+                          Dim wLong As Long = Math.Max(1L, CLng(Math.Min(Long.MaxValue / 4, Math.Ceiling((obszar.Wschod - obszar.Zachod) / pDl - 0.000001))))
+                          Dim hLong As Long = Math.Max(1L, CLng(Math.Min(Long.MaxValue / 4, Math.Ceiling((obszar.Polnoc - obszar.Poludnie) / pSz - 0.000001))))
+                          Dim kLong As Long = CLng(Math.Ceiling(wLong / CDbl(bokKafla)))
+                          Dim rLong As Long = CLng(Math.Ceiling(hLong / CDbl(bokKafla)))
+                          If wLong > Integer.MaxValue OrElse hLong > Integer.MaxValue OrElse kLong * rLong > Integer.MaxValue Then Return Nothing
+                          Return (CInt(wLong), CInt(hLong), CInt(kLong), CInt(rLong))
+                      End Function
+
+        ' liczba kafli z danymi; liczenie przerywane po przekroczeniu limitu (dawniej zawsze cała siatka, MT-007)
+        Dim aktywne = Function(d As (W As Integer, H As Integer, K As Integer, R As Integer), limit As Integer) As Integer
+                          Dim liczba = 0
+                          Dim pDlugosc = (obszar.Wschod - obszar.Zachod) / d.W
+                          Dim pSzerokosc = (obszar.Polnoc - obszar.Poludnie) / d.H
+                          For ir = 0 To d.R - 1
+                              Dim y0 = CInt(CLng(d.H) * ir \ d.R)
+                              Dim y1 = CInt(CLng(d.H) * (ir + 1) \ d.R)
+                              For ik = 0 To d.K - 1
+                                  Dim x0 = CInt(CLng(d.W) * ik \ d.K)
+                                  Dim x1 = CInt(CLng(d.W) * (ik + 1) \ d.K)
+                                  Dim zasieg = New ProstokatGeo(obszar.Polnoc - y0 * pSzerokosc, obszar.Polnoc - y1 * pSzerokosc,
+                                                                obszar.Zachod + x1 * pDlugosc, obszar.Zachod + x0 * pDlugosc)
+                                  If filtrKafli(zasieg) Then
+                                      liczba += 1
+                                      If limit > 0 AndAlso liczba > limit Then Return liczba
+                                  End If
+                              Next
+                          Next
+                          Return liczba
+                      End Function
+
+        ' najmniejsze pomniejszenie, przy którym cała siatka mieści się w limicie (bez filtra)
         Dim skala As Double = 1
-        Do
-            Dim pSz As Double = pikselMetry * skala / mSz
-            Dim pDl As Double = pikselMetry * skala / mDl
-            Dim wLong As Long = Math.Max(1L, CLng(Math.Ceiling((obszar.Wschod - obszar.Zachod) / pDl - 0.000001)))
-            Dim hLong As Long = Math.Max(1L, CLng(Math.Ceiling((obszar.Polnoc - obszar.Poludnie) / pSz - 0.000001)))
-            Dim kLong As Long = CLng(Math.Ceiling(wLong / CDbl(bokKafla)))
-            Dim rLong As Long = CLng(Math.Ceiling(hLong / CDbl(bokKafla)))
-
-            Dim miesciSie As Boolean = wLong <= Integer.MaxValue AndAlso hLong <= Integer.MaxValue AndAlso
-                                       kLong <= Integer.MaxValue AndAlso rLong <= Integer.MaxValue AndAlso
-                                       (kLong * rLong) <= Integer.MaxValue
-            If Not miesciSie Then
-                If maksKafli <= 0 Then Throw New InvalidOperationException("Rozmiar planu KMZ przekracza dopuszczalną liczbę pikseli lub kafli.")
-                skala *= 1.25
-                Continue Do
-            End If
-
-            Dim w As Integer = CInt(wLong)
-            Dim h As Integer = CInt(hLong)
-            Dim k As Integer = CInt(kLong)
-            Dim r As Integer = CInt(rLong)
-            Dim liczbaKafli As Integer = CInt(kLong * rLong)
-            If filtrKafli IsNot Nothing AndAlso maksKafli > 0 AndAlso liczbaKafli > maksKafli Then
-                liczbaKafli = 0
-                Dim pDlugosc = (obszar.Wschod - obszar.Zachod) / w
-                Dim pSzerokosc = (obszar.Polnoc - obszar.Poludnie) / h
-                For ir = 0 To r - 1
-                    For ik = 0 To k - 1
-                        Dim y0 = CInt(CLng(h) * ir \ r)
-                        Dim y1 = CInt(CLng(h) * (ir + 1) \ r)
-                        Dim x0 = CInt(CLng(w) * ik \ k)
-                        Dim x1 = CInt(CLng(w) * (ik + 1) \ k)
-                        Dim zasieg = New ProstokatGeo(obszar.Polnoc - y0 * pSzerokosc, obszar.Polnoc - y1 * pSzerokosc,
-                                                      obszar.Zachod + x1 * pDlugosc, obszar.Zachod + x0 * pDlugosc)
-                        If filtrKafli(zasieg) Then liczbaKafli += 1
-                    Next
-                Next
-            End If
-
-            If maksKafli <= 0 OrElse liczbaKafli <= maksKafli Then
-                'piksel dopasowany tak, by obraz dokładnie wypełniał obszar
-                _SzerokoscPx = w : _WysokoscPx = h : _Kolumny = k : _Wiersze = r
-                _PikselDlugosc = (obszar.Wschod - obszar.Zachod) / w
-                _PikselSzerokosc = (obszar.Polnoc - obszar.Poludnie) / h
-                _Pomniejszenie = skala
-                _liczbaKafliAktywnych = liczbaKafli
-                Exit Do
-            End If
-            skala *= 1.05
+        Dim wym = wymiary(skala)
+        Do While Not wym.HasValue OrElse (maksKafli > 0 AndAlso wym.Value.K * wym.Value.R > maksKafli)
+            If Not wym.HasValue AndAlso maksKafli <= 0 Then Throw New InvalidOperationException("Rozmiar planu KMZ przekracza dopuszczalną liczbę pikseli lub kafli.")
+            skala *= If(wym.HasValue, 1.05, 1.25)
+            wym = wymiary(skala)
         Loop
+
+        Dim liczbaAktywnych As Integer = -1
+        If filtrKafli IsNot Nothing Then
+            If maksKafli > 0 AndAlso skala > 1 Then
+                ' z filtrem kafli z danymi wystarcza mniejsze pomniejszenie: wyszukiwanie binarne między 1 a skalą
+                ' całej siatki (dawniej kroki co 5% z liczeniem całej siatki w każdym kroku mogły zamrozić program)
+                Dim dolna As Double = 1, gorna As Double = skala
+                Dim wDolna = wymiary(dolna)
+                If wDolna.HasValue AndAlso aktywne(wDolna.Value, maksKafli) <= maksKafli Then
+                    gorna = dolna
+                Else
+                    For iteracja = 1 To 30
+                        If gorna / dolna < 1.01 Then Exit For
+                        Dim srodek = Math.Sqrt(dolna * gorna)
+                        Dim wSrodek = wymiary(srodek)
+                        If wSrodek.HasValue AndAlso aktywne(wSrodek.Value, maksKafli) <= maksKafli Then gorna = srodek Else dolna = srodek
+                    Next
+                End If
+                skala = gorna
+                wym = wymiary(skala)
+            End If
+            liczbaAktywnych = aktywne(wym.Value, 0)
+        End If
+
+        Dim d0 = wym.Value
+        'piksel dopasowany tak, by obraz dokładnie wypełniał obszar
+        _SzerokoscPx = d0.W : _WysokoscPx = d0.H : _Kolumny = d0.K : _Wiersze = d0.R
+        _PikselDlugosc = (obszar.Wschod - obszar.Zachod) / d0.W
+        _PikselSzerokosc = (obszar.Polnoc - obszar.Poludnie) / d0.H
+        _Pomniejszenie = skala
+        _liczbaKafliAktywnych = liczbaAktywnych
     End Sub
 
     ''' <summary>Liczba kafli (jeśli stosowano filtr kafli z danymi - liczba faktycznych kafli, inaczej Kolumny * Wiersze).</summary>

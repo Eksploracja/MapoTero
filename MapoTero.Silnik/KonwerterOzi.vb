@@ -75,14 +75,28 @@ Public NotInheritable Class KonwerterOzi
     Public Shared Sub Konwertuj(ozi As PlikKalibracjiOzi, format As FormatKonwersjiOzi, sciezka As String, kolejnosc As Integer,
                                 jakosc As Integer, podzialKmz As Boolean, korekta As OpcjeKorekcjiMip,
                                 postep As IProgress(Of Integer), token As CancellationToken)
+        Dim rodzaj As RodzajEksportu
         Select Case format
-            Case FormatKonwersjiOzi.Kmz : KonwertujDoKmz(ozi, sciezka, kolejnosc, jakosc, podzialKmz, postep, token, korekta)
-            Case FormatKonwersjiOzi.Jnx : KonwertujDoJnx(ozi, sciezka, kolejnosc, jakosc, postep, token, korekta)
-            Case FormatKonwersjiOzi.SQLiteDB : KonwertujDoBazyKafli(ozi, RodzajEksportu.SQLiteDB, sciezka, jakosc, postep, token, korekta)
-            Case FormatKonwersjiOzi.OruxMaps : KonwertujDoBazyKafli(ozi, RodzajEksportu.OruxMaps, sciezka, jakosc, postep, token, korekta)
-            Case FormatKonwersjiOzi.GeoPackage : KonwertujDoBazyKafli(ozi, RodzajEksportu.GeoPackage, sciezka, jakosc, postep, token, korekta)
-            Case Else : KonwertujDoBazyKafli(ozi, RodzajEksportu.MBTiles, sciezka, jakosc, postep, token, korekta)
+            Case FormatKonwersjiOzi.Kmz : rodzaj = RodzajEksportu.Kmz
+            Case FormatKonwersjiOzi.Jnx : rodzaj = RodzajEksportu.Jnx
+            Case FormatKonwersjiOzi.SQLiteDB : rodzaj = RodzajEksportu.SQLiteDB
+            Case FormatKonwersjiOzi.OruxMaps : rodzaj = RodzajEksportu.OruxMaps
+            Case FormatKonwersjiOzi.GeoPackage : rodzaj = RodzajEksportu.GeoPackage
+            Case Else : rodzaj = RodzajEksportu.MBTiles
         End Select
+        ' wynik powstaje w folderze tymczasowym i zastępuje poprzedni dopiero po udanej konwersji - dawniej przerwanie
+        ' lub błąd usuwały poprzedni plik wynikowy (MT-058)
+        Dim z As New ZadanieEksportu With {.Rodzaj = rodzaj, .Plik = sciezka}
+        EksportMapy.EksportujWFolderzeRoboczym(z, token,
+            Sub()
+                If rodzaj = RodzajEksportu.Kmz Then
+                    KonwertujDoKmz(ozi, z.Plik, kolejnosc, jakosc, podzialKmz, postep, token, korekta)
+                ElseIf rodzaj = RodzajEksportu.Jnx Then
+                    KonwertujDoJnx(ozi, z.Plik, kolejnosc, jakosc, postep, token, korekta)
+                Else
+                    KonwertujDoBazyKafli(ozi, rodzaj, z.Plik, jakosc, postep, token, korekta)
+                End If
+            End Sub)
     End Sub
 
     ''' <summary>Wyszukuje wszystkie pliki kalibracji .map w podanym folderze (w bieżącym lub podfolderach).</summary>
@@ -237,6 +251,27 @@ Public NotInheritable Class KonwerterOzi
         Return lista
     End Function
 
+    ''' <summary>
+    ''' Siatka kafli KMZ (1024 px) w stopniach dla zasięgu i rozdzielczości mapy. Bez podziału na tomy rozdzielczość
+    ''' jest zmniejszana do najwyżej 100 kafli, bo tylu Garmin wyświetla z jednego pliku - dawniej powstawał plik,
+    ''' którego urządzenie nie pokazywało w całości (MT-058).
+    ''' </summary>
+    Friend Shared Function SiatkaKafliKmz(zasieg As ProstokatGeo, mPerPx As Double, podzial As Boolean) As (StopnieSzer As Double, StopnieDl As Double, W As Integer, H As Integer, Kolumny As Integer, Wiersze As Integer)
+        Const kRozmiar As Integer = 1024
+        Dim srodekSz = (zasieg.Polnoc + zasieg.Poludnie) / 2.0
+        Dim piksel = Math.Max(0.01, mPerPx)
+        Do
+            Dim stopnieSzer = piksel / 111132.95
+            Dim stopnieDl = piksel / (111412.84 * Math.Cos(srodekSz * Math.PI / 180.0))
+            Dim w = CInt(Math.Min(Integer.MaxValue, Math.Ceiling((zasieg.Wschod - zasieg.Zachod) / stopnieDl)))
+            Dim h = CInt(Math.Min(Integer.MaxValue, Math.Ceiling((zasieg.Polnoc - zasieg.Poludnie) / stopnieSzer)))
+            Dim kolumny = CInt(Math.Ceiling(w / CDbl(kRozmiar)))
+            Dim wiersze = CInt(Math.Ceiling(h / CDbl(kRozmiar)))
+            If podzial OrElse CLng(kolumny) * wiersze <= 100 Then Return (stopnieSzer, stopnieDl, w, h, kolumny, wiersze)
+            piksel *= 1.05
+        Loop
+    End Function
+
     Friend Shared Sub KonwertujDoKmz(ozi As PlikKalibracjiOzi, plikWyjsciowy As String,
                                       kolejnosc As Integer, jakosc As Integer, podzial As Boolean,
                                       postep As IProgress(Of Integer), token As CancellationToken,
@@ -246,14 +281,10 @@ Public NotInheritable Class KonwerterOzi
         Using srcBmp As New Bitmap(ozi.PlikObrazu)
             Dim zasieg = ozi.ZasiegWgs84
             Dim mPerPx = If(ozi.RozdzielczoscMetrowNaPiksel > 0, ozi.RozdzielczoscMetrowNaPiksel, 2.5)
-            Dim srodekSz = (zasieg.Polnoc + zasieg.Poludnie) / 2.0
-            Dim stopnieSzer = mPerPx / 111132.95
-            Dim stopnieDl = mPerPx / (111412.84 * Math.Cos(srodekSz * Math.PI / 180.0))
             Const kRozmiar As Integer = 1024
-            Dim w = CInt(Math.Ceiling((zasieg.Wschod - zasieg.Zachod) / stopnieDl))
-            Dim h = CInt(Math.Ceiling((zasieg.Polnoc - zasieg.Poludnie) / stopnieSzer))
-            Dim cols = CInt(Math.Ceiling(w / CDbl(kRozmiar)))
-            Dim rows = CInt(Math.Ceiling(h / CDbl(kRozmiar)))
+            Dim plan = SiatkaKafliKmz(zasieg, mPerPx, podzial)
+            Dim stopnieSzer = plan.StopnieSzer, stopnieDl = plan.StopnieDl
+            Dim w = plan.W, h = plan.H, cols = plan.Kolumny, rows = plan.Wiersze
             Dim lacznieKafli = cols * rows
 
             Dim maxKafliNaTom = If(podzial, 100, Integer.MaxValue)
@@ -315,6 +346,15 @@ Public NotInheritable Class KonwerterOzi
                 If zapisane = 0 Then Throw New InvalidOperationException("Nie wygenerowano żadnych kafli - kalibracja nie pokrywa obrazu mapy.")
                 zapisKmz.Zakoncz()
                 zapisKmz.Dispose()
+                ' liczba tomów była szacowana razem z pustymi kaflami (obrócona mapa) - nazwy poprawiane do faktycznej
+                ' liczby, inaczej powstawał np. „_tom02_z_03” bez tomu 3 (MT-058)
+                If liczbaTomow > 1 AndAlso biezacyTom < liczbaTomow Then
+                    For tom = 1 To biezacyTom
+                        Dim stara = EksportMapy.NazwaPlikuTomu(plikWyjsciowy, tom, liczbaTomow)
+                        Dim nowa = If(biezacyTom = 1, plikWyjsciowy, EksportMapy.NazwaPlikuTomu(plikWyjsciowy, tom, biezacyTom))
+                        File.Move(stara, nowa, overwrite:=True)
+                    Next
+                End If
             Catch
                 'anulowanie lub błąd: niedokończone tomy KMZ nie mogą zostać na dysku (wyglądałyby na gotową mapę)
                 zapisKmz.Dispose()

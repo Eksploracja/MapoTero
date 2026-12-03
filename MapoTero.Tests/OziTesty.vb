@@ -18,6 +18,16 @@ Imports Xunit
 Public Class OziTesty
 
     <Fact>
+    Public Sub SiatkaKafliKmz_BezPodzialu_NajwyzejStoKafli()
+        ' MT-058: pojedynczy KMZ dla Garmina nie może mieć więcej niż 100 kafli (urządzenie nie wyświetli reszty)
+        Dim zasieg As New ProstokatGeo(50.5, 50.0, 20.5, 19.5)
+        Dim bezPodzialu = KonwerterOzi.SiatkaKafliKmz(zasieg, 2.5, podzial:=False)
+        Assert.True(bezPodzialu.Kolumny * bezPodzialu.Wiersze <= 100)
+        Dim zPodzialem = KonwerterOzi.SiatkaKafliKmz(zasieg, 2.5, podzial:=True)
+        Assert.True(zPodzialem.Kolumny * zPodzialem.Wiersze > 100)
+    End Sub
+
+    <Fact>
     Public Sub TransformacjaAfinicznaPodstawowa()
         ' Test siatki 1000x1000 px:
         ' (0, 0) -> (50.0 N, 20.0 E)

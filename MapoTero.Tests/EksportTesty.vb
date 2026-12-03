@@ -490,7 +490,7 @@ Public Class EksportTesty
             Dim z = Zadanie(RodzajEksportu.TrekBuddy, Zrodlo(folder, "png"), plikTar)
             EksportMapy.Eksportuj(z, Nothing, CancellationToken.None)
             Assert.True(File.Exists(plikTar))
-            Assert.False(Directory.Exists(folder & "_trekbuddy"))
+            Assert.False(Directory.Exists(folder & "_trekbuddy.tar.robocze"))
             Dim nazwy As New List(Of String)
             Using fs = File.OpenRead(plikTar), r As New System.Formats.Tar.TarReader(fs)
                 Dim wpis = r.GetNextEntry()
@@ -505,6 +505,67 @@ Public Class EksportTesty
             Assert.Contains("_trekbuddy.set", nazwy)
             'arkusz 512 x 512 px - jeden kafel
             Assert.Contains("set/_trekbuddy_0_0.jpg", nazwy)
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub RenderujKafel_WarstwaBezZrodla_JestPomijana()
+        ' MT-047: warstwa kreatora wielowarstwowego MBTiles bez pobranej sesji (Zrodlo = Nothing) obok warstwy z dysku
+        Dim folder = NowyFolder()
+        Try
+            UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.ForestGreen))
+            Dim warstwy As New List(Of WarstwaEksportu) From {
+                New WarstwaEksportu With {.Zrodlo = Nothing},
+                New WarstwaEksportu With {.Zrodlo = Zrodlo(folder, "png")}}
+            Using kafel = EksportMapy.RenderujKafel(warstwy, 64, 64, 1,
+                Function(x, y) UkladWspolrzednych.PL1992.DoWgs84(New PunktXY(487512 - y * 8, 637000 + x * 8)))
+                Assert.NotNull(kafel)
+            End Using
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub EksportTrekBuddy_FolderONazwiePliku_NieJestUsuwany()
+        ' dawniej folder roboczy nazywał się jak plik .tar bez rozszerzenia i był usuwany razem z zawartością
+        Dim folder = NowyFolder()
+        Try
+            UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.ForestGreen))
+            Dim folderUzytkownika = folder & "Kaszuby"
+            Directory.CreateDirectory(folderUzytkownika)
+            File.WriteAllText(Path.Combine(folderUzytkownika, "conf.txt"), "sesja")
+            Dim z = Zadanie(RodzajEksportu.TrekBuddy, Zrodlo(folder, "png"), folder & "Kaszuby.tar")
+            EksportMapy.Eksportuj(z, Nothing, CancellationToken.None)
+            Assert.True(File.Exists(folder & "Kaszuby.tar"))
+            Assert.True(File.Exists(Path.Combine(folderUzytkownika, "conf.txt")))
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub EksportTrekBuddy_DlugaPolskaNazwa_MiesciSieWUstar()
+        ' MT-054: nazwa pliku ze 100 polskimi znakami przekraczała limit 100 bajtów nazwy w formacie USTAR
+        Dim folder = NowyFolder()
+        Try
+            UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.ForestGreen))
+            Dim plikTar = folder & New String("ż"c, 100) & ".tar"
+            Dim z = Zadanie(RodzajEksportu.TrekBuddy, Zrodlo(folder, "png"), plikTar)
+            EksportMapy.Eksportuj(z, Nothing, CancellationToken.None)
+            Assert.True(File.Exists(plikTar))
+            Using fs = File.OpenRead(plikTar), r As New System.Formats.Tar.TarReader(fs)
+                Dim wpis = r.GetNextEntry()
+                Dim liczba = 0
+                While wpis IsNot Nothing
+                    Assert.True(System.Text.Encoding.UTF8.GetByteCount(Path.GetFileName(wpis.Name)) <= 100, wpis.Name)
+                    liczba += 1
+                    wpis = r.GetNextEntry()
+                End While
+                Assert.True(liczba >= 3)
+            End Using
         Finally
             Usun(folder)
         End Try

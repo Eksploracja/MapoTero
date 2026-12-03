@@ -621,13 +621,13 @@ Public NotInheritable Class EksportMapy
     End Function
 
     ''' <summary>Plan kafli KMZ dla zadania.</summary>
-    Public Shared Function PlanKmz(z As ZadanieEksportu) As PlanKmz
+    Public Shared Function PlanKmz(z As ZadanieEksportu, Optional filtrKafli As Func(Of ProstokatGeo, Boolean) = Nothing) As PlanKmz
         Dim obszar = ProstokatGeo.Wpisany(z.Uklad, z.Zrodlo.ZasiegMapy)
         If Not obszar.Poprawny Then obszar = ProstokatGeo.Opisany(z.Uklad, z.Zrodlo.ZasiegMapy)
         'podział na tomy: plan w pełnej rozdzielczości (limit kafli dotyczy pojedynczego tomu, nie całej mapy) -
         'z limitem w planie rozdzielczość malała do MaksKafli i zawsze powstawał jeden tom
         Dim limit As Integer = If(z.Rodzaj = RodzajEksportu.KmzGarmin AndAlso Not z.PodzialNaTomy, z.MaksKafli, 0)
-        Return New PlanKmz(obszar, PikselWMetrach(z), 1024, limit)
+        Return New PlanKmz(obszar, PikselWMetrach(z), 1024, limit, filtrKafli)
     End Function
 
     ''' <summary>Liczba kafli Web Mercator we wszystkich poziomach (z pustymi - przed pominięciem kafli bez danych).</summary>
@@ -676,8 +676,16 @@ Public NotInheritable Class EksportMapy
         Return wynik
     End Function
 
+    ''' <summary>
+    ''' Własna procedura zapisu (np. konwertera GeoTIFF) wykonana w folderze tymczasowym: w trakcie <paramref name="eksport"/>
+    ''' <c>z.Plik</c> wskazuje plik w tym folderze, a gotowy wynik zastępuje poprzedni dopiero na końcu (MT-056).
+    ''' </summary>
+    Friend Shared Function EksportujWFolderzeRoboczym(z As ZadanieEksportu, token As CancellationToken, eksport As Action) As String()
+        Return EksportujIPodmienPakiet(z, Nothing, token, Nothing, eksport)
+    End Function
+
     Private Shared Function EksportujIPodmienPakiet(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken,
-                                                    dopiszPliki As Action(Of String)) As String()
+                                                    dopiszPliki As Action(Of String), Optional eksport As Action = Nothing) As String()
         Dim docelowy = z.Plik
         Dim pelnyCel = Path.TrimEndingDirectorySeparator(Path.GetFullPath(docelowy))
         Dim folder = Path.GetDirectoryName(pelnyCel)
@@ -687,7 +695,7 @@ Public NotInheritable Class EksportMapy
         Dim zachowajKopie As Boolean = False
         Try
             z.Plik = Path.Combine(roboczy, Path.GetFileName(pelnyCel))
-            Eksportuj(z, postep, token)
+            If eksport Is Nothing Then Eksportuj(z, postep, token) Else eksport()
             token.ThrowIfCancellationRequested()
             If z.Rodzaj = RodzajEksportu.OruxMaps Then
                 Dim baza = Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)
@@ -713,7 +721,7 @@ Public NotInheritable Class EksportMapy
                 Select(Function(p) Path.Combine(folder, Path.GetFileName(p))).ToArray()
             If mapy.Length = 0 Then Throw New IOException("Eksport nie utworzył żadnego pliku mapy.")
             Dim stare As New List(Of String)
-            If z.Rodzaj = RodzajEksportu.KmzGarmin Then
+            If z.Rodzaj = RodzajEksportu.KmzGarmin OrElse z.Rodzaj = RodzajEksportu.Kmz Then
                 stare.AddRange(IstniejaceTomyKmz(docelowy))
                 If File.Exists(docelowy) Then stare.Add(docelowy)
             End If
@@ -845,6 +853,8 @@ Public NotInheritable Class EksportMapy
         Dim aktywne As New List(Of WarstwaEksportu)
         Dim siatki As New List(Of SiatkaPrzeliczen)
         For Each w In warstwy
+            ' warstwa kreatora wielowarstwowego MBTiles bez pobranej jeszcze sesji nie ma źródła (MT-047)
+            If w.Zrodlo Is Nothing Then Continue For
             Dim uklad = w.Uklad
             Dim siatka As New SiatkaPrzeliczen(szer, wys, 16, Function(x, y) uklad.ZWgs84(przelicz(x, y)))
             If w.Zrodlo.MaDane(siatka.Obszar) Then
@@ -1138,11 +1148,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
     End Sub
 
     Private Shared Sub EksportKmz(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken)
-        Dim plan = PlanKmz(z)
         Dim warstwy = z.WarstwyRenderowania()
-        Dim nadprobkowanie As Integer = LiczbaProbek(z, PikselWMetrach(z) * plan.Pomniejszenie)
-        Dim png As Boolean = z.Png
-        Dim siatkiKmz = PrzygotujSiatkiKmz(z, plan.Obszar)
         Dim gotowe As Integer = 0
         Dim zapisane As Integer = 0
 
@@ -1158,6 +1164,14 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                                           Next
                                                           Return False
                                                       End Function
+
+        ' przy korytarzu lub masce limit kafli liczony jest tylko z kafli z danymi - dawniej puste kafle poza trasą
+        ' wliczały się do limitu i niepotrzebnie obniżały rozdzielczość pojedynczego KMZ (MT-049)
+        Dim rzadkieDane = warstwy.Any(Function(w) w.Zrodlo IsNot Nothing AndAlso (w.Zrodlo.PrzytnijDoObszaru OrElse w.Zrodlo.MaMaske))
+        Dim plan = PlanKmz(z, If(rzadkieDane, filtr, Nothing))
+        Dim nadprobkowanie As Integer = LiczbaProbek(z, PikselWMetrach(z) * plan.Pomniejszenie)
+        Dim png As Boolean = z.Png
+        Dim siatkiKmz = PrzygotujSiatkiKmz(z, plan.Obszar)
 
         Dim tomy = If(z.PodzialNaTomy, plan.WyznaczTomy(If(z.MaksKafli > 0, z.MaksKafli, 100), filtr), Nothing)
         If tomy IsNot Nothing AndAlso tomy.Count > 1 Then
@@ -1309,9 +1323,14 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
     ''' <summary>Największy rozmiar pasa wierszy eksportu GeoTIFF w pamięci (bajty; testy zmniejszają go, by sprawdzić zapis pasami).</summary>
     Friend Shared Property BudzetPamieciGeoTiff As Long = 256L * 1024 * 1024
 
-    ''' <summary>Folder roboczy mapy TrekBuddy (obok archiwum .tar, o tej samej nazwie; usuwany po spakowaniu).</summary>
+    ''' <summary>
+    ''' Folder roboczy mapy TrekBuddy obok archiwum .tar (usuwany po spakowaniu). Nazwa z dopiskiem „.tar.robocze”:
+    ''' dawniej folder nazywał się jak plik bez rozszerzenia, więc eksport do D:\Mapy\Kaszuby.tar usuwał istniejący
+    ''' folder D:\Mapy\Kaszuby (okna programu eksportują w folderze tymczasowym, ale metoda Eksportuj jest publiczna).
+    ''' Nazwa folderu nie trafia do archiwum.
+    ''' </summary>
     Friend Shared Function FolderRoboczyTrekBuddy(z As ZadanieEksportu) As String
-        Return Path.Combine(Path.GetDirectoryName(z.Plik), Path.GetFileNameWithoutExtension(z.Plik))
+        Return Path.Combine(Path.GetDirectoryName(z.Plik), Path.GetFileName(z.Plik) & ".robocze")
     End Function
 
     ''' <summary>
@@ -1395,7 +1414,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
 
         Dim plikTymczasowy As String = z.Plik & ".tmp"
         Dim folderTb As String = If(trekBuddy, FolderRoboczyTrekBuddy(z), "")
-        Dim nazwaTb As String = Path.GetFileNameWithoutExtension(z.Plik)
+        Dim nazwaTb As String = ZapisKafliTrekBuddy.NazwaWArchiwum(Path.GetFileNameWithoutExtension(z.Plik))
         If trekBuddy AndAlso Directory.Exists(folderTb) Then Directory.Delete(folderTb, True)
         Dim zapisTb As ZapisRastra = Nothing
         Dim saPiksele = False

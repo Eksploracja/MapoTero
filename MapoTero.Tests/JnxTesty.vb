@@ -13,6 +13,16 @@ Imports Xunit
 Public Class JnxTesty
 
     <Fact>
+    Public Sub GuidMapy_StalyDlaTejSamejMapy_RoznyDlaInnej()
+        ' MT-018: dawniej każdy plik JNX miał GUID złożony z samych zer
+        Dim a = ZapisJnx.GuidMapy("Kaszuby", 54.5, 54.0, 18.5, 17.5)
+        Assert.Equal(a, ZapisJnx.GuidMapy("Kaszuby", 54.5, 54.0, 18.5, 17.5))
+        Assert.NotEqual(a, ZapisJnx.GuidMapy("Mazury", 54.5, 54.0, 18.5, 17.5))
+        Assert.NotEqual("00000000-0000-0000-0000-000000000000", a)
+        Assert.Equal(36, a.Length)
+    End Sub
+
+    <Fact>
     Public Sub PrzeliczenieSemicircles()
         ' 0 stopni = 0
         Assert.Equal(0, ZapisJnx.StopnieDoSemicircles(0))
@@ -221,6 +231,27 @@ Public Class JnxTesty
         Assert.Equal(1.0, planZFiltrem.Pomniejszenie)
         Assert.True(planZFiltrem.LiczbaKafli <= 100)
         Assert.True(planZFiltrem.LiczbaKafli > 0)
+    End Sub
+
+    <Fact>
+    Public Sub PlanKmz_DuzyObszarZKorytarzem_SzybkoIWLimicie()
+        ' MT-007: obszar ok. 110 x 110 km przy pikselu 1 m (ok. 11 000 kafli) z wąskim korytarzem - dawniej pomniejszenie
+        ' rosło co 5% i w każdym kroku liczona była cała siatka, co mogło zamrozić program
+        Dim obszar As New ProstokatGeo(53.0, 52.0, 22.6, 21.0)
+        Dim wywolania As Integer = 0
+        Dim filtr As Func(Of ProstokatGeo, Boolean) =
+            Function(zasieg)
+                wywolania += 1
+                Dim srodekSz = (zasieg.Polnoc + zasieg.Poludnie) / 2.0
+                Return Math.Abs(srodekSz - 52.5) < 0.01 OrElse (zasieg.Polnoc >= 52.5 AndAlso zasieg.Poludnie <= 52.5)
+            End Function
+        Dim czas = Diagnostics.Stopwatch.StartNew()
+        Dim plan As New PlanKmz(obszar, 1.0, 1024, 100, filtr)
+        czas.Stop()
+        Assert.True(plan.LiczbaKafli <= 100)
+        Assert.True(plan.LiczbaKafli > 0)
+        Assert.True(plan.Pomniejszenie < New PlanKmz(obszar, 1.0, 1024, 100).Pomniejszenie)
+        Assert.True(czas.ElapsedMilliseconds < 5000, $"plan trwał {czas.ElapsedMilliseconds} ms ({wywolania} wywołań filtra)")
     End Sub
 
     <Fact>
