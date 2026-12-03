@@ -277,17 +277,45 @@ Public NotInheritable Class SerwerWysylkiWifi
         naglowekRange As String,
         ctSerwera As CancellationToken) As Task
 
-        Dim zakres = ParsujRange(naglowekRange, _dlugoscPliku)
+        Dim plik As FileStream = Nothing
+        Dim blad As String = Nothing
+        Try
+            'Rozmiar i dane muszą pochodzić z tego samego otwartego pliku, również dla HEAD.
+            plik = New FileStream(_sciezkaPliku, FileMode.Open, FileAccess.Read, FileShare.Read,
+                                  ROZMIAR_BUFORA, FileOptions.Asynchronous Or FileOptions.SequentialScan)
+        Catch ex As FileNotFoundException
+            blad = "404 Not Found"
+        Catch ex As DirectoryNotFoundException
+            blad = "404 Not Found"
+        Catch ex As UnauthorizedAccessException
+            blad = "403 Forbidden"
+        Catch ex As IOException
+            blad = "503 Service Unavailable"
+        End Try
+        If blad IsNot Nothing Then
+            Await WyslijProstaOdpowiedzAsync(strumien, blad, String.Empty, String.Empty, ctSerwera, czyHead).ConfigureAwait(False)
+            Return
+        End If
+
+        Using plik
+            Await WyslijOtwartyPlikAsync(plik, strumien, czyHead, naglowekRange, ctSerwera).ConfigureAwait(False)
+        End Using
+    End Function
+
+    Private Async Function WyslijOtwartyPlikAsync(plik As FileStream, strumien As NetworkStream, czyHead As Boolean,
+                                                  naglowekRange As String, ctSerwera As CancellationToken) As Task
+        Dim dlugoscPliku = plik.Length
+        Dim zakres = ParsujRange(naglowekRange, dlugoscPliku)
 
         If zakres.Status = StatusRange.Nieprawidlowy Then
-            Dim extra = $"Content-Range: bytes */{_dlugoscPliku}" & vbCrLf
+            Dim extra = $"Content-Range: bytes */{dlugoscPliku}" & vbCrLf
             Await WyslijProstaOdpowiedzAsync(strumien, "416 Range Not Satisfiable", extra,
                                              String.Empty, ctSerwera, czyHead).ConfigureAwait(False)
             Return
         End If
 
         Dim poczatek As Long = 0
-        Dim koniec As Long = _dlugoscPliku - 1
+        Dim koniec As Long = dlugoscPliku - 1
         Dim czyCzesciowy As Boolean = (zakres.Status = StatusRange.Czesciowy)
 
         If czyCzesciowy Then
@@ -295,12 +323,12 @@ Public NotInheritable Class SerwerWysylkiWifi
             koniec = zakres.Koniec
         End If
 
-        Dim dlugoscOdpowiedzi As Long = If(_dlugoscPliku = 0, 0L, (koniec - poczatek) + 1L)
+        Dim dlugoscOdpowiedzi As Long = (koniec - poczatek) + 1L
 
         Dim sb As New StringBuilder(512)
         If czyCzesciowy Then
             sb.Append("HTTP/1.1 206 Partial Content").Append(vbCrLf)
-            sb.Append($"Content-Range: bytes {poczatek}-{koniec}/{_dlugoscPliku}").Append(vbCrLf)
+            sb.Append($"Content-Range: bytes {poczatek}-{koniec}/{dlugoscPliku}").Append(vbCrLf)
         Else
             sb.Append("HTTP/1.1 200 OK").Append(vbCrLf)
         End If
@@ -331,25 +359,19 @@ Public NotInheritable Class SerwerWysylkiWifi
 
             ' Pojedynczy CancellationTokenSource na cały transfer — zero alokacji na kawałek 64 KB
             Using ctsZapis = CancellationTokenSource.CreateLinkedTokenSource(ctSerwera)
-                Using fs As New FileStream(_sciezkaPliku, FileMode.Open, FileAccess.Read, FileShare.Read,
-                                           ROZMIAR_BUFORA, FileOptions.Asynchronous Or FileOptions.SequentialScan)
-                    If poczatek > 0 Then
-                        fs.Seek(poczatek, SeekOrigin.Begin)
-                    End If
+                If poczatek > 0 Then plik.Seek(poczatek, SeekOrigin.Begin)
+                Dim bufor(ROZMIAR_BUFORA - 1) As Byte
+                Dim pozostalo As Long = dlugoscOdpowiedzi
 
-                    Dim bufor(ROZMIAR_BUFORA - 1) As Byte
-                    Dim pozostalo As Long = dlugoscOdpowiedzi
+                While pozostalo > 0 AndAlso Not ctSerwera.IsCancellationRequested
+                    Dim doOdczytu As Integer = CInt(Math.Min(bufor.Length, pozostalo))
+                    Dim odczytano As Integer = Await plik.ReadAsync(bufor.AsMemory(0, doOdczytu), ctSerwera).ConfigureAwait(False)
+                    If odczytano <= 0 Then Exit While
 
-                    While pozostalo > 0 AndAlso Not ctSerwera.IsCancellationRequested
-                        Dim doOdczytu As Integer = CInt(Math.Min(bufor.Length, pozostalo))
-                        Dim odczytano As Integer = Await fs.ReadAsync(bufor.AsMemory(0, doOdczytu), ctSerwera).ConfigureAwait(False)
-                        If odczytano <= 0 Then Exit While
-
-                        ctsZapis.CancelAfter(TimeSpan.FromSeconds(TIMEOUT_ZAPISU_SEK))
-                        Await strumien.WriteAsync(bufor.AsMemory(0, odczytano), ctsZapis.Token).ConfigureAwait(False)
-                        pozostalo -= odczytano
-                    End While
-                End Using
+                    ctsZapis.CancelAfter(TimeSpan.FromSeconds(TIMEOUT_ZAPISU_SEK))
+                    Await strumien.WriteAsync(bufor.AsMemory(0, odczytano), ctsZapis.Token).ConfigureAwait(False)
+                    pozostalo -= odczytano
+                End While
             End Using
 
             Await strumien.FlushAsync(ctSerwera).ConfigureAwait(False)

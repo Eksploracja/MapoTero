@@ -54,7 +54,7 @@ Public Class PobierzIKompilujTest
         }
         Dim wynik25 = Await PobieranieSegmentow.PobierzAsync(zadanie25, Nothing, CancellationToken.None)
         If wynik25.Nieudane > 0 Then wynik25 = Await PobieranieSegmentow.PobierzAsync(zadanie25, Nothing, CancellationToken.None)
-        If wynik25.Nieudane > 0 Then Exit Function
+        Assert.True(wynik25.Nieudane = 0, $"Topo 1:25 000: nie pobrano {wynik25.Nieudane} segmentów po ponowieniu.")
 
         ' 2. Pobieranie Warstwy 2: Topo 10_65 (piksel 1m, bok 512px -> 4x4 segmenty)
         Dim siatka10 As New Siatka(zasiegObszaru, 1.0, 512)
@@ -74,7 +74,7 @@ Public Class PobierzIKompilujTest
         }
         Dim wynik10 = Await PobieranieSegmentow.PobierzAsync(zadanie10, Nothing, CancellationToken.None)
         If wynik10.Nieudane > 0 Then wynik10 = Await PobieranieSegmentow.PobierzAsync(zadanie10, Nothing, CancellationToken.None)
-        If wynik10.Nieudane > 0 Then Exit Function
+        Assert.True(wynik10.Nieudane = 0, $"Topo 1:10 000: nie pobrano {wynik10.Nieudane} segmentów po ponowieniu.")
 
         ' 3. Pobieranie Warstwy 3: Ortofotomapa (piksel 1m, bok 512px -> 4x4 segmenty)
         Dim siatkaOrto As New Siatka(zasiegObszaru, 1.0, 512)
@@ -94,7 +94,7 @@ Public Class PobierzIKompilujTest
         }
         Dim wynikOrto = Await PobieranieSegmentow.PobierzAsync(zadanieOrto, Nothing, CancellationToken.None)
         If wynikOrto.Nieudane > 0 Then wynikOrto = Await PobieranieSegmentow.PobierzAsync(zadanieOrto, Nothing, CancellationToken.None)
-        If wynikOrto.Nieudane > 0 Then Exit Function
+        Assert.True(wynikOrto.Nieudane = 0, $"Ortofotomapa: nie pobrano {wynikOrto.Nieudane} segmentów po ponowieniu.")
 
         ' 4. Kompilacja Wielowarstwowego MBTiles
         ' Definicja 3 warstw:

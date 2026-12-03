@@ -70,7 +70,8 @@ Imports System.Threading.Tasks
 
             For Each drive As DriveInfo In DriveInfo.GetDrives()
                 Try
-                    If drive.DriveType <> DriveType.Removable AndAlso drive.DriveType <> DriveType.Fixed Then
+                    Dim typDysku = drive.DriveType
+                    If typDysku <> DriveType.Removable AndAlso typDysku <> DriveType.Fixed Then
                         Continue For
                     End If
 
@@ -85,12 +86,14 @@ Imports System.Threading.Tasks
                         Continue For
                     End If
 
-                    Dim typNosnika As TypNosnikaGarmina = RozpoznajTypNosnika(drive, sciezkaGarmin)
+                    Dim etykieta = drive.VolumeLabel
+                    Dim typNosnika = RozpoznajTypNosnika(typDysku, sciezkaGarmin, etykieta)
+                    If Not typNosnika.HasValue Then Continue For
 
                     wynik.Add(New DyskGarmina() With {
                         .LiteraDysku = drive.RootDirectory.FullName,
-                        .EtykietaWoluminu = drive.VolumeLabel,
-                        .TypNosnika = typNosnika,
+                        .EtykietaWoluminu = etykieta,
+                        .TypNosnika = typNosnika.Value,
                         .WolneMiejsceBajty = drive.AvailableFreeSpace,
                         .CalkowityRozmiarBajty = drive.TotalSize,
                         .SciezkaKataloguGarmin = sciezkaGarmin
@@ -115,7 +118,8 @@ Imports System.Threading.Tasks
         ''' <summary>
         ''' Rozróżnia pamięć wewnętrzną Garmina od karty microSD na podstawie plików systemowych urządzenia.
         ''' </summary>
-        Private Shared Function RozpoznajTypNosnika(drive As DriveInfo, sciezkaGarmin As String) As TypNosnikaGarmina
+        Friend Shared Function RozpoznajTypNosnika(typDysku As DriveType, sciezkaGarmin As String,
+                                                    etykietaWoluminu As String) As TypNosnikaGarmina?
             Dim plikUrzadzenia As String = Path.Combine(sciezkaGarmin, "GarminDevice.xml")
             Dim mapaBazowa As String = Path.Combine(sciezkaGarmin, "gmapbmap.img")
 
@@ -123,7 +127,10 @@ Imports System.Threading.Tasks
                 Return TypNosnikaGarmina.PamiecWewnetrzna
             End If
 
-            Dim etykieta As String = If(drive.VolumeLabel, String.Empty).ToUpperInvariant()
+            'Sama nazwa folderu na dysku stałym może oznaczać kopię map na komputerze.
+            If typDysku <> DriveType.Removable Then Return Nothing
+
+            Dim etykieta As String = If(etykietaWoluminu, String.Empty).ToUpperInvariant()
             If etykieta.Contains("GARMIN") AndAlso Not etykieta.Contains("SD") Then
                 Return TypNosnikaGarmina.PamiecWewnetrzna
             End If

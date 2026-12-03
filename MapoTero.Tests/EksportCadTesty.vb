@@ -397,6 +397,11 @@ Public Class EksportCadTesty
         Dim z2 = Zadanie()
         EksportCad.Skrypt(z2)
         Assert.Empty(z2.Uwagi)
+
+        z.Uwagi.Clear()
+        EksportCad.Lisp(z)
+        Assert.Contains("program LISP", Assert.Single(z.Uwagi))
+        Assert.Contains("niekwadratowe", z.Uwagi(0))
     End Sub
 
     ''' <summary>Nagłówek GeoTIFF 64 x 40 px (bez danych obrazu): piksel 0,5 m, punkt dowiązania (600000; 500020), typ rastra.</summary>
@@ -512,6 +517,7 @@ Public Class EksportCadTesty
         Assert.Equal("(c:MAPOTERO_WSTAW)", wyr.Last())
         Assert.Contains(wyr, Function(x) x.StartsWith("(defun c:MAPOTERO_WSTAW"))
         Assert.Contains(wyr, Function(x) x.StartsWith("(defun mt:blad"))
+        Assert.Contains("(command ""_.ZOOM"" ""_Window"" ""_non"" (mt:ucs (car mt:okno)) ""_non"" (mt:ucs (cadr mt:okno)))", program)
         Dim rastry = wyr.First(Function(x) x.StartsWith("(setq mt:rastry"))
         Assert.Contains("(""MT_test__01_01"" ""C:\\mapy\\sesja\\_01_01.jpg"" 637000.0 487256.0 256.0 nil)", rastry)
         Assert.Contains("""C:\\mapy z \""cudzys", rastry)

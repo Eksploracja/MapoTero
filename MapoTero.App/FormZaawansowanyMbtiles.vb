@@ -575,20 +575,18 @@ Public Class FormZaawansowanyMbtiles
             ElseIf _trybKreatora Then
                 Dim aktywneWiz = KompilatorMbtiles.WarstwyDlaPoziomu(_warstwy, z)
                 If aktywneWiz.Count > 0 AndAlso _silnikKreatora IsNot Nothing AndAlso _zestawKreatora IsNot Nothing Then
-                    Dim aktywneWarstwy As New List(Of WarstwaWybrana)()
-                    Dim uzyte As New HashSet(Of WarstwaWielowarstwowa)()
+                    Dim kopieWarstw As New Dictionary(Of WarstwaWielowarstwowa, WarstwaWybrana)()
                     For idx = 0 To _zestawKreatora.Warstwy.Count - 1
                         Dim wz = _zestawKreatora.Warstwy(idx)
                         Dim znakPozycji = "(Kreator: warstwa #" & (idx + 1) & ")"
-                        Dim pasujaca = aktywneWiz.FirstOrDefault(Function(w) Not uzyte.Contains(w) AndAlso String.Equals(w.Folder, znakPozycji, StringComparison.OrdinalIgnoreCase))
+                        Dim pasujaca = aktywneWiz.FirstOrDefault(Function(w) Not kopieWarstw.ContainsKey(w) AndAlso String.Equals(w.Folder, znakPozycji, StringComparison.OrdinalIgnoreCase))
                         If pasujaca Is Nothing AndAlso Not String.IsNullOrEmpty(wz.Adres) Then
-                            pasujaca = aktywneWiz.FirstOrDefault(Function(w) Not uzyte.Contains(w) AndAlso w.OpisPelny.IndexOf(wz.Adres, StringComparison.OrdinalIgnoreCase) >= 0 AndAlso String.Equals(w.Tytul, wz.Nazwa, StringComparison.OrdinalIgnoreCase))
+                            pasujaca = aktywneWiz.FirstOrDefault(Function(w) Not kopieWarstw.ContainsKey(w) AndAlso w.OpisPelny.IndexOf(wz.Adres, StringComparison.OrdinalIgnoreCase) >= 0 AndAlso String.Equals(w.Tytul, wz.Nazwa, StringComparison.OrdinalIgnoreCase))
                         End If
                         If pasujaca Is Nothing Then
-                            pasujaca = aktywneWiz.FirstOrDefault(Function(w) Not uzyte.Contains(w) AndAlso String.Equals(w.Tytul, wz.Nazwa, StringComparison.OrdinalIgnoreCase))
+                            pasujaca = aktywneWiz.FirstOrDefault(Function(w) Not kopieWarstw.ContainsKey(w) AndAlso String.Equals(w.Tytul, wz.Nazwa, StringComparison.OrdinalIgnoreCase))
                         End If
                         If pasujaca IsNot Nothing Then
-                            uzyte.Add(pasujaca)
                             Dim kopia As New WarstwaWybrana With {
                                 .Nazwa = If(wz.Nazwa, ""),
                                 .Adres = If(wz.Adres, ""),
@@ -600,10 +598,11 @@ Public Class FormZaawansowanyMbtiles
                                 .Krycie = CInt(Math.Round(pasujaca.Krycie * 100)),
                                 .TrybMieszania = pasujaca.TrybMieszania
                             }
-                            aktywneWarstwy.Add(kopia)
+                            kopieWarstw.Add(pasujaca, kopia)
                         End If
                     Next
-                    Dim zlozony = _silnikKreatora.ZlozObrazZWarstw(aktywneWarstwy)
+                    Dim zlozony = _silnikKreatora.ZlozObrazZWarstw(aktywneWiz.Where(AddressOf kopieWarstw.ContainsKey).
+                        Select(Function(w) kopieWarstw(w)))
                     If zlozony IsNot Nothing Then
                         If _opcjeKorekty IsNot Nothing AndAlso _opcjeKorekty.Wlaczona AndAlso chkKorekta.Checked Then
                             Dim pix = NakladanieObrazow.Piksele(zlozony, zlozony.Width, zlozony.Height)
@@ -1279,9 +1278,9 @@ Public Class FormZaawansowanyMbtiles
             _srodekGeo = uklad.DoWgs84(pt)
         End If
 
-        ' Załaduj warstwy z zestawu kreatora
+        ' Tabela pokazuje wierzch na górze, a zestaw kreatora zapisuje warstwy od podkładu.
         If kreatorZestaw IsNot Nothing Then
-            For i = 0 To kreatorZestaw.Warstwy.Count - 1
+            For i = kreatorZestaw.Warstwy.Count - 1 To 0 Step -1
                 Dim wz = kreatorZestaw.Warstwy(i)
                 Dim nowa As New WarstwaWielowarstwowa With {
                     .Tytul = wz.Nazwa,
@@ -1327,46 +1326,44 @@ Public Class FormZaawansowanyMbtiles
             Dim stareWarstwy = zestaw.Warstwy.ToList()
             Dim uzyteStare As New HashSet(Of Integer)()
             zestaw.Wyczysc()
-            For Each w In _warstwy
-                If w.Wlaczona Then
-                    Dim pasujacyIndeks As Integer = -1
-                    Dim folderStr = If(w.Folder, "")
-                    If folderStr.StartsWith("(Kreator: warstwa #", StringComparison.OrdinalIgnoreCase) AndAlso folderStr.EndsWith(")") Then
-                        Dim nrTekst = folderStr.Substring("(Kreator: warstwa #".Length, folderStr.Length - "(Kreator: warstwa #".Length - 1)
-                        Dim nr As Integer
-                        If Integer.TryParse(nrTekst, nr) AndAlso nr >= 1 AndAlso nr <= stareWarstwy.Count AndAlso Not uzyteStare.Contains(nr - 1) Then
-                            pasujacyIndeks = nr - 1
+            For Each w In aktywne.AsEnumerable().Reverse()
+                Dim pasujacyIndeks As Integer = -1
+                Dim folderStr = If(w.Folder, "")
+                If folderStr.StartsWith("(Kreator: warstwa #", StringComparison.OrdinalIgnoreCase) AndAlso folderStr.EndsWith(")") Then
+                    Dim nrTekst = folderStr.Substring("(Kreator: warstwa #".Length, folderStr.Length - "(Kreator: warstwa #".Length - 1)
+                    Dim nr As Integer
+                    If Integer.TryParse(nrTekst, nr) AndAlso nr >= 1 AndAlso nr <= stareWarstwy.Count AndAlso Not uzyteStare.Contains(nr - 1) Then
+                        pasujacyIndeks = nr - 1
+                    End If
+                End If
+                If pasujacyIndeks < 0 Then
+                    For idx = 0 To stareWarstwy.Count - 1
+                        If uzyteStare.Contains(idx) Then Continue For
+                        Dim x = stareWarstwy(idx)
+                        If Not String.IsNullOrEmpty(x.Adres) AndAlso Not String.IsNullOrEmpty(w.OpisPelny) AndAlso
+                           w.OpisPelny.IndexOf(x.Adres, StringComparison.OrdinalIgnoreCase) >= 0 AndAlso
+                           String.Equals(x.Nazwa, w.Tytul, StringComparison.OrdinalIgnoreCase) Then
+                            pasujacyIndeks = idx
+                            Exit For
                         End If
-                    End If
-                    If pasujacyIndeks < 0 Then
-                        For idx = 0 To stareWarstwy.Count - 1
-                            If uzyteStare.Contains(idx) Then Continue For
-                            Dim x = stareWarstwy(idx)
-                            If Not String.IsNullOrEmpty(x.Adres) AndAlso Not String.IsNullOrEmpty(w.OpisPelny) AndAlso
-                               w.OpisPelny.IndexOf(x.Adres, StringComparison.OrdinalIgnoreCase) >= 0 AndAlso
-                               String.Equals(x.Nazwa, w.Tytul, StringComparison.OrdinalIgnoreCase) Then
-                                pasujacyIndeks = idx
-                                Exit For
-                            End If
-                        Next
-                    End If
-                    If pasujacyIndeks < 0 Then
-                        For idx = 0 To stareWarstwy.Count - 1
-                            If uzyteStare.Contains(idx) Then Continue For
-                            If String.Equals(stareWarstwy(idx).Nazwa, w.Tytul, StringComparison.OrdinalIgnoreCase) Then
-                                pasujacyIndeks = idx
-                                Exit For
-                            End If
-                        Next
-                    End If
-                    If pasujacyIndeks >= 0 Then
-                        uzyteStare.Add(pasujacyIndeks)
-                        Dim pasujaca = stareWarstwy(pasujacyIndeks)
-                        zestaw.Dodaj(pasujaca.Nazwa, CInt(Math.Round(w.Krycie * 100)), pasujaca.Adres, pasujaca.Zbior,
-                                     pasujaca.ZalecanyPiksel, pasujaca.TypZrodla, pasujaca.Nakladka, False, pasujaca.IgnorujSsl, w.TrybMieszania)
-                    Else
-                        zestaw.Dodaj(w.Tytul, CInt(Math.Round(w.Krycie * 100)), w.Folder, "", 0, TypUslugiMapowej.Nieznana, False, False, False, w.TrybMieszania)
-                    End If
+                    Next
+                End If
+                If pasujacyIndeks < 0 Then
+                    For idx = 0 To stareWarstwy.Count - 1
+                        If uzyteStare.Contains(idx) Then Continue For
+                        If String.Equals(stareWarstwy(idx).Nazwa, w.Tytul, StringComparison.OrdinalIgnoreCase) Then
+                            pasujacyIndeks = idx
+                            Exit For
+                        End If
+                    Next
+                End If
+                If pasujacyIndeks >= 0 Then
+                    uzyteStare.Add(pasujacyIndeks)
+                    Dim pasujaca = stareWarstwy(pasujacyIndeks)
+                    zestaw.Dodaj(pasujaca.Nazwa, CInt(Math.Round(w.Krycie * 100)), pasujaca.Adres, pasujaca.Zbior,
+                                 pasujaca.ZalecanyPiksel, pasujaca.TypZrodla, pasujaca.Nakladka, False, pasujaca.IgnorujSsl, w.TrybMieszania)
+                Else
+                    zestaw.Dodaj(w.Tytul, CInt(Math.Round(w.Krycie * 100)), w.Folder, "", 0, TypUslugiMapowej.Nieznana, False, False, False, w.TrybMieszania)
                 End If
             Next
         End If

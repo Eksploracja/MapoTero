@@ -16,6 +16,7 @@
 Imports System.Globalization
 Imports System.IO
 Imports System.Text
+Imports MapoTero.Core
 
 ''' <summary>
 ''' Wspólny stan i narzędzia programu (dawniej zmienne publiczne Module1).
@@ -179,7 +180,7 @@ Public Module Program
             opis.AppendLine("MapoTero " & Wersja & ", " &
                             Runtime.InteropServices.RuntimeInformation.OSDescription & ", " &
                             Runtime.InteropServices.RuntimeInformation.FrameworkDescription)
-            opis.AppendLine(If(ex Is Nothing, "(brak opisu wyjątku)", ex.ToString()))
+            opis.AppendLine(If(ex Is Nothing, "(brak opisu wyjątku)", MetadaneMapy.MaskujSekrety(ex.ToString())))
             opis.AppendLine()
 
             SyncLock BlokadaAwarii

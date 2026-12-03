@@ -1,10 +1,32 @@
 Option Strict On
 Option Explicit On
 
+Imports System.IO
 Imports MapoTero
 Imports Xunit
 
     Public Class GarminUsbTesty
+
+        <Theory>
+        <InlineData("")>
+        <InlineData("GarminDevice.xml")>
+        <InlineData("gmapbmap.img")>
+        Public Sub DyskStalyZFolderemGarmin_WymagaPlikuUrzadzenia(plik As String)
+            Dim folder = Directory.CreateTempSubdirectory("MapoTero-Garmin-").FullName
+            Try
+                If plik.Length > 0 Then File.WriteAllText(Path.Combine(folder, plik), "")
+                Dim wynik = MenadzerGarminUsb.RozpoznajTypNosnika(DriveType.Fixed, folder, "GARMIN")
+                If plik.Length = 0 Then
+                    Assert.False(wynik.HasValue)
+                    Assert.Equal(TypNosnikaGarmina.KartaMicroSd,
+                                 MenadzerGarminUsb.RozpoznajTypNosnika(DriveType.Removable, folder, "GARMIN SD").Value)
+                Else
+                    Assert.Equal(TypNosnikaGarmina.PamiecWewnetrzna, wynik.Value)
+                End If
+            Finally
+                Directory.Delete(folder, recursive:=True)
+            End Try
+        End Sub
 
         <Theory>
         <InlineData("Gorce_Lubań.kmz", "Gorce_Luban.kmz")>

@@ -1,6 +1,6 @@
 {
   "typ": "xyz",
-  "adres": "http://{s}.tiles.ump.waw.pl/ump_tiles/{z}/{x}/{y}.png",
+  "adres": "https://{s}.tiles.ump.waw.pl/ump_tiles/{z}/{x}/{y}.png",
   "subdomeny": ["1", "2", "3"],
   "zMin": 0,
   "zMax": 19,

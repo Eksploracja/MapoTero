@@ -123,7 +123,7 @@ Public Class AdrUlepszeniaTesty
     End Sub
 
     <Fact>
-    Public Sub SkryptCad_GenerujePoprawneOsieWspolrzednychISciezkeWzgledna()
+    Public Sub SkryptCad_GenerujePoprawneOsieWspolrzednychIPelnaSciezke()
         ' Test przypadku C-02: dla Łodzi w Strefie 7 (EPSG:2178)
         ' Geodezyjne X (północ) ok. 5 736 000, Y (wschód) ok. 7 394 000.
         ' W AutoCAD współrzędna X to wschód (Easting), Y to północ (Northing).
@@ -154,13 +154,15 @@ Public Class AdrUlepszeniaTesty
         Assert.Contains("_-IMAGE", scr)
         Assert.Contains("_ATTACH", scr)
 
-        ' Sprawdzenie ścieżki względnej (SciezkaWRysunku):
-        Assert.Contains(".\mapa_lodz.tif", scr)
+        Assert.Contains("=""" & obraz.SciezkaPliku & """", scr)
 
         ' Sprawdzenie zamiany osi: punkt lewy dolny w AutoCAD ma być: X_CAD (wschód), Y_CAD (północ)
         ' Czyli: 7394000,5736000
         Assert.Contains("7394000,5736000", scr)
         Assert.DoesNotContain("5736000,7394000", scr)
+
+        obraz.SciezkaPliku = "mapa_lodz.tif"
+        Assert.Contains("=""" & System.IO.Path.GetFullPath(obraz.SciezkaPliku) & """", EksportCad.Skrypt(zadanie))
     End Sub
 
 #End Region

@@ -697,6 +697,14 @@ Public NotInheritable Class EksportCad
         Return sciezka
     End Function
 
+    Private Shared Sub OstrzezOPikselachNiekwadratowych(z As ZadanieCad, rodzaj As String)
+        'Polecenie -IMAGE przyjmuje szerokość obrazu, a wysokość wylicza z liczby pikseli.
+        Dim raster = z.Rastry.FirstOrDefault(Function(r) Math.Abs(r.PikselX - r.PikselY) > 0.000001 * Math.Max(r.PikselX, r.PikselY))
+        If raster Is Nothing Then Return
+        z.Uwagi.Add("Raster " & raster.NazwaPliku & " ma piksele niekwadratowe (" & L(raster.PikselY) & " x " &
+                    L(raster.PikselX) & ") - " & rodzaj & " wstawi go z niewłaściwą wysokością. Użyj rysunku DXF.")
+    End Sub
+
     ''' <summary>Zapis kodów grupowych DXF z kolejnymi uchwytami obiektów.</summary>
     Private Class PisarzDxf
 
@@ -872,18 +880,14 @@ Public NotInheritable Class EksportCad
         w("_UCS _WORLD")
 
         If z.Rastry.Count > 0 Then
-            'polecenie -IMAGE przyjmuje tylko szerokość obrazu - wysokość wynika z liczby pikseli, czyli piksel kwadratowy
-            Dim niekwadratowe = z.Rastry.Where(Function(r) Math.Abs(r.PikselX - r.PikselY) > 0.000001 * Math.Max(r.PikselX, r.PikselY)).ToList()
-            If niekwadratowe.Count > 0 Then
-                z.Uwagi.Add("Raster " & niekwadratowe(0).NazwaPliku & " ma piksele niekwadratowe (" & L(niekwadratowe(0).PikselY) & " x " &
-                            L(niekwadratowe(0).PikselX) & ") - skrypt SCR wstawi go z niewłaściwą wysokością; użyj rysunku DXF.")
-            End If
+            OstrzezOPikselachNiekwadratowych(z, "skrypt SCR")
             Warstwa(sb, WarstwaRastrow, 7)
             For i = 0 To z.Rastry.Count - 1
                 Dim r = z.Rastry(i)
                 w("_-IMAGE")
                 w("_ATTACH")
-                w(nazwy(i) & "=""" & SciezkaWRysunku(z, r.SciezkaPliku) & """")
+                'SCR uruchamia się w otwartym rysunku, który może leżeć w innym folderze.
+                w(nazwy(i) & "=""" & Path.GetFullPath(r.SciezkaPliku) & """")
                 w("_non")
                 w(PunktCad(r.Zasieg.LewyDolny))
                 w(L(r.Zasieg.Szerokosc))
@@ -1131,6 +1135,7 @@ Public NotInheritable Class EksportCad
         Next
         w("(c:MAPOTERO_WSTAW)")
 
+        OstrzezOPikselachNiekwadratowych(z, "program LISP")
         'ścieżki ze znakami spoza ASCII zależą od kodowania odczytu pliku .lsp (w AutoCAD 2021+ - zmienna LISPSYS)
         If z.Rastry.Any(Function(r) r.SciezkaPliku.Any(Function(c) AscW(c) > 127)) Then
             z.Uwagi.Add("Ścieżka rastrów zawiera znaki spoza ASCII (np. polskie litery). Jeśli program LISP nie znajdzie plików " &
@@ -1265,7 +1270,7 @@ Public NotInheritable Class EksportCad
       (foreach o mt:opis (mt:tekst ""MAPOTERO_OPIS"" (car o) mt:wysokosc-opisu (cadr o) nil))))
   (command ""_.UNDO"" ""_End"")
   (mt:przywroc)
-  (command ""_.ZOOM"" ""_Window"" (mt:ucs (car mt:okno)) (mt:ucs (cadr mt:okno)))
+  (command ""_.ZOOM"" ""_Window"" ""_non"" (mt:ucs (car mt:okno)) ""_non"" (mt:ucs (cadr mt:okno)))
   (princ (strcat ""\nMapoTero: wstawiono rastrow: "" (itoa mt:wstawione)
                  (if (> mt:brak 0) (strcat "", pominieto (brak pliku): "" (itoa mt:brak)) """")))
   (princ))

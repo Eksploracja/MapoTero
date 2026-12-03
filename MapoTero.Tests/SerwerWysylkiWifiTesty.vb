@@ -121,6 +121,32 @@ Public Class SerwerWysylkiWifiTesty
         End Try
     End Function
 
+    <Theory>
+    <InlineData(False, False)>
+    <InlineData(False, True)>
+    <InlineData(True, False)>
+    <InlineData(True, True)>
+    Public Async Function Serwer_PlikNiedostepny_ZwracaBladPrzedWyslaniemDanych(czyHead As Boolean, zablokowany As Boolean) As Task
+        Dim plik = UtworzPlikTymczasowy(512)
+        Try
+            Using serwer As New SerwerWysylkiWifi(plik)
+                serwer.Uruchom(0)
+                If Not zablokowany Then File.Delete(plik)
+                Using blokada As FileStream = If(zablokowany, File.Open(plik, FileMode.Open, FileAccess.ReadWrite, FileShare.None), Nothing),
+                      klient As New HttpClient(),
+                      req As New HttpRequestMessage(If(czyHead, HttpMethod.Head, HttpMethod.Get), serwer.PobierzAdresPliku("127.0.0.1"))
+                    req.Headers.Range = New RangeHeaderValue(10, 19)
+                    Using resp = Await klient.SendAsync(req)
+                        Assert.Equal(If(zablokowany, HttpStatusCode.ServiceUnavailable, HttpStatusCode.NotFound), resp.StatusCode)
+                        Assert.Null(resp.Content.Headers.ContentRange)
+                    End Using
+                End Using
+            End Using
+        Finally
+            File.Delete(plik)
+        End Try
+    End Function
+
     <Fact>
     Public Async Function Serwer_ZlyToken_Zwraca404NotFound() As Task
         Dim plik = UtworzPlikTymczasowy(512)

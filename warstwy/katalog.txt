@@ -264,4 +264,4 @@ baltyk_batymetria_wms | emodnet:contours | Izobaty – poziomice głębokości m
 baltyk_batymetria_wms | coastlines | Linia brzegowa Morza Bałtyckiego (WMS – zalecany układ WGS84/UTM) | Baltyk_LiniaBrzegu
 
 >> Europa Środkowa i Wschodnia (OpenTopoMap)
-OpenTopoMap | opentopomap | OpenTopoMap – mapa topograficzna z poziomicami i cieniowaniem (Litwa, Ukraina, Białoruś, kafle XYZ – każdy układ) | OpenTopo_Wschod
+OpenTopoMap | opentopomap | OpenTopoMap – mapa topograficzna Europy (poziomice i cieniowanie) | OpenTopo

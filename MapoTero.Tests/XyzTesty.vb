@@ -191,6 +191,8 @@ Public Class XyzTesty
                      MetadaneMapy.MaskujSekrety("https://tiles.example/m/10/5/7.png?key=tajny123&token=abc987"))
         Assert.Equal("https://user:***@tiles.example/10/5/7.png",
                      MetadaneMapy.MaskujSekrety("https://user:haslo@tiles.example/10/5/7.png"))
+        Dim wyjatek = New IOException("Pobieranie: https://tiles.example/map?apikey=sekret&warstwa=1")
+        Assert.Contains("https://tiles.example/map?apikey=***&warstwa=1", MetadaneMapy.MaskujSekrety(wyjatek.ToString()))
 
         Assert.Contains("Waymarked Trails", MetadaneMapy.ZrodloDanych("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png"))
         Assert.Contains("OSMapa.pl", MetadaneMapy.ZrodloDanych("https://a.tile.openstreetmap.pl/osmapa.pl/{z}/{x}/{y}.png"))

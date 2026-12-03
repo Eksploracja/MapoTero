@@ -160,6 +160,9 @@ Public Class KatalogWarstwTesty
             Dim unikalneWarstwy = grp.Select(Function(w) zbiory(w.Zbior).Adres & "|" & w.Warstwa).Distinct().ToList()
             Assert.True(unikalneWarstwy.Count = 1, "identyfikator " & grp.Key & " przypisany do różnych warstw: " & String.Join(", ", unikalneWarstwy))
         Next
+        For Each grupa In k.Warstwy().GroupBy(Function(w) KatalogWarstw.KluczAliasu(zbiory(w.Zbior).Adres, w.Warstwa))
+            Assert.Single(grupa.Select(Function(w) w.Identyfikator).Distinct())
+        Next
 
         SprawdzNazwyWGrupach(k.Grupy)
     End Sub
