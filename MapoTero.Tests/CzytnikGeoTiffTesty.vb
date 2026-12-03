@@ -1,4 +1,4 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 
 Imports System.IO
@@ -45,6 +45,50 @@ Public Class CzytnikGeoTiffTesty
                 Assert.Equal(wschod, rog.X, 8)
                 Assert.Equal(polnoc, rog.Y, 8)
             End Using
+        Finally
+            folder.Delete(recursive:=True)
+        End Try
+    End Sub
+
+    <Theory>
+    <InlineData(False)>
+    <InlineData(True)>
+    Public Sub GeoKeys_UkladOdwzorowanyUzytkownika_NieJestBranyZaUkladBazowy(zPrj As Boolean)
+        ' MT-BUG-020: ProjectedCSTypeGeoKey = 32767 (układ użytkownika) i GeographicTypeGeoKey = 4326 - raster nie jest w WGS84
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-geokeys-")
+        Try
+            Dim plik = Path.Combine(folder.FullName, "mapa.tif")
+            Const tagMacierzy As TiffTag = CType(34264, TiffTag)
+            Const tagKluczy As TiffTag = CType(34735, TiffTag)
+            Using t = Tiff.Open(plik, "w")
+                Dim pola = {
+                    New TiffFieldInfo(tagMacierzy, -1, -1, TiffType.DOUBLE, FieldBit.Custom, True, True, "ModelTransformationTag"),
+                    New TiffFieldInfo(tagKluczy, -1, -1, TiffType.SHORT, FieldBit.Custom, True, True, "GeoKeyDirectoryTag")}
+                t.MergeFieldInfo(pola, pola.Length)
+                t.SetField(TiffTag.IMAGEWIDTH, 2)
+                t.SetField(TiffTag.IMAGELENGTH, 2)
+                t.SetField(TiffTag.BITSPERSAMPLE, 8)
+                t.SetField(TiffTag.SAMPLESPERPIXEL, 1)
+                t.SetField(TiffTag.ROWSPERSTRIP, 2)
+                t.SetField(TiffTag.PHOTOMETRIC, Photometric.MINISBLACK)
+                t.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG)
+                Dim macierz As Double() = {1, 0, 0, 500000, 0, -1, 0, 400000, 0, 0, 0, 0, 0, 0, 0, 1}
+                Assert.True(t.SetField(tagMacierzy, macierz.Length, macierz))
+                Dim klucze As Short() = {1, 1, 0, 3, 1024, 0, 1, 1, 2048, 0, 1, 4326, 3072, 0, 1, 32767}
+                Assert.True(t.SetField(tagKluczy, klucze.Length, klucze))
+                Assert.True(t.WriteScanline(New Byte() {0, 255}, 0))
+                Assert.True(t.WriteScanline(New Byte() {0, 255}, 1))
+            End Using
+            If zPrj Then File.WriteAllText(Path.ChangeExtension(plik, ".prj"), "PROJCS[""ETRF2000-PL / CS92"",AUTHORITY[""EPSG"",""2180""]]")
+
+            Using czytnik As New CzytnikGeoTiff(plik)
+                If zPrj Then
+                    Assert.Equal(2180, czytnik.Georeferencja.KodEpsg)
+                Else
+                    Assert.Null(czytnik.Georeferencja.KodEpsg)
+                End If
+            End Using
+            Assert.Equal(0, NaglowekObrazu.Odczytaj(plik).Epsg)
         Finally
             folder.Delete(recursive:=True)
         End Try

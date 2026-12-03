@@ -1,4 +1,4 @@
-'Copyright (C) <2026>  pajakt
+﻿'Copyright (C) <2026>  pajakt
 '
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -145,21 +145,20 @@ Public NotInheritable Class KonwerterGeoTiff
                               Return New PunktXY(invA * dx + invB * dy, invD * dx + invE * dy)
                           End Function
 
-            ' Wyznaczamy narożniki w WGS84
-            Dim p0 = geo.PikselNaWspolrzedne(0, 0)
-            Dim p1 = geo.PikselNaWspolrzedne(sz, 0)
-            Dim p2 = geo.PikselNaWspolrzedne(sz, wys)
-            Dim p3 = geo.PikselNaWspolrzedne(0, wys)
-
-            Dim g0 = doWgs84(p0.X, p0.Y)
-            Dim g1 = doWgs84(p1.X, p1.Y)
-            Dim g2 = doWgs84(p2.X, p2.Y)
-            Dim g3 = doWgs84(p3.X, p3.Y)
-
-            Dim minLat = Math.Min(Math.Min(g0.Szerokosc, g1.Szerokosc), Math.Min(g2.Szerokosc, g3.Szerokosc))
-            Dim maxLat = Math.Max(Math.Max(g0.Szerokosc, g1.Szerokosc), Math.Max(g2.Szerokosc, g3.Szerokosc))
-            Dim minLon = Math.Min(Math.Min(g0.Dlugosc, g1.Dlugosc), Math.Min(g2.Dlugosc, g3.Dlugosc))
-            Dim maxLon = Math.Max(Math.Max(g0.Dlugosc, g1.Dlugosc), Math.Max(g2.Dlugosc, g3.Dlugosc))
+            ' Zasięg w WGS84 z punktów wzdłuż wszystkich krawędzi, nie tylko z narożników: w układzie odwzorowanym krawędź
+            ' arkusza jest w WGS84 łukiem (zbieżność południków) - środek górnej krawędzi arkusza PL-1992 szerokiego na
+            ' 100 km leży ok. 200 m dalej na północ niż narożniki i ten pas wypadał poza kafle (MT-BUG-021)
+            Const PunktowNaKrawedz As Integer = 32
+            Dim minLat = Double.MaxValue, maxLat = Double.MinValue, minLon = Double.MaxValue, maxLon = Double.MinValue
+            For i = 0 To PunktowNaKrawedz
+                Dim t = i / CDbl(PunktowNaKrawedz)
+                For Each px In {(t * sz, 0.0), (t * sz, CDbl(wys)), (0.0, t * wys), (CDbl(sz), t * wys)}
+                    Dim pw = geo.PikselNaWspolrzedne(px.Item1, px.Item2)
+                    Dim g = doWgs84(pw.X, pw.Y)
+                    minLat = Math.Min(minLat, g.Szerokosc) : maxLat = Math.Max(maxLat, g.Szerokosc)
+                    minLon = Math.Min(minLon, g.Dlugosc) : maxLon = Math.Max(maxLon, g.Dlugosc)
+                Next
+            Next
 
             Dim zasiegWgs84 As New ProstokatGeo(maxLat, minLat, maxLon, minLon)
 

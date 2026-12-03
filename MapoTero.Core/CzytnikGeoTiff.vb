@@ -1,4 +1,4 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 
 Imports System.Globalization
@@ -52,6 +52,7 @@ Public NotInheritable Class CzytnikGeoTiff
     Private Const TagModelTransformation As TiffTag = CType(34264, TiffTag)
     Private Const TagGeoKeyDirectory As TiffTag = CType(34735, TiffTag)
 
+    Private Const KeyModelType As Integer = 1024
     Private Const KeyGeographicType As Integer = 2048
     Private Const KeyProjectedCSType As Integer = 3072
     Private Const KeyRasterType As Integer = 1025
@@ -429,6 +430,8 @@ Public NotInheritable Class CzytnikGeoTiff
         Dim liczbaKluczy As Integer = CInt(klucze(3)) And &HFFFF
         Dim epsgProj As Integer? = Nothing
         Dim epsgGeog As Integer? = Nothing
+        Dim modelType As Integer = 0
+        Dim projUzytkownika As Boolean = False
 
         For i As Integer = 0 To liczbaKluczy - 1
             Dim baza As Integer = 4 + (i * 4)
@@ -438,12 +441,18 @@ Public NotInheritable Class CzytnikGeoTiff
             Dim tiffTagLoc As Integer = CInt(klucze(baza + 1)) And &HFFFF
             Dim wartosc As Integer = CInt(klucze(baza + 3)) And &HFFFF
 
-            If tiffTagLoc = 0 AndAlso wartosc > 0 AndAlso wartosc <> 32767 Then
+            If tiffTagLoc <> 0 Then Continue For
+            If keyId = KeyModelType Then modelType = wartosc
+            If keyId = KeyProjectedCSType AndAlso wartosc = 32767 Then projUzytkownika = True
+            If wartosc > 0 AndAlso wartosc <> 32767 Then
                 If keyId = KeyProjectedCSType Then epsgProj = wartosc
                 If keyId = KeyGeographicType Then epsgGeog = wartosc
             End If
         Next
 
+        ' układ odwzorowany bez kodu EPSG (32767 - zdefiniowany przez użytkownika) ma w kluczu 2048 tylko układ bazowy
+        ' (np. 4326) - zwrócenie go przesuwało mapę w złe miejsce; Nothing pozwala odczytać .prj albo wybrać układ (MT-BUG-020)
+        If epsgProj Is Nothing AndAlso (projUzytkownika OrElse modelType = 1) Then Return Nothing
         Return If(epsgProj, epsgGeog)
     End Function
 

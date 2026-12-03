@@ -205,17 +205,22 @@ Public Class NaglowekObrazu
                     'GeoKeyDirectory: nagłówek i wpisy po 4 liczby SHORT (klucz, położenie, liczba, wartość)
                     If typ <> 3 OrElse ile < 4 OrElse ile > 4000 Then Continue For
                     Dim dane = DaneZnacznika(s, wpisy, pWartosci, CInt(ile) * 2, big, le)
+                    Dim kodOdwzorowania As Long = 0, typModelu As Long = 0
                     For j = 4 To CInt(ile) - 4 Step 4
                         Dim klucz As Long = Liczba(dane, j * 2, 2, le)
                         Dim polozenie As Long = Liczba(dane, j * 2 + 2, 2, le)
                         Dim wartosc As Long = Liczba(dane, j * 2 + 6, 2, le)
+                        If polozenie = 0 AndAlso klucz = 3072 Then kodOdwzorowania = wartosc
+                        If polozenie = 0 AndAlso klucz = 1024 Then typModelu = wartosc
                         'ProjectedCSTypeGeoKey albo GeographicTypeGeoKey zapisany bezpośrednio w katalogu
-                        If polozenie = 0 AndAlso wartosc > 0 AndAlso wartosc < 32767 AndAlso (klucz = 3072 OrElse (klucz = 2048 AndAlso wynik.Epsg = 0)) Then
+                        If polozenie = 0 AndAlso wartosc > 0 AndAlso wartosc <> 32767 AndAlso (klucz = 3072 OrElse (klucz = 2048 AndAlso wynik.Epsg = 0)) Then
                             wynik.Epsg = CInt(wartosc)
                         End If
                         'GTRasterTypeGeoKey: 1 - PixelIsArea, 2 - PixelIsPoint
                         If klucz = 1025 AndAlso polozenie = 0 Then wynik.PikselJakoPunkt = (wartosc = 2)
                     Next
+                    'układ odwzorowany bez kodu EPSG: klucz 2048 opisuje tylko układ bazowy, nie układ rastra (MT-BUG-020)
+                    If (kodOdwzorowania = 32767 OrElse (typModelu = 1 AndAlso (kodOdwzorowania = 0 OrElse kodOdwzorowania = 32767))) Then wynik.Epsg = 0
             End Select
         Next
         If wynik.SzerokoscPx <= 0 OrElse wynik.WysokoscPx <= 0 Then Throw New InvalidDataException("Plik TIFF nie zawiera wymiarów obrazu")

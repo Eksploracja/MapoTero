@@ -1,4 +1,4 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 Option Infer On
 
@@ -187,6 +187,46 @@ Public Class KonwerterMapyTesty
                         plikTif, poprzedni, RodzajEksportu.MBTiles, 4326, 21, 21, 90, False, Nothing, cts.Token, Nothing, 50))
             End Using
             Assert.Equal("poprzednia-mapa", File.ReadAllText(poprzedni))
+        Finally
+            SQLiteConnection.ClearAllPools()
+            Try
+                Directory.Delete(folder, True)
+            Catch
+            End Try
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub KonwertujPlikGeoTiff_SzerokiArkuszPl1992_ZasiegObejmujeLukGornejKrawedzi()
+        ' MT-BUG-021: zasięg z 4 narożników obcinał pas przy górnej krawędzi szerokiego arkusza (krawędź jest łukiem w WGS84)
+        Dim folder = Path.Combine(Path.GetTempPath(), "MapoTero_GeoTiffLuk_" & Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(folder)
+        Try
+            Dim plikTif = Path.Combine(folder, "szeroki.tif")
+            Dim obszar As New Zasieg(500000, 300000, 510000, 500000)
+            Using zapis = ZapisRastra.Utworz(FormatArkusza.GeoTiff, plikTif, 200, 10, 90, UkladWspolrzednych.PL1992, obszar,
+                                             przezroczystosc:=False, piramidy:=False)
+                Dim rgb(200 * 10 * 3 - 1) As Byte
+                For i = 0 To rgb.Length - 1
+                    rgb(i) = 128
+                Next
+                zapis.ZapiszWiersze(rgb, 10)
+                zapis.Zakoncz()
+            End Using
+            Dim wynik = Path.Combine(folder, "szeroki.mbtiles")
+            Global.MapoTero.KonwerterGeoTiff.KonwertujPlikGeoTiff(
+                plikTif, wynik, RodzajEksportu.MBTiles, 2180, 8, 8, 90, False, Nothing, CancellationToken.None, Nothing, 50)
+            Dim polnoc As Double
+            Using conn As New SQLiteConnection($"Data Source={wynik};Version=3;Read Only=True;Pooling=False;")
+                conn.Open()
+                Using cmd As New SQLiteCommand("SELECT value FROM metadata WHERE name = 'bounds';", conn)
+                    polnoc = Double.Parse(CStr(cmd.ExecuteScalar()).Split(","c)(3), Globalization.CultureInfo.InvariantCulture)
+                End Using
+            End Using
+            Dim srodekGory = UkladWspolrzednych.PL1992.DoWgs84(510000, 400000).Szerokosc
+            Dim naroznikGory = UkladWspolrzednych.PL1992.DoWgs84(510000, 300000).Szerokosc
+            Assert.True(srodekGory > naroznikGory + 0.001, "test wymaga wyraźnego łuku krawędzi")
+            Assert.True(polnoc >= srodekGory - 0.000001, $"bounds north {polnoc} < środek górnej krawędzi {srodekGory}")
         Finally
             SQLiteConnection.ClearAllPools()
             Try
