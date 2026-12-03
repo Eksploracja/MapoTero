@@ -67,6 +67,18 @@ Public NotInheritable Class KlientCapabilities
     Private Sub New()
     End Sub
 
+    ''' <summary>
+    ''' Czy odpowiedź serwera WMS mówi, że warstwa o podanej nazwie nie istnieje (ServiceException LayerNotDefined -
+    ''' np. serwery ArcGIS, które przyjmują tylko numeryczne identyfikatory warstw).
+    ''' </summary>
+    Public Shared Function CzyBladNieznanejWarstwy(tekstOdpowiedzi As String) As Boolean
+        If String.IsNullOrEmpty(tekstOdpowiedzi) Then Return False
+        For Each wzorzec In {"LayerNotDefined", "layer not defined", "unknown layer", "layer not found"}
+            If tekstOdpowiedzi.IndexOf(wzorzec, StringComparison.OrdinalIgnoreCase) >= 0 Then Return True
+        Next
+        Return False
+    End Function
+
     ''' <summary>Pobiera i analizuje opis usługi z podanego adresu URL (WMS, WMTS, szablon XYZ/TMS, TileJSON lub OSGeo TMS XML).</summary>
     Public Shared Async Function PobierzAsync(adres As String, Optional ignorujSsl As Boolean = False,
                                              Optional timeoutSekundy As Integer = 15,

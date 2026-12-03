@@ -899,9 +899,19 @@ Partial Public Class FormKreatorMapy
         If _cboSzczegolowosc.SelectedIndex >= 0 Then UstawPiksel(PikselSzczegolowosci(_cboSzczegolowosc.SelectedIndex))
     End Sub
 
+    ''' <summary>
+    ''' Rozmiar piksela z okna głównego w metrach. W sesji WGS84 okno podaje piksel w stopniach - dawniej kreator
+    ''' traktował go jak metry i przycinał do 0,1 m (MT-073).
+    ''' </summary>
+    Private Function PikselOknaWMetrach(piksel As Double) As Double
+        If piksel <= 0 OrElse _form1 Is Nothing OrElse Not Ustawienia.Uklad.Geograficzny Then Return piksel
+        Dim srodek As New PunktGeo(_form1.mapa.Position.Lat, _form1.mapa.Position.Lng)
+        Return Ustawienia.Uklad.PrzeliczRozmiarPiksela(UkladWspolrzednych.PL1992, piksel, srodek)
+    End Function
+
     Private Function PikselSzczegolowosci(indeks As Integer) As Double
         Dim siatkaOkna = If(_styl.CzyWlasnyZestaw AndAlso _form1 IsNot Nothing, _form1.BiezacaSiatka(), Nothing)
-        Dim piksel = _styl.PikselDomyslny(If(siatkaOkna Is Nothing, 0, siatkaOkna.RozmiarPiksela))
+        Dim piksel = _styl.PikselDomyslny(If(siatkaOkna Is Nothing, 0, PikselOknaWMetrach(siatkaOkna.RozmiarPiksela)))
         Return CDbl(Math.Round(Math.Clamp(piksel * {2.0, 1.0, 0.5}(indeks), CDbl(numRozmiarPiksela.Minimum),
                                           CDbl(numRozmiarPiksela.Maximum)), numRozmiarPiksela.DecimalPlaces))
     End Function

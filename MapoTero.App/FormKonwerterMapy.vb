@@ -846,6 +846,8 @@ Public Class FormKonwerterMapy
             _btnZamknij.DialogResult = DialogResult.None
         Else
             _btnZamknij.Text = "Zamknij"
+            ' po „Przerwij” przycisk był wyłączany i nic go nie włączało, więc „Zamknij” i Esc nie działały (MT-079)
+            _btnZamknij.Enabled = True
             OdswiezPrzyciskiWyniku()
         End If
     End Sub

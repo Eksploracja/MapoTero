@@ -913,13 +913,13 @@ Public Class Form1
     End Sub
 
     ''' <summary>Zapis parametrów sesji do conf.txt. Gdy pytajOFolder - użytkownik wskazuje folder.</summary>
-    Public Sub ZapiszConf(pytajOFolder As Boolean)
+    Public Function ZapiszConf(pytajOFolder As Boolean) As Boolean
         If pytajOFolder Then
             'Anuluj - nic nie jest zapisywane (dawniej conf.txt bieżącego folderu był mimo to nadpisywany)
             dlgFolder.SelectedPath = FolderSesji
-            If dlgFolder.ShowDialog <> DialogResult.OK Then Exit Sub
+            If dlgFolder.ShowDialog <> DialogResult.OK Then Return False
             Dim folder As String = FolderZUkosnikiem(dlgFolder.SelectedPath)
-            If Not PotwierdzFolderInnejSesji(folder, "Zapisanie ustawień nadpisze jej plik conf.txt, a jej segmenty zostaną uznane za segmenty bieżącej sesji.") Then Exit Sub
+            If Not PotwierdzFolderInnejSesji(folder, "Zapisanie ustawień nadpisze jej plik conf.txt, a jej segmenty zostaną uznane za segmenty bieżącej sesji.") Then Return False
             FolderSesji = folder
         End If
 
@@ -938,11 +938,12 @@ Public Class Form1
             End If
         Catch ex As Exception
             PokazBladSesji("Nie udało się zapisać pliku conf.txt: " & OpisBledu.Z(ex))
-            Exit Sub
+            Return False
         End Try
 
         If pytajOFolder Then Komunikat("Zapisano ustawienia sesji do pliku conf.txt w folderze " & FolderSesji, Color.Green)
-    End Sub
+        Return True
+    End Function
 
     ''' <summary>Ścieżka folderu zakończona jednym ukośnikiem.</summary>
     Private Shared Function FolderZUkosnikiem(folder As String) As String
@@ -3153,7 +3154,9 @@ Public Class Form1
         End If
         If Not PrzygotujFolderSesji() Then Exit Sub
         _dataPobrania = MetadaneMapy.TekstDaty(Date.Today)
-        ZapiszConf(False)
+        ' bez conf.txt sesji nie da się wczytać ani wyeksportować - dawniej pobieranie szło dalej, a komunikat o błędzie
+        ' zapisu kasowało późniejsze WyczyscBladSesji (MT-068)
+        If Not ZapiszConf(False) Then Exit Sub
 
         Dim zadanie As New ZadaniePobierania With {
             .AdresSerwera = _zestaw(0).Adres, .Warstwy = _zestaw.Nazwy(), .Krycia = _zestaw.Krycia(), .Adresy = _zestaw.Adresy(),
@@ -4489,14 +4492,14 @@ Public Class Form1
             Dim minLat = Math.Min(dane.ObszarWgs84(1), dane.ObszarWgs84(3))
             Dim maxLat = Math.Max(dane.ObszarWgs84(1), dane.ObszarWgs84(3))
             If maxLon > minLon AndAlso maxLat > minLat AndAlso minLat >= -85 AndAlso maxLat <= 85 AndAlso minLon >= -180 AndAlso maxLon <= 180 Then
-                Dim sw = Ustawienia.Uklad.ZWgs84(minLat, minLon)
-                Dim ne = Ustawienia.Uklad.ZWgs84(maxLat, maxLon)
-                Dim zObszar = New Zasieg(Math.Min(sw.X, ne.X), Math.Min(sw.Y, ne.Y), Math.Max(sw.X, ne.X), Math.Max(sw.Y, ne.Y))
+                ' wszystkie 4 narożniki (prostokąt WGS84 jest w układzie metrycznym obróconym czworokątem) i zaokrąglenie
+                ' jak przy zaznaczaniu na mapie - dawniej Floor/Ceiling w sesji WGS84 rozszerzał obszar do pełnych stopni (MT-067)
+                Dim zObszar = ZaokraglonyZasieg(EksportMapy.ObszarPunktow(Ustawienia.Uklad, {
+                    New PunktGeo(minLat, minLon), New PunktGeo(minLat, maxLon), New PunktGeo(maxLat, minLon), New PunktGeo(maxLat, maxLon)}))
                 If zObszar.Poprawny Then
                     _korytarz = Nothing
                     UsunKorytarzToolStripMenuItem.Enabled = False
-                    WpiszPolaZasiegu(Liczba(Math.Floor(zObszar.XDol)), Liczba(Math.Floor(zObszar.YLewy)),
-                                    Liczba(Math.Ceiling(zObszar.XGora)), Liczba(Math.Ceiling(zObszar.YPrawy)))
+                    WpiszPolaZasiegu(Liczba(zObszar.XDol), Liczba(zObszar.YLewy), Liczba(zObszar.XGora), Liczba(zObszar.YPrawy))
                     WyczyscZnaczniki()
                     PokazZnaczniki(centruj:=True)
                     ustawionoObszar = True
@@ -4822,6 +4825,8 @@ Public Class Form1
     End Sub
 
     Private Sub KorektaFolderuToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles KorektaFolderuToolStripMenuItem.Click
+        ' korekta nadpisuje pliki segmentów, które trwające pobieranie może właśnie zapisywać (MT-071)
+        If PobieranieTrwa("Korekta obrazów w folderze") Then Exit Sub
         Using dlg As New FormKorektaFolderu()
             dlg.ShowDialog(Me)
         End Using

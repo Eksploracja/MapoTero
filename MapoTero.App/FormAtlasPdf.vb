@@ -1501,6 +1501,13 @@ Friend NotInheritable Class FormAtlasPdf
                     End If
                 End Sub)
             Dim wynik = Await PobieranieSegmentow.PobierzAsync(zadanie, postep, token)
+            ' PobierzAsync po przerwaniu nie rzuca wyjątku, tylko ustawia Przerwano - dawniej Atlas zapisywał wtedy
+            ' PDF z niekompletnej mapy (MT-077)
+            If wynik.Przerwano Then
+                _stan.ForeColor = SystemColors.ControlText
+                _stan.Text = "Anulowano pobieranie mapy."
+                Return False
+            End If
             If wynik.Nieudane >= wynik.Wszystkie Then
                 _stan.ForeColor = Color.Firebrick
                 _stan.Text = "Nie udało się pobrać segmentów mapy."

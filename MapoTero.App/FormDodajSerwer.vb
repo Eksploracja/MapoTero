@@ -659,9 +659,9 @@ Public Class FormDodajSerwer
                            Not kandydujaceNazwy.Contains(_wybranaWarstwaWms.IdentyfikatorNumeryczny) Then
                             kandydujaceNazwy.Add(_wybranaWarstwaWms.IdentyfikatorNumeryczny)
                         End If
-                        For Each altId In {"0", "1"}
-                            If Not kandydujaceNazwy.Contains(altId) Then kandydujaceNazwy.Add(altId)
-                        Next
+                        ' indeksy numeryczne 0 i 1 dopisywane dopiero po odpowiedzi LayerNotDefined - dawniej próbowane zawsze,
+                        ' więc przy dowolnym błędzie (np. brak danych w punkcie próbki) warstwa była podmieniana na „0” (MT-080)
+                        Dim dodanoIndeksy As Boolean = False
 
                         'próby skali: najpierw wybrany piksel, a w razie potrzeby skale przeglądowe
                         Dim kandydujacePx As New List(Of Double) From {px}
@@ -671,7 +671,10 @@ Public Class FormDodajSerwer
                         Dim znalezionaNazwa As String = ""
                         Dim uzytoWgs84 As Boolean = False
 
-                        For Each kandNazwa In kandydujaceNazwy
+                        Dim indeksNazwy As Integer = 0
+                        While indeksNazwy < kandydujaceNazwy.Count
+                            Dim kandNazwa = kandydujaceNazwy(indeksNazwy)
+                            indeksNazwy += 1
                             For Each testPx In kandydujacePx
                                 Dim bok As Double = Math.Max(50.0, 256.0 * testPx)
                                 Dim srodekPL As New Zasieg(srodekX, srodekY, srodekX + bok, srodekY + bok)
@@ -701,8 +704,14 @@ Public Class FormDodajSerwer
                                             Exit While
                                         Else
                                             ostatnieBajty = bajty
+                                            Dim tekstOdp = If(bajty Is Nothing OrElse bajty.Length = 0, "", System.Text.Encoding.UTF8.GetString(bajty, 0, Math.Min(bajty.Length, 400)))
+                                            If Not dodanoIndeksy AndAlso KlientCapabilities.CzyBladNieznanejWarstwy(tekstOdp) Then
+                                                dodanoIndeksy = True
+                                                For Each altId In {"0", "1"}
+                                                    If Not kandydujaceNazwy.Contains(altId) Then kandydujaceNazwy.Add(altId)
+                                                Next
+                                            End If
                                             If ukTest.Epsg = UkladWspolrzednych.PL1992.Epsg Then
-                                                Dim tekstOdp = If(bajty Is Nothing OrElse bajty.Length = 0, "", System.Text.Encoding.UTF8.GetString(bajty, 0, Math.Min(bajty.Length, 400)))
                                                 If ostatniStatus >= 500 OrElse PobieranieSegmentow.CzyOdrzuconyUkladWms(tekstOdp) Then
                                                     ukladyTestowe.Add(UkladWspolrzednych.Wgs84)
                                                 End If
@@ -712,8 +721,8 @@ Public Class FormDodajSerwer
                                 End While
                                 If sukcessPobrania Then Exit For
                             Next
-                            If sukcessPobrania Then Exit For
-                        Next
+                            If sukcessPobrania Then Exit While
+                        End While
 
                         If sukcessPobrania Then
                             If uzytoWgs84 Then

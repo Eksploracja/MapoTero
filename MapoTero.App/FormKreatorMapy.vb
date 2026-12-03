@@ -861,7 +861,7 @@ Public Class FormKreatorMapy
 
     Private Sub ZastosujUstawieniaDomyslne()
         Dim siatkaOkna = If(_styl.CzyWlasnyZestaw AndAlso _form1 IsNot Nothing, _form1.BiezacaSiatka(), Nothing)
-        UstawPiksel(_styl.PikselDomyslny(If(siatkaOkna IsNot Nothing, siatkaOkna.RozmiarPiksela, 0)))
+        UstawPiksel(_styl.PikselDomyslny(If(siatkaOkna IsNot Nothing, PikselOknaWMetrach(siatkaOkna.RozmiarPiksela), 0)))
 
         Dim wielo = ZarzadcaSzablonow.ZalecanyWariantWielopoziomowy(_wybranyCel)
         rbWariantWielopoziomowy.Checked = wielo
@@ -1353,7 +1353,7 @@ Public Class FormKreatorMapy
         Dim srodekObszaru As PunktXY? = If(_wybranyZasieg.Poprawny, _wybranyZasieg.Srodek, CType(Nothing, PunktXY?))
         If _styl.CzyWlasnyZestaw AndAlso _form1 IsNot Nothing Then
             Dim pt = If(_wlasnyPunktStylu, If(srodekObszaru, UkladWspolrzednych.PL1992.ZWgs84(_form1.mapa.Position.Lat, _form1.mapa.Position.Lng)))
-            Dim px = Math.Max(0.1, _form1.PikselPodgladuBezSiatki())
+            Dim px = Math.Max(0.1, PikselOknaWMetrach(_form1.PikselPodgladuBezSiatki()))
             Dim effPx = Math.Max(0.05, px / zoom)
             Return Tuple.Create(pt, effPx)
         End If

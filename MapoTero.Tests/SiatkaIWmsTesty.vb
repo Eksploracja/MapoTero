@@ -157,6 +157,15 @@ Public Class WmsTesty
         Assert.Equal(oczekiwane, w.ObslugujeEpsg(epsg))
     End Sub
 
+    <Theory>
+    <InlineData("<ServiceException code=""LayerNotDefined"">Layer 'Drogi' not defined</ServiceException>", True)>
+    <InlineData("<ServiceException code=""InvalidCRS"">CRS not supported</ServiceException>", False)>
+    <InlineData("", False)>
+    Public Sub CzyBladNieznanejWarstwy_RozpoznajeLayerNotDefined(tekst As String, oczekiwane As Boolean)
+        ' MT-080: zastępcze nazwy „0” i „1” próbowane są tylko po tym błędzie
+        Assert.Equal(oczekiwane, KlientCapabilities.CzyBladNieznanejWarstwy(tekst))
+    End Sub
+
     <Fact>
     Public Sub StalaListaWarstwWAdresie()
         'plik BDOT_wszystkie_warstwy zawiera listę warstw w adresie - wybrana warstwa dopisywana po przecinku
