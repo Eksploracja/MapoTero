@@ -159,6 +159,37 @@ Public Class GeoPackageWektoroweTesty
     End Sub
 
     <Fact>
+    Public Sub Wkb_PunktyNaN_SaPomijane_IRozszerzonyFormatZglaszaBlad()
+        ' MT-017: wierzchołek NaN (pusty punkt) zatruwał zasięg warstwy
+        Dim linia = Assert.Single(CzytnikGeometriiGpkg.ZWkb(LiniaWkb(18.5, 54.4, Double.NaN, Double.NaN, 18.7, 54.5)).Linie)
+        Assert.Equal(2, linia.Count)
+        Assert.True(linia.All(Function(p) Double.IsFinite(p.Wschod) AndAlso Double.IsFinite(p.Polnoc)))
+        Dim rozszerzona = BlobGp(LiniaWkb(0, 0, 1, 1), 4326)
+        rozszerzona(3) = rozszerzona(3) Or CByte(&H20)
+        Dim ex = Assert.Throws(Of InvalidDataException)(Function() CzytnikGeometriiGpkg.ZBlobu(rozszerzona))
+        Assert.Contains("ExtendedGeoPackageBinary", ex.Message)
+    End Sub
+
+    <Fact>
+    Public Sub Plik_UkladOgcCrs84_RozpoznanyJakoWgs84()
+        ' MT-050: GeoPackage 1.4 dopuszcza OGC:CRS84 (organization = OGC, kod 84) - dawniej dawało Epsg = 0
+        Dim plik = NowyPlik()
+        Try
+            UtworzPlik(plik, {PoligonWkb(Prostokat(568000, 680000, 570000, 682000))}, {LiniaWkb(18.5, 54.4, 18.6, 54.45)})
+            Using p As New SQLiteConnection("Data Source=" & plik & ";Version=3;Pooling=False;")
+                p.Open()
+                Using k As New SQLiteCommand("UPDATE gpkg_spatial_ref_sys SET organization = 'OGC', organization_coordsys_id = 84 WHERE srs_id = 4326", p)
+                    k.ExecuteNonQuery()
+                End Using
+            End Using
+            Dim trasa = CzytnikGeoPackage.Warstwy(plik).Single(Function(w) w.Tabela = "trasa")
+            Assert.Equal(4326, trasa.Epsg)
+        Finally
+            Directory.Delete(Path.GetDirectoryName(plik), True)
+        End Try
+    End Sub
+
+    <Fact>
     Public Sub Plik_WarstwyPoligonowILinii_ZasiegWUkladzieSesji()
         Dim plik = NowyPlik()
         Try

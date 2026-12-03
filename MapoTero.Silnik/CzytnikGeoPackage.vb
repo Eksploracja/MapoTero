@@ -66,6 +66,9 @@ Public NotInheritable Class CzytnikGeoPackage
                         ' Lokalny srs_id może pokrywać się z kodem EPSG mimo zupełnie innego układu.
                         Dim epsg = If(organizacja.Equals("EPSG", StringComparison.OrdinalIgnoreCase) AndAlso Not r.IsDBNull(5),
                                       Convert.ToInt32(r.GetValue(5)), 0)
+                        ' OGC:CRS84 (GeoPackage 1.4) to WGS84 z kolejnością długość, szerokość - jak w WKB (MT-050)
+                        If organizacja.Equals("OGC", StringComparison.OrdinalIgnoreCase) AndAlso Not r.IsDBNull(5) AndAlso
+                           Convert.ToInt32(r.GetValue(5)) = 84 Then epsg = 4326
                         wynik.Add(New WarstwaGeoPackage With {
                             .Tabela = r.GetString(0), .Kolumna = r.GetString(1),
                             .TypGeometrii = Convert.ToString(r.GetValue(2)).ToUpperInvariant(), .Epsg = epsg,

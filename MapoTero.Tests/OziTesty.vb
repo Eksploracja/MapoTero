@@ -76,6 +76,19 @@ Public Class OziTesty
         Assert.True(Math.Sqrt(dN * dN + dE * dE) < 1.0)
     End Sub
 
+    <Theory>
+    <InlineData("Potsdam")>
+    <InlineData("Potsdam Rauenberg DHDN")>
+    Public Sub PotsdamDhdn_PelnaTransformacjaEpsg1777(datum As String)
+        'punkt kontrolny z PROJ (QGIS 3.40): echo 14 52 | cs2cs +proj=longlat +ellps=bessel
+        '+towgs84=598.1,73.7,418.2,0.202,0.045,-2.455,6.7 +to +proj=longlat +datum=WGS84 -> 13.9981796 51.9986582;
+        'dawniej program pomijał obroty i skalę, co dawało ok. 50 m błędu w kierunku wschód-zachód (MT-005)
+        Dim wgs = PlikKalibracjiOzi.PrzeliczDatumDoWgs84(52.0, 14.0, datum)
+        Dim dN = (wgs.Szerokosc - 51.9986582) * 111133.0
+        Dim dE = (wgs.Dlugosc - 13.9981796) * 111413.0 * Math.Cos(52.0 * Math.PI / 180)
+        Assert.True(Math.Sqrt(dN * dN + dE * dE) < 0.5, $"odchyłka od PROJ: {dN:0.00} m N, {dE:0.00} m E")
+    End Sub
+
     <Fact>
     Public Sub PrzeliczDatumBorowaGoraDoWgs84()
         ' Punkt w Tatrach: 49.2, 19.9

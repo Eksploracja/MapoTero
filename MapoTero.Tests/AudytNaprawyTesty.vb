@@ -81,7 +81,9 @@ Public Class AudytNaprawyTesty
             Dim wktPrj = "PROJCS[""PUWG 1992"",GEOGCS[""ETRS89"",DATUM[""ETRS89"",SPHEROID[""GRS 1980"",6378137,298.257222101]],PRIMEM[""Greenwich"",0],UNIT[""degree"",0.0174532925199433]],PROJECTION[""Transverse_Mercator""],PARAMETER[""latitude_of_origin"",0],PARAMETER[""central_meridian"",19],PARAMETER[""scale_factor"",0.9993],PARAMETER[""false_easting"",500000],PARAMETER[""false_northing"",-5300000],UNIT[""metre"",1,AUTHORITY[""EPSG"",""9001""]]]"
             File.WriteAllText(prjPath, wktPrj)
 
-            Assert.Null(CzytnikGeoTiff.RozpoznajEpsgZPlikuPrj(wktPrj))
+            ' kod jednostki EPSG:9001 nie może zostać uznany za układ; sam układ rozpoznawany jest po parametrach
+            ' (dawniej asercja Assert.Null utrwalała błąd MT-013 - nierozpoznawanie PL-1992 z False_Northing)
+            Assert.Equal(2180, CzytnikGeoTiff.RozpoznajEpsgZPlikuPrj(wktPrj))
 
             Using czytnik As New CzytnikGeoTiff(tifPath)
                 Assert.Equal(2180, czytnik.Georeferencja.KodEpsg)

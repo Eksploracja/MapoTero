@@ -519,9 +519,16 @@ Imports System.Text.RegularExpressions
             End If
 
             Dim nazwa As String = If(nameElem.GetString(), String.Empty)
-            Dim m As Match = Regex.Match(nazwa, "EPSG[:]{1,2}(\d{4,5})", RegexOptions.IgnoreCase)
+            Dim m As Match = Regex.Match(nazwa, "EPSG[:]{1,2}(\d{4,6})", RegexOptions.IgnoreCase)
             If m.Success Then
-                Return Integer.Parse(m.Groups(1).Value, CultureInfo.InvariantCulture)
+                Dim kod = Integer.Parse(m.Groups(1).Value, CultureInfo.InvariantCulture)
+                Select Case kod
+                    Case 900913, 102100, 102113 : Return 3857
+                    Case 4258 : Return 4326 ' ETRS89 geograficzny - w Polsce zgodny z WGS84 z dokładnością do ok. 1 m
+                    ' ETRS89 / UTM 33N-35N: różnica względem WGS84 / UTM poniżej 1 m (MT-014)
+                    Case 25833 To 25835 : Return kod + (32633 - 25833)
+                    Case Else : Return kod
+                End Select
             End If
 
             If nazwa.IndexOf("CRS84", StringComparison.OrdinalIgnoreCase) >= 0 Then
@@ -627,6 +634,11 @@ Imports System.Text.RegularExpressions
                                                     kandydat = RodzinaUkladuPoligonu.Pl2000Strefa8) AndAlso srX < srY))
                     Return
                 End If
+                ' nagłówek wskazuje układ, którego program nie obsługuje - zgadywanie po wartościach współrzędnych
+                ' mogło przesunąć poligon nawet o setki kilometrów (MT-014)
+                Throw New InvalidDataException(String.Format(CultureInfo.InvariantCulture,
+                    "Plik GeoJSON jest w układzie EPSG:{0}, którego MapoTero nie obsługuje. Zapisz go w WGS84 (EPSG:4326), PL-1992 (EPSG:2180), PL-2000 lub UTM 33N-35N.",
+                    epsgZNaglowka.Value))
             End If
 
             Dim maksAbs As Double = Math.Max(Math.Max(Math.Abs(b.MinWschod), Math.Abs(b.MaxWschod)),

@@ -149,6 +149,27 @@ Imports Xunit
             Assert.Contains("EPSG:2180", zestaw.ZrodloWykryciaUkladu)
         End Sub
 
+        Private Shared Function GeoJsonZNaglowkiem(nazwaCrs As String, x0 As Double, y0 As Double) As String
+            Dim ci = Globalization.CultureInfo.InvariantCulture
+            Return "{""type"":""FeatureCollection"",""crs"":{""type"":""name"",""properties"":{""name"":""" & nazwaCrs & """}}," &
+                   """features"":[{""type"":""Feature"",""geometry"":{""type"":""Polygon"",""coordinates"":[[" &
+                   String.Format(ci, "[{0},{1}],[{2},{1}],[{2},{3}],[{0},{3}],[{0},{1}]", x0, y0, x0 + 1000, y0 + 1000) & "]]}}]}"
+        End Function
+
+        <Fact>
+        Public Sub ParserGeoJson_Etrs89Utm34N_TraktowanyJakUtm34N()
+            ' MT-014: EPSG:25834 (częsty w danych ETRS89) dawniej był pomijany i program zgadywał układ
+            Dim zestaw = ParserPoligonu.ParsujGeoJson(GeoJsonZNaglowkiem("urn:ogc:def:crs:EPSG::25834", 500000, 5800000))
+            Assert.Equal(RodzinaUkladuPoligonu.Utm34N, zestaw.WykrytyUklad)
+        End Sub
+
+        <Fact>
+        Public Sub ParserGeoJson_NieobslugiwanyNaglowekCrs_ZglaszaBlad()
+            ' MT-014: nieobsługiwany układ z nagłówka nie może trafić do heurystyki
+            Dim ex = Assert.Throws(Of InvalidDataException)(Function() ParserPoligonu.ParsujGeoJson(GeoJsonZNaglowkiem("EPSG:3035", 5000000, 3200000)))
+            Assert.Contains("EPSG:3035", ex.Message)
+        End Sub
+
         <Fact>
         Public Sub ParserGeoJson_Heurystyka_Pl2000_Strefa5_OznaczaNiejednoznacznosc()
             ' Strefa 5 (prefiks 5 na współrzędnej Y, zakres ok. 5.5 mln)

@@ -450,7 +450,8 @@ Public NotInheritable Class CzytnikGeoTiff
     Private Shared Sub WczytajWorldFile(sciezkaTiff As String, geo As GeoreferencjaGeoTiff)
         Dim katalog As String = If(Path.GetDirectoryName(sciezkaTiff), String.Empty)
         Dim baza As String = Path.Combine(katalog, Path.GetFileNameWithoutExtension(sciezkaTiff))
-        Dim kandydaci As String() = {baza & ".tfw", baza & ".tifw", baza & ".wld", sciezkaTiff & "w"}
+        ' .wld na końcu: MapoTero zapisuje w nim współrzędne WGS84 (dla .points), a nie układu rastra (MT-015)
+        Dim kandydaci As String() = {baza & ".tfw", baza & ".tifw", sciezkaTiff & "w", baza & ".wld"}
 
         For Each plik As String In kandydaci
             If Not File.Exists(plik) Then Continue For
@@ -468,6 +469,7 @@ Public NotInheritable Class CzytnikGeoTiff
                 End If
             Next
             If Not ok Then Continue For
+            If plik.EndsWith(".wld", StringComparison.OrdinalIgnoreCase) AndAlso CzyWldWStopniachDlaUkladuMetrycznego(sciezkaTiff, v) Then Continue For
 
             geo.A = v(0)
             geo.D = v(1)
@@ -482,6 +484,19 @@ Public NotInheritable Class CzytnikGeoTiff
         Throw New InvalidDataException(
             "Plik TIFF nie posiada tagów georeferencji GeoTIFF ani pliku towarzyszącego (.tfw / .tifw / .wld).")
     End Sub
+
+    ''' <summary>
+    ''' Czy plik .wld ma współrzędne w stopniach (jak .wld zapisywany przez MapoTero), choć .prj obok rastra opisuje
+    ''' układ metryczny - wtedy .wld nie opisuje położenia tego rastra.
+    ''' </summary>
+    Private Shared Function CzyWldWStopniachDlaUkladuMetrycznego(sciezkaTiff As String, v As Double()) As Boolean
+        Dim wStopniach = Math.Abs(v(0)) < 1 AndAlso Math.Abs(v(3)) < 1 AndAlso Math.Abs(v(4)) <= 180 AndAlso Math.Abs(v(5)) <= 90
+        If Not wStopniach Then Return False
+        Dim sciezkaPrj = Path.ChangeExtension(sciezkaTiff, ".prj")
+        If Not File.Exists(sciezkaPrj) Then Return False
+        Dim epsg = RozpoznajEpsgZPlikuPrj(File.ReadAllText(sciezkaPrj))
+        Return epsg.HasValue AndAlso epsg.Value <> 4326 AndAlso epsg.Value <> 4258
+    End Function
 
     Public Shared Function RozpoznajEpsgZPlikuPrj(wkt As String) As Integer?
         If String.IsNullOrWhiteSpace(wkt) Then Return Nothing
@@ -521,8 +536,10 @@ Public NotInheritable Class CzytnikGeoTiff
                 Dim mFn As Match = Regex.Match(wkt, "False_Northing""?\s*,\s*([0-9\.\-]+)", RegexOptions.IgnoreCase)
                 Dim fn As Double = 0.0
                 If mFn.Success Then Double.TryParse(mFn.Groups(1).Value, NumberStyles.Float, CultureInfo.InvariantCulture, fn)
+                ' PL-1992 ma False_Northing = -5 300 000 - dawniej warunek fn = 0 wykluczał go, a układ z CM 19 i FN 0
+                ' był błędnie uznawany za EPSG:2180 (MT-013)
+                If Math.Abs(cm - 19.0) < 0.01 AndAlso Math.Abs(fe - 500000.0) < 1.0 AndAlso Math.Abs(fn + 5300000.0) < 1.0 Then Return 2180
                 If Math.Abs(fn) < 1.0 Then
-                    If Math.Abs(cm - 19.0) < 0.01 AndAlso Math.Abs(fe - 500000.0) < 1.0 Then Return 2180
                     If Math.Abs(cm - 15.0) < 0.01 AndAlso Math.Abs(fe - 5500000.0) < 1.0 Then Return 2176
                     If Math.Abs(cm - 18.0) < 0.01 AndAlso Math.Abs(fe - 6500000.0) < 1.0 Then Return 2177
                     If Math.Abs(cm - 21.0) < 0.01 AndAlso Math.Abs(fe - 7500000.0) < 1.0 Then Return 2178

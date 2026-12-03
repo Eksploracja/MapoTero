@@ -651,14 +651,15 @@ Public Class PlikKalibracjiOzi
     End Function
 
     ''' <summary>
-    ''' Parametry datum: półoś wielka, odwrotność spłaszczenia i przesunięcia dX, dY, dZ do WGS84;
+    ''' Parametry datum: półoś wielka, odwrotność spłaszczenia, przesunięcia dX, dY, dZ do WGS84 [m],
+    ''' obroty rX, rY, rZ [sekundy kątowe, konwencja Position Vector jak +towgs84 w PROJ] i skala dS [ppm];
     ''' Nothing - datum nieznane programowi.
     ''' </summary>
     Public Shared Function ParametryDatum(datum As String) As Double()
-        If String.IsNullOrWhiteSpace(datum) Then Return {6378137.0, 298.257223563, 0, 0, 0}
+        If String.IsNullOrWhiteSpace(datum) Then Return {6378137.0, 298.257223563, 0, 0, 0, 0, 0, 0, 0}
         Dim dNorm = datum.Trim().ToUpperInvariant()
         If dNorm.Contains("WGS 84") OrElse dNorm.Contains("WGS84") OrElse dNorm.Contains("ETRF") OrElse dNorm.Contains("ETRS") Then
-            Return {6378137.0, 298.257223563, 0, 0, 0}
+            Return {6378137.0, 298.257223563, 0, 0, 0, 0, 0, 0, 0}
         End If
         If dNorm.Contains("BOROWA") Then
             ' Układ Borowa Góra (elipsoida Bessela 1841) -> WGS84. Brak urzędowych parametrów; wartości wyznaczone
@@ -669,28 +670,33 @@ Public Class PlikKalibracjiOzi
             ' powojennych w odwzorowaniu Gaussa-Krügera; dla przedwojennych map WIG szacunki z odczytów map
             ' różnią się o ok. 100 m (np. 655, 22, 444 - W. Kozakiewicz), więc tam lepsza jest kalibracja na punktach.
             ' Wcześniej program używał 580, 37, 476 (ok. 26 m różnicy).
-            Return {6377397.155, 299.1528128, 567.7, 35.0, 502.3}
+            Return {6377397.155, 299.1528128, 567.7, 35.0, 502.3, 0, 0, 0, 0}
         End If
         If dNorm.Contains("POTSDAM") OrElse dNorm.Contains("DHDN") Then
-            ' Potsdam / DHDN (elipsoida Bessela 1841) -> WGS84 (EPSG:1777)
-            Return {6377397.155, 299.1528128, 598.1, 73.7, 418.2}
+            ' Potsdam / DHDN (elipsoida Bessela 1841) -> WGS84: pełna 7-parametrowa transformacja EPSG:1777.
+            ' Dawniej program brał z niej tylko przesunięcia, co przesuwało mapy o ok. 50 m (MT-005).
+            Return {6377397.155, 299.1528128, 598.1, 73.7, 418.2, 0.202, 0.045, -2.455, 6.7}
         End If
         If dNorm.Contains("PULKOVO") OrElse dNorm.Contains("S-42") OrElse dNorm.Contains("1942") Then
             ' Pulkovo 1942 / Układ 1942 (elipsoida Krassowskiego 1940) -> WGS84
-            Return {6378245.0, 298.3, 24.0, -123.0, -94.0}
+            Return {6378245.0, 298.3, 24.0, -123.0, -94.0, 0, 0, 0, 0}
         End If
         Return Nothing
     End Function
 
     ''' <summary>
     ''' Przelicza współrzędne geograficzne z zadanego Datum (np. Borowa Góra, Potsdam, Pulkovo 1942) do WGS84
-    ''' przy użyciu standardowej 3-parametrowej transformacji geocentrycznej. Datum nieznane - bez zmian.
+    ''' transformacją Helmerta (7 parametrów, konwencja Position Vector - EPSG:9606, +towgs84 w PROJ; dla datum
+    ''' z samymi przesunięciami to zwykła transformacja 3-parametrowa). Datum nieznane - bez zmian.
     ''' </summary>
     Public Shared Function PrzeliczDatumDoWgs84(lat As Double, lon As Double, datum As String) As PunktGeo
         Dim p = ParametryDatum(datum)
-        If p Is Nothing OrElse (p(2) = 0 AndAlso p(3) = 0 AndAlso p(4) = 0) Then Return New PunktGeo(lat, lon)
+        If p Is Nothing OrElse p.Skip(2).All(Function(v) v = 0) Then Return New PunktGeo(lat, lon)
 
         Dim a = p(0), invF = p(1), dX = p(2), dY = p(3), dZ = p(4)
+        Const sekundaNaRadian As Double = Math.PI / (180.0 * 3600.0)
+        Dim rX = p(5) * sekundaNaRadian, rY = p(6) * sekundaNaRadian, rZ = p(7) * sekundaNaRadian
+        Dim skala = 1.0 + p(8) * 0.000001
 
         ' Konwersja geodezyjna na elipsoidzie źródłowej do geocentrycznych X, Y, Z
         Dim f = 1.0 / invF
@@ -701,9 +707,14 @@ Public Class PlikKalibracjiOzi
         Dim cosPhi = Math.Cos(phi)
 
         Dim nVal = a / Math.Sqrt(1.0 - e2 * sinPhi * sinPhi)
-        Dim x = nVal * cosPhi * Math.Cos(lam) + dX
-        Dim y = nVal * cosPhi * Math.Sin(lam) + dY
-        Dim z = nVal * (1.0 - e2) * sinPhi + dZ
+        Dim xs = nVal * cosPhi * Math.Cos(lam)
+        Dim ys = nVal * cosPhi * Math.Sin(lam)
+        Dim zs = nVal * (1.0 - e2) * sinPhi
+
+        ' Helmert (Position Vector): X' = T + (1 + dS) * R * X, R z małymi kątami
+        Dim x = dX + skala * (xs - rZ * ys + rY * zs)
+        Dim y = dY + skala * (rZ * xs + ys - rX * zs)
+        Dim z = dZ + skala * (-rY * xs + rX * ys + zs)
 
         ' Konwersja geocentrycznych X, Y, Z do geodezyjnych na elipsoidzie WGS84
         Dim aWgs = 6378137.0

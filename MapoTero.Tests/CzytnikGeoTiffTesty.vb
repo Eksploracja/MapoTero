@@ -72,6 +72,59 @@ Public Class CzytnikGeoTiffTesty
         Assert.Equal(2177, epsg.Value)
     End Sub
 
+    <Theory>
+    <InlineData(False)>
+    <InlineData(True)>
+    Public Sub WorldFile_WldWStopniachObokPrjPl1992_NieJestUzywany(zTfw As Boolean)
+        ' MT-015: .wld zapisany przez MapoTero ma współrzędne WGS84; dla rastra w PL-1992 nie może dać georeferencji
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-wld-")
+        Try
+            Dim plik = Path.Combine(folder.FullName, "arkusz.tif")
+            Using t = Tiff.Open(plik, "w")
+                t.SetField(TiffTag.IMAGEWIDTH, 2)
+                t.SetField(TiffTag.IMAGELENGTH, 2)
+                t.SetField(TiffTag.BITSPERSAMPLE, 8)
+                t.SetField(TiffTag.SAMPLESPERPIXEL, 1)
+                t.SetField(TiffTag.ROWSPERSTRIP, 2)
+                t.SetField(TiffTag.PHOTOMETRIC, Photometric.MINISBLACK)
+                t.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG)
+                Assert.True(t.WriteScanline(New Byte() {0, 255}, 0))
+                Assert.True(t.WriteScanline(New Byte() {0, 255}, 1))
+            End Using
+            File.WriteAllText(Path.Combine(folder.FullName, "arkusz.prj"), UkladWspolrzednych.PL1992.Wkt)
+            File.WriteAllLines(Path.Combine(folder.FullName, "arkusz.wld"), {"0.00001", "0", "0", "-0.00001", "21.000005", "52.199995"})
+            If zTfw Then
+                File.WriteAllLines(Path.Combine(folder.FullName, "arkusz.tfw"), {"1", "0", "0", "-1", "500000.5", "400001.5"})
+                Using czytnik As New CzytnikGeoTiff(plik)
+                    Dim rog = czytnik.Georeferencja.PikselNaWspolrzedne(0, 0)
+                    Assert.Equal(500000.0, rog.X, 6)
+                    Assert.Equal(400002.0, rog.Y, 6)
+                End Using
+            Else
+                Assert.Throws(Of InvalidDataException)(Sub()
+                                                          Using czytnik As New CzytnikGeoTiff(plik)
+                                                          End Using
+                                                      End Sub)
+            End If
+        Finally
+            folder.Delete(recursive:=True)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub RozpoznajEpsgZPlikuPrj_Pl1992ZParametrowBezNazwy()
+        ' MT-013: nazwa układu nieznana programowi, rozpoznanie wyłącznie po parametrach (False_Northing = -5 300 000)
+        Dim wkt As String = "PROJCS[""Uklad1992"",PROJECTION[""Transverse_Mercator""],PARAMETER[""Central_Meridian"",19],PARAMETER[""False_Easting"",500000],PARAMETER[""False_Northing"",-5300000]]"
+        Assert.Equal(2180, CzytnikGeoTiff.RozpoznajEpsgZPlikuPrj(wkt))
+    End Sub
+
+    <Fact>
+    Public Sub RozpoznajEpsgZPlikuPrj_Cm19BezPrzesunieciaPolnocnego_NieJestPl1992()
+        ' MT-013: dawniej układ z CM 19, FE 500000 i FN 0 był błędnie uznawany za EPSG:2180
+        Dim wkt As String = "PROJCS[""Nieznany"",PROJECTION[""Transverse_Mercator""],PARAMETER[""Central_Meridian"",19],PARAMETER[""False_Easting"",500000],PARAMETER[""False_Northing"",0]]"
+        Assert.Null(CzytnikGeoTiff.RozpoznajEpsgZPlikuPrj(wkt))
+    End Sub
+
     <Fact>
     Public Sub GeoreferencjaGeoTiff_PikselNaWspolrzedne_LiczyPoprawnie()
         Dim geo As New GeoreferencjaGeoTiff() With {

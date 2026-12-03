@@ -124,6 +124,8 @@ Public Module CzytnikGeometriiGpkg
         Dim rodzajKoperty = (flagi >> 1) And &H7
         Dim pusta = (flagi And &H10) <> 0
         If pusta Then Return wynik
+        ' ExtendedGeoPackageBinary: po nagłówku nie ma zwykłego WKB, tylko format rozszerzenia (MT-017)
+        If (flagi And &H20) <> 0 Then Throw New InvalidDataException("Geometria w rozszerzonym formacie GeoPackage (ExtendedGeoPackageBinary) nie jest obsługiwana.")
         Dim dlugoscKoperty As Integer
         Select Case rodzajKoperty
             Case 0 : dlugoscKoperty = 0
@@ -194,7 +196,9 @@ Public Module CzytnikGeometriiGpkg
         Dim liczba = CzytajLiczbe(r, malyEndian, wymiary * 8)
         Dim lista As New List(Of Punkt2D)(liczba)
         For i = 1 To liczba
-            lista.Add(CzytajPunkt(r, malyEndian, wymiary))
+            Dim p = CzytajPunkt(r, malyEndian, wymiary)
+            ' NaN (pusty punkt w WKB) lub nieskończoność zatrułyby zasięg warstwy (MT-017)
+            If Double.IsFinite(p.Wschod) AndAlso Double.IsFinite(p.Polnoc) Then lista.Add(p)
         Next
         Return lista
     End Function
