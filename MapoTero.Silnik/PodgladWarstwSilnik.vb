@@ -153,12 +153,22 @@ Public Class PodgladWarstwSilnik
     End Sub
 
     ''' <summary>
+    ''' Zmiana piksela o więcej niż 0,01% (próg względny). Dawniej próg bezwzględny 0,0001 nie wykrywał zmian
+    ''' piksela w WGS84 (0,5-10 m to ok. 0,000005-0,0001°) i podgląd się nie odświeżał (MT-030).
+    ''' </summary>
+    Friend Shared Function CzyZmienionoPiksel(poprzedni As Double, nowy As Double) As Boolean
+        Dim tolerancja = Math.Max(0.000000001, Math.Max(Math.Abs(poprzedni), Math.Abs(nowy)) * 0.0001)
+        Return Math.Abs(poprzedni - nowy) > tolerancja
+    End Function
+
+    ''' <summary>
     ''' Sprawdza, czy zmieniły się parametry geograficzne (punkt, piksel, układ).
     ''' Jeśli tak, czyści bufor pamięci podręcznej i zapisuje nowe parametry.
     ''' </summary>
+
     Public Function SprawdzIZaktualizujParametry(punkt As PunktXY, piksel As Double, uklad As UkladWspolrzednych,
                                                 Optional wymus As Boolean = False) As Boolean
-        Dim zmienionoGeo As Boolean = wymus OrElse Not _punktProbki.HasValue OrElse _ostatniEpsg <> uklad.Epsg OrElse Math.Abs(_ostatniPiksel - piksel) > 0.0001
+        Dim zmienionoGeo As Boolean = wymus OrElse Not _punktProbki.HasValue OrElse _ostatniEpsg <> uklad.Epsg OrElse CzyZmienionoPiksel(_ostatniPiksel, piksel)
         Dim zmieniono As Boolean = zmienionoGeo
         If Not zmieniono Then
             Dim dx = Math.Abs(_punktProbki.Value.X - punkt.X)
@@ -359,6 +369,7 @@ Public Class PodgladWarstwSilnik
                                               Try
                                                   Dim nowaUsluga = Await ZrodloWmts.PrzygotujAsync(zadanie, adresUslugi, nazwyUslugi, token,
                                                                                                       typUslugi:=typUslugi, plikWarstw:=zrodloPliku).ConfigureAwait(False)
+                                                  nowaUsluga.UzyjRegulatora = False
                                                   Return (adresUslugi, nowaUsluga, "")
                                               Catch ex As OperationCanceledException
                                                   Throw
@@ -393,7 +404,9 @@ Public Class PodgladWarstwSilnik
 
         postep?.Report(If(brakujace.Count = 1, "Pobieranie " & brakujace(0).Warstwa.Nazwa & "…", "Pobieranie " & brakujace.Count & " warstw…"))
 
-        ' Pobieranie brakujących warstw równolegle
+        ' Pobieranie brakujących warstw równolegle. Zadania w tle czytają migawkę usług - słownik _uslugiWmts
+        ' może w tym czasie czyścić wątek okna (zwykły Dictionary nie znosi równoczesnego odczytu i zapisu, MT-033)
+        Dim uslugiMigawka As New Dictionary(Of String, ZrodloWmts)(_uslugiWmts, StringComparer.OrdinalIgnoreCase)
         Dim zadaniaWarstw = brakujace.Select(
             Function(poz)
                 Return Task.Run(Async Function() As Task(Of (KluczBufora As String, Warstwa As WarstwaWybrana, Nazwa As String, Piksele As Integer(), Blad As String))
@@ -403,7 +416,7 @@ Public Class PodgladWarstwSilnik
                                     Dim blad As String = ""
                                     If w.CzyKafelkowa Then
                                         Dim usluga As ZrodloWmts = Nothing
-                                        If _uslugiWmts.TryGetValue(w.Adres, usluga) AndAlso usluga IsNot Nothing Then
+                                        If uslugiMigawka.TryGetValue(w.Adres, usluga) AndAlso usluga IsNot Nothing Then
                                             Try
                                                 Dim wynikWmts = Await usluga.PikseleAsync({nazwa}, zasieg.Value, Bok, token).ConfigureAwait(False)
                                                 piksele = wynikWmts.Item1

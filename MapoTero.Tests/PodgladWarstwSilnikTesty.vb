@@ -12,6 +12,28 @@ Imports Xunit
 Public Class PodgladWarstwSilnikTesty
 
     <Fact>
+    Public Sub SprawdzIZaktualizujParametry_ZmianaPikselaWStopniach_UniewaznaBufor()
+        ' MT-030: w WGS84 zmiana piksela z ok. 0,5 m na 1 m (0,0000045° -> 0,000009°) nie była wykrywana
+        Using silnik As New MapoTero.PodgladWarstwSilnik()
+            Dim punkt As New PunktXY(52.2, 21.0)
+            Assert.True(silnik.SprawdzIZaktualizujParametry(punkt, 0.0000045, UkladWspolrzednych.Wgs84))
+            Assert.False(silnik.SprawdzIZaktualizujParametry(punkt, 0.0000045, UkladWspolrzednych.Wgs84))
+            Assert.True(silnik.SprawdzIZaktualizujParametry(punkt, 0.000009, UkladWspolrzednych.Wgs84))
+        End Using
+        Assert.False(MapoTero.PodgladWarstwSilnik.CzyZmienionoPiksel(1.0, 1.00001))
+        Assert.True(MapoTero.PodgladWarstwSilnik.CzyZmienionoPiksel(1.0, 1.01))
+    End Sub
+
+    <Fact>
+    Public Sub PrzepustkaBezRegulacji_NieZmieniaStanuRegulatora()
+        ' MT-031: podgląd WMTS/XYZ nie przechodzi przez wspólny regulator pobierania
+        Using p = MapoTero.RegulatorZapytan.Przepustka.BezRegulacji()
+            p.Odpowiedz(Net.HttpStatusCode.TooManyRequests)
+            p.Blad()
+        End Using
+    End Sub
+
+    <Fact>
     Public Sub Inicjalizacja_BuforJestPusty()
         Using silnik As New PodgladWarstwSilnik()
             Assert.Equal(0, silnik.LiczbaWarstwWBuforze)

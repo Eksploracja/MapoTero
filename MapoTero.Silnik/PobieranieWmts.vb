@@ -71,6 +71,12 @@ Public Class ZrodloWmts
     Private ReadOnly _progWalidacjiCache As TimeSpan
     Private ReadOnly _kluczSerwera As String = ""
     Private ReadOnly _referer As String = ""
+
+    ''' <summary>
+    ''' Czy zapytania o kafle przechodzą przez wspólny regulator pobierania (domyślnie tak). Podgląd warstw
+    ''' ustawia False, tak jak przy WMS - inaczej podgląd dzielił limity z trwającym pobieraniem (MT-031).
+    ''' </summary>
+    Public Property UzyjRegulatora As Boolean = True
     Private _udaneObrazki As Integer
 
     Private NotInheritable Class DaneCacheMeta
@@ -588,7 +594,9 @@ Public Class ZrodloWmts
             Dim przepustka As RegulatorZapytan.Przepustka = Nothing
             Dim ponowOpoznienieMs As Integer = 0
             Try
-                przepustka = Await RegulatorZapytan.Pobieranie.WejdzAsync(adres, token, kluczRegulatora, maksWatkow, odstepMs).ConfigureAwait(False)
+                przepustka = If(UzyjRegulatora,
+                                Await RegulatorZapytan.Pobieranie.WejdzAsync(adres, token, kluczRegulatora, maksWatkow, odstepMs).ConfigureAwait(False),
+                                RegulatorZapytan.Przepustka.BezRegulacji())
                 Using req As New HttpRequestMessage(HttpMethod.Get, adres)
                     Dim refUri As Uri = Nothing
                     If Not String.IsNullOrWhiteSpace(referer) AndAlso Uri.TryCreate(referer, UriKind.Absolute, refUri) Then

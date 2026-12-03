@@ -117,17 +117,26 @@ Public NotInheritable Class RegulatorZapytan
 
         ''' <summary>Odpowiedź serwera o podanym kodzie HTTP.</summary>
         Public Sub Odpowiedz(kod As HttpStatusCode, Optional retryAfter As TimeSpan? = Nothing)
-            _regulator.Odpowiedz(_stan, _wyslano, kod, retryAfter)
+            _regulator?.Odpowiedz(_stan, _wyslano, kod, retryAfter)
         End Sub
 
         ''' <summary>Brak odpowiedzi: przekroczenie czasu albo błąd połączenia.</summary>
         Public Sub Blad()
-            _regulator.Blad(_stan, _wyslano)
+            _regulator?.Blad(_stan, _wyslano)
         End Sub
 
         Public Sub Dispose() Implements IDisposable.Dispose
+            If _stan Is Nothing Then Exit Sub
             If Interlocked.Exchange(_zwolniona, 1) = 0 Then Zwolnij(_stan)
         End Sub
+
+        ''' <summary>
+        ''' Przepustka, która niczego nie reguluje - dla podglądu warstw. Dawniej podgląd WMTS/XYZ dzielił limity
+        ''' z trwającym pobieraniem i mógł je spowalniać (MT-031).
+        ''' </summary>
+        Friend Shared Function BezRegulacji() As Przepustka
+            Return New Przepustka(Nothing, Nothing)
+        End Function
     End Class
 
     ''' <summary>
