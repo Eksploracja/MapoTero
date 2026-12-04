@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -182,11 +182,20 @@ Public Class Form2
         u.JakoscJpegWmts = CInt(nudJakoscWmts.Value)
 
 
-        Try
-            u.Zapisz(PlikLastsettings)
-        Catch ex As Exception
-            MessageBox.Show(Me, "Nie udało się zapisać ustawień: " & OpisBledu.Z(ex), "Ustawienia", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
-        End Try
+        'Dawniej po błędzie zapisu okno i tak zamykało się z wynikiem OK - nie dało się ponowić zapisu (UI-06).
+        'Teraz „Ponów” próbuje jeszcze raz, a „Anuluj” zostawia okno otwarte z wpisanymi wartościami.
+        Do
+            Try
+                u.Zapisz(PlikLastsettings)
+                Exit Do
+            Catch ex As Exception
+                If MessageBox.Show(Me, "Nie udało się zapisać ustawień w pliku " & PlikLastsettings & ": " & OpisBledu.Z(ex) & vbCrLf & vbCrLf &
+                                   "Zmiany obowiązują do zamknięcia programu, ale przy następnym uruchomieniu wrócą poprzednie ustawienia." & vbCrLf &
+                                   "Kliknij ""Ponów"", aby zapisać jeszcze raz (np. po zamknięciu programu, który blokuje plik), " &
+                                   "albo ""Anuluj"", aby wrócić do okna Ustawienia.",
+                                   "Ustawienia", MessageBoxButtons.RetryCancel, MessageBoxIcon.Exclamation) <> DialogResult.Retry Then Exit Sub
+            End Try
+        Loop
         Me.DialogResult = DialogResult.OK
         Me.Close()
     End Sub

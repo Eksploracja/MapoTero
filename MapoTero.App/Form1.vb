@@ -1066,7 +1066,7 @@ Public Class Form1
     End Sub
 
     Private Sub WczytajToolStripMenuItem1_Click(sender As Object, e As EventArgs) Handles WczytajToolStripMenuItem1.Click
-        If PobieranieTrwa("Wczytanie ustawień innej sesji") Then Exit Sub
+        If PobieranieTrwa("Wczytanie ustawień innej sesji") OrElse PasekKreatoraOtwarty("Wczytanie innej sesji") Then Exit Sub
         WczytajConf(True)
     End Sub
 
@@ -1074,6 +1074,22 @@ Public Class Form1
     ''' Czy trwa pobieranie - wtedy (z komunikatem) nie wolno zmieniać sesji: pobieranie korzysta z kopii parametrów,
     ''' a zmiana conf.txt, warstw lub folderu w trakcie rozjeżdżała zapisane parametry z pobieranymi segmentami.
     ''' </summary>
+    ''' <summary>
+    ''' Czy kreator mapy czeka na pasku zaznaczania (obszar albo warstwy w oknie głównym). Wtedy pasek wraca na wierzch,
+    ''' a polecenia sesji są zablokowane: dawniej Ctrl+K pokazywał ukryty kreator obok paska, a Pobierz, Nowa sesja
+    ''' i Otwórz sesję zmieniały sesję, do której kreator zaraz wracał (IN-G03).
+    ''' </summary>
+    Friend Function PasekKreatoraOtwarty(Optional czynnosc As String = Nothing) As Boolean
+        Dim pasek = OwnedForms.OfType(Of FormPasekZaznaczania)().FirstOrDefault(Function(p) Not p.IsDisposed AndAlso p.Visible)
+        If pasek Is Nothing Then Return False
+        If czynnosc IsNot Nothing Then
+            MessageBox.Show(Me, czynnosc & " będzie możliwe po zakończeniu wyboru dla kreatora mapy. Kliknij ""Gotowe"" na pasku u góry.",
+                            "Kreator mapy czeka", MessageBoxButtons.OK, MessageBoxIcon.Information)
+        End If
+        If Not TrybOkienBezAktywacji Then pasek.Activate()
+        Return True
+    End Function
+
     Friend Function PobieranieTrwa(czynnosc As String) As Boolean
         If _przerwanie Is Nothing Then Return False
         MessageBox.Show(czynnosc & " będzie możliwe po zakończeniu lub przerwaniu pobierania segmentów.", "Trwa pobieranie",
@@ -3040,6 +3056,7 @@ Public Class Form1
 
     Private Async Sub RozpocznijPobieranie(odswiez As Boolean)
         If _przerwanie IsNot Nothing Then Exit Sub
+        If PasekKreatoraOtwarty("Pobieranie segmentów") Then Exit Sub
         ZakonczWyborNaroznikow()
         'kontrola parametrów
         Dim piksel As Double = Wartosc(txtRozmiarPiksela.Text)
@@ -4195,15 +4212,23 @@ Public Class Form1
             pelnyFolder.StartsWith(pelnyDownload & Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
         Dim tylkoPliki As Boolean = Not czyPodfolderDownload
 
+        'Poza podfolderem download tylko pliki sesji (segmenty z georeferencją, conf.txt) - dawniej wszystkie pliki
+        'folderu, także obce pliki użytkownika (IN-G04)
+        Dim pliki As List(Of String) = Nothing
+        If tylkoPliki Then
+            pliki = KonfiguracjaSesji.PlikiPobranejSesji(Directory.GetFiles(folder), Ustawienia.Prefiks, Siatka.StylZTekstu(Ustawienia.Numeracja))
+            If pliki.Count = 0 Then
+                Komunikat("W folderze " & folder & " nie ma plików pobranych segmentów bieżącej sesji.", Color.DarkOrange)
+                Exit Sub
+            End If
+        End If
         Dim komunikatPytania As String
-        If czyGlownyDownload Then
-            komunikatPytania = "Czy na pewno przenieść do Kosza pliki bieżącej sesji z folderu download?" & vbCrLf & vbCrLf &
-                               "Pliki segmentów i konfiguracji zostaną przeniesione do Kosza (podkatalogi innych sesji pozostaną nienaruszone)."
-        ElseIf tylkoPliki Then
-            komunikatPytania = "Czy na pewno przenieść do Kosza pliki bieżącej sesji z folderu" & vbCrLf & vbCrLf &
+        If tylkoPliki Then
+            komunikatPytania = "Przenieść do Kosza " & pliki.Count & " " & Odmiana(pliki.Count, "plik", "pliki", "plików") &
+                               " bieżącej sesji (segmenty, ich georeferencję i conf.txt) z folderu" & vbCrLf & vbCrLf &
                                folder & "?" & vbCrLf & vbCrLf &
-                               "Folder leży poza folderem download, więc zostaną usunięte tylko pliki leżące bezpośrednio w nim; " &
-                               "podfoldery i sam folder pozostaną."
+                               If(czyGlownyDownload, "Podfoldery innych sesji pozostaną nienaruszone.",
+                                  "Inne pliki i podfoldery w tym folderze pozostaną.")
         Else
             komunikatPytania = "Czy na pewno przenieść do Kosza folder bieżącej sesji?" & vbCrLf & vbCrLf &
                                folder & vbCrLf & vbCrLf &
@@ -4216,17 +4241,17 @@ Public Class Form1
             Try
                 If tylkoPliki Then
                     'paczkami jedną operacją Windows - pojedynczo ok. 70 ms na plik (przy tysiącach segmentów okno stało minutami)
-                    Dim pliki = Directory.GetFiles(folder)
                     Cursor = Cursors.WaitCursor
                     Dim nieprzeniesione As Integer
                     Try
-                        nieprzeniesione = PrzeniesDoKosza(pliki)
+                        nieprzeniesione = PrzeniesDoKosza(pliki.ToArray())
                     Finally
                         Cursor = Cursors.Default
                     End Try
                     btnScalanie.Enabled = False
-                    Komunikat("Przeniesiono do Kosza pliki bieżącej sesji (" & (pliki.Length - nieprzeniesione) & " plików) z folderu " & folder &
-                              If(pliki.Length > MaksPlikowPojedynczo, " (w Koszu jako folder """ & NazwaFolderuKosza & " (data i godzina)"")", "") &
+                    Dim przeniesione = pliki.Count - nieprzeniesione
+                    Komunikat("Przeniesiono do Kosza pliki bieżącej sesji (" & przeniesione & " " & Odmiana(przeniesione, "plik", "pliki", "plików") & ") z folderu " & folder &
+                              If(pliki.Count > MaksPlikowPojedynczo, " (w Koszu jako folder """ & NazwaFolderuKosza & " (data i godzina)"")", "") &
                               If(nieprzeniesione > 0, "; nie udało się przenieść " & nieprzeniesione & " plików (np. otwartych w innym programie).", ""),
                               If(nieprzeniesione > 0, Color.Red, Color.Green))
                 Else
@@ -4962,7 +4987,7 @@ Public Class Form1
     ''' </summary>
     ''' <param name="pytaj">Pytanie o potwierdzenie, gdy są wybrane warstwy lub zasięg (testy wywołują bez pytania).</param>
     Friend Sub NowaSesja(pytaj As Boolean)
-        If PobieranieTrwa("Rozpoczęcie nowej sesji") Then Exit Sub
+        If PobieranieTrwa("Rozpoczęcie nowej sesji") OrElse PasekKreatoraOtwarty("Rozpoczęcie nowej sesji") Then Exit Sub
         If pytaj AndAlso (_zestaw.Liczba > 0 OrElse BiezacaSiatka().Poprawna OrElse _korytarz IsNot Nothing) Then
             If MessageBox.Show("Rozpocząć nową sesję?" & vbCrLf & vbCrLf &
                                "Wybrane warstwy, obszar pobierania i obszar wzdłuż trasy zostaną wyczyszczone; widok mapy zostaje. " &
@@ -5300,6 +5325,7 @@ Public Class Form1
     ''' <summary>Otwiera okno szybkiego kreatora generowania mapy.</summary>
     Public Sub OtworzKreatorMapy()
         If PobieranieTrwa("Otwarcie kreatora generowania mapy") Then Exit Sub
+        If PasekKreatoraOtwarty() Then Exit Sub
         ZakonczWyborNaroznikow()
         If _oknoKreatora IsNot Nothing AndAlso Not _oknoKreatora.IsDisposed Then
             If _oknoKreatora.WindowState = FormWindowState.Minimized Then
@@ -5354,6 +5380,7 @@ Public Class Form1
 
         Dim badanie = WyznaczZasiegBadaniaOrto()
         Using okno As New FormOrtoArchiwalne(badanie.Zasieg1992, badanie.Opis, Ustawienia.LimitCzasuSekundy)
+            okno.LiczbaBiezacychWarstw = _zestaw.Liczba
             If okno.ShowDialog(Me) = DialogResult.OK AndAlso okno.WybraneWarstwy.Count > 0 Then
                 ZastosujOrtoArchiwalne(okno.WybraneWarstwy, okno.ZastapIstniejace)
             End If

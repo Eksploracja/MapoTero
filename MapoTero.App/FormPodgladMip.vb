@@ -38,14 +38,32 @@ Public Class FormPodgladMip
         End Set
     End Property
 
+    ''' <summary>
+    ''' Suwak ma domyślnie 45 px wysokości i dolną częścią zasłaniał etykietę następnego suwaka („Kontrast:”,
+    ''' „Nasycenie barw:”, „Wyostrzanie krawędzi:” były widoczne do połowy - IN-W02). Suwaki kończą się teraz nad
+    ''' etykietą, która jest pod nimi.
+    ''' </summary>
+    Private Sub EtykietyNadSuwakami()
+        For Each para In {(tbGamma, CType(lblKontrast, Control)), (tbKontrast, CType(lblNasycenie, Control)), (tbNasycenie, CType(lblOstrz, Control))}
+            Dim suwak = para.Item1
+            Dim wolne = para.Item2.Top - suwak.Top
+            If wolne > 0 AndAlso suwak.Height > wolne Then
+                suwak.AutoSize = False
+                suwak.Height = wolne
+            End If
+        Next
+    End Sub
+
     Public Sub New(opcje As OpcjeKorekcjiMip, Optional sciezkaProbki As String = "")
         InitializeComponent()
+        EtykietyNadSuwakami()
         Me.Opcje = opcje
         WczytajObrazProbki(sciezkaProbki)
     End Sub
 
     Public Sub New(opcje As OpcjeKorekcjiMip, probka As Bitmap)
         InitializeComponent()
+        EtykietyNadSuwakami()
         Me.Opcje = opcje
         If probka IsNot Nothing Then
             Try

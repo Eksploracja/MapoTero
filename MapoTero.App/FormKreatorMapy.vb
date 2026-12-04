@@ -243,8 +243,10 @@ Public Class FormKreatorMapy
         ' Plik trasy GPX/KML/KMZ można przeciągnąć na okno w kroku 2 (w testach bez rejestracji OLE RegisterDragDrop)
         If Not MapoTero.Form1.TrybTestowyBezSieci Then WlaczUpuszczanie(Me)
 
-        ' Klawisz Esc zamyka okno
-        PomocProgramu.ZamykanieKlawiszemEsc(Me, True)
+        ' Esc w polu wyszukiwania czyści pole, a poza nim zamyka okno - w krokach 2-4 po pytaniu (OnFormClosing).
+        ' Dawniej Esc zamykał kreator bez pytania i przepadał obszar, zmiany Miksera i plan skal (IN-K02).
+        KeyPreview = True
+        AddHandler KeyDown, AddressOf KreatorEsc
 
         ' Pomoc i klawisz F1
         _podpowiedzi.SetToolTip(btnPomoc, "Instrukcja obsługi szybkiego kreatora mapy (F1)")
@@ -1220,6 +1222,33 @@ Public Class FormKreatorMapy
         End If
     End Sub
 
+    ''' <summary>Anuluj w stopce zamyka bez pytania (świadoma decyzja); Esc i krzyżyk w krokach 2-4 pytają.</summary>
+    Private _zamknijBezPytania As Boolean
+
+    ''' <summary>Zastępuje pytanie o zamknięcie (testy).</summary>
+    Friend Shared PytanieOZamkniecie As Func(Of Form, Boolean)
+
+    Private Function ZapytajOZamkniecie() As Boolean
+        If PytanieOZamkniecie IsNot Nothing Then Return PytanieOZamkniecie(Me)
+        'Testy zamykają kreator przez Close() w krokach 2-4 - okno komunikatu zatrzymałoby je na zawsze
+        If Form1.TrybTestowyBezSieci Then Return True
+        Return MessageBox.Show(Me, "Zamknąć kreator? Wybrany obszar, styl i ustawienia skal nie zostaną zapamiętane.", "Kreator mapy",
+                               MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) = DialogResult.Yes
+    End Function
+
+    Private Sub KreatorEsc(sender As Object, e As KeyEventArgs)
+        If e.KeyCode <> Keys.Escape OrElse e.Modifiers <> Keys.None OrElse e.Handled Then Return
+        Dim lista = TryCast(ActiveControl, ComboBox)
+        If lista IsNot Nothing AndAlso lista.DroppedDown Then Return
+        e.Handled = True
+        e.SuppressKeyPress = True
+        If ActiveControl Is txtSzukajMiejsca AndAlso txtSzukajMiejsca.Text <> "" Then
+            txtSzukajMiejsca.Clear()
+            Return
+        End If
+        Close()
+    End Sub
+
     Private Sub btnAnuluj_Click(sender As Object, e As EventArgs) Handles btnAnuluj.Click
         If _trwaPraca Then
             If MessageBox.Show("Trwa generowanie mapy. Czy na pewno chcesz przerwać?", "Kreator mapy",
@@ -1229,7 +1258,9 @@ Public Class FormKreatorMapy
             Exit Sub
         End If
         Me.DialogResult = DialogResult.Cancel
+        _zamknijBezPytania = True
         Me.Close()
+        _zamknijBezPytania = False
     End Sub
 
     Private Sub btnPomoc_Click(sender As Object, e As EventArgs) Handles btnPomoc.Click
@@ -2223,7 +2254,7 @@ Public Class FormKreatorMapy
 
     Private Sub btnProfilTrasy_Click(sender As Object, e As EventArgs)
         If Not File.Exists(_plikTrasy) Then Exit Sub
-        Using okno As New FormProfilNmt(_plikTrasy)
+        Using okno As New FormProfilNmt(_wybranyKorytarz, _plikTrasy)
             okno.ShowDialog(Me)
         End Using
     End Sub
@@ -3710,6 +3741,13 @@ Public Class FormKreatorMapy
                 Exit Sub
             End If
             _cts?.Cancel()
+        ElseIf e.CloseReason = CloseReason.UserClosing AndAlso Not _zamknijBezPytania AndAlso
+               Me.DialogResult <> DialogResult.OK AndAlso _biezacyKrok >= 2 AndAlso _biezacyKrok <= 4 Then
+            If Not ZapytajOZamkniecie() Then
+                e.Cancel = True
+                Me.DialogResult = DialogResult.None
+                Exit Sub
+            End If
         End If
         ' Najpierw przerwanie, potem zwolnienie - dawniej podglądy pobierały się dalej na zwolnionych obiektach
         _timerWyszukiwania.Stop()

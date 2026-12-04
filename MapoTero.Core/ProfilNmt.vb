@@ -1,4 +1,4 @@
-'Copyright (C) <2026>  pajakt
+﻿'Copyright (C) <2026>  pajakt
 '
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -30,6 +30,33 @@ Imports System.Threading.Tasks
         Public Property Punkty As IList(Of PunktProfilu)
         ''' <summary>Liczba punktów bez danych NMT (poza zasięgiem modelu, np. za granicą Polski).</summary>
         Public Property PunktyBezDanych As Integer
+
+        ''' <summary>Liczba punktów, dla których NMT zwrócił wysokość.</summary>
+        Public ReadOnly Property PunktyZDanymi As Integer
+            Get
+                Return Math.Max(0, Punkty.Count - PunktyBezDanych)
+            End Get
+        End Property
+
+        ''' <summary>Czy NMT zwrócił wysokość choć jednego punktu. Bez tego zapis „GPX z wysokościami” nie ma sensu (UI-05).</summary>
+        Public ReadOnly Property MaDane As Boolean
+            Get
+                Return PunktyZDanymi > 0
+            End Get
+        End Property
+
+        ''' <summary>
+        ''' Opis pokrycia trasy danymi NMT dla okna profilu: Nothing przy pełnym pokryciu, tekst przy brakach.
+        ''' Dawniej przy samych brakach okno pokazywało zerowe statystyki i zapisywało GPX „z wysokościami NMT” (UI-05).
+        ''' </summary>
+        Public Function OpisPokrycia() As String
+            If Punkty.Count = 0 OrElse PunktyBezDanych = 0 Then Return Nothing
+            If Not MaDane Then
+                Return "NMT nie zwrócił wysokości dla żadnego punktu trasy (trasa poza zasięgiem modelu, np. za granicą Polski). Nie ma czego zapisać w GPX."
+            End If
+            Return "Wysokości NMT dla " & PunktyZDanymi.ToString(CultureInfo.InvariantCulture) & " z " &
+                   Punkty.Count.ToString(CultureInfo.InvariantCulture) & " punktów trasy; przerwy na wykresie to miejsca bez danych."
+        End Function
 
         Public Sub New()
             Punkty = New List(Of PunktProfilu)()

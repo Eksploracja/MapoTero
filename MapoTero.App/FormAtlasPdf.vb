@@ -1,4 +1,4 @@
-Imports System.Diagnostics
+﻿Imports System.Diagnostics
 Imports System.Globalization
 Imports System.IO
 Imports System.Threading
@@ -588,7 +588,11 @@ Friend NotInheritable Class FormAtlasPdf
         AddHandler _timer.Tick, AddressOf OdswiezPodglad
         AddHandler _zapisz.Click, AddressOf ZapiszAtlas
         AddHandler _zamknij.Click, Sub()
-                                      If _cts Is Nothing Then Close() Else _cts.Cancel()
+                                      If _cts Is Nothing Then
+                                          Close()
+                                      ElseIf PotwierdzPrzerwanieZapisu() Then
+                                          _cts?.Cancel()
+                                      End If
                                   End Sub
         AddHandler KeyDown, Sub(s, e)
                                 If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
@@ -1878,8 +1882,26 @@ Friend NotInheritable Class FormAtlasPdf
         Zaplanuj()
     End Sub
 
+    ''' <summary>Esc, „Anuluj” i krzyżyk przerywały dawniej bez pytania wielominutowe pobieranie i zapis atlasu (IN-E01).
+    ''' Pytanie tylko przy zapisie - przerwanie podglądu nic nie kosztuje.</summary>
+    Private Function PotwierdzPrzerwanieZapisu() As Boolean
+        If Not _trwaZapis Then Return True
+        Return MessageBox.Show(Me, "Trwa pobieranie i zapis atlasu. Przerwać go? Niedokończony atlas nie zostanie zapisany.",
+                               "Przerwanie zapisu", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                               MessageBoxDefaultButton.Button2) = DialogResult.Yes
+    End Function
+
     Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
         If _cts IsNot Nothing Then
+            e.Cancel = True
+            If _zamknijPoAnulowaniu Then Return
+            If e.CloseReason = CloseReason.UserClosing AndAlso Not PotwierdzPrzerwanieZapisu() Then Return
+            If _cts Is Nothing Then
+                'Praca skończyła się, gdy pytanie było otwarte - okno można po prostu zamknąć
+                e.Cancel = False
+                MyBase.OnFormClosing(e)
+                Return
+            End If
             _cts.Cancel()
             _zamknijPoAnulowaniu = True
             _zamknij.Enabled = False

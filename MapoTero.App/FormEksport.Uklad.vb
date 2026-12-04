@@ -1,4 +1,4 @@
-'Copyright (C) <2015-2026>  pajakt, Kazimierz Niecikowski
+﻿'Copyright (C) <2015-2026>  pajakt, Kazimierz Niecikowski
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
 'the Free Software Foundation, either version 3 of the License, or
@@ -872,11 +872,28 @@ Partial Public Class FormEksport
             '(AnchorStyles.Bottom na btnPomoc przesunęłoby go przy zmianie ClientSize, gdyby ustawić Top wcześniej)
             Dim dolY As Integer = docelowyDol + Sy(10)
             Dim wymaganaWysKlienta As Integer = Math.Max(BazowaWysokoscKlienta, dolY + scrollY + btnEksportuj.Height + Sy(12))
+            'Dawniej okno dopasowywało się do ekranu tylko w Load, więc po rozwinięciu nakładek rosło do 785 px
+            'i „Eksportuj mapę” trafiał pod pasek zadań (IN-E02). Teraz zbyt wysoka treść włącza przewijanie.
+            Dim maksKlienta As Integer = Integer.MaxValue
+            If Me.IsHandleCreated Then
+                Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
+                maksKlienta = Math.Max(260, Math.Max(320, ekran.Height - 24) - Math.Max(0, Me.Height - Me.ClientSize.Height))
+            End If
             If Me.AutoScroll Then
                 Dim docelowyMin As New Size(Math.Max(BazowaSzerokoscKlienta, Me.AutoScrollMinSize.Width), wymaganaWysKlienta)
                 If Me.AutoScrollMinSize <> docelowyMin Then Me.AutoScrollMinSize = docelowyMin
+            ElseIf wymaganaWysKlienta > maksKlienta Then
+                Me.AutoScroll = True
+                Me.AutoScrollMinSize = New Size(BazowaSzerokoscKlienta, wymaganaWysKlienta)
+                Dim btnPomocP = TryCast(Me.Controls("btnPomoc"), Button)
+                If btnPomocP IsNot Nothing Then btnPomocP.Anchor = AnchorStyles.Top Or AnchorStyles.Left
+                Me.ClientSize = New Size(BazowaSzerokoscKlienta + SystemInformation.VerticalScrollBarWidth, maksKlienta)
             ElseIf Me.ClientSize.Height <> wymaganaWysKlienta Then
                 Me.ClientSize = New Size(BazowaSzerokoscKlienta, wymaganaWysKlienta)
+            End If
+            If Me.IsHandleCreated Then
+                Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
+                If Me.Bottom > ekran.Bottom Then Me.Top = Math.Max(ekran.Top, ekran.Bottom - Me.Height)
             End If
 
             For Each b As Control In {btnPokazPlik, btnWyslijNaTelefon, btnEksportuj, btnPrzerwij, _btnZamknij}

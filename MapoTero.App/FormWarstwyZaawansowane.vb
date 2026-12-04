@@ -603,6 +603,12 @@ Public Class FormWarstwyZaawansowane
         End Using
     End Sub
 
+    ''' <summary>Ukrywa „Korekta obrazu…”, gdy wywołujący nie odczytuje korekty (okno „Ustawienia skal” zapisuje tylko warstwy,
+    ''' więc ustawiona tu korekta przepadała bez śladu - IN-K03).</summary>
+    Friend Sub UkryjKorekte()
+        _btnKorekta.Visible = False
+    End Sub
+
     Private Sub AktualizujPrzyciskKorekty()
         _btnKorekta.Text = "Korekta obrazu..."
     End Sub

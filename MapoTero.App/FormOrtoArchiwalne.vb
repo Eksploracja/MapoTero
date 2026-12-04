@@ -1,4 +1,4 @@
-'Copyright (C) <2026>  pajakt, Kazimierz Niecikowski
+﻿'Copyright (C) <2026>  pajakt, Kazimierz Niecikowski
 '
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -118,6 +118,10 @@ Public Class FormOrtoArchiwalne
             Return _zastapIstniejace
         End Get
     End Property
+
+    ''' <summary>Liczba warstw na liście „Wybrane warstwy” okna głównego - „Zastąp warstwy” pyta, gdy lista nie jest pusta.</summary>
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Public Property LiczbaBiezacychWarstw As Integer
 
     Public Sub New(zasieg1992 As Zasieg, opisObszaru As String, Optional limitCzasuSekundy As Integer = 60)
         _zasieg1992 = zasieg1992
@@ -1096,6 +1100,12 @@ Public Class FormOrtoArchiwalne
             MessageBox.Show("Wybrano " & wybrane.Count & " warstw, a maksymalna liczba warstw na liście wynosi " & ZestawWarstw.MaksLiczba & ". Odznacz część roczników.",
                             Text, MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Exit Sub
+        End If
+        'Dawniej „Zastąp warstwy” czyściło bez pytania listę razem z kryciem i trybami mieszania (IN-N04)
+        If zastap AndAlso LiczbaBiezacychWarstw > 0 Then
+            Dim n = LiczbaBiezacychWarstw
+            If MessageBox.Show(Me, $"Usunąć z listy ""Wybrane warstwy"" {n} {Odmiana(n, "warstwę", "warstwy", "warstw")} (z ustawionym kryciem i trybem mieszania) i wstawić wybrane ortofotomapy?",
+                               Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Exit Sub
         End If
         _wybraneWarstwy.Clear()
         For Each w In wybrane

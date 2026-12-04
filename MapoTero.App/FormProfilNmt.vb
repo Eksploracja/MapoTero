@@ -30,12 +30,24 @@ Public Class FormProfilNmt
 
     ''' <param name="plikTrasy">Plik trasy wczytywany od razu (np. trasa korytarza bieżącej sesji) albo pusty.</param>
     Public Sub New(Optional plikTrasy As String = "")
+        Me.New(Nothing, plikTrasy)
+    End Sub
+
+    ''' <param name="trasa">Trasa już wczytana przez okno wywołujące (np. linie z GeoPackage wybranej warstwy) - wtedy
+    ''' plik nie jest czytany ponownie. Dawniej okno czytało .gpkg jak XML i pokazywało błąd parsera (IN-N01).</param>
+    Public Sub New(trasa As Korytarz, plikTrasy As String)
         InitializeComponent()
         StylOkien.StylDialogu(Me, btnNmt)
         Me.AcceptButton = btnNmt
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.ProfilNmt)
         PomocProgramu.ZamykanieKlawiszemEsc(Me)
-        If Not String.IsNullOrEmpty(plikTrasy) AndAlso IO.File.Exists(plikTrasy) Then WczytajPlikTrasy(plikTrasy)
+        If trasa IsNot Nothing AndAlso trasa.Poprawny Then
+            WyczyscProfil()
+            txtPlik.Text = If(plikTrasy, "")
+            UstawTrase(trasa)
+        ElseIf Not String.IsNullOrEmpty(plikTrasy) AndAlso IO.File.Exists(plikTrasy) Then
+            WczytajPlikTrasy(plikTrasy)
+        End If
     End Sub
 
     Private Sub btnPlik_Click(sender As Object, e As EventArgs) Handles btnPlik.Click
@@ -48,25 +60,40 @@ Public Class FormProfilNmt
     ''' na wykresie, a „Zapisz GPX” zapisywałby nową trasę z wysokościami poprzedniej.
     ''' </summary>
     Friend Sub WczytajPlikTrasy(plik As String)
+        WyczyscProfil()
+        txtPlik.Text = plik
+        Try
+            Dim k As Korytarz
+            If IO.Path.GetExtension(plik).Equals(".gpkg", StringComparison.OrdinalIgnoreCase) Then
+                ' GeoPackage: linie wybranej warstwy; komunikaty pokazuje okno wyboru warstwy
+                Dim geometria = WyborWarstwyGeoPackage.Wczytaj(Me, plik, linie:=True)
+                If geometria Is Nothing Then Exit Sub
+                k = geometria.TrasaWgs84(IO.Path.GetFileNameWithoutExtension(plik))
+            Else
+                k = Korytarz.WczytajTrase(plik)
+            End If
+            If Not k.Poprawny Then
+                Opis("Plik nie zawiera śladu, trasy ani linii (GPX: trk, rte, wpt; KML: LineString, gx:Track; GPKG: warstwa linii).", Color.Red)
+                Exit Sub
+            End If
+            UstawTrase(k)
+        Catch ex As Exception
+            Opis("Nie udało się odczytać trasy: " & OpisBledu.Z(ex), Color.Red)
+        End Try
+    End Sub
+
+    Private Sub WyczyscProfil()
         _pobieranieCts?.Cancel()
         _linieWysokosci.Clear()
         _statystyki = Nothing
         btnZapiszGpx.Enabled = False
         picProfil.Invalidate()
-        txtPlik.Text = plik
         _trasa = Nothing
         btnNmt.Enabled = False
-        Try
-            Dim k = Korytarz.WczytajTrase(plik)
-            If Not k.Poprawny Then
-                Opis("Plik nie zawiera śladu, trasy ani linii (GPX: trk, rte, wpt; KML: LineString, gx:Track).", Color.Red)
-                Exit Sub
-            End If
-            _trasa = k
-        Catch ex As Exception
-            Opis("Nie udało się odczytać trasy: " & OpisBledu.Z(ex), Color.Red)
-            Exit Sub
-        End Try
+    End Sub
+
+    Private Sub UstawTrase(k As Korytarz)
+        _trasa = k
         Opis("Trasa: " & If(_trasa.Nazwa <> "", _trasa.Nazwa & ", ", "") & _trasa.DlugoscKm.ToString("0.0") & " km, " &
              _trasa.LiczbaPunktow & " punktów.", Color.Black)
         btnNmt.Enabled = True
@@ -114,7 +141,9 @@ Public Class FormProfilNmt
             Next
 
             _statystyki = ProfilNmt.ObliczStatystyki(punkty, h, poczatki)
-            btnZapiszGpx.Enabled = True
+            btnZapiszGpx.Enabled = _statystyki.MaDane
+            Dim pokrycie = _statystyki.OpisPokrycia()
+            If pokrycie IsNot Nothing Then Opis(pokrycie, If(_statystyki.MaDane, Color.DarkOrange, Color.Red))
             picProfil.Invalidate()
         Catch ex As OperationCanceledException
             ' Anulowano
@@ -149,7 +178,9 @@ Public Class FormProfilNmt
                 Else
                     Korytarz.ZapiszGpxZWysokosciami(dlgZapiszGpx.FileName, _trasa.Nazwa, _trasa.Linie, _linieWysokosci)
                 End If
-                MessageBox.Show(Me, "Zapisano ślad GPX z wysokościami NMT do:" & vbCrLf & dlgZapiszGpx.FileName, "Profil wysokościowy trasy", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Dim zakres = If(_statystyki IsNot Nothing AndAlso _statystyki.PunktyBezDanych > 0,
+                                $" (wysokości dla {_statystyki.PunktyZDanymi} z {_statystyki.Punkty.Count} punktów)", "")
+                MessageBox.Show(Me, "Zapisano ślad GPX z wysokościami NMT" & zakres & " do:" & vbCrLf & dlgZapiszGpx.FileName, "Profil wysokościowy trasy", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Catch ex As Exception
                 MessageBox.Show(Me, "Błąd zapisu pliku GPX: " & OpisBledu.Z(ex), "Profil wysokościowy trasy", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
@@ -161,8 +192,10 @@ Public Class FormProfilNmt
         g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
         Dim r = picProfil.ClientRectangle
 
-        If _statystyki Is Nothing OrElse _statystyki.Punkty.Count < 2 Then
-            Dim info = "Wskaż plik trasy i kliknij ""Pobierz wysokości z NMT"", aby pobrać profil terenu z Geoportalu."
+        If _statystyki Is Nothing OrElse _statystyki.Punkty.Count < 2 OrElse Not _statystyki.MaDane Then
+            Dim info = If(_statystyki IsNot Nothing AndAlso _statystyki.Punkty.Count > 0 AndAlso Not _statystyki.MaDane,
+                          "Brak danych NMT dla tej trasy.",
+                          "Wskaż plik trasy i kliknij ""Pobierz wysokości z NMT"", aby pobrać profil terenu z Geoportalu.")
             Using sf As New StringFormat() With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
                 Using f As New Font(Me.Font.FontFamily, 8.25!, FontStyle.Regular)
                     Using b As New SolidBrush(Color.DimGray)

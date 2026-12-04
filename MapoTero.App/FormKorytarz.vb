@@ -102,7 +102,7 @@ Public Class FormKorytarz
 
     Private Sub btnProfilNmt_Click(sender As Object, e As EventArgs)
         If String.IsNullOrEmpty(_sciezkaPliku) OrElse Not IO.File.Exists(_sciezkaPliku) Then Exit Sub
-        Using okno As New FormProfilNmt(_sciezkaPliku)
+        Using okno As New FormProfilNmt(_korytarz, _sciezkaPliku)
             okno.ShowDialog(Me)
         End Using
     End Sub

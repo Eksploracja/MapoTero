@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -320,6 +320,28 @@ Public NotInheritable Class EksportCad
     ''' Przedrostek nazw obrazów dla folderu sesji: nazwa folderu i skrót jego ścieżki - te same segmenty (np. _01_01)
     ''' z różnych sesji mają w rysunku różne nazwy, a ponowne wstawienie tej samej sesji używa tych samych nazw.
     ''' </summary>
+    ''' <summary>
+    ''' Pliki wyników eksportu CAD (zaznaczone formaty), które już istnieją i zostaną nadpisane - do jednego pytania przed
+    ''' zapisem. Okno zapisu Windows pyta tylko o wskazany plik .dxf, więc <paramref name="dxfPotwierdzony"/> zwalnia
+    ''' z pytania tylko ten plik. Dawniej zatwierdzenie nazwy .dxf pomijało też sprawdzenie .scr i .lsp, a eksport
+    ''' nadpisywał istniejący skrypt bez pytania (UI-01).
+    ''' </summary>
+    Public Shared Function PlikiDoNadpisania(plikDxf As String, dxf As Boolean, scr As Boolean, lsp As Boolean,
+                                             dxfPotwierdzony As Boolean, istnieje As Func(Of String, Boolean)) As List(Of String)
+        Dim wynik As New List(Of String)()
+        If String.IsNullOrEmpty(plikDxf) OrElse istnieje Is Nothing Then Return wynik
+        If dxf AndAlso Not dxfPotwierdzony AndAlso istnieje(plikDxf) Then wynik.Add(plikDxf)
+        If scr Then
+            Dim p = Path.ChangeExtension(plikDxf, ".scr")
+            If istnieje(p) Then wynik.Add(p)
+        End If
+        If lsp Then
+            Dim p = Path.ChangeExtension(plikDxf, ".lsp")
+            If istnieje(p) Then wynik.Add(p)
+        End If
+        Return wynik
+    End Function
+
     Public Shared Function PrzedrostekDlaFolderu(folder As String) As String
         Dim f As String = If(folder, "").TrimEnd("\"c, "/"c)
         Dim nazwa As String = NazwaObiektu(Path.GetFileName(f))
