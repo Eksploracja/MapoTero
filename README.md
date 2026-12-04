@@ -16,26 +16,15 @@
 
 ## Aktualności
 
-**Warstwa uzupełniająca: podkład tylko w lukach mapy**
+**Nowości w wersji 3.19**
 
-* Nowy tryb mieszania *8 Tylko w lukach* w oknie Warstwy - zaawansowane. Warstwa w tym trybie wypełnia miejsca, w których warstwa bezpośrednio nad nią nie ma danych (obszar poza zasięgiem, puste kafle, przezroczyste fragmenty). Program pobiera ją tylko dla segmentów z lukami, więc mapę o dziurawym zasięgu uzupełnisz bez pobierania drugiej warstwy na całym obszarze. Komunikat po pobraniu podaje, dla ilu segmentów pobrano warstwę uzupełniającą.
-
-**Poprawki po audycie wersji 3.19**
-
-* Dokładniejsze rozpoznawanie układów współrzędnych map OziExplorer, plików `.prj`, GeoJSON i GeoPackage oraz poprawione opisy siatek i ślady tras na wydrukach.
-* Poprawki pobierania WMS i podglądu warstw w WGS84. Podkład mapy może korzystać z TLS 1.3, a UMP-pcPL jest pobierana przez HTTPS.
-* Eksport mapy, Atlas PDF i Historyczne ortofotomapy uwzględniają skalowanie Windows. Atlas przerywa zapis PDF po anulowaniu pobierania, a odnośniki do arkuszy GeoTIFF są otwierane przez HTTP lub HTTPS.
-* Skrypty SCR wskazują pełne ścieżki rastrów, więc można je uruchomić w rysunku zapisanym w innym folderze. Przy eksporcie SCR lub LISP program ostrzega o rastrach z niekwadratowymi pikselami.
-* Poprawiona kolejność warstw MBTiles przekazywanych z kreatora. Poprawki eksportu KMZ, JNX i TrekBuddy oraz ochrony istniejących plików przy przerwaniu konwersji OziExplorer i GeoTIFF.
-* Transfer Wi-Fi zgłasza brak lub blokadę pliku przed rozpoczęciem pobierania. Przy kopiowaniu na Garmina dysk stały trafia na listę po wykryciu pliku urządzenia lub mapy bazowej.
-* Przycięte mapy JNX i konwersja OziExplorer do JNX zapisują kafle na dysku podczas pracy, ograniczając zużycie pamięci przy dużych mapach.
-* Nakładka śladu na arkusz przyjmuje również `gx:Track` z KML i KMZ. Atlas PDF utrzymuje ten sam krok siatki w obu osiach, a Historyczne ortofotomapy uwzględniają otwory w pokryciu arkuszy.
-* Kreator serwerów wykrywa powiększenia XYZ do poziomu 22 i poprawnie wybiera szablon REST dla WMTS z adresem KVP wskazującym na serwer lokalny. Ponowne dodanie folderu sesji do kompilatora MBTiles pomija sesję już widoczną na liście.
-* Wielowarstwowy MBTiles i eksport do CAD obsługują sesje pobrane w trybie TrekBuddy (dawniej warstwa lub rysunek wychodziły puste). Kompilator MBTiles zgłasza błąd zamiast zapisywać bazę bez kafli, a w programie LISP polecenie U cofa całe wstawienie mapy.
-* Konwerter GeoTIFF nie obcina pasa przy północnej krawędzi szerokich arkuszy i nie bierze układu bazowego za układ mapy w plikach z układem użytkownika.
-* Wyszukiwarka rozpoznaje współrzędne typu „50.0614, E 19.9366”. GeoJSON z nagłówkiem CRS w postaci adresu OGC, KMZ z innym rozszerzeniem oraz GeoPackage w ETRS89 są wczytywane poprawnie.
-* Kreator serwerów lepiej obsługuje nietypowe odpowiedzi GetCapabilities (kilka bloków DCPType, adresy lokalne w szablonach WMTS, formaty z parametrem MIME). Ślad trasy na arkuszu nie dzieli się na fragmenty.
-* Program pobiera kafle XYZ, TMS i WMTS w formacie WebP (dawniej kreator serwerów odrzucał takie serwery). Do odczytu WebP potrzebny jest systemowy dodatek Rozszerzenia obrazów WebP, który jest zwykle zainstalowany w Windows 10 i 11; gdy go brakuje, program to zgłasza.
+* **Szybki kreator map (\Ctrl+K\):** 4-krokowy kreator (cel → obszar → styl z podglądem na żywo → zapis) z automatycznym tworzeniem map wieloskalowych (MBTiles, GeoPackage, SQLiteDB, JNX) i szacowaniem rozmiaru oraz czasu pobierania.
+* **Atlas PDF:** wielostronicowe arkusze A4 do druku dla zaznaczonego obszaru lub korytarza trasy GPX/GeoPackage (z obrotem stron wzdłuż trasy), podglądem skorowidza, podziałką liniową, siatką i zakładkami na łączeniach.
+* **Siatki współrzędnych i siatka heksagonalna z ramką *Zebra*:** nakładanie siatki PL-1992, PL-2000, UTM, WGS84 oraz numerowanej siatki heksagonalnej w Eksporcie mapy (Arkusz i KMZ), Atlasie PDF, Szybkim kreatorze i CLI, z opcjonalnym marginesem 300 DPI i stopką redakcyjną.
+* **Historyczne ortofotomapy (Geoportal):** wyszukiwanie dostępnych roczników w skorowidzu WFS GUGiK, podgląd pokrycia i wycinków WMS-T (przed/po) oraz pobieranie starszych arkuszy jako GeoTIFF.
+* **Transfer map na telefon przez Wi-Fi (kod QR) i zapis USB na Garmin:** bezpośrednie przesyłanie gotowych plików na smartfon w sieci lokalnej po zeskanowaniu kodu QR oraz wykrywanie odbiorników Garmin i kart microSD (\CustomMaps\ / \BirdsEye\).
+* **OGC GeoPackage (\.gpkg\) i Cloud-Optimized GeoTIFF:** eksport kafelków do standardu GeoPackage 1.3, wczytywanie poligonów i tras z \.gpkg\ oraz zapis kafelkowanych arkuszy GeoTIFF z piramidą pomniejszeń.
+* **Zaawansowana kompozycja warstw i nowe formaty:** tryb mieszania **8 Tylko w lukach** (warstwa uzupełniająca pobierana wyłącznie dla segmentów z lukami w warstwie nad nią), tryb **7 Rzeźba terenu** dla cieniowania LiDAR, obsługa kafli XYZ/TMS/WMTS w formacie **WebP**, 7 nowych zbiorów WMS Lasów Państwowych oraz podgląd zasięgów w [Galerii warstw online](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/).
 
 ## Co zrobisz w MapoTero?
 
