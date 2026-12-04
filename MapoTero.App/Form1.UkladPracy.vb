@@ -1626,9 +1626,11 @@ Partial Public Class Form1
         Dim wysokoscParametrow = Px(104)
         _wysokoscDanychBelki = wysokoscDanych
         _wysokoscParametrowBelki = wysokoscParametrow
+        ' Tło odstępów między kartami takie samo jak w panelu warstw po prawej - ciemniejsze tło belki
+        ' tworzyło pod mapą osobny pas urwany na rozdzielaczu.
         Dim uklad As New TableLayoutPanel With {
             .ColumnCount = 3, .RowCount = 3, .Dock = DockStyle.Fill, .Padding = Padding.Empty,
-            .BackColor = TloBelki
+            .BackColor = TloPaneli
         }
         _ukladBelki = uklad
         uklad.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 28))
@@ -2361,6 +2363,29 @@ Partial Public Class Form1
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
         End Sub
 
+        ''' <summary>
+        ''' Miejsce zakładki przesunięte do lewej krawędzi ramki. Windows stawia pierwszą zakładkę 2 px od krawędzi kontrolki,
+        ''' więc zakładka wystawała o schodek względem ramki strony i karty „Wybrane warstwy” nad nią.
+        ''' </summary>
+        Private Function MiejsceZakladki(indeks As Integer) As Rectangle
+            Dim r = GetTabRect(indeks)
+            r.Offset(-GetTabRect(0).Left, 0)
+            Return r
+        End Function
+
+        ''' <summary>
+        ''' Strona wypełnia całe wnętrze ramki. Domyślny obszar TabControl zostawiał między ramką a treścią strony
+        ''' biały pas szerokości kilku pikseli.
+        ''' </summary>
+        Public Overrides ReadOnly Property DisplayRectangle As Rectangle
+            Get
+                If TabCount = 0 OrElse Not IsHandleCreated Then Return MyBase.DisplayRectangle
+                Dim dolPaska = GetTabRect(0).Bottom
+                Return New Rectangle(1, dolPaska + 1, Math.Max(0, ClientSize.Width - 2),
+                                     Math.Max(0, ClientSize.Height - dolPaska - 2))
+            End Get
+        End Property
+
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             Dim g = e.Graphics
             g.Clear(TloPaneli)
@@ -2374,7 +2399,7 @@ Partial Public Class Form1
                 g.DrawRectangle(ramka, 0, dolPaska, ClientSize.Width - 1, Math.Max(1, ClientSize.Height - dolPaska - 1))
                 Dim pasekAkcentu = Math.Max(2, CInt(3 * DeviceDpi / 96.0))
                 For i = 0 To TabCount - 1
-                    Dim r = GetTabRect(i)
+                    Dim r = MiejsceZakladki(i)
                     Dim wybrana = (i = SelectedIndex)
                     Dim najechana = (i = _najechana)
                     Dim karta As New Rectangle(r.Left, r.Top, r.Width, Math.Max(1, dolPaska - r.Top))
@@ -2397,12 +2422,33 @@ Partial Public Class Form1
             End Using
         End Sub
 
+        Protected Overrides Sub WndProc(ByRef m As Message)
+            ' Kliknięcie wybiera zakładkę według narysowanego (przesuniętego) miejsca, a nie według miejsca, które zna Windows -
+            ' inaczej kliknięcie w 2 px przy prawej krawędzi zakładki wybierałoby następną.
+            Const WM_LBUTTONDOWN As Integer = &H201
+            If m.Msg = WM_LBUTTONDOWN AndAlso IsHandleCreated Then
+                Dim lp = m.LParam.ToInt64()
+                Dim x = CInt(lp And &HFFFF), y = CInt((lp >> 16) And &HFFFF)
+                If x >= &H8000 Then x -= &H10000
+                If y >= &H8000 Then y -= &H10000
+                Dim punkt As New Point(x, y)
+                For i = 0 To TabCount - 1
+                    If MiejsceZakladki(i).Contains(punkt) Then
+                        If SelectedIndex <> i Then SelectedIndex = i
+                        If CanFocus Then Focus()
+                        Return
+                    End If
+                Next
+            End If
+            MyBase.WndProc(m)
+        End Sub
+
         Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
             MyBase.OnMouseMove(e)
             If Not IsHandleCreated Then Return
             Dim pod = -1
             For i = 0 To TabCount - 1
-                If GetTabRect(i).Contains(e.Location) Then pod = i : Exit For
+                If MiejsceZakladki(i).Contains(e.Location) Then pod = i : Exit For
             Next
             If pod <> _najechana Then
                 _najechana = pod
