@@ -31,6 +31,7 @@
 * Konwerter GeoTIFF nie obcina pasa przy północnej krawędzi szerokich arkuszy i nie bierze układu bazowego za układ mapy w plikach z układem użytkownika.
 * Wyszukiwarka rozpoznaje współrzędne typu „50.0614, E 19.9366”. GeoJSON z nagłówkiem CRS w postaci adresu OGC, KMZ z innym rozszerzeniem oraz GeoPackage w ETRS89 są wczytywane poprawnie.
 * Kreator serwerów lepiej obsługuje nietypowe odpowiedzi GetCapabilities (kilka bloków DCPType, adresy lokalne w szablonach WMTS, formaty z parametrem MIME). Ślad trasy na arkuszu nie dzieli się na fragmenty.
+* Program pobiera kafle XYZ, TMS i WMTS w formacie WebP (dawniej kreator serwerów odrzucał takie serwery). Do odczytu WebP potrzebny jest systemowy dodatek Rozszerzenia obrazów WebP, który jest zwykle zainstalowany w Windows 10 i 11; gdy go brakuje, program to zgłasza.
 
 ## Co zrobisz w MapoTero?
 
@@ -144,7 +145,7 @@ Główne wbudowane źródła danych:
 * **Państwowy Instytut Geologiczny (PIG-PIB):** mapy geologiczne, regiony fizycznogeograficzne, osuwiska i jaskinie.
 * **Generalna Dyrekcja Ochrony Środowiska (GDOŚ):** formy ochrony przyrody.
 * **Narodowy Instytut Dziedzictwa (NID) i Instytut Historii PAN (IHPAN):** zabytki, pomniki historii, cmentarze wojenne oraz bogaty zbiór map historycznych (m.in. WIG 1:25k/1:100k, niemieckie mapy topograficzne, mapy XVIII–XX w., plany historyczne miast).
-* **Mapy kafelkowe XYZ/TMS:** OSMapa.pl, UMP-pcPL, szlaki Waymarked Trails (piesze, rowerowe, MTB i inne), OpenTopoMap oraz usługi z katalogu QuickMapServices.
+* **Mapy kafelkowe XYZ/TMS:** OSMapa.pl, UMP-pcPL, szlaki Waymarked Trails (piesze, rowerowe, MTB i inne), OpenTopoMap oraz usługi z katalogu QuickMapServices. Kafle mogą być w formacie PNG, JPEG lub WebP.
 * **Służby geodezyjne krajów sąsiednich i Bałtyku:** Czechy (**ČÚZK**), Słowacja (**ZBGIS**, **Freemap**), Niemcy (**BKG**, **GeoBasis-BB Brandenburgia**, **GeoSN Saksonia**), Litwa (**INSPIRE**) oraz **EMODnet Bathymetry**.
 
 <details markdown="block">

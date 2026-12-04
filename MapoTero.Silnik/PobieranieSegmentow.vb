@@ -893,14 +893,17 @@ Public NotInheritable Class PobieranieSegmentow
         Return Tuple.Create(piksele, "")
     End Function
 
-    ''' <summary>Czy dane są poprawnym obrazem (dekodowanie przez GDI+).</summary>
-    Public Shared Function CzyObraz(dane() As Byte) As Boolean
+    ''' <summary>
+    ''' Czy dane są poprawnym obrazem (dekodowanie przez GDI+). <paramref name="dopuszczajWebp"/> = True dla kafli
+    ''' WMTS/XYZ/TMS, które przed zapisem segmentu są składane w nową bitmapę; segment WMS zapisywany jest bez zmian
+    ''' i czytany później przez GDI+, więc WebP nie może do niego trafić.
+    ''' </summary>
+    Public Shared Function CzyObraz(dane() As Byte, Optional dopuszczajWebp As Boolean = False) As Boolean
         If dane Is Nothing OrElse dane.Length = 0 Then Return False
+        If Not dopuszczajWebp AndAlso DekoderWebp.CzySygnaturaWebp(dane) Then Return False
         Try
-            Using ms As New MemoryStream(dane)
-                Using obraz As Image = Image.FromStream(ms)
-                    Return obraz.Width > 0 AndAlso obraz.Height > 0
-                End Using
+            Using obraz As Image = DekoderWebp.OtworzObraz(dane)
+                Return obraz.Width > 0 AndAlso obraz.Height > 0
             End Using
         Catch
             Return False

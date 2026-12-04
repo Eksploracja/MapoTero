@@ -621,7 +621,48 @@ Public NotInheritable Class KafleXyz
     End Function
 
     ''' <summary>
-    ''' Sprawdza odpowiedź HTTP dla pojedynczego kafla (PNG/JPEG/GIF/TIFF vs WebP, MVT/PBF, HTML, XML/JSON).
+    ''' Czy program potrafi zdekodować kafle WebP. Core nie dekoduje obrazów, więc odpowiedź podaje program
+    ''' (sprawdzenie kodeka WIC w <c>MapoTero.Silnik.DekoderWebp</c>); Nothing oznacza brak obsługi WebP.
+    ''' </summary>
+    Public Shared Property ObslugaWebp As Func(Of Boolean)
+
+    Private Shared Function CzyWebpObslugiwany() As Boolean
+        Dim f = ObslugaWebp
+        Return f IsNot Nothing AndAlso f()
+    End Function
+
+    ''' <summary>
+    ''' Odczytuje wymiary obrazu WebP z nagłówka (fragmenty VP8, VP8L, VP8X) bez dekodowania pikseli.
+    ''' </summary>
+    Public Shared Function RozmiarWebp(b As Byte(), ByRef szerokoscPx As Integer, ByRef wysokoscPx As Integer) As Boolean
+        szerokoscPx = 0
+        wysokoscPx = 0
+        If b Is Nothing OrElse b.Length < 30 Then Return False
+        Dim fragment As String = System.Text.Encoding.ASCII.GetString(b, 12, 4)
+        Select Case fragment
+            Case "VP8 "
+                'ramka kluczowa: 3 bajty znacznika, kod startu 9D 01 2A, potem 14-bitowa szerokość i wysokość
+                If b(23) <> &H9D OrElse b(24) <> &H1 OrElse b(25) <> &H2A Then Return False
+                szerokoscPx = (b(26) Or (CInt(b(27)) << 8)) And &H3FFF
+                wysokoscPx = (b(28) Or (CInt(b(29)) << 8)) And &H3FFF
+            Case "VP8L"
+                'bajt 0x2F, potem 14 bitów (szerokość - 1) i 14 bitów (wysokość - 1)
+                If b(20) <> &H2F Then Return False
+                Dim bity As Integer = b(21) Or (CInt(b(22)) << 8) Or (CInt(b(23)) << 16) Or (CInt(b(24)) << 24)
+                szerokoscPx = (bity And &H3FFF) + 1
+                wysokoscPx = ((bity >> 14) And &H3FFF) + 1
+            Case "VP8X"
+                'rozszerzony format: 4 bajty flag, potem 24-bitowe (szerokość - 1) i (wysokość - 1)
+                szerokoscPx = (b(24) Or (CInt(b(25)) << 8) Or (CInt(b(26)) << 16)) + 1
+                wysokoscPx = (b(27) Or (CInt(b(28)) << 8) Or (CInt(b(29)) << 16)) + 1
+            Case Else
+                Return False
+        End Select
+        Return szerokoscPx > 0 AndAlso wysokoscPx > 0
+    End Function
+
+    ''' <summary>
+    ''' Sprawdza odpowiedź HTTP dla pojedynczego kafla (PNG/JPEG/GIF/TIFF/WebP, MVT/PBF, HTML, XML/JSON).
     ''' Zwraca pusty tekst dla poprawnego obrazu rastrowego oraz uzupełnia jego wymiary w pikselach.
     ''' </summary>
     Public Shared Function DiagnozujOdpowiedzKafla(bajty As Byte(), contentType As String,
@@ -640,11 +681,19 @@ Public NotInheritable Class KafleXyz
         End If
 
         'sygnatura RIFF....WEBP
-        If ct.Contains("image/webp") OrElse
-           (bajty.Length >= 12 AndAlso
+        Dim sygnaturaWebp As Boolean = bajty.Length >= 12 AndAlso
             bajty(0) = &H52 AndAlso bajty(1) = &H49 AndAlso bajty(2) = &H46 AndAlso bajty(3) = &H46 AndAlso
-            bajty(8) = &H57 AndAlso bajty(9) = &H45 AndAlso bajty(10) = &H42 AndAlso bajty(11) = &H50) Then
-            Return "Serwer zwraca kafle w formacie WebP, który nie jest obsługiwany. Jeśli serwer obsługuje PNG lub JPEG, zmień rozszerzenie w szablonie."
+            bajty(8) = &H57 AndAlso bajty(9) = &H45 AndAlso bajty(10) = &H42 AndAlso bajty(11) = &H50
+        If sygnaturaWebp OrElse ct.Contains("image/webp") Then
+            If Not CzyWebpObslugiwany() Then
+                Return "Serwer zwraca kafle w formacie WebP, a w systemie Windows brakuje kodeka WebP. " &
+                       "Zainstaluj ze sklepu Microsoft Store dodatek Rozszerzenia obrazów WebP albo, jeśli serwer obsługuje PNG lub JPEG, zmień rozszerzenie w szablonie."
+            End If
+            If sygnaturaWebp Then
+                If RozmiarWebp(bajty, szerokoscPx, wysokoscPx) Then Return ""
+                Return "Serwer zwrócił uszkodzony kafel WebP."
+            End If
+            'nagłówek image/webp bez obrazu WebP - poniżej rozpoznanie innego formatu albo komunikatu błędu
         End If
 
         'odczyt nagłówka rastrowego (PNG, JPEG, GIF, TIFF) bez dekodowania całego obrazu

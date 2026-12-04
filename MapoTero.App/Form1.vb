@@ -437,6 +437,8 @@ Public Class Form1
         RejestrujKodowania()
         'silnik (MapoTero.Silnik) nie zna ustawień programu - dla sesji bez numeracji w conf.txt pyta o bieżącą
         UstawieniaSilnika.NumeracjaDomyslna = Function() Ustawienia.Numeracja
+        'Core nie dekoduje obrazów - o obsłudze kafli WebP decyduje systemowy kodek WIC sprawdzany w Silniku
+        KafleXyz.ObslugaWebp = AddressOf DekoderWebp.KodekDostepny
 
         'wyświetla nazwę i wersję
         Me.Text = My.Application.Info.Title & " " & Program.Wersja

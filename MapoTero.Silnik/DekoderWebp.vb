@@ -82,11 +82,48 @@ Public NotInheritable Class DekoderWebp
     End Interface
 
     ''' <summary>Czy bajty zaczynają się od standardowego nagłówka RIFF....WEBP.</summary>
-    Private Shared Function CzySygnaturaWebp(dane As Byte()) As Boolean
+    Public Shared Function CzySygnaturaWebp(dane As Byte()) As Boolean
         If dane Is Nothing OrElse dane.Length < 12 Then Return False
         Return dane(0) = &H52 AndAlso dane(1) = &H49 AndAlso dane(2) = &H46 AndAlso dane(3) = &H46 AndAlso
                dane(8) = &H57 AndAlso dane(9) = &H45 AndAlso dane(10) = &H42 AndAlso dane(11) = &H50
     End Function
+
+    'obraz WebP 1x1 (bezstratny) - próbka do sprawdzenia, czy system ma kodek WebP
+    Private Shared ReadOnly ProbkaWebp As Byte() = Convert.FromBase64String("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
+    Private Shared ReadOnly _kodekDostepny As New Lazy(Of Boolean)(
+        Function()
+            Dim blad As Boolean
+            Using bmp = DekodujZBajtow(ProbkaWebp, blad)
+                Return bmp IsNot Nothing
+            End Using
+        End Function)
+
+    ''' <summary>Czy Windows ma kodek WebP (WIC). Wynik jest zapamiętywany po pierwszym sprawdzeniu.</summary>
+    Public Shared Function KodekDostepny() As Boolean
+        Return _kodekDostepny.Value
+    End Function
+
+    ''' <summary>
+    ''' Otwiera obraz kafla lub segmentu: PNG, JPEG, GIF, TIFF i BMP przez GDI+, WebP przez WIC.
+    ''' Zgłasza wyjątek (jak <see cref="Image.FromStream(Stream)"/>), gdy bajty nie są obrazem.
+    ''' </summary>
+    Public Shared Function OtworzObraz(dane As Byte()) As Image
+        If CzySygnaturaWebp(dane) Then
+            Dim blad As Boolean
+            Dim bmp = DekodujZBajtow(dane, blad)
+            If bmp Is Nothing Then
+                'bladKodeka bywa ustawiony także dla uszkodzonego pliku WebP, więc brak kodeka potwierdza próbka
+                Throw New InvalidDataException(If(blad AndAlso Not KodekDostepny(), KomunikatBrakuKodeka, "uszkodzony obraz WebP"))
+            End If
+            Return bmp
+        End If
+        'GDI+ czyta obraz ze strumienia przez cały czas życia obiektu Image, więc strumienia nie zamykamy tutaj
+        '(MemoryStream nie trzyma zasobów niezarządzanych)
+        Return Image.FromStream(New MemoryStream(dane))
+    End Function
+
+    Public Const KomunikatBrakuKodeka As String =
+        "Serwer zwraca kafle WebP, a w systemie Windows brakuje kodeka WebP. Zainstaluj ze sklepu Microsoft Store dodatek Rozszerzenia obrazów WebP."
 
     ''' <summary>
     ''' Dekoduje obraz z bajtów (WebP lub inne formaty obsługiwane przez WIC) do <see cref="Bitmap"/> (32bppPArgb).
@@ -97,14 +134,17 @@ Public NotInheritable Class DekoderWebp
         If dane Is Nothing OrElse dane.Length = 0 Then Return Nothing
 
         'Najpierw spróbuj zwykłego GDI+ (jeśli obraz okaże się PNG/JPEG), jeśli nie — użyj WIC (WebP).
-        Try
-            Using ms As New MemoryStream(dane)
-                Using img = Image.FromStream(ms, False, False)
-                    Return New Bitmap(img)
+        'Dla sygnatury WebP od razu WIC: GDI+ i tak zgłosiłby wyjątek, a kafli bywa tysiące.
+        If Not CzySygnaturaWebp(dane) Then
+            Try
+                Using ms As New MemoryStream(dane)
+                    Using img = Image.FromStream(ms, False, False)
+                        Return New Bitmap(img)
+                    End Using
                 End Using
-            End Using
-        Catch
-        End Try
+            Catch
+            End Try
+        End If
 
         Dim factoryObj As Object = Nothing
         Dim stream As IStream = Nothing

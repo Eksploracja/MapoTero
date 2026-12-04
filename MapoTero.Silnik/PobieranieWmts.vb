@@ -399,7 +399,7 @@ Public Class ZrodloWmts
                                 Dim wynik = Await PobierzKafelAsync(adres, klucz, opcje, token).ConfigureAwait(False)
                                 If wynik.Item2 <> "" Then
                                     bledy(poz) = "kafel " & MetadaneMapy.MaskujSekrety(adres) & ": " & wynik.Item2
-                                ElseIf wynik.Item1 IsNot Nothing AndAlso wynik.Item1.Length > 0 AndAlso Not PobieranieSegmentow.CzyObraz(wynik.Item1) Then
+                                ElseIf wynik.Item1 IsNot Nothing AndAlso wynik.Item1.Length > 0 AndAlso Not PobieranieSegmentow.CzyObraz(wynik.Item1, dopuszczajWebp:=True) Then
                                     'uszkodzony kafel z dysku lub niepełna odpowiedź - usuń z dysku i ponów w kolejnej rundzie uzupełniania
                                     Dim plikUszk = Path.Combine(FolderKafli, NazwaKafla(klucz))
                                     UsunPlikSafely(plikUszk)
@@ -452,7 +452,7 @@ Public Class ZrodloWmts
                         If _kafle404.ContainsKey(nad.Klucz) Then Continue For
                         Return "kafel zastępczy " & MetadaneMapy.MaskujSekrety(nad.Adres) & ": " & wynikNad.Item2
                     End If
-                    If wynikNad.Item1 IsNot Nothing AndAlso wynikNad.Item1.Length > 0 AndAlso PobieranieSegmentow.CzyObraz(wynikNad.Item1) Then
+                    If wynikNad.Item1 IsNot Nothing AndAlso wynikNad.Item1.Length > 0 AndAlso PobieranieSegmentow.CzyObraz(wynikNad.Item1, dopuszczajWebp:=True) Then
                         zastepcze(para.Key) = Tuple.Create(wynikNad.Item1, nad)
                         Exit For
                     End If
@@ -474,13 +474,12 @@ Public Class ZrodloWmts
                         Continue For
                     End If
                     If para.Value Is Nothing OrElse para.Value.Length = 0 Then Continue For
-                    Using ms As New MemoryStream(para.Value)
-                        Using kafel As Image = Image.FromStream(ms)
-                            g.InterpolationMode = If(kafel.Width = mc.SzerokoscKafla AndAlso kafel.Height = mc.WysokoscKafla,
-                                                     InterpolationMode.NearestNeighbor, InterpolationMode.HighQualityBicubic)
-                            g.DrawImage(kafel, New Rectangle((k - m.Kolumna0) * mc.SzerokoscKafla, (w - m.Wiersz0) * mc.WysokoscKafla,
-                                                             mc.SzerokoscKafla, mc.WysokoscKafla), 0, 0, kafel.Width, kafel.Height, GraphicsUnit.Pixel)
-                        End Using
+                    'kafle XYZ/TMS bywają w WebP (np. SusuData TK25) - GDI+ ich nie czyta, dekoduje je WIC
+                    Using kafel As Image = DekoderWebp.OtworzObraz(para.Value)
+                        g.InterpolationMode = If(kafel.Width = mc.SzerokoscKafla AndAlso kafel.Height = mc.WysokoscKafla,
+                                                 InterpolationMode.NearestNeighbor, InterpolationMode.HighQualityBicubic)
+                        g.DrawImage(kafel, New Rectangle((k - m.Kolumna0) * mc.SzerokoscKafla, (w - m.Wiersz0) * mc.WysokoscKafla,
+                                                         mc.SzerokoscKafla, mc.WysokoscKafla), 0, 0, kafel.Width, kafel.Height, GraphicsUnit.Pixel)
                     End Using
                 Next
             End Using
@@ -499,17 +498,15 @@ Public Class ZrodloWmts
 
     ''' <summary>Rysuje powiększoną część kafla nadrzędnego w miejscu brakującego kafla.</summary>
     Private Shared Sub RysujFragmentKafla(g As Graphics, dane As Byte(), nad As KafelNadrzednyWmts, cel As Rectangle)
-        Using ms As New MemoryStream(dane)
-            Using kafel As Image = Image.FromStream(ms)
-                Dim czesci As Integer = 1 << nad.Poziomy
-                Dim bokW As Single = CSng(kafel.Width) / czesci
-                Dim bokH As Single = CSng(kafel.Height) / czesci
-                'TileFlipXY: interpolacja na brzegu wycinka nie miesza pikseli spoza niego (bez ciemnej obwódki)
-                Using atr As New ImageAttributes()
-                    atr.SetWrapMode(WrapMode.TileFlipXY)
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic
-                    g.DrawImage(kafel, cel, nad.CzescKolumna * bokW, nad.CzescWiersz * bokH, bokW, bokH, GraphicsUnit.Pixel, atr)
-                End Using
+        Using kafel As Image = DekoderWebp.OtworzObraz(dane)
+            Dim czesci As Integer = 1 << nad.Poziomy
+            Dim bokW As Single = CSng(kafel.Width) / czesci
+            Dim bokH As Single = CSng(kafel.Height) / czesci
+            'TileFlipXY: interpolacja na brzegu wycinka nie miesza pikseli spoza niego (bez ciemnej obwódki)
+            Using atr As New ImageAttributes()
+                atr.SetWrapMode(WrapMode.TileFlipXY)
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic
+                g.DrawImage(kafel, cel, nad.CzescKolumna * bokW, nad.CzescWiersz * bokH, bokW, bokH, GraphicsUnit.Pixel, atr)
             End Using
         End Using
     End Sub
@@ -537,7 +534,7 @@ Public Class ZrodloWmts
                 If _zweryfikowaneWSesji.ContainsKey(klucz) Then
                     Interlocked.Increment(_udaneObrazki)
                     Return Tuple.Create(bajty, "")
-                ElseIf Not PobieranieSegmentow.CzyObraz(bajty) Then
+                ElseIf Not PobieranieSegmentow.CzyObraz(bajty, dopuszczajWebp:=True) Then
                     'uszkodzony plik w folderze kafli - usuń i pobierz na nowo
                     UsunPlikSafely(plik)
                     UsunPlikSafely(plikMeta)
@@ -670,7 +667,7 @@ Public Class ZrodloWmts
                         If _czyKafleXyz Then
                             Dim diag As String = KafleXyz.DiagnozujOdpowiedzKafla(dane, ct, adres:=adres)
                             If diag <> "" Then Return Tuple.Create(CType(Nothing, Byte()), diag)
-                        ElseIf Not PobieranieSegmentow.CzyObraz(dane) Then
+                        ElseIf Not PobieranieSegmentow.CzyObraz(dane, dopuszczajWebp:=True) Then
                             Dim diag As String = KafleXyz.DiagnozujOdpowiedzKafla(dane, ct, adres:=adres)
                             If diag <> "" Then Return Tuple.Create(CType(Nothing, Byte()), diag)
                             Dim tekst As String = Text.Encoding.UTF8.GetString(dane, 0, Math.Min(dane.Length, 300)).Replace(vbCr, " ").Replace(vbLf, " ")

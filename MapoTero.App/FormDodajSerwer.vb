@@ -527,7 +527,7 @@ Public Class FormDodajSerwer
         btnPobierzProbke.Enabled = True
         If _wynikCap IsNot Nothing AndAlso _wynikCap.PrzykladowyKafel IsNot Nothing AndAlso _wynikCap.PrzykladowyKafel.Length > 0 Then
             Try
-                Using ms As New MemoryStream(_wynikCap.PrzykladowyKafel), img = Image.FromStream(ms)
+                Using img = DekoderWebp.OtworzObraz(_wynikCap.PrzykladowyKafel)
                     Using staryImg = picPodglad.Image
                         picPodglad.Image = New Bitmap(img)
                     End Using
@@ -797,7 +797,7 @@ Public Class FormDodajSerwer
                                                 End If
                                             End If
                                         End If
-                                        Using ms As New MemoryStream(bajty), img = Image.FromStream(ms)
+                                        Using img = DekoderWebp.OtworzObraz(bajty)
                                             Using staryImg = picPodglad.Image
                                                 picPodglad.Image = New Bitmap(img)
                                             End Using
