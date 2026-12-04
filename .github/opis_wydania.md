@@ -22,9 +22,10 @@ Ustawienia i zbiory map z poprzednich wersji (plik `lastsettings.txt`, folder `w
 * **Nowy układ okna głównego, eksportu i narzędzi:**
   * Pasek wyszukiwania miejsc, adresów, działek ULDK i współrzędnych (`Ctrl+F`) nad mapą, zapisane zasięgi *Moje obszary* oraz podgląd brakujących lub problematycznych segmentów na mapie po zakończeniu pobierania.
   * Scalanie segmentów zintegrowane w oknie *Eksport mapy* (format *Arkusz*), wybór pliku wynikowego z zapamiętywaniem formatu, łączenie sesji w wieloskalowe MBTiles/GeoPackage oraz wspólny konwerter gotowych map z dysku (OziExplorer `.map` i GeoTIFF `.tif`).
-  * Tryb mieszania *7 Rzeźba terenu* dla cieniowania LiDAR, który nie przyciemnia płaskich obszarów, oraz powiadomienia o nowszych wydaniach na pasku stanu.
+  * Tryb mieszania *7 Rzeźba terenu* dla cieniowania LiDAR, który nie przyciemnia płaskich obszarów, tryb *8 Tylko w lukach* (pobieranie warstwy uzupełniającej wyłącznie dla segmentów z lukami w warstwie nad nią) oraz powiadomienia o nowszych wydaniach na pasku stanu.
+  * Obsługa kafli XYZ, TMS i WMTS w formacie WebP (pobieranie i podgląd w kreatorze serwerów; wymaga systemowego dodatku *Rozszerzenia obrazów WebP*).
 * **Internetowa galeria warstw i nowe zbiory Lasów Państwowych:** w [Galerii warstw online](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/) dodano podgląd zasięgu przestrzennego każdej warstwy na mapie wektorowej, plakietki terytorialne oraz rozwijaną sekcję *Adres usługi źródłowej* z możliwością skopiowania adresu WMS/WMTS/XYZ i otwarcia dokumentu GetCapabilities. Baza warstw została rozbudowana o 7 nowych zbiorów WMS z Banku Danych o Lasach (m.in. strefy *Zanocuj w lesie*, wiaty, dojazdy pożarowe, drzewostany, siedliska i obwody łowieckie).
-* **Stabilność i jakość:** 1440 testów automatycznych (.NET 10 x64), obsługa polskich znaków w ścieżkach przy dowolnych ustawieniach regionalnych Windows i bezpieczne przenoszenie usuwanych plików sesji do Kosza.
+* **Stabilność i jakość:** ponad 1560 testów automatycznych (.NET 10 x64), obsługa polskich znaków w ścieżkach przy dowolnych ustawieniach regionalnych Windows i bezpieczne przenoszenie usuwanych plików sesji do Kosza.
 
 ## Zmiany w wersji 3.18
 
