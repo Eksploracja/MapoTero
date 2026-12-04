@@ -28,6 +28,8 @@ Serwer kafelkowy udostępnia gotowe, przygotowane wcześniej **kafle** (zwykle 2
 * **WMTS** (*Web Map Tile Service*): oficjalny standard OGC opisany dokumentem `GetCapabilities` (np. *Ortofotomapa standardowa 25 cm (kafle WMTS)*, *Mapa topograficzna GUGiK (kafle WMTS)*, *BDOT10k_WMTS*). Program rozpoznaje usługę po adresie zawierającym `SERVICE=WMTS` lub `/WMTS`.
 * **XYZ / TMS**: proste adresy kafelkowe w układzie Web Mercator oparte na szablonie `{z}/{x}/{y}` (np. *OSMapa.pl*, *UMP-pcPL*, *Waymarked Trails*), wariancie `{-y}` (standard OSGeo TMS o odwróconej osi pionowej) albo kodzie `{quadkey}`.
 
+Serwery mogą udostępniać kafle PNG, JPEG lub WebP. Do odczytu WebP potrzebny jest systemowy kodek; jeśli go brakuje, zainstaluj z Microsoft Store **Rozszerzenia obrazów WebP**. Program zgłosi jego brak.
+
 Obsługa w oknie głównym wygląda tak samo jak przy WMS: wybierasz warstwę, piksel, bok segmentu i obszar. Możesz swobodnie łączyć w jednej kompozycji warstwy z różnych usług (np. podkład WMTS/XYZ z granicami działek WMS lub szlakami turystycznymi XYZ). Program pobiera poszczególne kafle lub obrazy i składa z nich gotowy segment.
 
 ---

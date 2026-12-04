@@ -87,6 +87,8 @@ Nie zaznaczaj warstw oznaczonych jako skorowidze lub siatki arkuszy, jeśli chce
 
 ---
 
+Po zmianie adresu usługi lub opcji certyfikatu pobierz ponownie listę warstw: zapis i próbka są do tego czasu zablokowane. W polu wyszukiwania <kbd>Esc</kbd> czyści filtr. Kafle WebP wymagają kodeka Windows; w razie jego braku zainstaluj z Microsoft Store *Rozszerzenia obrazów WebP*.
+
 ## Szczegóły warstwy i parametry XYZ/TMS
 
 Kliknięcie dowolnej warstwy na drzewie wypełnia prawy panel szczegółów:

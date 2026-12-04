@@ -49,7 +49,7 @@ kafle JPEG o boku najwyżej 1024 px i ograniczoną liczbę kafli (zazwyczaj do 1
 * **Kolejność rysowania (z-order):** możesz określić warstwę wyświetlania mapy w odbiorniku (np. pod wektorową siatką dróg lub na wierzchu).
 * **Korekta obrazu (filtr MIP dla Garmina):** opcja korekcji kontrastu, nasycenia i ostrości zoptymalizowana pod kątem ekranów Memory-In-Pixel, żeby mapa pozostała czytelna w ostrym słońcu.
 * **Siatki na mapie:** w grupie *Siatki na mapie* możesz włączyć linie siatki współrzędnych (PL-1992, PL-2000, UTM, WGS84) oraz siatkę heksagonalną z numerami pól (na kafelkach KMZ rysowane są same linie siatki oraz heksy).
-* **Kopiowanie przez USB:** po wyeksportowaniu `.kmz` możesz kliknąć **Wyślij na telefon...** (gdy Garmin jest podłączony, program zapyta o kopiowanie na urządzenie) albo wybrać z menu *Narzędzia > Kopiuj mapę do Garmina (USB)...*, żeby zapisać plik w folderze `Garmin/CustomMaps`.
+* **Kopiowanie przez USB:** po wyeksportowaniu `.kmz` możesz kliknąć **Wyślij na telefon...** (gdy Garmin jest podłączony, program zapyta o kopiowanie na urządzenie) albo wybrać z menu *Eksport > Kopiuj mapę na Garmina (USB)…*, żeby zapisać plik w folderze `Garmin/CustomMaps`.
 
 ---
 
@@ -59,13 +59,13 @@ Format dedykowany dla odbiorników turystycznych Garmin (np. GPSMAP, eTrex, Mont
 
 * **Brak limitu 100 kafli:** pozwala wyeksportować mapę obejmującą całe pasma górskie lub województwa w jednym pliku (do 50 000 kafli na plik).
 * **Wielopoziomowa piramida:** zawiera automatycznie wyliczone poziomy powiększenia od przeglądowego do szczegółowego.
-* **Kopiowanie przez USB:** kliknięcie **Wyślij na telefon...** po eksporcie `.jnx` (lub polecenie *Narzędzia > Kopiuj mapę do Garmina (USB)...*) zapisuje plik bezpośrednio w katalogu `Garmin/BirdsEye` w pamięci urządzenia lub na karcie microSD.
+* **Kopiowanie przez USB:** kliknięcie **Wyślij na telefon...** po eksporcie `.jnx` (lub polecenie *Eksport > Kopiuj mapę na Garmina (USB)…*) zapisuje plik bezpośrednio w katalogu `Garmin/BirdsEye` w pamięci urządzenia lub na karcie microSD.
 
 ---
 
 ## Arkusz (scalanie segmentów i kafelkowany GeoTIFF)
 
-Jeden plik obrazu z georeferencją w układzie sesji (ten sam tryb otwiera polecenie *Narzędzia > Scalanie segmentów*):
+Jeden plik obrazu z georeferencją w układzie sesji (ten sam tryb otwiera polecenie *Eksport > Zapisz jako jeden arkusz (GeoTIFF, JPEG, PNG)…*):
 
 * **Kafelkowany GeoTIFF z piramidami (Cloud-Optimized GeoTIFF):** z zaznaczoną opcją *piramidy w GeoTIFF* pliki powstają z kafelkowaniem wewnętrznym 256×256 px i łańcuchem podkatalogów pomniejszeń (IFD reduced overviews). Wielogigabajtowe arkusze otwierają się w aplikacjach mobilnych (Avenza Maps) i stacjonarnych (QGIS, ArcGIS) bez wczytywania całego obrazu naraz do pamięci RAM.
 * **Formaty zapisu:** GeoTIFF bezstratny (kompresja Deflate), GeoTIFF z kompresją JPEG, tradycyjny JPEG (do 65 500 px na bok) albo PNG z przezroczystością.

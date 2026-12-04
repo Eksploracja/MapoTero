@@ -26,7 +26,7 @@ typowe. Jeśli coś wygląda inaczej, sprawdź pomoc aplikacji, hasło „mapy o
 
 ## Przeniesienie pliku do telefonu
 
-* **Bezpośrednio przez Wi-Fi i kod QR (najwygodniej):** po wygenerowaniu mapy w oknie *Eksport mapy* kliknij przycisk **Wyślij na telefon...** (funkcja dostępna także w menu *Narzędzia > Prześlij mapę na telefon (Wi-Fi)...*). Program uruchamia lokalny serwer i wyświetla na ekranie kod QR. Skieruj aparat telefonu na ekran, otwórz wyświetlony link i pobierz plik bezpośrednio do pamięci urządzenia przez domową sieć Wi-Fi, bez kabla USB, bez logowania i bez chmury (zob. [opis narzędzia](../../narzedzia/#przesyłanie-mapy-na-telefon-przez-wi-fi-i-kod-qr)).
+* **Bezpośrednio przez Wi-Fi i kod QR (najwygodniej):** po wygenerowaniu mapy w oknie *Eksport mapy* kliknij przycisk **Wyślij na telefon...** (funkcja dostępna także w menu *Eksport > Prześlij mapę na telefon (Wi-Fi)…*). Program uruchamia lokalny serwer i wyświetla na ekranie kod QR. Skieruj aparat telefonu na ekran, otwórz wyświetlony link i pobierz plik bezpośrednio do pamięci urządzenia przez domową sieć Wi-Fi, bez kabla USB, bez logowania i bez chmury (zob. [opis narzędzia](../../narzedzia/#przesyłanie-mapy-na-telefon-przez-wi-fi-i-kod-qr)).
 * **Kabel USB:** podłącz telefon do komputera, wybierz w telefonie tryb *Przesyłanie plików (MTP)* i skopiuj plik do wskazanego folderu aplikacji.
 * **Chmura lub komunikator:** prześlij plik na telefon przez własną chmurę (Dysk Google, OneDrive, Dropbox, Nextcloud) albo komunikator i otwórz go w aplikacji poleceniem *Otwórz za pomocą* / *Udostępnij*.
 
@@ -120,7 +120,7 @@ Dla odbiorników turystycznych Garmin (seria GPSMAP, Oregon, Montana, eTrex, Alp
 
 ### Kopiowanie bezpośrednie przez USB w programie
 
-Po wyeksportowaniu pliku `.jnx` lub `.kmz` w oknie *Eksport mapy* kliknij **Wyślij na telefon...** (dla `.jnx` otwiera od razu kopiowanie na Garmina, a dla `.kmz` przy podłączonym urządzeniu proponuje wysyłkę na Garmina lub przez Wi-Fi) albo otwórz w dowolnym momencie menu *Narzędzia > Kopiuj mapę do Garmina (USB)...*. Program:
+Po wyeksportowaniu pliku `.jnx` lub `.kmz` w oknie *Eksport mapy* kliknij **Wyślij na telefon...** (dla `.jnx` otwiera od razu kopiowanie na Garmina, a dla `.kmz` przy podłączonym urządzeniu proponuje wysyłkę na Garmina lub przez Wi-Fi) albo otwórz w dowolnym momencie menu *Eksport > Kopiuj mapę na Garmina (USB)…*. Program:
 1. Automatycznie wykrywa podłączone urządzenia Garmin oraz włożone do nich karty microSD.
 2. Sprawdza dostępną pamięć urządzenia.
 3. Kopiuje plik do właściwego folderu docelowego (`Garmin/CustomMaps` dla plików KMZ lub `Garmin/BirdsEye` dla plików JNX) z zabezpieczeniem przed zapełnieniem dysku.
