@@ -251,9 +251,10 @@ Public Class KreatorMapyTesty
                     Dim warstwyField = t.GetField("_warstwy", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
                     Dim listaWarstw = DirectCast(warstwyField.GetValue(dlg), Generic.List(Of Global.MapoTero.WarstwaWielowarstwowa))
 
-                    ' Wyczyszczenie i załadowanie zestawu kreatora
+                    ' Wyczyszczenie i załadowanie zestawu kreatora tak jak OtworzDlaKreatora: tabela zaczyna się od
+                    ' warstwy górnej (odwrotnie niż zestaw), a PobierzUstawieniaDlaKreatora odwraca ją z powrotem (od 22e668a)
                     listaWarstw.Clear()
-                    For i = 0 To zestaw.Warstwy.Count - 1
+                    For i = zestaw.Warstwy.Count - 1 To 0 Step -1
                         Dim wz = zestaw.Warstwy(i)
                         listaWarstw.Add(New Global.MapoTero.WarstwaWielowarstwowa With {
                             .Tytul = wz.Nazwa,
