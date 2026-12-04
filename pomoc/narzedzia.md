@@ -22,13 +22,9 @@ Szybki kreator mapy, wyszukiwarka działek i miejscowości ULDK, transfer Wi-Fi 
 
 ## Szybki kreator mapy
 
-**Gdzie:** menu *Narzędzia > Szybki kreator mapy...*, skrót <kbd>Ctrl</kbd>+<kbd>K</kbd> albo przycisk **Szybki kreator…** na górnym pasku narzędzi nad mapą.
+**Gdzie:** menu *Eksport > Szybki kreator mapy (pobiera i zapisuje od razu)…*, skrót <kbd>Ctrl</kbd>+<kbd>K</kbd> albo przycisk **Szybki kreator…** na górnym pasku narzędzi nad mapą.
 
-![Szybki kreator generowania mapy w 4 krokach]({{ '/pomoc/obrazy/16-szybki-kreator.png' | relative_url }}){: loading="lazy" width="776" height="632"}
-
-*Rysunek 1. Szybki kreator generowania mapy prowadzi krok po kroku od wyboru celu i obszaru przez dobór szablonu po gotowy plik.*
-
-Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręcznego ustawiania układu współrzędnych, siatki segmentów i parametrów eksportu:
+Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręcznego ustawiania układu współrzędnych, siatki segmentów i parametrów eksportu. Duży podgląd pokazuje wybrany teren, kompozycję i granice wyniku. Między krokami możesz przechodzić także z klawiatury:
 
 1. **Cel:** wybierz przeznaczenie mapy:
    * **Smartfon lub tablet (Locus Map, OsmAnd, OruxMaps):** plik MBTiles (albo SQLiteDB dla OsmAnd) z piramidą powiększeń do płynnego przybliżania i pracy offline,
@@ -37,7 +33,7 @@ Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręc
    * **Systemy GIS i aplikacje mobilne (QGIS, QField, Avenza Maps):** arkusz GeoTIFF w układzie PL-1992 (albo baza kafelkowa GeoPackage `.gpkg`),
    * **Projekt CAD (AutoCAD, ZWCAD, BricsCAD):** podkład rastrowy w wybranym pasie PL-2000 (strefy 5–8) lub PL-1992 ze skryptem wpasowania (`.scr`).
 2. **Obszar:** wskaż interesujący Cię teren:
-   * Prostokąt zaznaczony bezpośrednio na mapie (jeśli zaznaczyłeś obszar na mapie przed otwarciem kreatora, ten krok jest pomijany automatycznie, a w każdej chwili wrócisz do niego klikając *Obszar* na pasku kroków),
+   * Prostokąt zaznaczony bezpośrednio na mapie (jeśli zaznaczyłeś obszar przed otwarciem kreatora, sprawdź i potwierdź przejęty zasięg; możesz też zmienić jego granice),
    * Miejscowość, adres, współrzędne (WGS84, PL-1992 lub PL-2000) albo działka ewidencyjna z promieniem (w km) lub prostokątem według granic z rejestru ULDK GUGiK (z bezpiecznym marginesem),
    * Pas wzdłuż trasy wycieczki (plik GPX, KML, KMZ albo wektor GeoPackage `.gpkg` wybrany przyciskiem lub przeciągnięty na okno). Przycisk **Profil…** pozwala od razu obejrzeć profil wysokościowy wczytanego śladu.
 3. **Szablon:** wybierz gotową kompozycję dopasowaną do celu i aktywności:
@@ -49,17 +45,20 @@ Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręc
    * **Mapy niemieckie do 1945:** *Messtischblatt* 1:25 000 i *Karte des Deutschen Reiches* 1:100 000,
    * **Działka i granice katastralne:** ortofotomapa z granicami i numerami działek EGiB (oraz warianty dla CAD/GIS),
    * **Moje warstwy z okna głównego:** kompozycja wybrana aktualnie w oknie głównym programu.
-   * Suwaki w panelu po prawej regulują krycie warstw (np. cieniowania i szlaków), przycisk **Mikser warstw w oknie zaawansowanym...** otwiera pełny mikser, a przycisk **Zapisz jako szablon...** utrwala własny zestaw na liście szablonów (**Usuń szablon** go usuwa).
+   * Suwaki w panelu po prawej regulują krycie warstw (np. cieniowania i szlaków), przycisk **Mikser warstw…** otwiera pełny mikser, a przycisk **Zapisz jako szablon...** utrwala własny zestaw na liście szablonów (**Usuń szablon** go usuwa).
 4. **Zapis:** sprawdzenie szacunków i generowanie mapy:
-   * Wybierasz szczegółowość mapy, strukturę pliku (wielopoziomowa piramida powiększeń albo pojedynczy raster), folder docelowy oraz ewentualne opcje zaawansowane (korektę obrazu, własny zakres powiększeń, rozmiar piksela, układ CAD, podział KMZ na tomy, a dla formatów wieloskalowych przycisk **Dodaj skale...** / **Ustawienia skal...** oraz **Zakresy powiększeń i warstwy...**),
+   * Wybierasz szczegółowość mapy, strukturę pliku (wielopoziomowa piramida powiększeń albo pojedynczy raster), nazwę mapy i folder docelowy w osobnych polach oraz opcje zaawansowane (korektę obrazu, własny zakres powiększeń, rozmiar piksela, układ CAD, podział KMZ na tomy, a dla formatów wieloskalowych przycisk **Dodaj skale...** / **Ustawienia skal...** oraz **Zakresy powiększeń i warstwy...**),
    * Program szacuje liczbę segmentów, rozmiar i czas,
    * Kliknięcie **Generuj mapę** pobiera dane i zapisuje wynik z szacowanym czasem do końca, a po ukończeniu udostępnia przyciski **Pokaż w folderze** oraz **Przejdź do mapy w oknie głównym**.
+
+W kroku wyboru stylu **Wybierz w oknie…** przy stylu *Moje warstwy z okna głównego* pozwala zmienić zestaw w oknie głównym. Podczas zaznaczania tam obszaru zakończ pracę przyciskiem **Gotowe**, zanim rozpoczniesz pobieranie lub zmienisz sesję. W krokach 2–4 zamknięcie kreatora klawiszem <kbd>Esc</kbd> albo krzyżykiem wymaga potwierdzenia; <kbd>Esc</kbd> w polu wyszukiwania czyści tekst.
 
 ### Mapy wieloskalowe (Multi-Scale)
 Formaty MBTiles, GeoPackage, SQLiteDB i JNX mogą być tworzone jako **mapy wieloskalowe** – gotowe plany skal mają szablony turystyczne i historyczne, a do każdego stylu jednoskalowego możesz dodać własne skale przyciskiem **Dodaj skale...** (w kroku 4 zmienia on napis na **Ustawienia skal...** lub **Ustawienia skal (własne)**):
 * Przy dużym zbliżeniu widoczna jest mapa szczegółowa 1:10 000,
 * W miarę oddalania widok płynnie przełącza się na mapy 1:25 000, 1:50 000, 1:100 000 aż po mapę przeglądową, bez zlewających się napisów.
 * Okno **Ustawienia skal mapy wieloskalowej** wyświetla tabelę poziomów z kolumnami *Użyj*, *Skala*, *Piksel [m]*, *Powiększenie od*, *Zoom do* i *Wł. warstwy* oraz przyciski **Dodaj skalę**, **Usuń skalę**, **Edytuj warstwy skali...** i **Dobierz automatycznie**.
+* **Dodaj skalę** zachowuje ręcznie ustawione zakresy powiększeń; **Dobierz automatycznie** pyta przed ich zastąpieniem.
 * Przycisk **Zakresy powiększeń i warstwy...** w kroku 4 otwiera okno *Podgląd kafli i dopasowanie warstw kreatora*, w którym sprawdzisz gotowe kafle na różnych poziomach zoom oraz zmienisz krycie i tryby mieszania przed pobraniem.
 
 ---
@@ -78,7 +77,7 @@ Wyszukiwarka pozwala szybko ustawić mapę i siatkę pobierania na miejscowości
 
 ## Przesyłanie mapy na telefon przez Wi-Fi i kod QR
 
-**Gdzie:** menu *Narzędzia > Prześlij mapę na telefon (Wi-Fi)...* oraz przycisk **Wyślij na telefon...** w oknie eksportu mapy.
+**Gdzie:** menu *Eksport > Prześlij mapę na telefon (Wi-Fi)…* oraz przycisk **Wyślij na telefon...** w oknie eksportu mapy.
 
 ![Bezpośredni transfer mapy na telefon przez sieć Wi-Fi i kod QR]({{ '/pomoc/obrazy/16-wyslij-telefon.png' | relative_url }}){: loading="lazy" width="462" height="557"}
 
@@ -94,13 +93,13 @@ Narzędzie rozwiązuje problem niewygodnego podłączania kabli USB i wysyłania
 
 ## Konwerter map OziExplorer (.map)
 
-**Gdzie:** menu *Narzędzia > Konwertuj gotową mapę > Skan OziExplorer z plikiem kalibracji (.map)...* albo przeciągnięcie pliku `.map` lub całego folderu na okno programu (Drag & Drop).
+**Gdzie:** menu *Eksport > Konwertuj mapę z dysku (OziExplorer, GeoTIFF)…* albo przeciągnięcie pliku `.map` lub całego folderu na okno programu (Drag & Drop).
 
 ![Konwerter kalibrowanych map OziExplorer]({{ '/pomoc/obrazy/16-konwerter-ozi.png' | relative_url }}){: loading="lazy" width="552" height="576"}
 
 *Rysunek 4. Konwerter kalibrowanych map OziExplorer do formatów mobilnych i GPS.*
 
-Narzędzie przetwarza kalibrowane skany papierowych map turystycznych i archiwalnych (pliki `.map` wraz z rastrami JPG, PNG, TIF lub BMP) do nowoczesnych formatów mobilnych: **Garmin BirdsEye (JNX v4)**, **Garmin Custom Maps (KMZ)**, **MBTiles**, **SQLiteDB** oraz **OruxMaps**:
+Narzędzie przetwarza kalibrowane skany papierowych map turystycznych i archiwalnych (pliki `.map` wraz z rastrami JPG, PNG, TIF lub BMP) do nowoczesnych formatów mobilnych: **Garmin BirdsEye (JNX v4)**, **Garmin Custom Maps (KMZ)**, **MBTiles**, **GeoPackage**, **SQLiteDB** oraz **OruxMaps**:
 * **Automatyczna transformacja Datum (elipsoid historycznych):** program automatycznie wykrywa i przelicza historyczne elipsoidy odniesienia do współczesnej WGS84:
   * **Borowa Góra** (mapy Wojskowego Instytutu Geograficznego WIG 1:100 000 i 1:25 000),
   * **Potsdam / Rauenberg** (niemieckie mapy Messtischblatt 1:25 000 i Grossblatt),
@@ -114,7 +113,7 @@ Narzędzie przetwarza kalibrowane skany papierowych map turystycznych i archiwal
 
 ## Konwerter map GeoTIFF
 
-**Gdzie:** menu *Narzędzia > Konwertuj gotową mapę > Mapa GeoTIFF (.tif)...*
+**Gdzie:** menu *Eksport > Konwertuj mapę z dysku (OziExplorer, GeoTIFF)…*
 
 ![Okno konwertera map GeoTIFF]({{ '/pomoc/obrazy/16-konwerter-geotiff.png' | relative_url }}){: loading="lazy" width="556" height="457"}
 
@@ -142,7 +141,7 @@ Aby zapisać kafelkowany plik GeoTIFF z wewnętrznymi piramidami powiększeń (C
 1. Przyciskiem **Wybierz...** wskaż plik trasy wycieczki (GPX, KML, KMZ lub warstwę liniową wektora GeoPackage `.gpkg`).
 2. Kliknij **Pobierz wysokości z NMT**. Program łączy się z państwową usługą wysokościową NMT GUGiK (lotniczy skaning laserowy LIDAR) i pobiera rzeczywiste rzędne terenu dla każdego punktu trasy (dla obszaru Polski).
 3. Wykres prezentuje profil podłużny terenu wraz z kluczowymi statystykami: wysokością minimalną i maksymalną, dystansem oraz sumą podejść i zejść.
-4. Przycisk **Zapisz GPX z wysokościami...** tworzy wzbogacony plik GPX ze znacznikami `<ele>`, idealny do wgrania do zegarków sportowych (Garmin, Suunto, Coros) i odbiorników turystycznych.
+4. Przycisk **Zapisz GPX z wysokościami...** tworzy plik GPX ze znacznikami `<ele>`. Jeśli brak danych NMT dla wszystkich punktów, zapis jest niedostępny; przy częściowym pokryciu program podaje liczbę punktów z wysokościami. Przerwy między odcinkami śladu GPX są zaznaczone na wykresie, a dystans i przewyższenia liczone w obrębie odcinków.
 
 ---
 
@@ -180,7 +179,7 @@ Ekrany transrefleksyjne Garmin Memory-In-Pixel (seria Fenix, Epix, Forerunner, E
 
 ## Kopiowanie mapy do odbiornika Garmin (USB)
 
-**Gdzie:** menu *Narzędzia > Kopiuj mapę do Garmina (USB)...* oraz przycisk **Wyślij na telefon...** w oknie eksportu po wygenerowaniu `.jnx` lub `.kmz`.
+**Gdzie:** menu *Eksport > Kopiuj mapę na Garmina (USB)…* oraz przycisk **Wyślij na telefon...** w oknie eksportu po wygenerowaniu `.jnx` lub `.kmz`.
 
 Automatycznie skanuje podłączone do komputera napędy wymienne, wykrywa odbiorniki turystyczne Garmin pracujące w trybie pamięci masowej USB (oraz karty microSD) i jednym kliknięciem kopiuje wygenerowany plik `.kmz` lub `.jnx` bezpośrednio do właściwego folderu systemowego:
 * pliki KMZ trafiają automatycznie do `Garmin/CustomMaps`,

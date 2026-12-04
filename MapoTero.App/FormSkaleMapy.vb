@@ -1,4 +1,4 @@
-'Copyright (C) <2015-2026> pajakt, Kazimierz Niecikowski
+﻿'Copyright (C) <2015-2026> pajakt, Kazimierz Niecikowski
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
 'the Free Software Foundation, either version 3 of the License, or
@@ -290,7 +290,8 @@ Public Class FormSkaleMapy
         _wypelnianie = True
         DodajWierszDoTabeli(nowyPlan, True)
         _wypelnianie = False
-        PrzeliczZoomyAutomatycznie()
+        'Nowy wiersz ma już zalecany zakres powiększeń; dawniej przeliczenie wszystkich wierszy nadpisywało
+        'zakresy wpisane ręcznie (IN-K04)
         dgvSkale.Rows(dgvSkale.Rows.Count - 1).Selected = True
         AktualizujPrzyciskiSkal()
     End Sub
@@ -311,6 +312,11 @@ Public Class FormSkaleMapy
     End Sub
 
     Private Sub btnAuto_Click(sender As Object, e As EventArgs)
+        'Dobór od nowa zastępuje wszystkie wiersze albo zakresy powiększeń - bez pytania przepadały zmiany ręczne (IN-K04)
+        If Not Form1.TrybTestowyBezSieci AndAlso
+           MessageBox.Show(Me, "Dobrać skale od nowa? Zmiany wpisane ręcznie w tabeli (skale, piksel, zakresy powiększeń) zostaną zastąpione.",
+                           "Dobierz automatycznie", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                           MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Exit Sub
         If _planAuto IsNot Nothing AndAlso _planAuto.Count > 0 AndAlso _szablon.Wieloskalowy Then
             Wczytaj(_planAuto)
         Else
@@ -394,6 +400,7 @@ Public Class FormSkaleMapy
             silnik.SprawdzIZaktualizujParametry(punkt, px, UkladWspolrzednych.PL1992, wymus:=True)
             Using okno As New FormWarstwyZaawansowane(zestaw, zadanie, 0, silnik, New OpcjeKorekcjiMip With {.Wlaczona = False})
                 okno.Text &= " - skala " & w.Stopien.Opis
+                okno.UkryjKorekte()
                 If okno.ShowDialog(Me) = DialogResult.OK Then
                     Dim noweWarstwy = okno.Zestaw.Warstwy.Select(
                         Function(wz) WarstwaSzablonu.ZWarstwyWybranej(wz, w.Stopien.Warstwy.FirstOrDefault(

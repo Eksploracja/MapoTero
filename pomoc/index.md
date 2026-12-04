@@ -58,7 +58,7 @@ Skrócony opis obsługi znajdziesz również bezpośrednio w programie (menu *Po
 
 * Menu po lewej stronie prowadzi przez rozdziały w logicznej kolejności pracy z programem. Pole wyszukiwania u góry pozwala znaleźć dowolne słowo w całej dokumentacji.
 * Każde okno niezależnego narzędzia w programie posiada w dolnej części przycisk **Pomoc** (oraz skrót klawiszowy <kbd>F1</kbd>), który natychmiast wyświetla podręczną instrukcję wraz z bezpośrednim linkiem do właściwego rozdziału w dokumentacji.
-* Nazwy elementów programu zapisane są *kursywą*, dokładnie tak jak w oknach. Ścieżki menu mają postać *Narzędzia > Scalanie segmentów*.
+* Nazwy elementów programu zapisane są *kursywą*, dokładnie tak jak w oknach. Ścieżki menu mają postać *Eksport > Zapisz jako jeden arkusz (GeoTIFF, JPEG, PNG)…*.
 * Każda strona zaczyna się od najkrótszej drogi, a szczegóły techniczne i opcje zaawansowane opisane są niżej.
 * Współrzędne: w programie **X oznacza północ, a Y wschód** (konwencja geodezyjna). W programach CAD i GIS osie są przypisane odwrotnie.
 

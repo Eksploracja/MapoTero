@@ -1,4 +1,4 @@
-'Copyright (C) <2026>  MapoTero
+﻿'Copyright (C) <2026>  MapoTero
 '
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -36,6 +36,9 @@ Public Class FormDodajSerwer
     Public Property WynikNazwaZbioru As String = ""
 
     Private _wynikCap As WynikCapabilities
+    ''' <summary>Adres i opcja certyfikatu, z którymi pobrano _wynikCap.</summary>
+    Private _adresWyniku As String = ""
+    Private _ignorujSslWyniku As Boolean
     Private _blokadaCheck As Boolean = False
     Private ReadOnly _rozmiaryPiksela As New Dictionary(Of String, Double)(StringComparer.OrdinalIgnoreCase)
     Private _wybranaWarstwaWms As WarstwaWmsInfo
@@ -174,6 +177,7 @@ Public Class FormDodajSerwer
         Else
             If _wynikCap IsNot Nothing Then
                 _wynikCap = Nothing
+                _komunikatPrzedZmianaAdresu = Nothing
                 _wybranaWarstwaWms = Nothing
                 _wybranaWarstwaWmts = Nothing
                 _rozmiaryPiksela.Clear()
@@ -236,6 +240,7 @@ Public Class FormDodajSerwer
         Dim token = _przerwaniePolaczenia.Token
 
         _wynikCap = Nothing
+        _komunikatPrzedZmianaAdresu = Nothing
         _wybranaWarstwaWms = Nothing
         _wybranaWarstwaWmts = Nothing
         _rozmiaryPiksela.Clear()
@@ -256,6 +261,8 @@ Public Class FormDodajSerwer
             Dim wynik = Await KlientCapabilities.PobierzAsync(adres, chkIgnorujSsl.Checked, timeoutSekundy:=25, token:=token, srodekTestowy:=_srodekMapy)
             If token.IsCancellationRequested OrElse IsDisposed Then Exit Function
             _wynikCap = wynik
+            _adresWyniku = adres
+            _ignorujSslWyniku = chkIgnorujSsl.Checked
 
             If Not _wynikCap.Sukces Then
                 lblStatus.ForeColor = Color.Red
@@ -427,8 +434,40 @@ Public Class FormDodajSerwer
         Dim ile As Integer = 0
         ZliczZaznaczone(tvWarstwy.Nodes, ile)
         lblLiczbaZaznaczonych.Text = "Zaznaczono warstw do pobrania: " & ile
-        btnZapisz.Enabled = (ile > 0)
+        btnZapisz.Enabled = (ile > 0) AndAlso Not AdresInnyNizWarstw()
         AktualizujAcceptButton()
+    End Sub
+
+    ''' <summary>
+    ''' Czy adres albo opcja certyfikatu różnią się od tych, z którymi pobrano listę warstw. Dawniej po zmianie adresu
+    ''' zapis brał opis poprzedniej usługi (UI-02) - teraz zapis i próbka czekają na ponowne pobranie listy.
+    ''' </summary>
+    Private Function AdresInnyNizWarstw() As Boolean
+        If _wynikCap Is Nothing Then Return False
+        Return Not String.Equals(txtAdres.Text.Trim(), _adresWyniku, StringComparison.Ordinal) OrElse
+               chkIgnorujSsl.Checked <> _ignorujSslWyniku
+    End Function
+
+    Private _komunikatPrzedZmianaAdresu As String
+    Private _kolorPrzedZmianaAdresu As Color
+
+    Private Sub AdresLubCertyfikatZmieniony(sender As Object, e As EventArgs) Handles txtAdres.TextChanged, chkIgnorujSsl.CheckedChanged
+        If _wynikCap Is Nothing OrElse Not txtAdres.Enabled Then Exit Sub
+        If AdresInnyNizWarstw() Then
+            If _komunikatPrzedZmianaAdresu Is Nothing Then
+                _komunikatPrzedZmianaAdresu = lblStatus.Text
+                _kolorPrzedZmianaAdresu = lblStatus.ForeColor
+            End If
+            btnPobierzProbke.Enabled = False
+            lblStatus.ForeColor = Color.DarkOrange
+            lblStatus.Text = "Adres albo opcja certyfikatu różni się od usługi, której warstwy widać na liście. " &
+                             "Kliknij ""Pobierz listę warstw"", aby wczytać warstwy z nowego adresu."
+        ElseIf _komunikatPrzedZmianaAdresu IsNot Nothing Then
+            lblStatus.Text = _komunikatPrzedZmianaAdresu
+            lblStatus.ForeColor = _kolorPrzedZmianaAdresu
+            _komunikatPrzedZmianaAdresu = Nothing
+        End If
+        AktualizujLiczbeZaznaczonych()
     End Sub
 
     Private Sub ZliczZaznaczone(nodes As TreeNodeCollection, ByRef ile As Integer)
@@ -880,6 +919,7 @@ Public Class FormDodajSerwer
     End Sub
 
     Private Sub btnZapisz_Click(sender As Object, e As EventArgs) Handles btnZapisz.Click
+        If AdresInnyNizWarstw() Then Exit Sub
         Dim nazwaZbioru As String = txtNazwaZbioru.Text.Trim()
         Dim komunikatBledu As String = ""
         If Not PlikWarstw.CzyNazwaZbioruPoprawna(nazwaZbioru, komunikatBledu) Then

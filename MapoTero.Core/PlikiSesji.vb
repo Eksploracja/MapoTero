@@ -521,6 +521,41 @@ Public Class KonfiguracjaSesji
         Return NajnowszyFolderSesji(katalogDownload)
     End Function
 
+    ''' <summary>Pliki, które program zapisuje w folderze sesji obok segmentów.</summary>
+    Private Shared ReadOnly PlikiPomocniczeSesji As String() =
+        {"conf.txt", "korytarz.txt", "error.txt", "siatka_heksagonalna.txt", "siatka_kilometrowa.txt"}
+
+    ''' <summary>
+    ''' Wybiera z listy plików folderu te, które utworzyło pobieranie sesji: segmenty (przedrostek + numer według
+    ''' <paramref name="styl"/> albo nazwa TrekBuddy przedrostek_x_y) z dowolnymi rozszerzeniami, czyli także pliki
+    ''' georeferencji (.map, .kml, .jgw, .prj, .aux.xml…), oraz conf.txt i pliki pomocnicze sesji.
+    ''' Dawniej „Usuń pobrane” przenosiło do Kosza wszystkie pliki folderu, także obce pliki użytkownika (IN-G04).
+    ''' </summary>
+    Public Shared Function PlikiPobranejSesji(pliki As IEnumerable(Of String), prefiks As String, styl As StylNumeracji) As List(Of String)
+        Dim wynik As New List(Of String)()
+        If pliki Is Nothing Then Return wynik
+        prefiks = If(prefiks, "")
+        Dim wzorNumeru As String = If(styl = StylNumeracji.WierszKolumna, "^\d{2,}_\d{2,}$", "^\d+$")
+        For Each sciezka In pliki
+            If String.IsNullOrEmpty(sciezka) Then Continue For
+            Dim nazwa = Path.GetFileName(sciezka)
+            If PlikiPomocniczeSesji.Contains(nazwa, StringComparer.OrdinalIgnoreCase) Then
+                wynik.Add(sciezka)
+                Continue For
+            End If
+            If Not nazwa.StartsWith(prefiks, StringComparison.OrdinalIgnoreCase) Then Continue For
+            Dim reszta = nazwa.Substring(prefiks.Length)
+            Dim kropka = reszta.IndexOf("."c)
+            If kropka <= 0 Then Continue For
+            Dim numer = reszta.Substring(0, kropka)
+            If System.Text.RegularExpressions.Regex.IsMatch(numer, wzorNumeru, System.Text.RegularExpressions.RegexOptions.CultureInvariant) OrElse
+               System.Text.RegularExpressions.Regex.IsMatch(numer, "^_\d+_\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant) Then
+                wynik.Add(sciezka)
+            End If
+        Next
+        Return wynik
+    End Function
+
     Private Shared Function PelnaSciezka(sciezka As String) As String
         Try
             Return Path.GetFullPath(sciezka).TrimEnd("\"c, "/"c)

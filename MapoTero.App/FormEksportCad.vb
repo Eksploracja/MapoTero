@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -298,18 +298,15 @@ Public Class FormEksportCad
             End If
         End If
 
-        If Not String.Equals(_potwierdzoneNadpisanie, plikDxf, StringComparison.OrdinalIgnoreCase) Then
-            Dim istniejaceWyniki As New List(Of String)
-            If dxf AndAlso File.Exists(plikDxf) Then istniejaceWyniki.Add(Path.GetFileName(plikDxf))
-            If scr AndAlso File.Exists(plikScr) Then istniejaceWyniki.Add(Path.GetFileName(plikScr))
-            If lsp AndAlso File.Exists(plikLsp) Then istniejaceWyniki.Add(Path.GetFileName(plikLsp))
-            If istniejaceWyniki.Count > 0 Then
-                Dim odpNadpisz = MessageBox.Show("Następujące pliki już istnieją w folderze docelowym:" & vbCrLf &
-                                                 String.Join(", ", istniejaceWyniki) & vbCrLf & vbCrLf &
-                                                 "Czy chcesz je nadpisać?", "Pliki już istnieją",
-                                                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
-                If odpNadpisz <> DialogResult.Yes Then Exit Sub
-            End If
+        'okno zapisu potwierdziło tylko plik .dxf - istniejące .scr i .lsp wymagają osobnego pytania (UI-01)
+        Dim dxfPotwierdzony = String.Equals(_potwierdzoneNadpisanie, plikDxf, StringComparison.OrdinalIgnoreCase)
+        Dim istniejaceWyniki = EksportCad.PlikiDoNadpisania(plikDxf, dxf, scr, lsp, dxfPotwierdzony, AddressOf File.Exists)
+        If istniejaceWyniki.Count > 0 Then
+            Dim odpNadpisz = MessageBox.Show(Me, "Następujące pliki już istnieją w folderze docelowym:" & vbCrLf &
+                                             String.Join(", ", istniejaceWyniki.Select(Function(p) Path.GetFileName(p))) & vbCrLf & vbCrLf &
+                                             "Czy chcesz je nadpisać?", "Pliki już istnieją",
+                                             MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+            If odpNadpisz <> DialogResult.Yes Then Exit Sub
         End If
         _potwierdzoneNadpisanie = ""
 

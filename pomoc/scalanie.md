@@ -10,7 +10,7 @@ description: "Złączenie pobranych segmentów w jeden duży arkusz GeoTIFF, JPE
 Złączenie pobranych segmentów w jeden duży arkusz GeoTIFF, JPEG lub PNG z plikami kalibracji (format *Arkusz* w oknie *Eksport mapy*).
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** menu *Narzędzia > Scalanie segmentów* (<kbd>Ctrl</kbd>+<kbd>L</kbd>) albo okno *Eksport mapy* (<kbd>Ctrl</kbd>+<kbd>E</kbd>) z wybranym formatem *Arkusz*  
+**Gdzie w programie:** menu *Eksport > Zapisz jako jeden arkusz (GeoTIFF, JPEG, PNG)…* (<kbd>Ctrl</kbd>+<kbd>L</kbd>) albo okno *Eksport mapy* (<kbd>Ctrl</kbd>+<kbd>E</kbd>) z wybranym formatem *Arkusz*<br>
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -29,7 +29,7 @@ z podręczną instrukcją parametrów scalania.
 ## Najkrótsza droga
 
 1. Pobierz wszystkie segmenty mapy.
-2. Naciśnij <kbd>Ctrl</kbd>+<kbd>L</kbd> (lub wybierz *Narzędzia > Scalanie segmentów*), żeby otworzyć okno *Eksport mapy* z zaznaczonym formatem *Arkusz*.
+2. Naciśnij <kbd>Ctrl</kbd>+<kbd>L</kbd> (lub wybierz *Eksport > Zapisz jako jeden arkusz (GeoTIFF, JPEG, PNG)…*), żeby otworzyć okno *Eksport mapy* z zaznaczonym formatem *Arkusz*.
 3. Wybierz format arkusza na liście obok (domyślnie **GeoTIFF (kompresja JPEG)**), ewentualnie zaznacz *piramidy w GeoTIFF* oraz pliki georeferencji: *world file i .prj*, *.map*, *.tab*, *.kml*.
 4. Kliknij **Eksportuj**.
 5. Gotowy plik `_scalone_segmenty_<kol>x<wier>.tif` (lub `.jpg`/`.png`) powstanie w folderze sesji.
@@ -79,6 +79,12 @@ Po zapisaniu arkusza i zamknięciu okna eksportu okno CAD wybiera ten arkusz do 
 jeśli arkusz ma wstawiać program CAD bez obsługi GeoTIFF.
 
 ---
+
+## Atlas PDF do druku
+
+Aby przygotować wielostronicowy wydruk z pobranej sesji, wybierz *Eksport > Atlas PDF do druku…*. Atlas jest dostępny również z okna eksportu arkusza oraz z szybkiego kreatora. Wybierz format papieru, skalę i ewentualną zakładkę, a w podglądzie sprawdź skorowidz oraz poszczególne arkusze. Możesz dodać opisy, podziałkę, siatkę współrzędnych lub heksagonalną, ramkę i inne pobrane warstwy z korektą obrazu. Dla trasy arkusze obracają się zgodnie z jej przebiegiem. Drukuj gotowy PDF w rozmiarze rzeczywistym (100%).
+
+Podgląd atlasu przed pobraniem mapy topograficznej WMTS może różnić się skalą od końcowego pliku; program wyświetla wtedy ostrzeżenie. Podczas zapisu <kbd>Esc</kbd>, **Anuluj** i zamknięcie okna pytają o potwierdzenie przerwania.
 
 ## Opcje arkusza: siatki współrzędnych, stopka redakcyjna i ślad trasy
 

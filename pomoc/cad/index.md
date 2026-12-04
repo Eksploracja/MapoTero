@@ -11,7 +11,7 @@ description: "Mapa jako podkład w rysunku CAD: rysunek DXF, skrypt SCR albo pro
 Mapa jako podkład w rysunku CAD: rysunek DXF, skrypt SCR albo program LISP, z rastrami umieszczonymi na właściwych współrzędnych.
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** menu *Narzędzia > Eksport do CAD (DXF, skrypt SCR, LISP)...*  
+**Gdzie w programie:** menu *Eksport > Eksport do CAD (DXF, skrypt SCR, LISP)…*<br>
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -24,7 +24,7 @@ Mapa jako podkład w rysunku CAD: rysunek DXF, skrypt SCR albo program LISP, z r
 ## Najkrótsza droga
 
 1. Pobierz mapę w układzie **PL-2000** (strefa 5–8 dopasowana do obszaru) albo **PL-1992**, aby jednostką rysunku był **metr**.
-2. Wybierz menu *Narzędzia > Eksport do CAD (DXF, skrypt SCR, LISP)...*.
+2. Wybierz menu *Eksport > Eksport do CAD (DXF, skrypt SCR, LISP)…*.
 3. Zostaw wybrane *pobrane segmenty* (albo użyj przycisku **Scal** przy dużej liczbie segmentów).
 4. Zaznacz pliki wynikowe (`rysunek DXF`, `skrypt SCR`, opcjonalnie `program LISP`) i kliknij **Eksportuj**.
 5. Otwórz utworzony plik `_cad_<kol>x<wier>.dxf` bezpośrednio w programie CAD albo wstaw mapę do istniejącego rysunku poleceniem `SCRIPT` / `APPLOAD` ([Wstawianie w programach CAD](programy/)).
@@ -34,6 +34,8 @@ Mapa jako podkład w rysunku CAD: rysunek DXF, skrypt SCR albo program LISP, z r
 *Rysunek 1. Okno eksportu do CAD: wybór rastrów, elementów wektorowych i formatów.*
 
 ---
+
+Sesje pobrane w trybie TrekBuddy również można wykorzystać w eksporcie do CAD. Przy zapisie program osobno pyta o zastąpienie istniejących plików SCR i LISP, także po zatwierdzeniu nazwy DXF. Skrypt SCR używa pełnych ścieżek do rastrów; w LISP polecenie `U` cofa całe wstawienie mapy. Przy niekwadratowych pikselach program ostrzega przed utworzeniem SCR lub LISP.
 
 ## Rastry
 

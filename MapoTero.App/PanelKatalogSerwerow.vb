@@ -1,4 +1,4 @@
-'Copyright (C) <2026>  MapoTero
+﻿'Copyright (C) <2026>  MapoTero
 '
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -470,7 +470,7 @@ Public Class PanelKatalogSerwerow
         If _biezaceWpisy.Count > 0 Then
             If widoczne.Count = 0 Then
                 lblStatus.ForeColor = Color.DarkOrange
-                lblStatus.Text = "Brak usług pasujących do filtrów (naciśnij Esc w polu Szukaj, aby zresetować filtr)."
+                lblStatus.Text = "Brak usług pasujących do filtrów. Wyczyść pole Szukaj (Esc) albo zmień kategorię i pola ""Ukryj…""."
             Else
                 lblStatus.ForeColor = Color.DarkGreen
                 lblStatus.Text = "Wyświetlono " & widoczne.Count & " z " & _biezaceWpisy.Count & " usług."
@@ -488,6 +488,16 @@ Public Class PanelKatalogSerwerow
         End If
         AktualizujPrzyciskWlasnegoAdresu()
     End Sub
+
+    ''' <summary>Esc w niepustym polu „Szukaj” czyści filtr. Dawniej Esc trafiał najpierw do CancelButton okna
+    ''' i zamykał cały kreator serwerów (IN-K01); KeyDown pola nie dostawał tego klawisza.</summary>
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If keyData = Keys.Escape AndAlso txtSzukaj.Focused AndAlso txtSzukaj.Text <> "" Then
+            txtSzukaj.Clear()
+            Return True
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
 
     Private Async Sub txtSzukaj_KeyDown(sender As Object, e As KeyEventArgs) Handles txtSzukaj.KeyDown
         If e.KeyCode = Keys.Escape Then

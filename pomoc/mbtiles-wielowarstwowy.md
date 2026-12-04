@@ -11,7 +11,7 @@ Kompilacja kilku pobranych sesji do jednego pliku MBTiles lub OGC GeoPackage (.g
 powiększeń albo mieszać się z warstwami leżącymi pod nią.
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** menu *Narzędzia > MBTiles / GeoPackage wieloskalowy (łącz sesje)...*, przycisk *Wieloskalowy...* w oknie *Eksport mapy* (aktywny przy każdym formacie) oraz przycisk *Zakresy powiększeń i warstwy...* w kroku 4 *Szybkiego kreatora mapy*  
+**Gdzie w programie:** menu *Eksport > Połącz kilka sesji w mapę wieloskalową (MBTiles / GPKG)…*, przycisk *Wieloskalowy...* w oknie *Eksport mapy* (aktywny przy każdym formacie) oraz przycisk *Zakresy powiększeń i warstwy...* w kroku 4 *Szybkiego kreatora mapy*<br>
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -42,6 +42,8 @@ Kreator łączy wyłącznie **wcześniej pobrane sesje** (foldery z `conf.txt`) 
 *Rysunek 2. Okno „MBTiles wieloskalowy (łączenie pobranych sesji)”.*
 
 ---
+
+Możesz także dodać sesję pobraną w trybie TrekBuddy. Ponowne dodanie folderu sesji już widocznej na liście jest pomijane.
 
 ## Pobrane sesje mapowe i zakresy powiększeń
 

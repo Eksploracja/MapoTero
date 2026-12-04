@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -173,6 +173,12 @@ Public Class FormEksport
                 poczatkowyRodzaj = Ustawienia.OstatniEksport
             End If
             RadioDlaRodzaju(poczatkowyRodzaj).Checked = True
+            If DlaCad Then
+                'Eksport do CAD czyta tylko arkusz - po wyborze np. MBTiles dostawał pusty PlikArkusza bez komunikatu (IN-E04)
+                For Each rb In _wszystkieRadioFormatow
+                    If rb IsNot rbGeoTiff Then rb.Enabled = False
+                Next
+            End If
 
             WczytajSesje(uwagaFolderu)
             UsunNiepasujaceNakladki()
@@ -202,8 +208,10 @@ Public Class FormEksport
         Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
         Dim ramkaPionowa As Integer = Math.Max(0, Me.Height - Me.ClientSize.Height)
         Dim ramkaPozioma As Integer = Math.Max(0, Me.Width - Me.ClientSize.Width)
-        Dim wymaganyKlient As New Size(Math.Max(BazowaSzerokoscKlienta, Me.ClientSize.Width),
-                                       Math.Max(BazowaWysokoscKlienta, Me.ClientSize.Height))
+        'Przy włączonym przewijaniu ClientSize jest już zmniejszony - pełny rozmiar treści jest w AutoScrollMinSize
+        Dim tresc As Size = If(Me.AutoScroll AndAlso Not Me.AutoScrollMinSize.IsEmpty, Me.AutoScrollMinSize, Me.ClientSize)
+        Dim wymaganyKlient As New Size(Math.Max(BazowaSzerokoscKlienta, tresc.Width),
+                                       Math.Max(BazowaWysokoscKlienta, tresc.Height))
         Dim wymaganaWysokoscOkna As Integer = wymaganyKlient.Height + ramkaPionowa
         Dim wymaganaSzerokoscOkna As Integer = wymaganyKlient.Width + ramkaPozioma
         Dim maksDozwolonaWysokoscOkna As Integer = Math.Max(320, ekran.Height - 24)
@@ -1012,7 +1020,10 @@ Public Class FormEksport
                             Komunikat("Zapisano arkusz " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "), ale brakowało " & brakujace.Count &
                                       If(brakujace.Count = 1, " segmentu", " segmentów") & " (białe pola), m.in.: " & String.Join(", ", brakujace.Take(5)), Color.Red)
                         Else
-                            Komunikat("Zapisano arkusz " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "). Plik z georeferencją gotowy dla QGIS, Avenza Maps i QField. Do rysunku CAD (DXF / SCR) kliknij 'Eksport do CAD…'.", Color.Green)
+                            'W trybie dla CAD przycisk „Eksport do CAD…” jest ukryty - dawny tekst odsyłał do niego (IN-E03)
+                            Komunikat("Zapisano arkusz " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "). " &
+                                      If(DlaCad, "Zamknij to okno - arkusz zostanie wybrany w oknie Eksport do CAD.",
+                                         "Plik z georeferencją gotowy dla QGIS, Avenza Maps i QField. Do rysunku CAD (DXF / SCR) kliknij ""Eksport do CAD…""."), Color.Green)
                         End If
                     Case RodzajEksportu.TrekBuddy
                         Dim rozmiar As Long = If(File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0)

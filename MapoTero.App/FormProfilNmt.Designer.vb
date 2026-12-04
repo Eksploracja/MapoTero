@@ -1,4 +1,4 @@
-<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()>
+﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()>
 Partial Class FormProfilNmt
     Inherits System.Windows.Forms.Form
 
@@ -125,7 +125,7 @@ Partial Class FormProfilNmt
         '
         'dlgPlik
         '
-        Me.dlgPlik.Filter = "Trasy (*.gpx;*.kml;*.kmz)|*.gpx;*.kml;*.kmz|Wszystkie pliki (*.*)|*.*"
+        Me.dlgPlik.Filter = "Trasy (*.gpx;*.kml;*.kmz;*.gpkg)|*.gpx;*.kml;*.kmz;*.gpkg|Wszystkie pliki (*.*)|*.*"
         Me.dlgPlik.Title = "Plik trasy"
         '
         'dlgZapiszGpx

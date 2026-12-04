@@ -103,7 +103,7 @@ Pobrane segmenty możesz od razu wyeksportować i przesłać do wybranej aplikac
 
 ### Wariant B: Kopia do odbiornika Garmin (KMZ lub JNX)
 1. W oknie *Eksport mapy* wybierz **KMZ (Garmin Custom Maps)** lub wielopoziomowy **JNX (Garmin BirdsEye)**.
-2. Po wygenerowaniu pliku kliknij **Wyślij na telefon...** (dla `.jnx` od razu uruchamia kopiowanie na Garmina, a dla `.kmz` wykrywa podłączony odbiornik USB) albo wybierz z menu *Narzędzia > Kopiuj mapę do Garmina (USB)...*, żeby zapisać plik w folderze `Garmin/CustomMaps` lub `Garmin/BirdsEye`.
+2. Po wygenerowaniu pliku kliknij **Wyślij na telefon...** (dla `.jnx` od razu uruchamia kopiowanie na Garmina, a dla `.kmz` wykrywa podłączony odbiornik USB) albo wybierz z menu *Eksport > Kopiuj mapę na Garmina (USB)…*, żeby zapisać plik w folderze `Garmin/CustomMaps` lub `Garmin/BirdsEye`.
 
 ### Wariant C: Kafelkowany arkusz do programu GIS (GeoTIFF)
 1. W oknie *Eksport mapy* wybierz format **Arkusz**, a obok format **GeoTIFF (bezstratny)** lub **GeoTIFF (kompresja JPEG)** (opcjonalnie z zaznaczonym polem *piramidy w GeoTIFF*).

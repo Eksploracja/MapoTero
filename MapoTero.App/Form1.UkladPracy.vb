@@ -411,7 +411,7 @@ Partial Public Class Form1
             Dim data = File.GetLastWriteTime(Path.Combine(f, "conf.txt")).ToString("d MMM HH:mm", _kulturaPl)
             Dim pozycja As New ToolStripMenuItem(nazwa & "   (" & data & ")", Nothing,
                                                  Sub()
-                                                     If PobieranieTrwa("Wczytanie innej sesji") Then Return
+                                                     If PobieranieTrwa("Wczytanie innej sesji") OrElse PasekKreatoraOtwarty("Wczytanie innej sesji") Then Return
                                                      WczytajConfZFolderu(f, wybranyPrzezUzytkownika:=True)
                                                  End Sub) With {.ToolTipText = f}
             If String.Equals(f.TrimEnd("\"c), If(FolderSesji, "").TrimEnd("\"c), StringComparison.OrdinalIgnoreCase) Then pozycja.Checked = True
@@ -1699,7 +1699,13 @@ Partial Public Class Form1
         ToolTip1.SetToolTip(btnPrzejdzDoEksportu, "Utwórz plik mapy z segmentów już pobranych do folderu sesji.")
         btnPrzejdzDoEksportu.AutoSize = False
         btnPrzejdzDoEksportu.MinimumSize = Size.Empty
-        btnPrzejdzDoEksportu.Size = New Size(Px(160), Px(25))
+        'szerokość z napisu (pogrubionego, gdy przycisk jest wyróżniony) - stałe 160 px ucinało napis do
+        '„Eksportuj pobraną map” na ekranie 1366×768 (IN-W01)
+        Dim szerPrzyciskowStanu As Integer
+        Using pogrubiona As New Font(btnPrzejdzDoEksportu.Font, FontStyle.Bold)
+            szerPrzyciskowStanu = Math.Max(Px(160), TextRenderer.MeasureText(btnPrzejdzDoEksportu.Text, pogrubiona).Width + Px(20))
+        End Using
+        btnPrzejdzDoEksportu.Size = New Size(szerPrzyciskowStanu, Px(25))
         btnPrzejdzDoEksportu.Margin = Padding.Empty
         btnPrzejdzDoEksportu.FlatAppearance.BorderSize = 1
         StylPrzyciskuAkcji(btnPrzejdzDoEksportu, _podswietlEksport)
@@ -1710,7 +1716,7 @@ Partial Public Class Form1
         ToolTip1.SetToolTip(_btnAtlasSesji, "Utwórz wielostronicowy atlas PDF do druku (A5/A4/A3) z pobranych segmentów.")
         _btnAtlasSesji.AutoSize = False
         _btnAtlasSesji.MinimumSize = Size.Empty
-        _btnAtlasSesji.Size = New Size(Px(160), Px(24))
+        _btnAtlasSesji.Size = New Size(szerPrzyciskowStanu, Px(24))
         _btnAtlasSesji.Margin = New Padding(0, Px(2), 0, 0)
         _btnAtlasSesji.Visible = False
         AddHandler _btnAtlasSesji.Click, AddressOf OtworzAtlasPdf
