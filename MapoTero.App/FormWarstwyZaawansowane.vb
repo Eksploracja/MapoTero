@@ -57,6 +57,11 @@ Public Class FormWarstwyZaawansowane
     Private ReadOnly _lblZoom As New Label()
     Private ReadOnly _btnKorekta As New Button()
     Private ReadOnly _podpowiedz As New ToolTip() With {.InitialDelay = 500, .ReshowDelay = 500, .AutoPopDelay = 15000}
+
+    Private Const PodpowiedzLuk As String =
+        "Tryb ""8 Tylko w lukach"": warstwa uzupełniająca. Wypełnia miejsca, w których warstwa bezpośrednio nad nią nie ma danych" & vbCrLf &
+        "(obszar poza jej zasięgiem, puste kafle, przezroczyste fragmenty). Program pobiera ją tylko dla segmentów z lukami," & vbCrLf &
+        "więc pobieranie trwa krócej niż przy zwykłym układzie dwóch warstw. Białe tło obrazu bez przezroczystości nie jest luką."
     Private ReadOnly _fontCombo As New Font(Font.FontFamily, 8.25!)
     Private ReadOnly _fontSymbol As New Font("Segoe UI Symbol", 8.25!)
     Private _opcjeKorekty As New OpcjeKorekcjiMip()
@@ -303,14 +308,16 @@ Public Class FormWarstwyZaawansowane
                 .Margin = New Padding(1, 2, 1, 1),
                 .Font = _fontCombo
             }
-            cmbTryb.Items.AddRange(TrybMieszaniaRozszerzenia.WszystkieNazwy)
             If i = 0 Then
-                cmbTryb.SelectedIndex = 0
-                cmbTryb.Enabled = False
-                _podpowiedz.SetToolTip(cmbTryb, "Podkład (warstwa 1) rysowany jest jako tło w trybie zwykłym.")
+                'podkład nie ma pod sobą czego mieszać - może być tylko zwykły albo uzupełniać luki warstwy nad nim
+                cmbTryb.Items.AddRange({TrybMieszaniaRozszerzenia.NazwaWyswietlana(TrybMieszania.Zwykly),
+                                        TrybMieszaniaRozszerzenia.NazwaWyswietlana(TrybMieszania.UzupelnijLuki)})
+                cmbTryb.SelectedIndex = If(w.TrybMieszania = TrybMieszania.UzupelnijLuki, 1, 0)
+                _podpowiedz.SetToolTip(cmbTryb, "Podkład (warstwa 1) rysowany jest jako tło w trybie zwykłym." & vbCrLf & PodpowiedzLuk)
             Else
+                cmbTryb.Items.AddRange(TrybMieszaniaRozszerzenia.WszystkieNazwy)
                 cmbTryb.SelectedIndex = CInt(w.TrybMieszania)
-                _podpowiedz.SetToolTip(cmbTryb, "Tryb mieszania tej warstwy z warstwami leżącymi pod nią.")
+                _podpowiedz.SetToolTip(cmbTryb, "Tryb mieszania tej warstwy z warstwami leżącymi pod nią." & vbCrLf & PodpowiedzLuk)
             End If
 
             Dim suwak As New TrackBar With {.Minimum = ZestawWarstw.MinKrycie, .Maximum = ZestawWarstw.PelneKrycie, .SmallChange = 5,
@@ -337,7 +344,7 @@ Public Class FormWarstwyZaawansowane
             AddHandler cmbTryb.SelectedIndexChanged,
                 Sub(s, e)
                     Zaznacz(indeks)
-                    Dim wybranyTryb As TrybMieszania = CType(cmbTryb.SelectedIndex, TrybMieszania)
+                    Dim wybranyTryb As TrybMieszania = TrybMieszaniaRozszerzenia.ZTekstu(CStr(cmbTryb.SelectedItem))
                     _zestaw.UstawTrybMieszania(indeks, wybranyTryb)
                     OdswiezPodglad()
                 End Sub

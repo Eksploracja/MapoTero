@@ -132,6 +132,10 @@ Public Class WynikPobierania
     Public Property PierwszyBlad As String = ""
     Public Property StanSegmentow As StanSegmentowSesji
     Public Property Przerwano As Boolean
+    ''' <summary>Czy zestaw ma warstwę uzupełniającą (tryb „Tylko w lukach”) pod inną warstwą.</summary>
+    Public Property MaUzupelnienie As Boolean
+    ''' <summary>Liczba segmentów, dla których pobrano warstwę uzupełniającą (warstwa nad nią miała luki).</summary>
+    Public Property Uzupelnione As Integer
 End Class
 
 ''' <summary>
@@ -400,6 +404,9 @@ Public NotInheritable Class PobieranieSegmentow
 
         Dim plikBledow As String = Path.Combine(z.Folder, "error.txt")
         Dim przyczyny As New ConcurrentDictionary(Of Integer, String)
+        'segmenty, dla których pobrano warstwę uzupełniającą (tryb „Tylko w lukach”) - do podsumowania oszczędności
+        Dim uzupelnione As New ConcurrentDictionary(Of Integer, Byte)
+        wynik.MaUzupelnienie = Enumerable.Range(0, grupy.Count).Any(Function(ix) GrupaZapytania.CzyUzupelnienie(grupy, ix))
         'odświeżanie: segmenty już pobrane ponownie (kolejne próby pomijają je); każdy wątek zapisuje inne pozycje
         Dim odswiezone(Math.Max(0, segmenty.Count - 1)) As Boolean
         Dim rozpoczete As Boolean() = Nothing, zapisane As Boolean() = Nothing
@@ -431,7 +438,8 @@ Public NotInheritable Class PobieranieSegmentow
                                 (z.Odswiez AndAlso Not odswiezone(sg.Indeks))
                             If pobierz Then
                                 If skladanie Then
-                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze).ConfigureAwait(False)
+                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze,
+                                                                  Sub() uzupelnione.TryAdd(sg.Indeks, 0)).ConfigureAwait(False)
                                 Else
                                     blad = Await PobierzPojedynczySegmentWmsAsync(z, grupy(0), zasieg, s.BokSegmentuPx, plik, ukladyZastepcze, token).ConfigureAwait(False)
                                 End If
@@ -444,7 +452,8 @@ Public NotInheritable Class PobieranieSegmentow
                             If pobierz AndAlso blad = "" AndAlso z.PonawiajBialeSegmenty AndAlso Not z.Przezroczystosc AndAlso Not maKafelkowe AndAlso
                                CzyPustyBialyPlik(plik) Then
                                 If skladanie Then
-                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze).ConfigureAwait(False)
+                                    blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze,
+                                                                  Sub() uzupelnione.TryAdd(sg.Indeks, 0)).ConfigureAwait(False)
                                 Else
                                     blad = Await PobierzPojedynczySegmentWmsAsync(z, grupy(0), zasieg, s.BokSegmentuPx, plik, ukladyZastepcze, token).ConfigureAwait(False)
                                 End If
@@ -523,6 +532,7 @@ Public NotInheritable Class PobieranieSegmentow
             End If
         Next
         wynik.Nieudane = brakujace.Count
+        wynik.Uzupelnione = uzupelnione.Count
         If brakujace.Count = 0 Then
             If File.Exists(plikBledow) Then File.Delete(plikBledow)
             'komplet segmentów - pobrane kafle WMTS nie są już potrzebne
@@ -850,8 +860,9 @@ Public NotInheritable Class PobieranieSegmentow
     Private Shared Async Function ZlozSegmentAsync(z As ZadaniePobierania, grupy As List(Of GrupaZapytania),
                                                    uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg,
                                                    bok As Integer, plikDocelowy As String, token As CancellationToken,
-                                                   Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing) As Task(Of String)
-        Dim wynik = Await ZlozWarstwyAsync(z, grupy, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
+                                                   Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing,
+                                                   Optional poUzupelnieniu As Action = Nothing) As Task(Of String)
+        Dim wynik = Await ZlozWarstwyAsync(z, grupy, uslugiWmts, zasieg, bok, token, ukladyZastepcze, poUzupelnieniu).ConfigureAwait(False)
         If wynik.Item2 <> "" Then Return wynik.Item2
         Try
             Dim dane() As Byte = Await Task.Run(Function() ZrodloWmts.Koduj(NakladanieObrazow.DoBitmapy(wynik.Item1, bok, bok), z.Format, z.JakoscJpegWmts), token).ConfigureAwait(False)
@@ -866,31 +877,61 @@ Public NotInheritable Class PobieranieSegmentow
 
     ''' <summary>
     ''' Pobiera grupy warstw obszaru i nakłada je z kryciem. Wynik: (piksele ARGB wierszami, pusty tekst) albo (Nothing, błąd).
+    ''' Grupa w trybie „Tylko w lukach” jest pobierana dopiero po grupie leżącej nad nią i tylko wtedy, gdy ta ma luki
+    ''' (przezroczyste piksele); wtedy wywoływane jest <paramref name="poUzupelnieniu"/>.
     ''' </summary>
     Friend Shared Async Function ZlozWarstwyAsync(z As ZadaniePobierania, grupy As List(Of GrupaZapytania),
                                                   uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg, bok As Integer,
                                                   token As CancellationToken,
-                                                  Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing) As Task(Of Tuple(Of Integer(), String))
-        Dim szerokosc As Integer = bok, wysokosc As Integer = bok
-        Dim piksele(szerokosc * wysokosc - 1) As Integer
-        For i = 0 To grupy.Count - 1
+                                                  Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing,
+                                                  Optional poUzupelnieniu As Action = Nothing) As Task(Of Tuple(Of Integer(), String))
+        Dim piksele(bok * bok - 1) As Integer
+        Dim i As Integer = 0
+        While i < grupy.Count
             Dim g = grupy(i)
-            If g.CzyKafelkowa Then
-                'kafle WMTS/XYZ/TMS mają już przezroczystość pikseli - nakładane jak warstwy WMS
-                Dim kafle = Await uslugiWmts(g.Adres).PikseleAsync(g.Warstwy, zasieg, bok, token).ConfigureAwait(False)
-                If kafle.Item2 <> "" Then Return Tuple.Create(CType(Nothing, Integer()), "warstwa " & String.Join(",", g.Warstwy) & ": " & kafle.Item2)
-                NakladanieWarstw.Naloz(piksele, kafle.Item1, g.Krycie, g.TrybMieszania)
-                Continue For
+            If GrupaZapytania.CzyUzupelnienie(grupy, i) Then
+                'najpierw warstwa nad uzupełniającą; uzupełniającą pobiera się tylko pod luki, żeby nie pobierać jej na całym obszarze
+                Dim gora = grupy(i + 1)
+                Dim pxGora = Await PikseleGrupyAsync(z, grupy, i + 1, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
+                If pxGora.Item2 <> "" Then Return pxGora
+                If LukiWarstwy.MaLuki(pxGora.Item1) Then
+                    Dim pxDol = Await PikseleGrupyAsync(z, grupy, i, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
+                    If pxDol.Item2 <> "" Then Return pxDol
+                    NakladanieWarstw.Naloz(piksele, pxDol.Item1, g.Krycie, TrybMieszania.Zwykly)
+                    poUzupelnieniu?.Invoke()
+                End If
+                NakladanieWarstw.Naloz(piksele, pxGora.Item1, gora.Krycie, gora.TrybMieszania)
+                i += 2
+                Continue While
             End If
-            'warstwy nad podkładem, z innym trybem mieszania i warstwa częściowo przezroczysta - PNG z przezroczystym tłem (JPEG przykryłby niższe warstwy bielą)
-            Dim przezroczyste As Boolean = i > 0 OrElse g.Krycie < ZestawWarstw.PelneKrycie OrElse g.TrybMieszania <> TrybMieszania.Zwykly OrElse z.Przezroczystosc
-            Dim format As String = If(przezroczyste, "png", z.Format)
-            Dim res = Await PobierzGrupeWmsAsync(z, g, zasieg, bok, format, przezroczyste, ukladyZastepcze, token).ConfigureAwait(False)
-            If res.Item3 <> "" Then Return Tuple.Create(CType(Nothing, Integer()), "warstwa " & String.Join(",", g.Warstwy) & ": " & res.Item3)
-            Dim px = If(res.Item2, NakladanieObrazow.Piksele(res.Item1, szerokosc, wysokosc))
-            NakladanieWarstw.Naloz(piksele, px, g.Krycie, g.TrybMieszania)
-        Next
+            Dim px = Await PikseleGrupyAsync(z, grupy, i, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
+            If px.Item2 <> "" Then Return px
+            NakladanieWarstw.Naloz(piksele, px.Item1, g.Krycie, g.TrybMieszania)
+            i += 1
+        End While
         Return Tuple.Create(piksele, "")
+    End Function
+
+    ''' <summary>Piksele jednej grupy warstw segmentu: (piksele ARGB, pusty tekst) albo (Nothing, błąd z nazwą warstwy).</summary>
+    Private Shared Async Function PikseleGrupyAsync(z As ZadaniePobierania, grupy As List(Of GrupaZapytania), i As Integer,
+                                                    uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg, bok As Integer,
+                                                    token As CancellationToken,
+                                                    ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych)) As Task(Of Tuple(Of Integer(), String))
+        Dim g = grupy(i)
+        If g.CzyKafelkowa Then
+            'kafle WMTS/XYZ/TMS mają już przezroczystość pikseli - nakładane jak warstwy WMS
+            Dim kafle = Await uslugiWmts(g.Adres).PikseleAsync(g.Warstwy, zasieg, bok, token).ConfigureAwait(False)
+            If kafle.Item2 <> "" Then Return Tuple.Create(CType(Nothing, Integer()), "warstwa " & String.Join(",", g.Warstwy) & ": " & kafle.Item2)
+            Return Tuple.Create(kafle.Item1, "")
+        End If
+        'warstwy nad podkładem, z innym trybem mieszania i warstwa częściowo przezroczysta - PNG z przezroczystym tłem (JPEG przykryłby niższe warstwy bielą);
+        'warstwa uzupełniająca na spodzie nie potrzebuje przezroczystości - jej luki i tak nie mają czego odsłonić
+        Dim innyTryb As Boolean = g.TrybMieszania <> TrybMieszania.Zwykly AndAlso Not g.Uzupelniajaca
+        Dim przezroczyste As Boolean = i > 0 OrElse g.Krycie < ZestawWarstw.PelneKrycie OrElse innyTryb OrElse z.Przezroczystosc
+        Dim format As String = If(przezroczyste, "png", z.Format)
+        Dim res = Await PobierzGrupeWmsAsync(z, g, zasieg, bok, format, przezroczyste, ukladyZastepcze, token).ConfigureAwait(False)
+        If res.Item3 <> "" Then Return Tuple.Create(CType(Nothing, Integer()), "warstwa " & String.Join(",", g.Warstwy) & ": " & res.Item3)
+        Return Tuple.Create(If(res.Item2, NakladanieObrazow.Piksele(res.Item1, bok, bok)), "")
     End Function
 
     ''' <summary>

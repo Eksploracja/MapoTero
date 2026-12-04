@@ -16,6 +16,10 @@
 
 ## Aktualności
 
+**Warstwa uzupełniająca: podkład tylko w lukach mapy**
+
+* Nowy tryb mieszania *8 Tylko w lukach* w oknie Warstwy - zaawansowane. Warstwa w tym trybie wypełnia miejsca, w których warstwa bezpośrednio nad nią nie ma danych (obszar poza zasięgiem, puste kafle, przezroczyste fragmenty). Program pobiera ją tylko dla segmentów z lukami, więc mapę o dziurawym zasięgu uzupełnisz bez pobierania drugiej warstwy na całym obszarze. Komunikat po pobraniu podaje, dla ilu segmentów pobrano warstwę uzupełniającą.
+
 **Poprawki po audycie wersji 3.19**
 
 * Dokładniejsze rozpoznawanie układów współrzędnych map OziExplorer, plików `.prj`, GeoJSON i GeoPackage oraz poprawione opisy siatek i ślady tras na wydrukach.

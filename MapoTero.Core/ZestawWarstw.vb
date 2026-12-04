@@ -86,6 +86,13 @@ Public Class GrupaZapytania
     Public Property Nakladka As Boolean
     Public Property IgnorujSsl As Boolean
 
+    ''' <summary>Czy grupa jest warstwą uzupełniającą (tryb „Tylko w lukach” - pobierana tylko pod lukami grupy nad nią).</summary>
+    Public ReadOnly Property Uzupelniajaca As Boolean
+        Get
+            Return TrybMieszania = TrybMieszania.UzupelnijLuki
+        End Get
+    End Property
+
     Public ReadOnly Property EfektywnyTyp As TypUslugiMapowej
         Get
             Return KafleXyz.WybierzTyp(Adres, TypZrodla)
@@ -103,6 +110,45 @@ Public Class GrupaZapytania
             Return EfektywnyTyp = TypUslugiMapowej.Wmts
         End Get
     End Property
+
+    ''' <summary>
+    ''' Czy grupa o indeksie <paramref name="indeks"/> jest uzupełnieniem luk grupy leżącej nad nią: tryb „Tylko w lukach”,
+    ''' a nad nią zwykła (nieuzupełniająca) grupa. Na wierzchu kanapki tryb nie ma czego uzupełniać i działa jak Zwykły.
+    ''' </summary>
+    Public Shared Function CzyUzupelnienie(grupy As IList(Of GrupaZapytania), indeks As Integer) As Boolean
+        Return grupy IsNot Nothing AndAlso indeks >= 0 AndAlso indeks + 1 < grupy.Count AndAlso
+               grupy(indeks).Uzupelniajaca AndAlso Not grupy(indeks + 1).Uzupelniajaca
+    End Function
+End Class
+
+''' <summary>Wykrywanie luk (miejsc bez danych) w obrazie warstwy - dla trybu „Tylko w lukach”.</summary>
+Public NotInheritable Class LukiWarstwy
+
+    Private Sub New()
+    End Sub
+
+    ''' <summary>
+    ''' Czy obraz warstwy ma luki: piksele całkowicie lub częściowo przezroczyste (obszar poza zasięgiem danych
+    ''' w PNG z przezroczystym tłem, puste kafle HTTP 404/204). Brak obrazu oznacza lukę na całym segmencie.
+    ''' Białe lub czarne wypełnienie nieprzezroczystego obrazu nie jest luką - białe są też drogi i pola na mapie.
+    ''' </summary>
+    Public Shared Function MaLuki(piksele() As Integer) As Boolean
+        If piksele Is Nothing OrElse piksele.Length = 0 Then Return True
+        For Each p In piksele
+            If (p >> 24 And &HFF) < 255 Then Return True
+        Next
+        Return False
+    End Function
+
+    ''' <summary>Udział pikseli luk w obrazie (0-1); brak obrazu - 1.</summary>
+    Public Shared Function UdzialLuk(piksele() As Integer) As Double
+        If piksele Is Nothing OrElse piksele.Length = 0 Then Return 1.0
+        Dim n As Integer = 0
+        For Each p In piksele
+            If (p >> 24 And &HFF) < 255 Then n += 1
+        Next
+        Return n / CDbl(piksele.Length)
+    End Function
 End Class
 
 ''' <summary>Wynik dodawania warstwy do zestawu.</summary>
@@ -662,6 +708,8 @@ Public NotInheritable Class NakladanieWarstw
         If cel Is Nothing OrElse warstwa Is Nothing Then Exit Sub
         Dim k As Double = Math.Max(0, Math.Min(100, krycie)) / 100.0
         Dim n As Integer = Math.Min(cel.Length, warstwa.Length)
+        'warstwa uzupełniająca luki leży pod warstwą z lukami, więc nakłada się ją zwykle
+        If tryb = TrybMieszania.UzupelnijLuki Then tryb = TrybMieszania.Zwykly
         If tryb = TrybMieszania.Zwykly Then
             For i = 0 To n - 1
                 Dim s As Integer = warstwa(i)

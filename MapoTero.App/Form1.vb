@@ -3255,7 +3255,10 @@ Public Class Form1
                           "). Wykaz tych segmentów i przyczyny błędów w pliku error.txt", Color.Red)
             End If
         Else
-            Komunikat("Zakończono pobieranie. Mapa znajduje się w katalogu " & zadanie.Folder, Color.Green)
+            'warstwa uzupełniająca: ile segmentów miało luki - użytkownik widzi, ile pobierania zaoszczędził
+            Dim opisLuk As String = If(wynik.MaUzupelnienie,
+                $" Warstwę uzupełniającą pobrano dla {wynik.Uzupelnione} z {wynik.Wszystkie} {Odmiana(wynik.Wszystkie, "segmentu", "segmentów", "segmentów")}.", "")
+            Komunikat("Zakończono pobieranie. Mapa znajduje się w katalogu " & zadanie.Folder & opisLuk, Color.Green)
         End If
         'folder pobierania (FolderSesji mógł się w międzyczasie zmienić)
         btnScalanie.Enabled = True

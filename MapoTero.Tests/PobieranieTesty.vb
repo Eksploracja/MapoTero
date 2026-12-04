@@ -168,6 +168,65 @@ Public Class PobieranieTesty
         End Using
     End Function
 
+    Private Shared Function ObrazPngArgb(bok As Integer, kolor As Color) As Byte()
+        Using bmp As New Bitmap(bok, bok, PixelFormat.Format32bppArgb)
+            Using g = Graphics.FromImage(bmp)
+                g.Clear(kolor)
+            End Using
+            Using ms As New MemoryStream()
+                bmp.Save(ms, ImageFormat.Png)
+                Return ms.ToArray()
+            End Using
+        End Using
+    End Function
+
+    <Fact>
+    Public Async Function WarstwaUzupelniajaca_PobieranaTylkoDlaSegmentowZLukami() As Task
+        'warstwa główna ma luki (przezroczysty obraz) tylko w lewej kolumnie siatki (Y od 600000 m);
+        'warstwa uzupełniająca w trybie „Tylko w lukach” powinna zostać pobrana tylko dla tych 2 z 6 segmentów
+        Dim folder = NowyFolder()
+        Dim zielony = ObrazPngArgb(64, Color.Green)
+        Dim przezroczysty = ObrazPngArgb(64, Color.Transparent)
+        Dim czerwony = ObrazPngArgb(64, Color.Red)
+        Dim zapytaniaPodkladu As Integer = 0
+        Using serwer As New SerwerTestowy(Function(w)
+                                              If w.IndexOf("podklad", StringComparison.OrdinalIgnoreCase) >= 0 Then
+                                                  Interlocked.Increment(zapytaniaPodkladu)
+                                                  Return Tuple.Create(200, "image/png", czerwony)
+                                              End If
+                                              Dim luka = w.Contains("600000")
+                                              Return Tuple.Create(200, "image/png", If(luka, przezroczysty, zielony))
+                                          End Function)
+            Try
+                Dim z = Zadanie(serwer.Adres, folder)
+                z.Warstwy = New List(Of String) From {"podklad", "glowna"}
+                z.TrybyMieszania = "7;0"
+                Dim wynik = Await PobieranieSegmentow.PobierzAsync(z, Nothing, CancellationToken.None)
+
+                Assert.Equal(0, wynik.Nieudane)
+                Assert.True(wynik.MaUzupelnienie)
+                Assert.Equal(2, wynik.Uzupelnione)
+                Assert.Equal(2, Volatile.Read(zapytaniaPodkladu))
+                Assert.Equal(6 + 2, serwer.LiczbaZapytan)
+                'segment z luką ma barwę warstwy uzupełniającej, pozostałe - warstwy głównej
+                Dim pliki = Directory.GetFiles(folder, "_*.png")
+                Assert.Equal(6, pliki.Length)
+                Dim czerwone = 0, zielone = 0
+                For Each plik In pliki
+                    Using bmp As New Bitmap(plik)
+                        Dim k = bmp.GetPixel(10, 10).ToArgb()
+                        If k = Color.Red.ToArgb() Then czerwone += 1
+                        If k = Color.Green.ToArgb() Then zielone += 1
+                    End Using
+                Next
+                Assert.Equal(2, czerwone)
+                Assert.Equal(4, zielone)
+            Finally
+                Usun(folder)
+            End Try
+        End Using
+    End Function
+
     <Fact>
     Public Async Function KompletSegmentow_BezBledowIZPlikiemKoordynat() As Task
         Dim folder = NowyFolder()

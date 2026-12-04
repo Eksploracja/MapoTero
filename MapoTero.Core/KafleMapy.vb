@@ -680,6 +680,12 @@ Public Enum TrybMieszania
     ''' Starsze wersje programu czytają tę wartość jako tryb Zwykły.
     ''' </summary>
     RzezbaTerenu = 6
+    ''' <summary>
+    ''' 8 Tylko w lukach - warstwa uzupełniająca: wypełnia luki (przezroczyste miejsca, puste kafle) warstwy leżącej
+    ''' bezpośrednio nad nią i jest pobierana tylko dla segmentów, w których ta warstwa ma luki. Nakładana jak tryb Zwykły.
+    ''' Starsze wersje programu czytają tę wartość jako tryb Zwykły (pobierają wtedy całą warstwę).
+    ''' </summary>
+    UzupelnijLuki = 7
 End Enum
 
 Public Module TrybMieszaniaRozszerzenia
@@ -691,6 +697,7 @@ Public Module TrybMieszaniaRozszerzenia
             Case TrybMieszania.Ekran : Return "5 Ekran"
             Case TrybMieszania.Nakladka : Return "6 Nakładka"
             Case TrybMieszania.RzezbaTerenu : Return "7 Rzeźba terenu"
+            Case TrybMieszania.UzupelnijLuki : Return "8 Tylko w lukach"
             Case Else : Return "1 Zwykły"
         End Select
     End Function
@@ -704,6 +711,7 @@ Public Module TrybMieszaniaRozszerzenia
         If t.StartsWith("5") OrElse t.Contains("ekran") OrElse t.Contains("screen") Then Return TrybMieszania.Ekran
         If t.StartsWith("6") OrElse t.Contains("nakład") OrElse t.Contains("naklad") OrElse t.Contains("overlay") Then Return TrybMieszania.Nakladka
         If t.StartsWith("7") OrElse t.Contains("rzeźb") OrElse t.Contains("rzezb") OrElse t.Contains("hillshade") Then Return TrybMieszania.RzezbaTerenu
+        If t.StartsWith("8") OrElse t.Contains("luk") OrElse t.Contains("fallback") Then Return TrybMieszania.UzupelnijLuki
         Return TrybMieszania.Zwykly
     End Function
 
@@ -714,7 +722,8 @@ Public Module TrybMieszaniaRozszerzenia
         "4 Jaśniej",
         "5 Ekran",
         "6 Nakładka",
-        "7 Rzeźba terenu"
+        "7 Rzeźba terenu",
+        "8 Tylko w lukach"
     }
 
     ''' <summary>Jasność cieniowania rzeźby na płaskim terenie (255 · sin 45°) - neutralna w trybie Rzeźba terenu.</summary>

@@ -150,6 +150,7 @@ Public Class ListaWarstw
             Case TrybMieszania.Ekran : Return "Ekran"
             Case TrybMieszania.Nakladka : Return "Nakł."
             Case TrybMieszania.RzezbaTerenu : Return "Rzeźba"
+            Case TrybMieszania.UzupelnijLuki : Return "Luki"
             Case Else : Return ""
         End Select
     End Function
