@@ -16,15 +16,13 @@
 
 ## Aktualności
 
-**Nowości w wersji 3.19**
+**Wydanie 3.19 (grudzień 2026).** Pełna lista zmian, poprawek i archiwum do pobrania w [GitHub Releases (v3.19)](https://github.com/Eksploracja/MapoTero/releases/tag/v3.19).
 
-* **Szybki kreator map (\Ctrl+K\):** 4-krokowy kreator (cel → obszar → styl z podglądem na żywo → zapis) z automatycznym tworzeniem map wieloskalowych (MBTiles, GeoPackage, SQLiteDB, JNX) i szacowaniem rozmiaru oraz czasu pobierania.
-* **Atlas PDF:** wielostronicowe arkusze A4 do druku dla zaznaczonego obszaru lub korytarza trasy GPX/GeoPackage (z obrotem stron wzdłuż trasy), podglądem skorowidza, podziałką liniową, siatką i zakładkami na łączeniach.
-* **Siatki współrzędnych i siatka heksagonalna z ramką *Zebra*:** nakładanie siatki PL-1992, PL-2000, UTM, WGS84 oraz numerowanej siatki heksagonalnej w Eksporcie mapy (Arkusz i KMZ), Atlasie PDF, Szybkim kreatorze i CLI, z opcjonalnym marginesem 300 DPI i stopką redakcyjną.
-* **Historyczne ortofotomapy (Geoportal):** wyszukiwanie dostępnych roczników w skorowidzu WFS GUGiK, podgląd pokrycia i wycinków WMS-T (przed/po) oraz pobieranie starszych arkuszy jako GeoTIFF.
-* **Transfer map na telefon przez Wi-Fi (kod QR) i zapis USB na Garmin:** bezpośrednie przesyłanie gotowych plików na smartfon w sieci lokalnej po zeskanowaniu kodu QR oraz wykrywanie odbiorników Garmin i kart microSD (\CustomMaps\ / \BirdsEye\).
-* **OGC GeoPackage (\.gpkg\) i Cloud-Optimized GeoTIFF:** eksport kafelków do standardu GeoPackage 1.3, wczytywanie poligonów i tras z \.gpkg\ oraz zapis kafelkowanych arkuszy GeoTIFF z piramidą pomniejszeń.
-* **Zaawansowana kompozycja warstw i nowe formaty:** tryb mieszania **8 Tylko w lukach** (warstwa uzupełniająca pobierana wyłącznie dla segmentów z lukami w warstwie nad nią), tryb **7 Rzeźba terenu** dla cieniowania LiDAR, obsługa kafli XYZ/TMS/WMTS w formacie **WebP**, 7 nowych zbiorów WMS Lasów Państwowych oraz podgląd zasięgów w [Galerii warstw online](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/).
+* **Szybki kreator map (`Ctrl+K`) i odświeżony interfejs:** tworzenie map wieloskalowych w 4 krokach z podglądem na żywo i szacowaniem rozmiaru, wyszukiwarka miejsc i działek (`Ctrl+F`) nad mapą, zapisane zasięgi *Moje obszary*, podgląd problemów z pobieraniem na mapie oraz powiadomienia o nowych wydaniach.
+* **Atlas PDF i siatki kartograficzne:** wielostronicowe arkusze A4 do druku (obszar lub korytarz trasy z obrotem stron) oraz nakładanie siatek współrzędnych (PL-1992, PL-2000, UTM, WGS84) i numerowanej siatki heksagonalnej z ramką *Zebra*, marginesem 300 DPI i stopką redakcyjną.
+* **Historyczne ortofotomapy (Geoportal):** wyszukiwanie archiwalnych roczników zdjęć lotniczych, podgląd pokrycia i porównanie przed/po, dodawanie wybranych lat do warstw oraz pobieranie starszych arkuszy (sprzed 1995 r. i CIR) jako GeoTIFF.
+* **Nowe formaty i wysyłka map:** eksport i wczytywanie OGC GeoPackage (`.gpkg`), kafelkowany GeoTIFF z piramidą pomniejszeń (COG), obsługa kafli **WebP**, transfer na telefon przez Wi-Fi (kod QR) oraz bezpośredni zapis USB do `Garmin/CustomMaps` i `Garmin/BirdsEye`.
+* **Kompozycja warstw i nowe zbiory map:** tryby mieszania **7 Rzeźba terenu** (LiDAR) i **8 Tylko w lukach** (warstwa uzupełniająca pobierana tylko tam, gdzie brakuje danych), 7 nowych zbiorów WMS Lasów Państwowych (Bank Danych o Lasach) oraz podgląd zasięgów w [Galerii warstw online](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/).
 
 ## Co zrobisz w MapoTero?
 
@@ -32,7 +30,7 @@
 | --- | --- | --- |
 | **Mapy offline w telefonie** | MBTiles (także wielowarstwowe i wieloskalowe), OGC GeoPackage (`.gpkg`), SQLiteDB, OruxMaps | Locus Map, OsmAnd, OruxMaps, QField, Mergin Maps, Avenza Maps |
 | **Odbiorniki Garmin** | Garmin BirdsEye (`.jnx` bez limitu 100 kafli), Garmin Custom Maps (`.kmz` z `z-order`, dzieleniem na tomy i przezroczystym PNG) | Urządzenia Garmin (bezpośredni zapis przez USB) |
-| **Praca w GIS i wydruki** | Kafelkowany GeoTIFF z piramidą pomniejszeń (COG), scalony JPEG / PNG oraz pojedyncze segmenty z georeferencją | [QGIS](https://www.qgis.org/), ArcGIS, [Google Earth](https://www.google.pl/intl/pl/earth/) |
+| **Praca w GIS i wydruki** | Atlas PDF (A4), kafelkowany GeoTIFF z piramidą pomniejszeń (COG), scalony JPEG / PNG oraz pojedyncze segmenty z georeferencją | [QGIS](https://www.qgis.org/), ArcGIS, [Google Earth](https://www.google.pl/intl/pl/earth/) |
 | **Podkłady do CAD** | Rysunek DXF (R2000) z obrysem, siatką i numeracją, skrypt SCR oraz program LISP (`.lsp`) | AutoCAD, AutoCAD LT, BricsCAD, ZWCAD |
 
 ![Przykład działania mapy wieloskalowej w telefonie – Góra Ślęża](pomoc/obrazy/11-mapa-wieloskalowa-przyklad.gif)
@@ -42,7 +40,7 @@
 ### Najważniejsze możliwości
 
 * **Mapy wieloskalowe w jednym pliku:** jedna baza MBTiles lub GeoPackage zastępuje kilka osobnych map – w telefonie przybliżasz, a mapa automatycznie przełącza się z widoku ogólnego na szczegółowe topo, cieniowanie rzeźby LiDAR i ortofotomapę wysokiej rozdzielczości.
-* **Szybki kreator map (`Ctrl+K`)** prowadzi przez wybór celu, obszaru, stylu i zapis. Ma zwarty układ i wygląd wspólny z pozostałymi narzędziami. Duży podgląd pokazuje wybrany teren, a przed pobraniem również granice pliku wynikowego.
+* **Szybki kreator map (`Ctrl+K`):** prowadzi przez wybór celu, obszaru, stylu i zapisu, z dużym podglądem terenu i granic pliku wynikowego przed pobraniem.
 * **Transfer na telefon przez Wi-Fi i kod QR:** bez kabla USB i bez zewnętrznej chmury. Wystarczy zeskanować kod QR aparatem telefonu, aby pobrać mapę bezpośrednio przez sieć lokalną.
 * **Własne kompozycje warstw:** łączenie warstw z różnych serwerów (WMS, WMTS i XYZ razem), regulacja krycia, tryby mieszania (w tym tryb *7 Rzeźba terenu* dla cieniowania LiDAR) oraz podgląd efektu na żywo przed pobieraniem.
 * **Pobieranie tylko potrzebnego obszaru:** siatka segmentów (do 2048×2048 px) z przesuwanymi uchwytami, korytarz wzdłuż trasy GPX/KML/KMZ/GPKG, obrys z pliku `.gpkg` oraz wyszukiwarka miejscowości, adresów i działek ULDK (`Ctrl+F` nad mapą, `Ctrl+D` okno wyszukiwarki).
@@ -74,25 +72,11 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 
 </details>
 
-**Atlas PDF.** Pobierz zaznaczony obszar lub korytarz trasy i wybierz *Narzędzia → Atlas PDF…*. Domyślnie arkusze A4 mają pole mapy 200 × 287 mm. Podgląd pozwala obejrzeć skorowidz i każdy arkusz. Domyślnie skala dopasowuje się do obszaru lub trasy. Możesz wybrać gotową skalę od 1:1 000 lub wpisać własną. Opcjonalnie dołącz skorowidz jako pierwszą stronę, opisy, podziałkę liniową, siatkę UTM lub PL-1992 oraz zakładkę z edytowalną wartością (domyślnie 10% po włączeniu). Opcja UTM automatycznie dobiera strefę według środka obszaru lub trasy. Arkusze obszaru domyślnie stykają się krawędziami. Siatkę możesz narysować w całości albo oznaczyć kreskami i współrzędnymi przy ramce. Wzdłuż trasy GPX lub linii GeoPackage arkusze obracają się za przebiegiem trasy i nakładają na zakrętach. W oknie *Warstwy i korekta* można dołożyć pobrane sesje, ustawić krycie, tryb mieszania i wygląd każdej warstwy. Drukuj w rozmiarze rzeczywistym (100%).
-
-**Powiadomienia o nowych wydaniach.** Po uruchomieniu MapoTero sprawdza w tle numer najnowszego pełnego wydania na GitHubie, najwyżej raz na 24 godziny. Gdy pojawi się wyższy numer, na dolnym pasku stanu zobaczysz odnośnik do wydania.
-
-**Problemy z pobieraniem na mapie.** Po zakończeniu lub przerwaniu pobierania wybierz *Pokaż problemy na mapie* w karcie *Stan sesji*. Czerwony oznacza brak obrazu, a bursztynowy dostępny obraz z ostrzeżeniem, np. po nieudanym odświeżeniu. Przy oddaleniu program pokazuje kropki lub grupy z licznikiem. Kliknij grupę, aby ją przybliżyć, albo segment, aby zobaczyć przyczynę. Wynik można obejrzeć ponownie po otwarciu sesji. Przy awarii całego pobrania lub bardzo dużej liczbie problemów widać podsumowanie tekstowe.
-
-**Moje obszary.** W karcie *Obszar pobierania* wybierz *Zmień → Moje obszary*, aby zapisać prostokątny zasięg i przywracać go przy pracy z różnymi warstwami. Profil wysokościowy oznacza przerwy między odcinkami śladu GPX i sumuje dystans oraz przewyższenia w obrębie odcinków.
-
-**Siatka heksagonalna i współrzędnych.** W *Eksporcie mapy* (dla **Arkusza** oraz jednoskalowych map **KMZ**), w *Atlasie PDF* oraz w *Szybkim kreatorze mapy* (dla celów **Wydruk / komputer**, **Projekt GIS** i **Garmin KMZ** w *Opcjach zaawansowanych*) możesz nałożyć na wynikową mapę siatkę współrzędnych (**PL-1992**, **PL-2000** auto lub strefy **5–8**, **UTM** auto lub strefy **33N–35N** oraz **WGS84** w stopniach i minutach) i siatkę heksagonalną z numeracją pól. W obu oknach ustawień z podglądem na żywo zmienisz układ, rozstaw lub krok (*50 m–10 km* albo *15″–1°*), kolor, grubość, krycie i tryb mieszania (zwykły, mnożenie, ciemniej, jaśniej). Dla arkuszy i Atlasu PDF ustawisz też opisy współrzędnych przy ramce oraz styl ramki (**Cienka linia** lub topograficzna **Zebra** naprzemiennie czarno-biała co jedno oczko siatki), a dla pojedynczych arkuszy biały margines (300 DPI dla druku 100%) i opcjonalną **stopkę redakcyjną** z tytułem, opisem skali i podziałką liniową. Na kafelkach KMZ rysowane są same linie siatki oraz heksy z numerami. Ustawienia obu siatek zapisują się w folderze sesji i przechodzą między Eksportem, Kreatorem i Atlasem PDF (a w trybie CLI działają z flagami `--siatka-km` i `--siatka-heks`). Na zakładkach atlasu pola heksagonalne zachowują numery.
-
-**Historyczne ortofotomapy (Geoportal).** Wybierz *Narzędzia → Historyczne ortofotomapy (Geoportal)…*, aby dla zaznaczonego obszaru lub widoku mapy sprawdzić w skorowidzu WFS GUGiK dostępne roczniki zdjęć lotniczych, obejrzeć ich pokrycie i podgląd wycinka z usług WMS-T oraz dodać wybrane daty do listy warstw (a starsze arkusze sprzed 1995 r. i zdjęcia CIR pobrać bezpośrednio jako pliki GeoTIFF).
-
 ## Szybki start
-
-MapoTero otwiera się w wycentrowanym oknie dopasowanym do ekranu. Dwuklik na pasku tytułu maksymalizuje okno.
 
 ### Opcja A: Szybki kreator map (polecana na start)
 
-1. Uruchom **Szybki kreator map** skrótem Ctrl+K. Wybierz przeznaczenie mapy (telefon, Garmin, wydruk, GIS lub projekt CAD), a karta obok od razu pokaże docelowe formaty i zastosowania.
+1. Uruchom **Szybki kreator map** skrótem `Ctrl+K`. Wybierz przeznaczenie mapy (telefon, Garmin, wydruk, GIS lub projekt CAD), a karta obok od razu pokaże docelowe formaty i zastosowania.
 2. Wyszukaj miejsce, wczytaj trasę albo zaznacz prostokąt na mapie OpenStreetMap. Kółko przybliża i oddala mapę, a przeciągnięcie prawym przyciskiem zaznacza obszar. Możesz też kliknąć **Zaznacz obszar** i wskazać dwa narożniki lub przeciągnąć lewym przyciskiem. Uchwyty na obrysie zmieniają granice, a środkowy przenosi całe zaznaczenie. Jeśli wczytano poprzedni obszar, mapa pokazuje Polskę do czasu jego potwierdzenia.
 3. Wybierz styl z listy po lewej; nad dużym podglądem od razu widać opis, skład warstw, suwaki krycia oraz przyciski miksera i edycji skal. Przełączaj podgląd między całym obszarem a zbliżeniem.
 4. Po lewej ustaw plik wynikowy, wariant formatu, szczegółowość i opcje zaawansowane, a po prawej od razu sprawdź podgląd wybranego zasięgu oraz szacowany rozmiar, czas i komunikaty przed pobraniem. Kliknij **Generuj mapę** (lub **Konfiguruj Atlas…** dla atlasu). Po zapisie obsługiwany format możesz od razu wysłać na telefon kodem QR.
@@ -109,9 +93,7 @@ MapoTero otwiera się w wycentrowanym oknie dopasowanym do ekranu. Dwuklik na pa
    * **Programy CAD:** wybierz *Eksport > Eksport do CAD* (albo kliknij *Eksport do CAD…* w oknie eksportu), aby utworzyć rysunek DXF, skrypt `SCRIPT` (`.scr`) lub program LISP (`APPLOAD`) wstawiający mapę na warstwy `MAPOTERO_...` (przy dużej liczbie segmentów skorzystaj w tym oknie z przycisku *Utwórz arkusz…*, który domyślnie podpowiada JPEG z world file; ten sam zestaw plików CAD tworzy też Szybki kreator mapy dla celu *Projekt CAD*).
    * **Gotowe mapy z dysku (OziExplorer, GeoTIFF):** wybierz *Eksport > Konwertuj mapę z dysku (OziExplorer, GeoTIFF)...* albo przeciągnij plik `.map` / `.tif` na okno programu, aby przeliczyć je na MBTiles, GeoPackage, SQLiteDB, OruxMaps, Garmin KMZ lub JNX (z korektą obrazu i wysyłką).
 
-   Okno eksportu pamięta ostatnio wybrany format i ma pole **Plik wynikowy**: domyślna nazwa pochodzi od sesji (zamiast dawnego `_eksport_6x6`), przycisk *Zmień...* pozwala wybrać inną nazwę i folder, a przed zastąpieniem istniejącego pliku program pyta o zgodę.
-
-Po zmianie skali ekranu w ustawieniach Windows podczas pracy uruchom MapoTero ponownie, aby okno zostało przeliczone dla nowej skali.
+   Okno eksportu pamięta ostatnio wybrany format i ma pole **Plik wynikowy**: domyślna nazwa pochodzi od sesji, przycisk *Zmień...* pozwala wybrać inną nazwę i folder, a przed zastąpieniem istniejącego pliku program pyta o zgodę.
 
 ![Bezpośredni transfer mapy na telefon przez Wi-Fi i kod QR](pomoc/obrazy/16-wyslij-telefon.png)
 
@@ -137,6 +119,7 @@ Główne wbudowane źródła danych:
 * **Geoportal (GUGiK):** ortofotomapy, TrueOrtho, skany map topograficznych, BDOT10k, cieniowanie i hipsometria NMT/LiDAR, ewidencja gruntów (EGiB), uzbrojenie terenu (KIUT/K-GESUT), granice i adresy (PRG).
 * **Państwowy Instytut Geologiczny (PIG-PIB):** mapy geologiczne, regiony fizycznogeograficzne, osuwiska i jaskinie.
 * **Generalna Dyrekcja Ochrony Środowiska (GDOŚ):** formy ochrony przyrody.
+* **Lasy Państwowe (Bank Danych o Lasach):** strefy *Zanocuj w lesie*, infrastruktura turystyczna i wiaty, dojazdy pożarowe, drzewostany, siedliska oraz obwody łowieckie.
 * **Narodowy Instytut Dziedzictwa (NID) i Instytut Historii PAN (IHPAN):** zabytki, pomniki historii, cmentarze wojenne oraz bogaty zbiór map historycznych (m.in. WIG 1:25k/1:100k, niemieckie mapy topograficzne, mapy XVIII–XX w., plany historyczne miast).
 * **Mapy kafelkowe XYZ/TMS:** OSMapa.pl, UMP-pcPL, szlaki Waymarked Trails (piesze, rowerowe, MTB i inne), OpenTopoMap oraz usługi z katalogu QuickMapServices. Kafle mogą być w formacie PNG, JPEG lub WebP.
 * **Służby geodezyjne krajów sąsiednich i Bałtyku:** Czechy (**ČÚZK**), Słowacja (**ZBGIS**, **Freemap**), Niemcy (**BKG**, **GeoBasis-BB Brandenburgia**, **GeoSN Saksonia**), Litwa (**INSPIRE**) oraz **EMODnet Bathymetry**.
