@@ -58,17 +58,12 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 * System Windows (64-bitowy).
 * Środowisko uruchomieniowe **[.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)** (jeśli nie jest zainstalowane, Windows zaproponuje jego automatyczne pobranie przy pierwszym uruchomieniu).
 
-> [!NOTE]
-> **Pierwsze uruchomienie w systemie Windows (komunikat SmartScreen)**  
-> MapoTero jest darmowym projektem otwartoźródłowym (GPLv3) i nie posiada płatnego podpisu cyfrowego, dlatego Windows może przy pierwszym uruchomieniu wyświetlić niebieski ekran *„System Windows ochronił ten komputer”*.  
-> * **Jak uruchomić:** kliknij **„Więcej informacji”**, a następnie **„Uruchom mimo to”**.  
-> * **Szybszy sposób (przed rozpakowaniem):** kliknij prawym przyciskiem myszy na pobranym pliku ZIP → **Właściwości** → zaznacz **„Odblokuj”** u dołu okna → **OK**.  
-> * **Weryfikacja pliku:** w opisie każdego [wydania w Releases](https://github.com/Eksploracja/MapoTero/releases/latest) znajdziesz sumy kontrolne SHA-256 archiwum ZIP i `MapoTero.exe` oraz link do skanu w serwisie VirusTotal.
+<details>
+<summary>Pierwsze uruchomienie w Windows (SmartScreen) i weryfikacja pliku</summary>
 
-<details markdown="block">
-<summary><b>Zobacz jak wygląda monit SmartScreen (zrzut ekranu)</b></summary>
+MapoTero jest darmowym programem open source (GPLv3) i nie ma płatnego certyfikatu wydawcy, dlatego Windows może przy pierwszym uruchomieniu wyświetlić okno SmartScreen. Kliknij **Więcej informacji**, a potem **Uruchom mimo to** (albo przed rozpakowaniem kliknij plik ZIP prawym przyciskiem myszy → **Właściwości** → zaznacz **Odblokuj** → **OK**).
 
-![Okno SmartScreen: najpierw „Więcej informacji”, potem „Uruchom mimo to”](obrazy/smartscreen.png)
+Sumy kontrolne SHA-256 i wynik skanu VirusTotal znajdziesz w opisie każdego [wydania w Releases](https://github.com/Eksploracja/MapoTero/releases/latest), a ilustrowaną instrukcję krok po kroku w [podręczniku instalacji](https://eksploracja.github.io/MapoTero/pomoc/pierwsze-kroki/instalacja/#pierwsze-uruchomienie).
 
 </details>
 

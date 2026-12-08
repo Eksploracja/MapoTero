@@ -25,7 +25,7 @@ Objaw, najczęstsza przyczyna i sprawdzony sposób rozwiązania.
   **.NET Desktop Runtime 10 (x64)**. Pobierz je ze strony Microsoftu (w sekcji *Desktop Apps*, koniecznie wersję `x64`,
   nie `x86` ani samo `Runtime`) i uruchom program ponownie.
 * **Niebieskie okno Windows SmartScreen (*System Windows ochronił ten komputer*):** kliknij **Więcej informacji**,
-  a potem **Uruchom mimo to** (zob. [Instalacja i uruchomienie](../pierwsze-kroki/instalacja/#pierwsze-uruchomienie-i-komunikat-smartscreen)).
+  a potem **Uruchom mimo to** (zob. [Instalacja i uruchomienie](../pierwsze-kroki/instalacja/#pierwsze-uruchomienie)).
 * **Pusta lista map w programie:** obok `MapoTero.exe` brakuje folderu `warstwy\` albo plik `warstwy.txt` w tym folderze
   jest pusty. Rozpakuj całą paczkę ZIP do jednego katalogu.
 

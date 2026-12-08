@@ -57,19 +57,24 @@ Najwygodniej rozpakować program do folderu, w którym możesz zapisywać pliki 
 dokumentach). Program trzyma wtedy pobrane mapy i ustawienia obok siebie. Jeśli rozpakujesz go do `Program Files`,
 też zadziała, ale dane trafią do folderu użytkownika (zob. [Gdzie program zapisuje dane](../dane-programu/)).
 
-## Pierwsze uruchomienie i komunikat SmartScreen
+## Pierwsze uruchomienie
 
-Program jest otwartoźródłowy, ale nie ma płatnego certyfikatu podpisu cyfrowego. Dlatego przy pierwszym uruchomieniu
-Windows może wyświetlić niebieskie okno *„System Windows ochronił ten komputer”*.
+Program jest otwartoźródłowy (GPLv3) i nie ma płatnego certyfikatu podpisu cyfrowego, dlatego przy pierwszym uruchomieniu
+Windows może wyświetlić okno SmartScreen (*„System Windows ochronił ten komputer”*).
 
 1. Kliknij odnośnik **Więcej informacji**.
 2. Kliknij przycisk **Uruchom mimo to**.
 
-![Okno SmartScreen: najpierw „Więcej informacji”, potem „Uruchom mimo to”]({{ '/obrazy/smartscreen.png' | relative_url }})
+<details markdown="block">
+<summary>Pokaż zrzut ekranu okna SmartScreen</summary>
+
+<img src="{{ '/obrazy/smartscreen.png' | relative_url }}" alt="Okno SmartScreen: najpierw Więcej informacji, potem Uruchom mimo to" width="620">
 
 *Rysunek 1. Okno Windows SmartScreen: kliknij „Więcej informacji”, a następnie „Uruchom mimo to”.*
 
-Okienko nie pojawi się, jeśli przed rozpakowaniem odblokujesz paczkę: kliknij plik ZIP prawym przyciskiem myszy,
+</details>
+
+Okno SmartScreen nie pojawi się, jeśli przed rozpakowaniem odblokujesz paczkę: kliknij plik ZIP prawym przyciskiem myszy,
 wybierz **Właściwości**, zaznacz na dole **Odblokuj** i kliknij **OK**.
 
 ---
