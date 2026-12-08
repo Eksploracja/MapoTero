@@ -5,26 +5,21 @@ MapoTero 3.19: szybki kreator map (`Ctrl+K`), Atlas PDF, siatki współrzędnych
 ## Pobieranie i uruchomienie
 
 1. Pobierz **[MapoTero_v3.19.zip](https://github.com/Eksploracja/MapoTero/releases/download/v3.19/MapoTero_v3.19.zip)** (bezpośrednie pobranie lub poniżej w sekcji *Assets*).
-2. Rozpakuj archiwum do dowolnego folderu i uruchom **MapoTero.exe** (folder `warstwy` musi leżeć obok pliku `.exe`).
+2. Rozpakuj archiwum do dowolnego folderu i uruchom **MapoTero.exe** (folder `warstwy` musi leżeć obok pliku `.exe`). Przy pierwszym starcie Windows może pokazać niebieskie okno SmartScreen (brak płatnego certyfikatu wydawcy): kliknij **Więcej informacji** → **Uruchom mimo to**.
 3. Jeśli na komputerze brakuje środowiska [.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0), Windows zaproponuje jego pobranie przy pierwszym uruchomieniu.
 
-Ustawienia i zbiory map z poprzednich wersji (plik `lastsettings.txt`, folder `warstwy`) są w pełni zgodne z wersją 3.19.
-
 <details>
-<summary>Windows wyświetlił niebieskie okno SmartScreen? Zobacz, jak uruchomić program</summary>
+<summary>Zrzut ekranu okna SmartScreen i opcja „Odblokuj” przed rozpakowaniem</summary>
 
-MapoTero to darmowy projekt open source (GPLv3) budowany automatycznie w GitHub Actions. Program nie ma płatnego certyfikatu wydawcy, dlatego przy pierwszym uruchomieniu Windows może wyświetlić komunikat SmartScreen.
-
-1. Kliknij **Więcej informacji**.
-2. Kliknij **Uruchom mimo to**.
-
-Możesz też przed rozpakowaniem kliknąć plik ZIP prawym przyciskiem myszy, otworzyć **Właściwości**, zaznaczyć **Odblokuj** i kliknąć **OK**.
+MapoTero to darmowy projekt open source (GPLv3) budowany automatycznie w GitHub Actions. Zamiast przeklikiwać okno SmartScreen przy starcie, możesz też przed rozpakowaniem kliknąć plik ZIP prawym przyciskiem myszy, otworzyć **Właściwości**, zaznaczyć **Odblokuj** i kliknąć **OK**.
 
 <img src="https://raw.githubusercontent.com/Eksploracja/MapoTero/master/obrazy/smartscreen.png" alt="Okno SmartScreen: najpierw Więcej informacji, potem Uruchom mimo to" width="620">
 
 Więcej w [instrukcji instalacji](https://eksploracja.github.io/MapoTero/pomoc/pierwsze-kroki/instalacja/#pierwsze-uruchomienie). Sumy kontrolne SHA-256 i link do skanu VirusTotal znajdziesz w sekcji *Weryfikacja pliku* poniżej.
 
 </details>
+
+Ustawienia i zbiory map z poprzednich wersji (plik `lastsettings.txt`, folder `warstwy`) są w pełni zgodne z wersją 3.19.
 
 ## Zmiany w wersji 3.19
 

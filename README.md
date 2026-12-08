@@ -54,14 +54,15 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 * 📦 **[Wszystkie wydania, kody źródłowe i historia zmian (GitHub Releases)](https://github.com/Eksploracja/MapoTero/releases):** pełne archiwum wydań oraz sumy kontrolne SHA-256.
 * 📖 **[Podręcznik użytkownika online](https://eksploracja.github.io/MapoTero/pomoc/):** 42 rozdziały instrukcji krok po kroku z opisem narzędzi, formatów i konfiguracji.
 
-**Wymagania systemowe:**
+**Wymagania i pierwsze uruchomienie:**
 * System Windows (64-bitowy).
 * Środowisko uruchomieniowe **[.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)** (jeśli nie jest zainstalowane, Windows zaproponuje jego automatyczne pobranie przy pierwszym uruchomieniu).
+* **Okno Windows SmartScreen:** program open source nie ma płatnego certyfikatu wydawcy, więc przy pierwszym starcie może pojawić się monit *System Windows ochronił ten komputer* (kliknij **Więcej informacji** → **Uruchom mimo to**).
 
 <details>
-<summary>Pierwsze uruchomienie w Windows (SmartScreen) i weryfikacja pliku</summary>
+<summary>Opcja „Odblokuj” przed rozpakowaniem i weryfikacja pliku (SHA-256, VirusTotal)</summary>
 
-MapoTero jest darmowym programem open source (GPLv3) i nie ma płatnego certyfikatu wydawcy, dlatego Windows może przy pierwszym uruchomieniu wyświetlić okno SmartScreen. Kliknij **Więcej informacji**, a potem **Uruchom mimo to** (albo przed rozpakowaniem kliknij plik ZIP prawym przyciskiem myszy → **Właściwości** → zaznacz **Odblokuj** → **OK**).
+Zamiast przeklikiwać okno SmartScreen przy pierwszym starcie, możesz przed rozpakowaniem kliknąć plik ZIP prawym przyciskiem myszy → **Właściwości** → zaznaczyć **Odblokuj** → **OK**.
 
 Sumy kontrolne SHA-256 i wynik skanu VirusTotal znajdziesz w opisie każdego [wydania w Releases](https://github.com/Eksploracja/MapoTero/releases/latest), a ilustrowaną instrukcję krok po kroku w [podręczniku instalacji](https://eksploracja.github.io/MapoTero/pomoc/pierwsze-kroki/instalacja/#pierwsze-uruchomienie).
 
