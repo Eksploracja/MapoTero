@@ -10,9 +10,9 @@ JAK URUCHOMIĆ PROGRAM:
 3. Uruchom MapoTero.exe.
 4. Na początek naciśnij Ctrl+K, aby uruchomić Szybki kreator map.
 
-KOMUNIKAT SMARTSCREEN (PIERWSZE URUCHOMIENIE):
-Program jest darmowy, bezpieczny i otwartoźródłowy, ale nie posiada płatnego
-podpisu cyfrowego. Jeśli system wyświetli niebieski ekran
+PIERWSZE URUCHOMIENIE (SMARTSCREEN):
+Program jest darmowy i otwartoźródłowy (kod na GitHubie), ale nie posiada
+płatnego podpisu cyfrowego. Jeśli Windows wyświetli niebieskie okno
 "System Windows ochronił ten komputer":
 -> Kliknij odnośnik "Więcej informacji", a następnie przycisk "Uruchom mimo to".
 
