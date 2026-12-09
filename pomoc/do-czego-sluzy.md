@@ -39,7 +39,7 @@ Wędrówki z plecakiem, wyprawy rowerowe, kajakowe, narciarskie i trasy offroad 
 
   ![Przykład działania mapy wieloskalowej w telefonie (Góra Ślęża)]({{ '/pomoc/obrazy/11-mapa-wieloskalowa-przyklad.gif' | relative_url }})
   {: .my-3 }
-* **Dedykowane style turystyczne:** gotowe zestawy warstw dla turystyki pieszej, *Góry z poziomicami OpenTopoMap* (z cieniowaniem rzeźby, działające również po czeskiej i słowackiej stronie granicy) oraz *Trasy rowerowe i MTB*.
+* **Dedykowane style turystyczne:** gotowe zestawy warstw dla turystyki pieszej, *Góry i pogranicze* (OpenTopoMap z cieniowaniem rzeźby, działające również po czeskiej i słowackiej stronie granicy) oraz *Trasy rowerowe i MTB*.
 * **Pobieranie tylko wzdłuż trasy (korytarz):** narzędzie korytarza wycina z mapy pas o wybranej szerokości wzdłuż śladu GPX, KML lub KMZ. Zamiast pobierać całe województwo, dostajesz dokładnie ten fragment terenu, przez który przebiega szlak (oszczędność do 90% danych).
 * **Profil wysokościowy trasy:** narzędzie pobiera z państwowego lotniczego skaningu laserowego (LiDAR NMT GUGiK) dokładne wysokości terenu dla punktów śladu, rysuje profil z sumą podejść i zejść oraz zapisuje plik GPX wzbogacony o znaczniki wysokości `<ele>`.
 * **Współpraca ze sprzętem turystycznym:**

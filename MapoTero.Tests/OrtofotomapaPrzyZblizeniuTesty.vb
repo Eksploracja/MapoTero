@@ -1,5 +1,5 @@
 'Copyright (C) <2026> pajakt, Kazimierz Niecikowski
-'Stopień opcjonalny szablonu: ortofotomapa na powiększeniach ponad najdokładniejszą mapę (Turystyka piesza, Góry z poziomicami).
+'Stopień opcjonalny szablonu: ortofotomapa na powiększeniach ponad najdokładniejszą mapę (Turystyka piesza, Góry i pogranicze).
 Imports System
 Imports System.Collections.Generic
 Imports System.IO

@@ -37,8 +37,8 @@ Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręc
    * Miejscowość, adres, współrzędne (WGS84, PL-1992 lub PL-2000) albo działka ewidencyjna z promieniem (w km) lub prostokątem według granic z rejestru ULDK GUGiK (z bezpiecznym marginesem),
    * Pas wzdłuż trasy wycieczki (plik GPX, KML, KMZ albo wektor GeoPackage `.gpkg` wybrany przyciskiem lub przeciągnięty na okno). Przycisk **Profil…** pozwala od razu obejrzeć profil wysokościowy wczytanego śladu.
 3. **Szablon:** wybierz gotową kompozycję dopasowaną do celu i aktywności:
-   * **Turystyka piesza:** mapa topograficzna GUGiK z cieniowaniem rzeźby terenu i szlakami pieszymi,
-   * **Góry z poziomicami:** warstwice i cieniowanie OpenTopoMap (także dla Czech i Słowacji),
+   * **Szlaki piesze (GUGiK):** mapa topograficzna GUGiK z cieniowaniem rzeźby terenu i szlakami pieszymi,
+   * **Góry i pogranicze:** OpenTopoMap z warstwicami i cieniowaniem, także po czeskiej i słowackiej stronie granicy,
    * **Trasy rowerowe i MTB:** sieć szlaków rowerowych na podkładzie OSMapa z cieniowaniem rzeźby terenu,
    * **Dziedzictwo kulturowe:** rzeźba terenu LiDAR z prześwitującą mapą topograficzną i zabytkami Narodowego Instytutu Dziedzictwa (rejestr i ewidencja zabytków nieruchomych oraz stanowisk archeologicznych),
    * **Mapy WIG 1918–1939:** archiwalne arkusze Wojskowego Instytutu Geograficznego uzupełnione mapami 1:25 000 tam, gdzie brakuje arkuszy WIG,

@@ -672,7 +672,7 @@ Public Module ZarzadcaSzablonow
 
     ''' <summary>
     ''' Plan mapy wieloskalowej: piksel i zakres powiększeń każdego stopnia skali. Najdokładniejszy stopień dostaje piksel
-    ''' wybrany przez użytkownika; stopnie, których piksel nie jest wyraźnie większy, są pomijane. Każdy poziom powiększenia
+    ''' wybrany przez użytkownika; stopnie o pikselu nie większym od poprzedniego są pomijane. Każdy poziom powiększenia
     ''' trafia do stopnia o pikselu najbliższym rozdzielczości poziomu (w skali logarytmicznej), a najmniej dokładny
     ''' stopień obejmuje do 3 poziomów poniżej swojej rozdzielczości, zależnie od wymiarów mapy.
     ''' </summary>
@@ -685,7 +685,9 @@ Public Module ZarzadcaSzablonow
         plan.Add(New PlanStopnia With {.Stopien = glowne(0), .Piksel = pikselNajdokladniejszy})
         For i = 1 To glowne.Count - 1
             Dim st = glowne(i)
-            If st.Piksel > plan.Last().Piksel * 1.8 Then plan.Add(New PlanStopnia With {.Stopien = st, .Piksel = st.Piksel})
+            'Wystarczy, że piksel rośnie. Dawny warunek „1,8 raza większy” odrzucał stopień 1:25 000 (2,65 m) przy pikselu
+            'użytkownika 2 m, więc zoom 15 dostawał pomniejszoną mapę 1:10 000. Stopień bez poziomu usuwa RemoveAll niżej.
+            If st.Piksel > plan.Last().Piksel Then plan.Add(New PlanStopnia With {.Stopien = st, .Piksel = st.Piksel})
         Next
         Dim cos = Math.Max(0.1, Math.Cos(szerokoscGeo * Math.PI / 180.0))
         Dim naturalny = Function(p As Double) CInt(Math.Round(Math.Log(156543.034 * cos / p, 2)))
@@ -1131,8 +1133,8 @@ Public Module ZarzadcaSzablonow
     ''' Tworzy zestaw fabrycznych szablonów MapoTero. Piksele, krycia i punkty próbek dobrane na podstawie pobranych
     ''' próbek (audyt 2026-11): piksel równy rozdzielczości warstwy podkładu, cieniowanie w trybie Rzeźba terenu
     ''' (mnożenie kładło szarą zasłonę na płaskim terenie, a przy kryciu 30-45% rzeźby prawie nie było widać),
-    ''' mapy topograficzne i historyczne wieloskalowe - serwer TOPO GUGiK sam podaje 1:10 000 przy 2 m, 1:50 000
-    ''' przy 10 m, 1:100 000 przy 25 m i mapę przeglądową przy 60 m. Osobnego zestawu skanów map topograficznych
+    ''' mapy topograficzne i historyczne wieloskalowe - serwer TOPO GUGiK sam podaje 1:10 000 do 2 m, 1:25 000 przy 2,65 m,
+    ''' 1:50 000 przy 6,6 m, 1:100 000 przy 13,2 m i 26,5 m oraz mapę przeglądową przy 66 m. Osobnego zestawu skanów map topograficznych
     ''' nie ma: skany z 1992 r. to te same mapy, które podaje TOPO, a wydania z 1965 r. są czarno-białe i nieczytelne.
     ''' </summary>
     ''' <summary>Opis stopnia opcjonalnego z ortofotomapą (szablony turystyczne).</summary>
@@ -1159,27 +1161,34 @@ Public Module ZarzadcaSzablonow
             "🗺️", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis) With {
             .ProbkaLat = 49.244, .ProbkaLon = 20.005,
             .UwagaPokrycia = "Mapa GUGiK obejmuje przede wszystkim Polskę. Wygląd skanów może się zmieniać na granicach arkuszy."}
+        ' Piksele stopni = piksele poziomów WMTS TOPO (i ISOK, ta sama siatka EPSG:2180): 1,32 / 2,65 / 6,61 / 13,2 / 26,5 / 66 m.
+        ' Dawne 2 / 5 / 10 / 25 / 60 m pobierały każde wydanie na górnej granicy zakresu, więc z13-z15 pokazywały mapę
+        ' pomniejszoną ok. 2 razy i opisy były za drobne (audyt stylów 2026-12-09, docs-ai/audyt/10-style-kreatora.md).
         sTopo.DodajStopien("1:10 000", 2.0, topo())
-        sTopo.DodajStopien("1:25 000", 5.0, topo())
-        sTopo.DodajStopien("1:50 000", 10.0, topo())
-        sTopo.DodajStopien("1:100 000", 25.0, topo())
-        sTopo.DodajStopien("przeglądowa", 60.0, topo())
+        sTopo.DodajStopien("1:25 000", 2.65, topo())
+        sTopo.DodajStopien("1:50 000", 6.6, topo())
+        sTopo.DodajStopien("1:100 000", 13.2, topo())
+        sTopo.DodajStopien("pośrednia", 26.5, topo())
+        sTopo.DodajStopien("przeglądowa", 66.0, topo())
         lista.Add(sTopo)
 
         ' 1. Turystyka piesza (próbka: Hala Gąsienicowa)
         Dim sPiesza As New SzablonMapy(
-            "piesza_gory", "Szlaki piesze na mapie GUGiK", "Turystyka",
+            "piesza_gory", "Szlaki piesze (GUGiK)", "Turystyka",
             "Urzędowa mapa topograficzna GUGiK z cieniowaniem rzeźby terenu i szlakami pieszymi (OpenStreetMap). Przy oddalaniu 1:10 000 przechodzi w 1:25 000, 1:50 000, 1:100 000 i mapę przeglądową.",
             "🥾", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 49.244, .ProbkaLon = 20.005,
-            .UwagaPokrycia = "Poza zasięgiem mapy GUGiK mogą pozostać tylko szlaki i cieniowanie. Na wycieczki po obu stronach granicy wybierz styl Góry z poziomicami."}
+            .UwagaPokrycia = "Poza zasięgiem mapy GUGiK mogą pozostać tylko szlaki i cieniowanie. Na wycieczki po obu stronach granicy wybierz styl Góry i pogranicze."}
+        ' Piksele stopni jak w stylu topograficznym (poziomy WMTS TOPO i ISOK).
         sPiesza.DodajStopien("1:10 000", 2.0, topo(), cien(50), szlakiPiesze())
-        ' 1:25 000 - przy 5 m serwer TOPO podaje mapę 1:25 000 (czarno-biała zabudowa), między 1:10 000 a 1:50 000
-        sPiesza.DodajStopien("1:25 000", 5.0, topo(), cien(50), szlakiPiesze())
-        sPiesza.DodajStopien("1:50 000", 10.0, topo(), cien(35), szlakiPiesze())
-        ' 1:100 000 bez szlaków (przy 25 m linie szlaków zlewały się w gąszcz) i ze słabszym cieniowaniem (Tatry czerniały)
-        sPiesza.DodajStopien("1:100 000", 25.0, topo(), cien(30))
-        sPiesza.DodajStopien("przeglądowa", 60.0, topo())
+        sPiesza.DodajStopien("1:25 000", 2.65, topo(), cien(50), szlakiPiesze())
+        ' 45%, bo 35% było na zieleni mapy 1:50 000 prawie niewidoczne (próbki: Bieszczady)
+        sPiesza.DodajStopien("1:50 000", 6.6, topo(), cien(45), szlakiPiesze())
+        ' 13,2 m obsługuje zoom 13, który dawniej dostawał stopień 1:50 000 ze szlakami - szlaki zostają
+        sPiesza.DodajStopien("1:100 000", 13.2, topo(), cien(30), szlakiPiesze())
+        ' pośrednia bez szlaków (przy 25 m linie szlaków zlewały się w gąszcz) i ze słabszym cieniowaniem (Tatry czerniały)
+        sPiesza.DodajStopien("pośrednia", 26.5, topo(), cien(30))
+        sPiesza.DodajStopien("przeglądowa", 66.0, topo())
         ' Na zoom 17 mapa 1:10 000 byłaby już tylko powiększonymi pikselami - na życzenie ortofotomapa ze szlakami
         ' (bez cieniowania, które na zdjęciu tylko przyciemnia). Poza Polską ortofotomapa GUGiK jest czarna.
         sPiesza.DodajStopienOpcjonalny(OpisStopniaOrtofotomapy, PikselStopniaOrtofotomapy, ortoPl(), szlakiPiesze())
@@ -1188,14 +1197,17 @@ Public Module ZarzadcaSzablonow
         ' 2. Góry po obu stronach granicy (próbka: Śnieżka) - OpenTopoMap obejmuje też Czechy i Słowację
         Dim otm = Function() New WarstwaSzablonu("OpenTopoMap", "opentopomap", 100, False, TrybMieszania.Zwykly, "OpenTopoMap")
         Dim sGory As New SzablonMapy(
-            "gory_poziomice", "Góry z poziomicami", "Turystyka",
+            "gory_poziomice", "Góry i pogranicze", "Turystyka",
             "Mapa po obu stronach granicy. OpenTopoMap z poziomicami i nazwami szczytów, szlaki Waymarked Trails oraz dodatkowe cieniowanie LiDAR w zakresie ISOK.",
             "⛰️", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 50.736, .ProbkaLon = 15.74}
-        ' OpenTopoMap ma własne cieniowanie. Na szczególe słabszy ISOK odsłania poziomice i ogranicza różnicę na skraju jego zasięgu.
-        sGory.DodajStopien("szczegółowa", 2.0, otm(), cien(25), szlakiPiesze())
-        sGory.DodajStopien("średnia", 8.0, otm(), szlakiPiesze())
-        sGory.DodajStopien("przeglądowa", 30.0, otm())
+        ' OpenTopoMap ma własne cieniowanie, ale przy 2 m pokazuje prawie same poziomice, więc rzeźbę daje ISOK. Przy 25%
+        ' był prawie niewidoczny; 35% (wyżej wyraźniej widać granicę zasięgu ISOK na granicy państwa).
+        ' Piksele stopni nie większe od piksela najdokładniejszego poziomu, który stopień obsługuje: kafle XYZ z14 mają
+        ' 5,6-6,3 m, z12 - 22-25 m. Dawne 8 i 30 m dawały kafle z obrazu powiększonego 1,2-1,4 raza.
+        sGory.DodajStopien("szczegółowa", 2.0, otm(), cien(35), szlakiPiesze())
+        sGory.DodajStopien("średnia", 5.5, otm(), szlakiPiesze())
+        sGory.DodajStopien("przeglądowa", 24.0, otm())
         ' Ortofotomapa przy zbliżeniu (próbki 2026-11-21: Śnieżka, Kasprowy Wierch, trójstyk przy Bogatyni). Polska na
         ' spodzie, bo poza Polską ma nieprzezroczystą czerń; Słowacja, Czechy i Saksonia nad nią są poza swoim krajem
         ' przezroczyste. Czechy z WMS, nie z kafli WMTS: kafle mają dziury przy granicy (HTTP 400 po polskiej stronie
@@ -1213,11 +1225,16 @@ Public Module ZarzadcaSzablonow
         Dim sRower As New SzablonMapy(
             "rower_mtb", "Rower i MTB", "Turystyka",
             "Mapa topograficzna GUGiK z cieniowaniem oraz trasami rowerowymi i MTB z Waymarked Trails. Oba rodzaje tras można włączać osobno. Przy największym oddaleniu widać samą mapę topograficzną.",
-            "🚲", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
+            "🚲", 2.65, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 50.873, .ProbkaLon = 15.334}
-        sRower.DodajStopien("szczegółowa", 2.0, topo(), cien(35), rower(), mtb())
-        sRower.DodajStopien("średnia", 8.0, topo(), cien(25), rower(), mtb())
-        sRower.DodajStopien("przeglądowa", 30.0, topo())
+        ' Najdokładniejsza mapa 1:25 000 przy 2,65 m, nie 1:10 000 przy 2 m: rowerzysta jeździ szybciej, dane są o 43% mniejsze,
+        ' a mapa 1:10 000 ma w wielu regionach stare wydanie bez zieleni lasów (próbki: Kampinos). Dalej poziomy WMTS TOPO.
+        ' Cieniowanie 45% / 35%, bo 35% / 25% było na zieleni mapy 1:50 000 niewidoczne.
+        sRower.DodajStopien("1:25 000", 2.65, topo(), cien(45), rower(), mtb())
+        sRower.DodajStopien("1:50 000", 6.6, topo(), cien(35), rower(), mtb())
+        sRower.DodajStopien("1:100 000", 13.2, topo(), rower(), mtb())
+        sRower.DodajStopien("pośrednia", 26.5, topo())
+        sRower.DodajStopien("przeglądowa", 66.0, topo())
         lista.Add(sRower)
 
         ' 4. Dziedzictwo kulturowe (próbka: Ojców) - jednoskalowe, bo jego sensem są szczegóły terenu.
@@ -1225,7 +1242,7 @@ Public Module ZarzadcaSzablonow
         ' rzeźba prześwituje), na wierzchu zabytki NID. Bez warstwy Immovable_Monuments (INSPIRE) - ma nieprzezroczyste
         ' szare tło i zasłaniała całą mapę; zasięgi zabytków nieruchomych są przezroczyste i barwne.
         Dim sDziedzictwo As New SzablonMapy(
-            "dziedzictwo", "Zabytki i archeologia (NID)", "Teren",
+            "dziedzictwo", "Zabytki i archeologia (NID)", "Historia",
             "Rzeźba terenu LiDAR z prześwitującą mapą topograficzną 1:10 000 oraz zabytkami NID: zabytki nieruchome z rejestru i ewidencji, rejestr i ewidencja stanowisk archeologicznych (grodziska, kurhany, osady).",
             "🏛️", 1.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis, CelMapy.ProjektCad) With {
             .ProbkaLat = 50.205, .ProbkaLon = 19.828, .ProbkaPiksel = 1.5,
@@ -1256,7 +1273,9 @@ Public Module ZarzadcaSzablonow
                           New WarstwaSzablonu(ZbiorHistoryczny, "m25k_2180", 100, True, TrybMieszania.Zwykly, "Messtischblatt 1:25 000"),
                           New WarstwaSzablonu(ZbiorHistoryczny, "wig25k_2180", 100, True, TrybMieszania.Zwykly, "Mapa szczegółowa WIG 1:25 000"), cien(50))
         sWig.DodajStopien("1:100 000", 6.0, wig100(), cien(50))
-        sWig.DodajStopien("1:300 000", 20.0, New WarstwaSzablonu(ZbiorHistoryczny, "wig300k_3857", 100, False, TrybMieszania.Zwykly, "Mapa operacyjna WIG 1:300 000"))
+        ' 25 m, a nie 20 m: przy 20 m zoom 13 (11,8 m przy 52°) trafiał do mapy 1:300 000 powiększonej 1,7 raza,
+        ' choć mapa 1:100 000 wygląda na nim dobrze (skan wig300k ma rozdzielczość ok. 20-25 m)
+        sWig.DodajStopien("1:300 000", 25.0, New WarstwaSzablonu(ZbiorHistoryczny, "wig300k_3857", 100, False, TrybMieszania.Zwykly, "Mapa operacyjna WIG 1:300 000"))
         lista.Add(sWig)
 
         ' 7. Mapy niemieckie (próbka: Olsztyn); Messtischblatt tylko dla ziem dawnych Niemiec - pod nim Karte des
@@ -1269,8 +1288,10 @@ Public Module ZarzadcaSzablonow
             .ProbkaLat = 53.778, .ProbkaLon = 20.48, .ProbkaPiksel = 6.0,
             .UwagaPokrycia = "Zasięg zależy od skali. Na Pomorzu, Śląsku, w Prusach Wschodnich i części Wielkopolski dostępne są mapy szczegółowe. W centralnej Polsce może występować tylko mapa przeglądowa 1:300 000. Dla szczegółów sprawdź Mapy WIG."}
         sNiem.DodajStopien("1:25 000", 2.0, kdr(), New WarstwaSzablonu(ZbiorHistoryczny, "m25k_2180", 100, True, TrybMieszania.Zwykly, "Messtischblatt 1:25 000"), cien(50))
-        sNiem.DodajStopien("1:100 000", 6.0, kdr(), cien(50))
-        sNiem.DodajStopien("1:300 000", 20.0, New WarstwaSzablonu(ZbiorHistoryczny, "ukvme_2180", 100, False, TrybMieszania.Zwykly, "Übersichtskarte von Mitteleuropa 1:300 000"))
+        ' KdR ma własne kreskowanie rzeźby, więc ISOK nic tu nie dodawał; Messtischblatt ma same poziomice i cieniowanie zostaje
+        sNiem.DodajStopien("1:100 000", 6.0, kdr())
+        ' 25 m jak w mapach WIG: zoom 13 dostaje mapę 1:100 000 zamiast powiększonej 1:300 000
+        sNiem.DodajStopien("1:300 000", 25.0, New WarstwaSzablonu(ZbiorHistoryczny, "ukvme_2180", 100, False, TrybMieszania.Zwykly, "Übersichtskarte von Mitteleuropa 1:300 000"))
         lista.Add(sNiem)
 
         ' 8. Działka i granice katastralne (próbka: Wieliczka)
@@ -1286,7 +1307,7 @@ Public Module ZarzadcaSzablonow
 
         ' 9. Podkład CAD: Działki i ortofotomapa (WMS) - natywna obsługa układu PL-2000 i PL-1992
         Dim sCadDzialka As New SzablonMapy(
-            "cad_dzialka", "Działki na ortofotomapie (CAD)", "Geodezja i CAD",
+            "cad_dzialka", "Podkład CAD z działkami", "Geodezja i CAD",
             "Granice i numery działek EGiB naniesione na raster ortofotomapy WMS. Zapisuje DXF, skrypt SCR i podkład rastrowy dla AutoCAD, ZWCAD i BricsCAD w PL-2000 lub PL-1992.",
             "📐", 0.25, ProfilKorektyRastra.Brak, CelMapy.ProjektCad, CelMapy.ProjektCadGis) With {
             .ProbkaLat = 49.987, .ProbkaLon = 20.065}

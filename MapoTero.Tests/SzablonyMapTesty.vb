@@ -235,11 +235,12 @@ Public Class SzablonyMapTesty
 
     <Fact>
     Public Sub PlanStopni_TopoPrzelaczaSkalePoPoziomach()
-        ' TOPO: 2 m (1:10 000), 5 m (1:25 000), 10 m (1:50 000), 25 m (1:100 000), 60 m (przeglądowa) na 50° N
+        ' TOPO na 50° N: 2 m (1:10 000), 2,65 m (1:25 000), 6,6 m (1:50 000), 13,2 m (1:100 000), 26,5 m (pośrednia),
+        ' 66 m (przeglądowa) - każdy poziom pokazuje wydanie mapy w jego własnej rozdzielczości, nie pomniejszone 2 razy
         Dim plan = ZarzadcaSzablonow.PlanStopni(ZarzadcaSzablonow.ZnajdzSzablon("piesza_gory"), 2.0, 50.0)
-        Assert.Equal({"1:10 000", "1:25 000", "1:50 000", "1:100 000", "przeglądowa"}, plan.Select(Function(ps) ps.Stopien.Opis).ToArray())
-        Assert.Equal({15, 14, 13, 12, 8}, plan.Select(Function(ps) ps.PoziomMin).ToArray())
-        Assert.Equal({16, 14, 13, 12, 11}, plan.Select(Function(ps) ps.PoziomMax).ToArray())
+        Assert.Equal({"1:10 000", "1:25 000", "1:50 000", "1:100 000", "pośrednia", "przeglądowa"}, plan.Select(Function(ps) ps.Stopien.Opis).ToArray())
+        Assert.Equal({16, 15, 14, 13, 12, 8}, plan.Select(Function(ps) ps.PoziomMin).ToArray())
+        Assert.Equal({16, 15, 14, 13, 12, 11}, plan.Select(Function(ps) ps.PoziomMax).ToArray())
         ' poziomy ciągłe, bez luk i nakładania
         For i = 1 To plan.Count - 1
             Assert.Equal(plan(i - 1).PoziomMin - 1, plan(i).PoziomMax)
@@ -248,10 +249,11 @@ Public Class SzablonyMapTesty
 
     <Fact>
     Public Sub PlanStopni_PikselUzytkownikaPomijaZbyteczneStopnie()
-        ' Piksel 8 m: stopnie 5 m i 10 m za blisko - zostaje 8 m, 25 m i 60 m
+        ' Piksel 8 m: stopnie 2,65 m i 6,6 m nie są mniej dokładne - zostaje 8 m, 13,2 m, 26,5 m i 66 m
         Dim plan = ZarzadcaSzablonow.PlanStopni(ZarzadcaSzablonow.ZnajdzSzablon("piesza_gory"), 8.0, 50.0)
         Assert.Equal(8.0, plan(0).Piksel)
-        Assert.DoesNotContain(plan, Function(ps) ps.Piksel = 10.0)
+        Assert.DoesNotContain(plan, Function(ps) ps.Piksel = 6.6 OrElse ps.Piksel = 2.65)
+        Assert.Equal({8.0, 13.2, 26.5, 66.0}, plan.Select(Function(ps) ps.Piksel).ToArray())
         Assert.Empty(ZarzadcaSzablonow.PlanStopni(ZarzadcaSzablonow.ZnajdzSzablon("dzialka_kataster"), 0.25, 50.0))
     End Sub
 
@@ -291,7 +293,9 @@ Public Class SzablonyMapTesty
         Dim jedno = ZarzadcaSzablonow.SzacujParametry(zasieg, 2.0)
         Dim wiele = ZarzadcaSzablonow.SzacujWieloskalowo(plan, zasieg)
         Assert.True(wiele.LiczbaSegmentow > jedno.LiczbaSegmentow)
-        Assert.True(wiele.LiczbaSegmentow < jedno.LiczbaSegmentow * 1.3, "stopnie mniej dokładne to mały dodatek")
+        ' 10 × 10 km: 2 m = 25 segmentów, 2,65 m = 16, każdy dalszy stopień 1-4 (stopień 1:25 000 przy 2,65 m dodaje
+        ' ok. 57% pikseli mapy 2 m, a segmenty zaokrąglają się w górę)
+        Assert.True(wiele.LiczbaSegmentow < jedno.LiczbaSegmentow * 2, "stopnie mniej dokładne to mniejszy dodatek niż sama mapa 2 m")
     End Sub
 
     <Fact>
@@ -343,8 +347,37 @@ Public Class SzablonyMapTesty
     <Fact>
     Public Sub Gory_ZCieniowaniem()
         Dim s = ZarzadcaSzablonow.ZnajdzSzablon("gory_poziomice")
-        Assert.Contains(s.Warstwy, Function(w) w.Warstwa = "ISOK_Cien" AndAlso w.TrybMieszania = TrybMieszania.RzezbaTerenu AndAlso w.Krycie = 25)
+        Assert.Contains(s.Warstwy, Function(w) w.Warstwa = "ISOK_Cien" AndAlso w.TrybMieszania = TrybMieszania.RzezbaTerenu AndAlso w.Krycie = 35)
         Assert.DoesNotContain(s.StopnieSkali(1).Warstwy, Function(w) w.Warstwa = "ISOK_Cien")
+    End Sub
+
+    <Fact>
+    Public Sub StyleGotowe_SkaleIKryciaZProbek_2026_12()
+        ' docs-ai/audyt/10-style-kreatora.md: piksele stopni = poziomy serwerów, krycie cieniowania dobrane na próbkach
+        Dim krycieCienia = Function(st As StopienSkali) st.Warstwy.Where(Function(w) w.Warstwa = "ISOK_Cien").Select(Function(w) w.Krycie).DefaultIfEmpty(0).First()
+        Dim piesza = ZarzadcaSzablonow.ZnajdzSzablon("piesza_gory")
+        Assert.Equal("Szlaki piesze (GUGiK)", piesza.Nazwa)
+        Assert.Equal({50, 50, 45, 30, 30, 0}, piesza.StopnieGlowne.Select(krycieCienia).ToArray())
+        Assert.Equal({2.0, 2.65, 6.6, 13.2, 26.5, 66.0}, piesza.StopnieGlowne.Select(Function(st) st.Piksel).ToArray())
+
+        Dim gory = ZarzadcaSzablonow.ZnajdzSzablon("gory_poziomice")
+        Assert.Equal("Góry i pogranicze", gory.Nazwa)
+        Assert.Equal({2.0, 5.5, 24.0}, gory.StopnieGlowne.Select(Function(st) st.Piksel).ToArray())
+
+        Dim rower = ZarzadcaSzablonow.ZnajdzSzablon("rower_mtb")
+        Assert.Equal(2.65, rower.DomyslnyPiksel)
+        Assert.Equal("1:25 000", rower.StopnieGlowne(0).Opis)
+        Assert.Equal({2.65, 6.6, 13.2, 26.5, 66.0}, rower.StopnieGlowne.Select(Function(st) st.Piksel).ToArray())
+        Assert.Equal({45, 35, 0, 0, 0}, rower.StopnieGlowne.Select(krycieCienia).ToArray())
+
+        For Each id In {"historia_wig", "historia_niemieckie"}
+            Assert.Equal(25.0, ZarzadcaSzablonow.ZnajdzSzablon(id).StopnieGlowne.Last().Piksel)
+        Next
+        ' KdR ma własne kreskowanie rzeźby - cieniowanie tylko na Messtischblatt 1:25 000
+        Assert.Equal({50, 0, 0}, ZarzadcaSzablonow.ZnajdzSzablon("historia_niemieckie").StopnieGlowne.Select(krycieCienia).ToArray())
+
+        Assert.Equal("Historia", ZarzadcaSzablonow.ZnajdzSzablon("dziedzictwo").Kategoria)
+        Assert.Equal("Podkład CAD z działkami", ZarzadcaSzablonow.ZnajdzSzablon("cad_dzialka").Nazwa)
     End Sub
 
     <Fact>
@@ -450,7 +483,8 @@ Public Class SzablonyMapTesty
         Assert.Equal("TOPO_WMTS", topo.Warstwy(0).Zbior)
         Assert.Equal("MAPA TOPOGRAFICZNA", topo.Warstwy(0).Warstwa)
         Assert.True(topo.Wieloskalowy)
-        Assert.Equal(5, topo.StopnieGlowne.Count)
+        ' piksele poziomów WMTS TOPO: 1:25 000 przy 2,65 m, 1:50 000 przy 6,6 m, 1:100 000 przy 13,2 m, pośrednia, przeglądowa
+        Assert.Equal({2.0, 2.65, 6.6, 13.2, 26.5, 66.0}, topo.StopnieGlowne.Select(Function(st) st.Piksel).ToArray())
     End Sub
 
     <Fact>
