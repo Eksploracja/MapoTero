@@ -433,6 +433,7 @@ Public Module ZarzadcaSzablonow
 
     ''' <summary>Limit kafli KMZ, które odbiorniki Garmin wyświetlają łącznie (nowsze modele: 500).</summary>
     Public Const LimitKafliGarmin As Integer = 100
+    Public Const ZbiorMapHistorycznych As String = "mapy_historyczne_IHPAN"
 
     Private ReadOnly _domyslneSzablony As List(Of SzablonMapy) = UtworzDomyslneSzablony()
 
@@ -466,7 +467,7 @@ Public Module ZarzadcaSzablonow
     End Function
 
     ''' <summary>
-    ''' Style dopasowane do celu: gotowe, potem zapisane przez użytkownika, na końcu „Moje warstwy z okna głównego”.
+    ''' Style dopasowane do celu: gotowe, potem zapisane przez użytkownika, na końcu „Warstwy z okna głównego”.
     ''' </summary>
     Public Function PobierzDlaCelu(cel As CelMapy) As List(Of SzablonMapy)
         Dim gotowe = _domyslneSzablony.Where(Function(s) s.PasujeDoCelu(cel)).ToList()
@@ -659,14 +660,24 @@ Public Module ZarzadcaSzablonow
         Return 156543.034 * Math.Max(0.1, Math.Cos(szerokoscGeo * Math.PI / 180.0)) / Math.Pow(2, poziom)
     End Function
 
+    ''' <summary>Pomija najniższe automatyczne poziomy, na których krótszy bok mapy ma mniej niż 96 pikseli.</summary>
+    Public Function DopasujDolnePowiekszenie(zMin As Integer, zMax As Integer, szerokoscGeo As Double, krotszyBokMetry As Double) As Integer
+        If Not Double.IsFinite(krotszyBokMetry) OrElse krotszyBokMetry <= 0 Then Return zMin
+        Const MinPikseliNaBok As Integer = 96
+        While zMin < zMax AndAlso krotszyBokMetry < MinPikseliNaBok * PikselPoziomu(zMin, szerokoscGeo)
+            zMin += 1
+        End While
+        Return zMin
+    End Function
+
     ''' <summary>
     ''' Plan mapy wieloskalowej: piksel i zakres powiększeń każdego stopnia skali. Najdokładniejszy stopień dostaje piksel
     ''' wybrany przez użytkownika; stopnie, których piksel nie jest wyraźnie większy, są pomijane. Każdy poziom powiększenia
     ''' trafia do stopnia o pikselu najbliższym rozdzielczości poziomu (w skali logarytmicznej), a najmniej dokładny
-    ''' stopień obejmuje jeszcze 3 poziomy poniżej swojej rozdzielczości.
+    ''' stopień obejmuje do 3 poziomów poniżej swojej rozdzielczości, zależnie od wymiarów mapy.
     ''' </summary>
     Public Function PlanStopni(szablon As SzablonMapy, pikselNajdokladniejszy As Double, szerokoscGeo As Double,
-                               Optional zOpcjonalnym As Boolean = False) As List(Of PlanStopnia)
+                               Optional zOpcjonalnym As Boolean = False, Optional krotszyBokMetry As Double = 0) As List(Of PlanStopnia)
         Dim plan As New List(Of PlanStopnia)()
         If szablon Is Nothing OrElse pikselNajdokladniejszy <= 0 Then Return plan
         Dim glowne = szablon.StopnieGlowne
@@ -680,6 +691,7 @@ Public Module ZarzadcaSzablonow
         Dim naturalny = Function(p As Double) CInt(Math.Round(Math.Log(156543.034 * cos / p, 2)))
         Dim zGora = Math.Max(6, Math.Min(20, naturalny(plan(0).Piksel)))
         Dim zDol = Math.Max(5, Math.Min(zGora, naturalny(plan.Last().Piksel) - 3))
+        zDol = DopasujDolnePowiekszenie(zDol, zGora, szerokoscGeo, krotszyBokMetry)
         For Each ps In plan
             ps.PoziomMin = Integer.MaxValue
             ps.PoziomMax = Integer.MinValue
@@ -1035,13 +1047,14 @@ Public Module ZarzadcaSzablonow
     ''' Zakres poziomów powiększenia Web Mercator dopasowany do rozmiaru piksela: najwyższy poziom ma piksel najbliższy
     ''' pikselowi mapy (dawniej stałe 10-16 - ortofotomapa 0,25 m traciła szczegóły, a mapa 4 m była rozdmuchana).
     ''' </summary>
-    Public Function ZalecanyZakresPowiekszen(piksel As Double, szerokoscGeo As Double) As Tuple(Of Integer, Integer)
+    Public Function ZalecanyZakresPowiekszen(piksel As Double, szerokoscGeo As Double,
+                                            Optional krotszyBokMetry As Double = 0) As Tuple(Of Integer, Integer)
         If piksel <= 0 Then Return Tuple.Create(10, 16)
         Dim cos = Math.Max(0.1, Math.Cos(szerokoscGeo * Math.PI / 180.0))
         Dim zMax = CInt(Math.Round(Math.Log(156543.034 * cos / piksel, 2)))
         zMax = Math.Max(6, Math.Min(20, zMax))
         Dim zMin = Math.Max(5, zMax - 6)
-        Return Tuple.Create(zMin, zMax)
+        Return Tuple.Create(DopasujDolnePowiekszenie(zMin, zMax, szerokoscGeo, krotszyBokMetry), zMax)
     End Function
 
     ''' <summary>
@@ -1133,7 +1146,7 @@ Public Module ZarzadcaSzablonow
     Private Function UtworzDomyslneSzablony() As List(Of SzablonMapy)
         Dim lista As New List(Of SzablonMapy)()
         Const ZbiorCieniowania = "numer_mod_terenu_cieniowanie_WMTS"
-        Const ZbiorHistoryczny = "mapy_historyczne_IHPAN"
+        Const ZbiorHistoryczny = ZbiorMapHistorycznych
         Dim cien = Function(krycie As Integer) New WarstwaSzablonu(ZbiorCieniowania, "ISOK_Cien", krycie, True, TrybMieszania.RzezbaTerenu, "Cieniowanie rzeźby terenu")
         Dim topo = Function() New WarstwaSzablonu("TOPO_WMTS", "MAPA TOPOGRAFICZNA", 100, False, TrybMieszania.Zwykly, "Mapa topograficzna GUGiK")
         Dim szlakiPiesze = Function() New WarstwaSzablonu("Waymarked_Trails", "hiking", 100, True, TrybMieszania.Zwykly, "Szlaki piesze")
@@ -1144,7 +1157,8 @@ Public Module ZarzadcaSzablonow
             "topo_gugik", "Mapa topograficzna GUGiK", "Topografia",
             "Urzędowa rastrowa mapa topograficzna GUGiK (WMTS) z automatycznie przełączaną skalą: od mapy przeglądowej i 1:100 000 po 1:50 000, 1:25 000 i 1:10 000 przy zbliżeniu.",
             "🗺️", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis) With {
-            .ProbkaLat = 49.244, .ProbkaLon = 20.005}
+            .ProbkaLat = 49.244, .ProbkaLon = 20.005,
+            .UwagaPokrycia = "Mapa GUGiK obejmuje przede wszystkim Polskę. Wygląd skanów może się zmieniać na granicach arkuszy."}
         sTopo.DodajStopien("1:10 000", 2.0, topo())
         sTopo.DodajStopien("1:25 000", 5.0, topo())
         sTopo.DodajStopien("1:50 000", 10.0, topo())
@@ -1154,16 +1168,17 @@ Public Module ZarzadcaSzablonow
 
         ' 1. Turystyka piesza (próbka: Hala Gąsienicowa)
         Dim sPiesza As New SzablonMapy(
-            "piesza_gory", "Turystyka piesza", "Turystyka",
+            "piesza_gory", "Szlaki piesze na mapie GUGiK", "Turystyka",
             "Urzędowa mapa topograficzna GUGiK z cieniowaniem rzeźby terenu i szlakami pieszymi (OpenStreetMap). Przy oddalaniu 1:10 000 przechodzi w 1:25 000, 1:50 000, 1:100 000 i mapę przeglądową.",
             "🥾", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
-            .ProbkaLat = 49.244, .ProbkaLon = 20.005}
-        sPiesza.DodajStopien("1:10 000", 2.0, topo(), cien(70), szlakiPiesze())
+            .ProbkaLat = 49.244, .ProbkaLon = 20.005,
+            .UwagaPokrycia = "Poza zasięgiem mapy GUGiK mogą pozostać tylko szlaki i cieniowanie. Na wycieczki po obu stronach granicy wybierz styl Góry z poziomicami."}
+        sPiesza.DodajStopien("1:10 000", 2.0, topo(), cien(50), szlakiPiesze())
         ' 1:25 000 - przy 5 m serwer TOPO podaje mapę 1:25 000 (czarno-biała zabudowa), między 1:10 000 a 1:50 000
-        sPiesza.DodajStopien("1:25 000", 5.0, topo(), cien(70), szlakiPiesze())
-        sPiesza.DodajStopien("1:50 000", 10.0, topo(), cien(70), szlakiPiesze())
+        sPiesza.DodajStopien("1:25 000", 5.0, topo(), cien(50), szlakiPiesze())
+        sPiesza.DodajStopien("1:50 000", 10.0, topo(), cien(35), szlakiPiesze())
         ' 1:100 000 bez szlaków (przy 25 m linie szlaków zlewały się w gąszcz) i ze słabszym cieniowaniem (Tatry czerniały)
-        sPiesza.DodajStopien("1:100 000", 25.0, topo(), cien(45))
+        sPiesza.DodajStopien("1:100 000", 25.0, topo(), cien(30))
         sPiesza.DodajStopien("przeglądowa", 60.0, topo())
         ' Na zoom 17 mapa 1:10 000 byłaby już tylko powiększonymi pikselami - na życzenie ortofotomapa ze szlakami
         ' (bez cieniowania, które na zdjęciu tylko przyciemnia). Poza Polską ortofotomapa GUGiK jest czarna.
@@ -1174,12 +1189,12 @@ Public Module ZarzadcaSzablonow
         Dim otm = Function() New WarstwaSzablonu("OpenTopoMap", "opentopomap", 100, False, TrybMieszania.Zwykly, "OpenTopoMap")
         Dim sGory As New SzablonMapy(
             "gory_poziomice", "Góry z poziomicami", "Turystyka",
-            "OpenTopoMap z poziomicami, nazwami szczytów i szlakami pieszymi, wzmocniona cieniowaniem LiDAR. Obejmuje też czeską, słowacką i niemiecką stronę gór, gdzie mapy GUGiK są puste.",
+            "Mapa po obu stronach granicy. OpenTopoMap z poziomicami i nazwami szczytów, szlaki Waymarked Trails oraz dodatkowe cieniowanie LiDAR w zakresie ISOK.",
             "⛰️", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 50.736, .ProbkaLon = 15.74}
-        ' Cieniowanie ISOK obejmuje Polskę i pas przygraniczny; za nim zostaje cieniowanie samej OpenTopoMap
-        sGory.DodajStopien("szczegółowa", 2.0, otm(), cien(50), szlakiPiesze())
-        sGory.DodajStopien("średnia", 8.0, otm(), cien(50), szlakiPiesze())
+        ' OpenTopoMap ma własne cieniowanie. Na szczególe słabszy ISOK odsłania poziomice i ogranicza różnicę na skraju jego zasięgu.
+        sGory.DodajStopien("szczegółowa", 2.0, otm(), cien(25), szlakiPiesze())
+        sGory.DodajStopien("średnia", 8.0, otm(), szlakiPiesze())
         sGory.DodajStopien("przeglądowa", 30.0, otm())
         ' Ortofotomapa przy zbliżeniu (próbki 2026-11-21: Śnieżka, Kasprowy Wierch, trójstyk przy Bogatyni). Polska na
         ' spodzie, bo poza Polską ma nieprzezroczystą czerń; Słowacja, Czechy i Saksonia nad nią są poza swoim krajem
@@ -1192,19 +1207,17 @@ Public Module ZarzadcaSzablonow
                                      szlakiPiesze())
         lista.Add(sGory)
 
-        ' 3. Trasy rowerowe i MTB (próbka: Góry Izerskie, Świeradów-Zdrój - trasa rowerowa 13)
-        Dim osm = Function() New WarstwaSzablonu("OSMapa_PL", "osmapa", 100, False, TrybMieszania.Zwykly, "OSMapa")
-        Dim rower = Function() New WarstwaSzablonu("Waymarked_Trails", "cycling", 100, True, TrybMieszania.Zwykly, "Szlaki rowerowe")
-        Dim mtb = Function() New WarstwaSzablonu("Waymarked_Trails", "mtb", 100, True, TrybMieszania.Zwykly, "Trasy MTB")
+        ' 3. Rower i MTB (próbka: Góry Izerskie, Świeradów-Zdrój - trasa rowerowa 13)
+        Dim rower = Function() New WarstwaSzablonu("Waymarked_Trails", "cycling", 100, True, TrybMieszania.Zwykly, "Trasy rowerowe").ZGrupa("Trasy rowerowe")
+        Dim mtb = Function() New WarstwaSzablonu("Waymarked_Trails", "mtb", 100, True, TrybMieszania.Zwykly, "Trasy MTB").ZGrupa("Trasy MTB")
         Dim sRower As New SzablonMapy(
-            "rower_mtb", "Trasy rowerowe i MTB", "Turystyka",
-            "Przejrzysta mapa dróg i ścieżek OSMapa ze szlakami rowerowymi, trasami MTB i cieniowaniem, które pokazuje podjazdy. Przy oddalaniu zostają czytelne główne drogi i trasy.",
+            "rower_mtb", "Rower i MTB", "Turystyka",
+            "Mapa topograficzna GUGiK z cieniowaniem oraz trasami rowerowymi i MTB z Waymarked Trails. Oba rodzaje tras można włączać osobno. Przy największym oddaleniu widać samą mapę topograficzną.",
             "🚲", 2.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 50.873, .ProbkaLon = 15.334}
-        sRower.DodajStopien("szczegółowa", 2.0, osm(), cien(65), rower(), mtb())
-        sRower.DodajStopien("średnia", 8.0, osm(), cien(65), rower(), mtb())
-        ' przeglądowa bez nakładki szlaków - OSMapa sama rysuje główne trasy, a z nakładką mapa była przeładowana
-        sRower.DodajStopien("przeglądowa", 30.0, osm())
+        sRower.DodajStopien("szczegółowa", 2.0, topo(), cien(35), rower(), mtb())
+        sRower.DodajStopien("średnia", 8.0, topo(), cien(25), rower(), mtb())
+        sRower.DodajStopien("przeglądowa", 30.0, topo())
         lista.Add(sRower)
 
         ' 4. Dziedzictwo kulturowe (próbka: Ojców) - jednoskalowe, bo jego sensem są szczegóły terenu.
@@ -1212,7 +1225,7 @@ Public Module ZarzadcaSzablonow
         ' rzeźba prześwituje), na wierzchu zabytki NID. Bez warstwy Immovable_Monuments (INSPIRE) - ma nieprzezroczyste
         ' szare tło i zasłaniała całą mapę; zasięgi zabytków nieruchomych są przezroczyste i barwne.
         Dim sDziedzictwo As New SzablonMapy(
-            "dziedzictwo", "Dziedzictwo kulturowe", "Teren",
+            "dziedzictwo", "Zabytki i archeologia (NID)", "Teren",
             "Rzeźba terenu LiDAR z prześwitującą mapą topograficzną 1:10 000 oraz zabytkami NID: zabytki nieruchome z rejestru i ewidencji, rejestr i ewidencja stanowisk archeologicznych (grodziska, kurhany, osady).",
             "🏛️", 1.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis, CelMapy.ProjektCad) With {
             .ProbkaLat = 50.205, .ProbkaLon = 19.828, .ProbkaPiksel = 1.5,
@@ -1234,8 +1247,8 @@ Public Module ZarzadcaSzablonow
         ' Podgląd przy 6 m pokazuje barwną mapę 1:100 000.
         Dim wig100 = Function() New WarstwaSzablonu(ZbiorHistoryczny, "wig100k_2180", 100, False, TrybMieszania.Zwykly, "Mapa taktyczna WIG 1:100 000")
         Dim sWig As New SzablonMapy(
-            "historia_wig", "Mapy WIG 1918–1939", "Historia",
-            "Przedwojenne mapy WIG z cieniowaniem rzeźby. Przy zbliżeniu WIG 1:25 000, a gdzie jej brak - niemiecki Messtischblatt lub WIG 1:100 000; przy oddalaniu barwne 1:100 000 i 1:300 000.",
+            "historia_wig", "Mapy WIG", "Historia",
+            "Mapy Wojskowego Instytutu Geograficznego z lat 1918–1939. Przy zbliżeniu WIG 1:25 000, uzupełniana przez Messtischblatt i WIG 1:100 000. Przy oddalaniu mapy 1:100 000 i 1:300 000.",
             "📜", 2.0, ProfilKorektyRastra.StareMapyKontrast, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 52.435, .ProbkaLon = 20.685, .ProbkaPiksel = 6.0,
             .UwagaPokrycia = "Pokrycie: WIG 1:25 000 zachowała się tylko dla części II RP, Messtischblatt obejmuje ziemie dawnych Niemiec, a WIG 1:100 000 - II RP i pas sąsiednich terenów. Poza arkuszami 1:25 000 przy zbliżeniu widać powiększoną mapę 1:100 000."}
@@ -1250,11 +1263,11 @@ Public Module ZarzadcaSzablonow
         ' Deutschen Reiches. Podgląd przy 6 m pokazuje kremową KdR z kreskowaniem rzeźby.
         Dim kdr = Function() New WarstwaSzablonu(ZbiorHistoryczny, "kdr_2180", 100, False, TrybMieszania.Zwykly, "Karte des Deutschen Reiches 1:100 000")
         Dim sNiem As New SzablonMapy(
-            "historia_niemieckie", "Mapy niemieckie do 1945", "Historia",
-            "Pomorze, Śląsk, Prusy, Wielkopolska. Przy zbliżeniu Messtischblatt 1:25 000 (gdzie indziej Karte des Deutschen Reiches), przy oddalaniu KdR 1:100 000 (ok. 1900) i mapa 1:300 000.",
+            "historia_niemieckie", "Dawne mapy niemieckie", "Historia",
+            "Mapy do 1945 r. Messtischblatt 1:25 000, Karte des Deutschen Reiches 1:100 000 i Übersichtskarte von Mitteleuropa 1:300 000.",
             "🏰", 2.0, ProfilKorektyRastra.StareMapyKontrast, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 53.778, .ProbkaLon = 20.48, .ProbkaPiksel = 6.0,
-            .UwagaPokrycia = "Pokrycie: tylko ziemie ówczesnych Niemiec - Pomorze, Śląsk, Prusy Wschodnie, a na Karte des Deutschen Reiches (ok. 1900) także Wielkopolska. W centralnej i wschodniej Polsce mapa będzie pusta - wybierz Mapy WIG."}
+            .UwagaPokrycia = "Zasięg zależy od skali. Na Pomorzu, Śląsku, w Prusach Wschodnich i części Wielkopolski dostępne są mapy szczegółowe. W centralnej Polsce może występować tylko mapa przeglądowa 1:300 000. Dla szczegółów sprawdź Mapy WIG."}
         sNiem.DodajStopien("1:25 000", 2.0, kdr(), New WarstwaSzablonu(ZbiorHistoryczny, "m25k_2180", 100, True, TrybMieszania.Zwykly, "Messtischblatt 1:25 000"), cien(50))
         sNiem.DodajStopien("1:100 000", 6.0, kdr(), cien(50))
         sNiem.DodajStopien("1:300 000", 20.0, New WarstwaSzablonu(ZbiorHistoryczny, "ukvme_2180", 100, False, TrybMieszania.Zwykly, "Übersichtskarte von Mitteleuropa 1:300 000"))
@@ -1262,7 +1275,7 @@ Public Module ZarzadcaSzablonow
 
         ' 8. Działka i granice katastralne (próbka: Wieliczka)
         Dim sDzialka As New SzablonMapy(
-            "dzialka_kataster", "Działka i granice katastralne", "Geodezja",
+            "dzialka_kataster", "Ortofotomapa z działkami", "Geodezja",
             "Ortofotomapa lotnicza z granicami i numerami działek ewidencyjnych (EGiB, Krajowa Integracja Ewidencji Gruntów GUGiK).",
             "📐", 0.25, ProfilKorektyRastra.Brak, CelMapy.ProjektCadGis, CelMapy.TelefonTablet, CelMapy.WydrukKomputer) With {
             .ProbkaLat = 49.987, .ProbkaLon = 20.065}
@@ -1273,8 +1286,8 @@ Public Module ZarzadcaSzablonow
 
         ' 9. Podkład CAD: Działki i ortofotomapa (WMS) - natywna obsługa układu PL-2000 i PL-1992
         Dim sCadDzialka As New SzablonMapy(
-            "cad_dzialka", "Podkład CAD: działki i ortofotomapa (WMS)", "Geodezja i CAD",
-            "Ortofotomapa z granicami i numerami działek ewidencyjnych (WMS EGiB / KIEG). Obsługuje układ PL-2000 (strefy 5–8) oraz PL-1992; tworzy gotowy rysunek DXF, skrypt .scr i podkład rastrowy dla AutoCAD, ZWCAD i BricsCAD.",
+            "cad_dzialka", "Działki na ortofotomapie (CAD)", "Geodezja i CAD",
+            "Granice i numery działek EGiB naniesione na raster ortofotomapy WMS. Zapisuje DXF, skrypt SCR i podkład rastrowy dla AutoCAD, ZWCAD i BricsCAD w PL-2000 lub PL-1992.",
             "📐", 0.25, ProfilKorektyRastra.Brak, CelMapy.ProjektCad, CelMapy.ProjektCadGis) With {
             .ProbkaLat = 49.987, .ProbkaLon = 20.065}
         sCadDzialka.Warstwy.Add(New WarstwaSzablonu("ortofotomapa", "Raster", 100, False, TrybMieszania.Zwykly, "Ortofotomapa (WMS)"))
@@ -1284,8 +1297,8 @@ Public Module ZarzadcaSzablonow
 
         ' 10. Własny zestaw z okna głównego
         Dim sWlasny As New SzablonMapy(
-            "wlasny_zestaw", "Moje warstwy z okna głównego", "Zaawansowane",
-            "Mapa z warstw, krycia i trybów mieszania wybranych w oknie głównym programu (lista „Wybrane warstwy””).",
+            "wlasny_zestaw", "Warstwy z okna głównego", "Zaawansowane",
+            "Używa wybranych warstw z okna głównego wraz z kolejnością, kryciem i trybami mieszania.",
             "⚙️", 1.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis, CelMapy.ProjektCad)
         lista.Add(sWlasny)
 

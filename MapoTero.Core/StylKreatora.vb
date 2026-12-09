@@ -262,9 +262,17 @@ Public Class StylKreatora
     ''' aby nie modyfikować wbudowanych szablonów ani pozostałych skal).
     ''' </summary>
     Public Sub PrzyjmijZestawDlaSkali(stopien As StopienSkali, po As ZestawWarstw, pikselAktualny As Double,
-                                      szerokoscGeo As Double, Optional zOrtofotomapa As Boolean = False)
+                                      szerokoscGeo As Double, Optional zOrtofotomapa As Boolean = False,
+                                      Optional krotszyBokMetry As Double = 0)
         If po Is Nothing Then Exit Sub
-        Dim planRoboczy = PlanDoEdycjiSkal(pikselAktualny, szerokoscGeo, zOrtofotomapa)
+        Dim planRoboczy = PlanDoEdycjiSkal(pikselAktualny, szerokoscGeo, zOrtofotomapa, krotszyBokMetry)
+        Dim pasujeDoStopnia As Func(Of PlanStopnia, Boolean) =
+            Function(ps) ps.Stopien Is stopien OrElse String.Equals(ps.Stopien?.Opis, stopien?.Opis, StringComparison.OrdinalIgnoreCase)
+        ' Edycja wybranej w podglądzie skali ma ją włączyć także wtedy, gdy automatyka pominęła ją dla małego obszaru.
+        If PlanWlasny Is Nothing AndAlso stopien IsNot Nothing AndAlso krotszyBokMetry > 0 AndAlso Not planRoboczy.Any(pasujeDoStopnia) Then
+            Dim pelnyPlan = PlanDoEdycjiSkal(pikselAktualny, szerokoscGeo, zOrtofotomapa)
+            If pelnyPlan.Any(pasujeDoStopnia) Then planRoboczy = pelnyPlan
+        End If
         Dim wzorce = If(Szablon IsNot Nothing,
                         Szablon.Warstwy.Concat(Szablon.StopnieSkali.SelectMany(Function(st) st.Warstwy)).ToList(),
                         New List(Of WarstwaSzablonu)())
@@ -272,7 +280,7 @@ Public Class StylKreatora
             Function(w) WarstwaSzablonu.ZWarstwyWybranej(w, wzorce.FirstOrDefault(Function(x) String.Equals(x.Zbior, w.Zbior, StringComparison.OrdinalIgnoreCase) AndAlso
                                                                                                String.Equals(x.Warstwa, w.Nazwa, StringComparison.OrdinalIgnoreCase)))).ToList()
         Dim cel = If(stopien IsNot Nothing,
-                     planRoboczy.FirstOrDefault(Function(ps) ps.Stopien Is stopien OrElse String.Equals(ps.Stopien?.Opis, stopien.Opis, StringComparison.OrdinalIgnoreCase)),
+                     planRoboczy.FirstOrDefault(pasujeDoStopnia),
                      planRoboczy.OrderBy(Function(ps) ps.Piksel).FirstOrDefault())
         If cel IsNot Nothing Then
             Dim klonStopnia = New StopienSkali With {
@@ -362,30 +370,33 @@ Public Class StylKreatora
         Return "Dodaj skale..."
     End Function
 
-    Public Function PlanAutomatyczny(piksel As Double, szerokoscGeo As Double, zOrtofotomapa As Boolean) As List(Of PlanStopnia)
-        Return ZarzadcaSzablonow.PlanStopni(Szablon, piksel, szerokoscGeo, zOrtofotomapa)
+    Public Function PlanAutomatyczny(piksel As Double, szerokoscGeo As Double, zOrtofotomapa As Boolean,
+                                     Optional krotszyBokMetry As Double = 0) As List(Of PlanStopnia)
+        Return ZarzadcaSzablonow.PlanStopni(Szablon, piksel, szerokoscGeo, zOrtofotomapa, krotszyBokMetry)
     End Function
 
     ''' <summary>Plan skal: ustawiony w oknie „Ustawienia skal” albo automatyczny (kopia - zmiany nie psują planu własnego).</summary>
-    Public Function PlanBiezacy(piksel As Double, szerokoscGeo As Double, zOrtofotomapa As Boolean) As List(Of PlanStopnia)
+    Public Function PlanBiezacy(piksel As Double, szerokoscGeo As Double, zOrtofotomapa As Boolean,
+                                Optional krotszyBokMetry As Double = 0) As List(Of PlanStopnia)
         If PlanWlasny IsNot Nothing Then Return PlanWlasny.Select(Function(ps) ps.Kopia()).ToList()
-        Return PlanAutomatyczny(piksel, szerokoscGeo, zOrtofotomapa)
+        Return PlanAutomatyczny(piksel, szerokoscGeo, zOrtofotomapa, krotszyBokMetry)
     End Function
 
     ''' <summary>
     ''' Plan do otwarcia okna „Ustawienia skal” — dla stylu jednoskalowego lub własnego zestawu tworzy początkowy stopień
     ''' z aktualnych warstw, aby użytkownik mógł dopisać kolejne skale.
     ''' </summary>
-    Public Function PlanDoEdycjiSkal(piksel As Double, szerokoscGeo As Double, zOrtofotomapa As Boolean) As List(Of PlanStopnia)
+    Public Function PlanDoEdycjiSkal(piksel As Double, szerokoscGeo As Double, zOrtofotomapa As Boolean,
+                                     Optional krotszyBokMetry As Double = 0) As List(Of PlanStopnia)
         If PlanWlasny IsNot Nothing AndAlso PlanWlasny.Count > 0 Then
             Return PlanWlasny.Select(Function(ps) ps.Kopia()).ToList()
         End If
         If Szablon IsNot Nothing AndAlso Szablon.Wieloskalowy AndAlso ZestawNiestandardowy Is Nothing Then
-            Return PlanAutomatyczny(piksel, szerokoscGeo, zOrtofotomapa)
+            Return PlanAutomatyczny(piksel, szerokoscGeo, zOrtofotomapa, krotszyBokMetry)
         End If
         Dim zestaw = UtworzZestaw(piksel)
         Dim p = If(piksel > 0, piksel, PikselDomyslny(0))
-        Dim zakres = ZarzadcaSzablonow.ZalecanyZakresPowiekszen(p, szerokoscGeo)
+        Dim zakres = ZarzadcaSzablonow.ZalecanyZakresPowiekszen(p, szerokoscGeo, krotszyBokMetry)
         Dim stopien As New StopienSkali With {.Opis = "podstawowa", .Piksel = p}
         stopien.Warstwy.AddRange(zestaw.Warstwy.Select(Function(w) WarstwaSzablonu.ZWarstwyWybranej(w)))
         Return New List(Of PlanStopnia) From {

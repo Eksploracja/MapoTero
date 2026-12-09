@@ -345,12 +345,13 @@ Public Module PodsumowanieKreatora
 
     ''' <summary>
     ''' Zakres powiększeń kroku 4: z planu skal mapy wieloskalowej (Nothing - mapa jednoskalowa), inaczej zalecany dla
-    ''' piksela. Nothing - zostaje zakres ustawiony przez użytkownika.
+    ''' piksela i wymiarów mapy. Nothing - zostaje zakres ustawiony przez użytkownika.
     ''' </summary>
-    Public Function ZakresPowiekszen(plan As IList(Of PlanStopnia), piksel As Double, szerokoscGeo As Double, wlasnyZakres As Boolean) As Tuple(Of Integer, Integer)
+    Public Function ZakresPowiekszen(plan As IList(Of PlanStopnia), piksel As Double, szerokoscGeo As Double, wlasnyZakres As Boolean,
+                                    Optional krotszyBokMetry As Double = 0) As Tuple(Of Integer, Integer)
         If plan IsNot Nothing AndAlso plan.Count > 0 Then Return Tuple.Create(plan.Min(Function(ps) ps.PoziomMin), plan.Max(Function(ps) ps.PoziomMax))
         If wlasnyZakres Then Return Nothing
-        Return ZarzadcaSzablonow.ZalecanyZakresPowiekszen(piksel, szerokoscGeo)
+        Return ZarzadcaSzablonow.ZalecanyZakresPowiekszen(piksel, szerokoscGeo, krotszyBokMetry)
     End Function
 
     ''' <summary>Podpowiedź pola „Mapa wieloskalowa”: piksel i powiększenia każdej skali planu.</summary>

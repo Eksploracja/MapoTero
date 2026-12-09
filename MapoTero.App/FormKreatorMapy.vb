@@ -967,7 +967,8 @@ Public Class FormKreatorMapy
         chkOrtofotomapa.Visible = _ortofotomapaMozliwa
         chkOrtofotomapa.Enabled = wieloskalowa AndAlso _styl.PlanWlasny Is Nothing
         If _ortofotomapaMozliwa Then
-            Dim zOrto = ZarzadcaSzablonow.PlanStopniaOpcjonalnego(_styl.Szablon, ZarzadcaSzablonow.PlanStopni(_styl.Szablon, piksel, szerokoscGeo), szerokoscGeo)
+            Dim planBezOrto = _styl.PlanAutomatyczny(piksel, szerokoscGeo, False, KrotszyBokObszaru())
+            Dim zOrto = ZarzadcaSzablonow.PlanStopniaOpcjonalnego(_styl.Szablon, planBezOrto, szerokoscGeo)
             chkOrtofotomapa.Text = PodsumowanieKreatora.OpisOrtofotomapy(zOrto)
             _podpowiedzi.SetToolTip(chkOrtofotomapa, "Na największych powiększeniach, na których mapa byłaby już tylko powiększonymi pikselami," & vbCrLf &
                                     "plik pokaże zdjęcie lotnicze ze szlakami (piksel " & opcjonalny.Piksel.ToString("0.##") & " m)." & vbCrLf &
@@ -1036,9 +1037,9 @@ Public Class FormKreatorMapy
                 rbWariantWielopoziomowy.Text = "Pakiet: DXF + skrypt SCR + program LISP (.lsp)"
         End Select
 
-        ' Zakres powiększeń z planu skal albo dopasowany do piksela (ukryty dla formatów niekafelkowych i Atlasu)
+        ' Zakres powiększeń z planu skal albo dopasowany do piksela i obszaru
         Dim wieloFormat = Not trybAtlasu AndAlso ZarzadcaSzablonow.CzyFormatWielopoziomowy(_formatDocelowy)
-        Dim zakres = PodsumowanieKreatora.ZakresPowiekszen(plan, piksel, szerokoscGeo, chkWlasnyZoom.Checked)
+        Dim zakres = PodsumowanieKreatora.ZakresPowiekszen(plan, piksel, szerokoscGeo, chkWlasnyZoom.Checked, KrotszyBokObszaru())
         If zakres IsNot Nothing Then
             numZoomMax.Value = Math.Max(numZoomMax.Minimum, Math.Min(numZoomMax.Maximum, zakres.Item2))
             numZoomMin.Value = Math.Max(numZoomMin.Minimum, Math.Min(numZoomMin.Maximum, zakres.Item1))
@@ -1455,7 +1456,7 @@ Public Class FormKreatorMapy
                     If wybor Is btnTylkoSkala Then
                         _styl.PrzyjmijZestawDlaSkali(stopienTytulu, zestaw, _pikselPodgladuStylu,
                                                     ObszarKreatora.SzerokoscGeo(_wybranyZasieg),
-                                                    _ortofotomapaMozliwa AndAlso chkOrtofotomapa.Checked)
+                                                    _ortofotomapaMozliwa AndAlso chkOrtofotomapa.Checked, KrotszyBokObszaru())
                         PokazSzczegolySzablonu(_styl.Szablon, True)
                     ElseIf wybor Is btnWszystkie Then
                         _styl.PrzyjmijZestawOkna(przed, zestaw, Function() True)
@@ -2773,13 +2774,14 @@ Public Class FormKreatorMapy
         Return _styl.WieloskalowaAktywna(_formatDocelowy, chkWieloskalowa.Checked)
     End Function
 
-    Private Function PlanAutomatyczny() As List(Of PlanStopnia)
-        Return _styl.PlanAutomatyczny(CDbl(numRozmiarPiksela.Value), ObszarKreatora.SzerokoscGeo(_wybranyZasieg), _ortofotomapaMozliwa AndAlso chkOrtofotomapa.Checked)
+    Private Function KrotszyBokObszaru() As Double
+        Return Math.Min(_wybranyZasieg.Szerokosc, _wybranyZasieg.Wysokosc)
     End Function
 
     ''' <summary>Plan skal z okna „Ustawienia skal” albo automatyczny (kopia).</summary>
     Private Function PlanBiezacy() As List(Of PlanStopnia)
-        Return _styl.PlanBiezacy(CDbl(numRozmiarPiksela.Value), ObszarKreatora.SzerokoscGeo(_wybranyZasieg), _ortofotomapaMozliwa AndAlso chkOrtofotomapa.Checked)
+        Return _styl.PlanBiezacy(CDbl(numRozmiarPiksela.Value), ObszarKreatora.SzerokoscGeo(_wybranyZasieg),
+                                 _ortofotomapaMozliwa AndAlso chkOrtofotomapa.Checked, KrotszyBokObszaru())
     End Function
 
     Private Function PobierzWybranyUklad() As UkladWspolrzednych
@@ -2828,11 +2830,12 @@ Public Class FormKreatorMapy
         If _styl.Szablon Is Nothing Then Exit Sub
         Dim piksel = If(_biezacyKrok = 4, CDbl(numRozmiarPiksela.Value), If(_styl.Szablon.DomyslnyPiksel > 0, _styl.Szablon.DomyslnyPiksel, 1.0))
         Dim szerokoscGeo = ObszarKreatora.SzerokoscGeo(_wybranyZasieg)
+        Dim krotszyBok = KrotszyBokObszaru()
         Dim zOrto = _ortofotomapaMozliwa AndAlso chkOrtofotomapa.Checked
-        Dim planStart = _styl.PlanDoEdycjiSkal(piksel, szerokoscGeo, zOrto)
-        Dim planAuto = _styl.PlanAutomatyczny(piksel, szerokoscGeo, zOrto)
+        Dim planStart = _styl.PlanDoEdycjiSkal(piksel, szerokoscGeo, zOrto, krotszyBok)
+        Dim planAuto = _styl.PlanAutomatyczny(piksel, szerokoscGeo, zOrto, krotszyBok)
         Dim punktProbki = _styl.PunktProbki(_wlasnyPunktStylu, _wybranyZasieg)
-        Using okno As New FormSkaleMapy(_styl.Szablon, planStart, planAuto, szerokoscGeo, _styl.ZrodlaMap(), punktProbki)
+        Using okno As New FormSkaleMapy(_styl.Szablon, planStart, planAuto, szerokoscGeo, _styl.ZrodlaMap(), punktProbki, krotszyBok)
             If okno.ShowDialog(Me) = DialogResult.OK Then
                 _styl.PlanWlasny = okno.Wynik
                 _styl.ZestawNiestandardowy = Nothing
@@ -2864,6 +2867,11 @@ Public Class FormKreatorMapy
             .IloscProb = Math.Max(2, Ustawienia.IloscProbPobrania),
             .PrzerwaSekundy = Math.Max(3, Ustawienia.PrzerwaMiedzyProbami),
             .LimitCzasuSekundy = Math.Max(30, Math.Min(120, Ustawienia.LimitCzasuSekundy))}
+        Dim historyczne = zestaw.Warstwy.Where(Function(w) String.Equals(w.Zbior, ZarzadcaSzablonow.ZbiorMapHistorycznych, StringComparison.OrdinalIgnoreCase) AndAlso
+                                                                    w.Krycie > 0).ToArray()
+        If historyczne.Length > 0 Then
+            zadanie.KontrolaPodkladu = New KontrolaPokryciaPodkladu(historyczne, siatka.Obszar, korytarz?.UtworzMaske(siatka.Obszar, zadanie.Uklad))
+        End If
         Dim z = siatka.Obszar
         Dim kultura = CultureInfo.InvariantCulture
         Dim sesja As New KonfiguracjaSesji With {
@@ -3310,17 +3318,22 @@ Public Class FormKreatorMapy
 
             wszystkie = wszystkieZadania.Sum()
             nieudane = nieudaneZadania.Sum()
+            Dim skaleBezPodkladu As New List(Of String)
             Dim pierwszaDostepnaSesja As String = Nothing
             For i = 0 To liczbaZadan - 1
                 If nieudaneZadania(i) > 0 Then
                     Dim nazwa = NazwaSkaliZadania(i)
                     braki.Add(PodsumowanieKreatora.FormatujBrakSkali(nazwa, nieudaneZadania(i), wszystkieZadania(i)))
                     If ostatnieBledy(i) <> "" Then szczegolyBledow.Add(nazwa & " – " & ostatnieBledy(i))
+                ElseIf _zadaniaPobierania(i).KontrolaPodkladu?.PotwierdzonoBrak(wszystkieZadania(i)) = True Then
+                    skaleBezPodkladu.Add(NazwaSkaliZadania(i))
                 End If
                 If pierwszaDostepnaSesja Is Nothing AndAlso wszystkieZadania(i) > nieudaneZadania(i) Then
                     pierwszaDostepnaSesja = _zadaniaPobierania(i).Folder
                 End If
             Next
+            Dim uwagaPodkladu = If(skaleBezPodkladu.Count = 0, "",
+                "Brak podkładu historycznego w wybranym obszarze (" & String.Join(", ", skaleBezPodkladu) & "). Mogą być widoczne pozostałe warstwy.")
 
             pbPostep.Style = ProgressBarStyle.Blocks
             pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)
@@ -3361,7 +3374,11 @@ Public Class FormKreatorMapy
                 lblSzczegolyPostepu.Text = "Dane mapy zostały pobrane (" &
                                            $"{PodsumowanieKreatora.IlePobrano(wszystkie, nieudane):N0}/{wszystkie:N0}). Czas: " &
                                            PomiarPostepu.Czas(pomiar.Uplynelo)
-                lblSukcesUwaga.Visible = False
+                lblSukcesUwaga.Visible = uwagaPodkladu <> ""
+                If uwagaPodkladu <> "" Then
+                    lblSukcesUwaga.Text = uwagaPodkladu
+                    lblSukcesUwaga.ForeColor = Color.DarkOrange
+                End If
                 pnlSukces.Visible = True
                 _sciezkaWygenerowanegoPliku = _folderWygenerowanejSesji
                 lblSukcesPlik.Text = $"Sesja atlasu ({wszystkie - nieudane}/{wszystkie} segmentów): " &
@@ -3377,7 +3394,7 @@ Public Class FormKreatorMapy
                     lblSukcesTytul.Text = "✓ Dane pobrane, ale z brakami"
                     lblSukcesTytul.ForeColor = Color.FromArgb(180, 90, 0)
                     lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
-                    lblSukcesUwaga.Text = komunikatBrakow
+                    lblSukcesUwaga.Text = (komunikatBrakow & " " & uwagaPodkladu).Trim()
                     _podpowiedzi.SetToolTip(lblSukcesUwaga, lblSukcesUwaga.Text & vbCrLf & String.Join(vbCrLf, szczegolyBledow))
                     lblSukcesUwaga.Visible = True
                     If pierwszaPrzyczyna <> "" Then
@@ -3481,8 +3498,8 @@ Public Class FormKreatorMapy
 
             pbPostep.Style = ProgressBarStyle.Blocks
             pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)
-            lblStanPostepu.Text = If(nieudane > 0, "Mapa zapisana z brakami", "Gotowe")
-            If nieudane > 0 Then lblStanPostepu.ForeColor = Color.DarkOrange
+            lblStanPostepu.Text = If(nieudane > 0, "Mapa zapisana z brakami", If(uwagaPodkladu <> "", "Mapa zapisana z uwagą o pokryciu", "Gotowe"))
+            If nieudane > 0 OrElse uwagaPodkladu <> "" Then lblStanPostepu.ForeColor = Color.DarkOrange
             lblSzczegolyPostepu.Text = "Mapa została zapisana (" &
                                        $"{PodsumowanieKreatora.IlePobrano(wszystkie, nieudane):N0}/{wszystkie:N0} segmentów). Całkowity czas: " &
                                        PomiarPostepu.Czas(pomiar.Uplynelo)
@@ -3526,7 +3543,7 @@ Public Class FormKreatorMapy
                 lblSukcesTytul.Text = "✓ Mapa zapisana, ale z brakami"
                 lblSukcesTytul.ForeColor = Color.FromArgb(180, 90, 0)
                 lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
-                lblSukcesUwaga.Text = komunikatBrakow
+                lblSukcesUwaga.Text = (komunikatBrakow & " " & uwagaPodkladu).Trim()
                 _podpowiedzi.SetToolTip(lblSukcesUwaga, lblSukcesUwaga.Text & vbCrLf & String.Join(vbCrLf, szczegolyBledow))
                 lblSukcesUwaga.Visible = True
                 If pierwszaPrzyczyna <> "" Then
@@ -3539,9 +3556,10 @@ Public Class FormKreatorMapy
                 _poprzednieBrakujaceSegmenty = nieudane
             Else
                 _poprzednieBrakujaceSegmenty = Nothing
-                lblSukcesTytul.Text = "✓ Mapa została pomyślnie wygenerowana!"
-                lblSukcesTytul.ForeColor = Color.FromArgb(0, 130, 40)
+                lblSukcesTytul.Text = If(uwagaPodkladu <> "", "Mapa zapisana z uwagą o pokryciu", "✓ Mapa została pomyślnie wygenerowana!")
+                lblSukcesTytul.ForeColor = If(uwagaPodkladu <> "", Color.DarkOrange, Color.FromArgb(0, 130, 40))
                 Dim uwagi As New List(Of String)()
+                If uwagaPodkladu <> "" Then uwagi.Add(uwagaPodkladu)
                 If bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0 Then
                     uwagi.Add("✓ " & komunikatBrakow)
                 End If
@@ -3549,7 +3567,7 @@ Public Class FormKreatorMapy
                     uwagi.Add(String.Join(" ", wynikCad.Uwagi))
                 End If
                 If uwagi.Count > 0 Then
-                    lblSukcesUwaga.ForeColor = If(wynikCad IsNot Nothing AndAlso wynikCad.Uwagi.Count > 0 AndAlso Not (bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0),
+                    lblSukcesUwaga.ForeColor = If(uwagaPodkladu <> "" OrElse (wynikCad IsNot Nothing AndAlso wynikCad.Uwagi.Count > 0 AndAlso Not (bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0)),
                                                   Color.FromArgb(180, 90, 0),
                                                   Color.FromArgb(0, 120, 40))
                     lblSukcesUwaga.Text = String.Join(" ", uwagi)

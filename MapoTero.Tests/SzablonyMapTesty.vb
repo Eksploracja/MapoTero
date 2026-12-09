@@ -80,7 +80,7 @@ Public Class SzablonyMapTesty
         Assert.Equal(100, zestaw(0).Krycie)
 
         Assert.Equal("ISOK_Cien", zestaw(1).Nazwa)
-        Assert.Equal(70, zestaw(1).Krycie)
+        Assert.Equal(50, zestaw(1).Krycie)
         Assert.Equal(TrybMieszania.RzezbaTerenu, zestaw(1).TrybMieszania)
         Assert.True(zestaw(1).Nakladka)
 
@@ -267,6 +267,24 @@ Public Class SzablonyMapTesty
     End Sub
 
     <Fact>
+    Public Sub PlanStopni_MalyObszarPomijaDalszeOddalenie_ZachowujeSzczegoly()
+        Dim styl = ZarzadcaSzablonow.ZnajdzSzablon("piesza_gory")
+        Const szerokoscGeo As Double = 49.244
+        Dim pelny = ZarzadcaSzablonow.PlanStopni(styl, 2.0, szerokoscGeo, True, 100000)
+        Dim tatry = ZarzadcaSzablonow.PlanStopni(styl, 2.0, szerokoscGeo, True, 4800)
+        Assert.Equal(8, pelny.Min(Function(s) s.PoziomMin))
+        Assert.Equal(11, tatry.Min(Function(s) s.PoziomMin))
+        Assert.Equal(17, tatry.Max(Function(s) s.PoziomMax))
+        Assert.True(tatry.First().Stopien.Opcjonalny)
+        Assert.Empty(ZarzadcaSzablonow.LukiPlanu(tatry))
+
+        Dim maly = ZarzadcaSzablonow.PlanStopni(styl, 2.0, szerokoscGeo, False, 120)
+        Dim szczegoly = Assert.Single(maly)
+        Assert.Equal(16, szczegoly.PoziomMin)
+        Assert.Equal(16, szczegoly.PoziomMax)
+    End Sub
+
+    <Fact>
     Public Sub SzacujWieloskalowo_SumujeStopnie()
         Dim zasieg As New Zasieg(500000, 600000, 510000, 610000)
         Dim plan = ZarzadcaSzablonow.PlanStopni(ZarzadcaSzablonow.ZnajdzSzablon("piesza_gory"), 2.0, 52.0)
@@ -303,7 +321,7 @@ Public Class SzablonyMapTesty
         Assert.Null(ZarzadcaSzablonow.ZnajdzSzablon("rzezba_terenu"))
         Assert.Null(ZarzadcaSzablonow.ZnajdzSzablon("las_eksploracja"))
         Dim d = ZarzadcaSzablonow.ZnajdzSzablon("dziedzictwo")
-        Assert.Equal("Dziedzictwo kulturowe", d.Nazwa)
+        Assert.Equal("Zabytki i archeologia (NID)", d.Nazwa)
         ' cieniowanie na dole, mapa topograficzna przez mnożenie, na wierzchu zabytki NID (bez warstwy z szarym tłem)
         Assert.Equal("ISOK_Cien", d.Warstwy(0).Warstwa)
         Assert.Equal(TrybMieszania.Mnozenie, d.Warstwy(1).TrybMieszania)
@@ -325,7 +343,8 @@ Public Class SzablonyMapTesty
     <Fact>
     Public Sub Gory_ZCieniowaniem()
         Dim s = ZarzadcaSzablonow.ZnajdzSzablon("gory_poziomice")
-        Assert.Contains(s.Warstwy, Function(w) w.Warstwa = "ISOK_Cien" AndAlso w.TrybMieszania = TrybMieszania.RzezbaTerenu)
+        Assert.Contains(s.Warstwy, Function(w) w.Warstwa = "ISOK_Cien" AndAlso w.TrybMieszania = TrybMieszania.RzezbaTerenu AndAlso w.Krycie = 25)
+        Assert.DoesNotContain(s.StopnieSkali(1).Warstwy, Function(w) w.Warstwa = "ISOK_Cien")
     End Sub
 
     <Fact>
@@ -345,16 +364,16 @@ Public Class SzablonyMapTesty
     <Fact>
     Public Sub ZastosujRegulacje_ProporcjonalnieDoBazowego()
         Dim s = ZarzadcaSzablonow.ZnajdzSzablon("piesza_gory")
-        Dim st100k = s.StopnieSkali.First(Function(st) st.Opis = "1:100 000") ' cieniowanie 45% przy 70% w 1:10 000
+        Dim st100k = s.StopnieSkali.First(Function(st) st.Opis = "1:100 000")
         Dim zestaw As New ZestawWarstw()
         For Each w In st100k.Warstwy
             zestaw.Dodaj(w.Warstwa, w.Krycie)
         Next
-        Dim wartosci As New Dictionary(Of RodzajRegulacji, Integer) From {{RodzajRegulacji.Cieniowanie, 35}}
-        Dim bazowe As New Dictionary(Of RodzajRegulacji, Integer) From {{RodzajRegulacji.Cieniowanie, 70}}
+        Dim wartosci As New Dictionary(Of RodzajRegulacji, Integer) From {{RodzajRegulacji.Cieniowanie, 25}}
+        Dim bazowe As New Dictionary(Of RodzajRegulacji, Integer) From {{RodzajRegulacji.Cieniowanie, 50}}
         ZarzadcaSzablonow.ZastosujRegulacje(st100k.Warstwy, zestaw, wartosci, bazowe)
         Assert.Equal(100, zestaw(0).Krycie)
-        Assert.Equal(23, zestaw(1).Krycie) ' 35 * 45 / 70
+        Assert.Equal(15, zestaw(1).Krycie) ' połowa domyślnego krycia stopnia 1:100 000
     End Sub
 
     <Fact>

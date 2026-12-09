@@ -23,6 +23,7 @@ Public Class FormSkaleMapy
     Private ReadOnly _szablon As SzablonMapy
     Private ReadOnly _planAuto As List(Of PlanStopnia)
     Private ReadOnly _szerokoscGeo As Double
+    Private ReadOnly _krotszyBokMetry As Double
     Private ReadOnly _zrodlaMap As IDictionary(Of String, PlikWarstw)
     Private ReadOnly _punktProbki As PunktXY?
     ' Jeden wiersz na każdy stopień skali szablonu (także nieużywany)
@@ -46,10 +47,12 @@ Public Class FormSkaleMapy
     Public ReadOnly Property Wynik As List(Of PlanStopnia) = New List(Of PlanStopnia)()
 
     Public Sub New(szablon As SzablonMapy, planBiezacy As List(Of PlanStopnia), planAuto As List(Of PlanStopnia), szerokoscGeo As Double,
-                   Optional zrodlaMap As IDictionary(Of String, PlikWarstw) = Nothing, Optional punktProbki As PunktXY? = Nothing)
+                   Optional zrodlaMap As IDictionary(Of String, PlikWarstw) = Nothing, Optional punktProbki As PunktXY? = Nothing,
+                   Optional krotszyBokMetry As Double = 0)
         _szablon = szablon
         _planAuto = planAuto
         _szerokoscGeo = szerokoscGeo
+        _krotszyBokMetry = krotszyBokMetry
         _zrodlaMap = zrodlaMap
         _punktProbki = punktProbki
         Text = "Ustawienia skal mapy wieloskalowej - " & szablon.Nazwa
@@ -68,7 +71,7 @@ Public Class FormSkaleMapy
         lblInfo.Size = New Size(616, 48)
         lblInfo.ForeColor = Color.FromArgb(60, 70, 90)
         lblInfo.Text = "Każda skala to osobno pobrana mapa, wyświetlana na swoich poziomach powiększenia (zoom). " &
-                       "Większy zoom to zbliżenie. Zakresy skal nie mogą się nakładać; poziomy bez skali będą w pliku puste."
+                       "Automatyczny zakres zależy od wymiarów mapy. Aby dodać dalsze oddalenie, zmień Zoom od lub włącz skalę. Zakresy nie mogą się nakładać."
 
         dgvSkale.Location = New Point(12, 62)
         dgvSkale.Size = New Size(616, 156)
@@ -343,6 +346,7 @@ Public Class FormSkaleMapy
         Dim naturalny = Function(p As Double) CInt(Math.Round(Math.Log(156543.034 * cos / p, 2)))
         Dim zGora = Math.Max(6, Math.Min(20, naturalny(posortowane(0).Plan.Piksel)))
         Dim zDol = Math.Max(5, Math.Min(zGora, naturalny(posortowane.Last().Plan.Piksel) - 3))
+        zDol = ZarzadcaSzablonow.DopasujDolnePowiekszenie(zDol, zGora, _szerokoscGeo, _krotszyBokMetry)
         For Each item In posortowane
             item.Plan.PoziomMin = Integer.MaxValue
             item.Plan.PoziomMax = Integer.MinValue
@@ -353,12 +357,13 @@ Public Class FormSkaleMapy
             najblizszy.PoziomMin = Math.Min(najblizszy.PoziomMin, z)
             najblizszy.PoziomMax = Math.Max(najblizszy.PoziomMax, z)
         Next
-        ' Jeśli dwa wiersze miały zbliżony piksel i jeden nie dostał żadnego poziomu, daj mu jego poziom naturalny
+        ' Skalę pominiętą przez dobór można włączyć ręcznie przy jej naturalnym powiększeniu.
         For Each item In posortowane
             If item.Plan.PoziomMin > item.Plan.PoziomMax Then
                 Dim zNat = Math.Max(5, Math.Min(20, naturalny(item.Plan.Piksel)))
                 item.Plan.PoziomMin = zNat
                 item.Plan.PoziomMax = zNat
+                dgvSkale.Rows(item.Idx).Cells("Uzyj").Value = False
             End If
             dgvSkale.Rows(item.Idx).Cells("ZoomOd").Value = item.Plan.PoziomMin
             dgvSkale.Rows(item.Idx).Cells("ZoomDo").Value = item.Plan.PoziomMax

@@ -156,6 +156,8 @@ Public Class PodsumowanieKreatoraTesty
         Assert.Equal(ZarzadcaSzablonow.ZalecanyZakresPowiekszen(2, 52), PodsumowanieKreatora.ZakresPowiekszen(Nothing, 2, 52, False))
         ' pusty plan mapy wieloskalowej - zakres zalecany jak dotąd
         Assert.Equal(ZarzadcaSzablonow.ZalecanyZakresPowiekszen(2, 52), PodsumowanieKreatora.ZakresPowiekszen(New List(Of PlanStopnia)(), 2, 52, False))
+        Assert.Equal(Tuple.Create(14, 16), PodsumowanieKreatora.ZakresPowiekszen(Nothing, 2.0, 52.0, False, 600))
+        Assert.Null(PodsumowanieKreatora.ZakresPowiekszen(Nothing, 2.0, 52.0, True, 600))
     End Sub
 
     <Fact>

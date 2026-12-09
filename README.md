@@ -16,6 +16,10 @@
 
 ## Aktualności
 
+**Najniższe powiększenie zależy od obszaru.** Przy małym zaznaczeniu szybki kreator pomija poziomy, na których mapa byłaby zbyt mała. Możesz nadal ustawić zakres ręcznie.
+
+**Gotowe style w szybkim kreatorze.** „Rower i MTB” łączy mapę topograficzną GUGiK z niezależnie włączanymi trasami rowerowymi i MTB. Style pieszy i górski mają lżejsze cieniowanie. Po zapisie mapy historycznej kreator wskazuje skale, w których wybrany obszar nie ma podkładu historycznego.
+
 **Wydanie 3.19 (grudzień 2026).** Pełna lista zmian, poprawek i archiwum do pobrania w [GitHub Releases (v3.19)](https://github.com/Eksploracja/MapoTero/releases/tag/v3.19).
 
 * **Szybki kreator map (`Ctrl+K`) i odświeżony interfejs:** tworzenie map wieloskalowych w 4 krokach z podglądem na żywo i szacowaniem rozmiaru, wyszukiwarka miejsc i działek (`Ctrl+F`) nad mapą, zapisane zasięgi *Moje obszary*, podgląd problemów z pobieraniem na mapie oraz powiadomienia o nowych wydaniach.
@@ -79,7 +83,9 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 1. Uruchom **Szybki kreator map** skrótem `Ctrl+K`. Wybierz przeznaczenie mapy (telefon, Garmin, wydruk, GIS lub projekt CAD), a karta obok od razu pokaże docelowe formaty i zastosowania.
 2. Wyszukaj miejsce, wczytaj trasę albo zaznacz prostokąt na mapie OpenStreetMap. Kółko przybliża i oddala mapę, a przeciągnięcie prawym przyciskiem zaznacza obszar. Możesz też kliknąć **Zaznacz obszar** i wskazać dwa narożniki lub przeciągnąć lewym przyciskiem. Uchwyty na obrysie zmieniają granice, a środkowy przenosi całe zaznaczenie. Jeśli wczytano poprzedni obszar, mapa pokazuje Polskę do czasu jego potwierdzenia.
 3. Wybierz styl z listy po lewej; nad dużym podglądem od razu widać opis, skład warstw, suwaki krycia oraz przyciski miksera i edycji skal. Przełączaj podgląd między całym obszarem a zbliżeniem.
+   W stylu **Rower i MTB** możesz osobno zaznaczyć **Trasy rowerowe** oraz **Trasy MTB**. Przy największym oddaleniu plik zawiera samą topografię GUGiK.
 4. Po lewej ustaw plik wynikowy, wariant formatu, szczegółowość i opcje zaawansowane, a po prawej od razu sprawdź podgląd wybranego zasięgu oraz szacowany rozmiar, czas i komunikaty przed pobraniem. Kliknij **Generuj mapę** (lub **Konfiguruj Atlas…** dla atlasu). Po zapisie obsługiwany format możesz od razu wysłać na telefon kodem QR.
+   Dla map kafelkowych kreator dobiera oddalenie tak, by krótszy bok mapy miał od około 96 pikseli, o ile pozwala na to rozdzielczość. Aby dodać dalsze oddalenie, zmień **Zoom od** w ustawieniach skal lub włącz **Własny zakres powiększeń kafli** dla mapy jednoskalowej.
 
 ### Opcja B: Tryb ręczny (pełna kontrola nad warstwami)
 

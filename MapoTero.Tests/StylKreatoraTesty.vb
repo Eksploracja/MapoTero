@@ -49,6 +49,45 @@ Public Class StylKreatoraTesty
     End Sub
 
     <Fact>
+    Public Sub PlanMalyObszar_ZachowujeReczneOddalenie()
+        Dim stylTopo = Styl("topo_gugik")
+        stylTopo.PlanWlasny = stylTopo.PlanAutomatyczny(2.0, 49.244, False)
+        Assert.Equal(8, stylTopo.PlanBiezacy(2.0, 49.244, False, 4800).Min(Function(s) s.PoziomMin))
+        Assert.Equal(8, stylTopo.PlanDoEdycjiSkal(2.0, 49.244, False, 4800).Min(Function(s) s.PoziomMin))
+    End Sub
+
+    <Fact>
+    Public Sub PlanMalyObszar_RecznaEdycjaPrzywracaPominietaSkale()
+        Dim stylPieszy = Styl("piesza_gory")
+        Dim przegladowa = stylPieszy.Szablon.StopnieGlowne.Last()
+        Assert.DoesNotContain(stylPieszy.PlanAutomatyczny(2.0, 49.244, False, 120), Function(s) s.Stopien Is przegladowa)
+
+        stylPieszy.PrzyjmijZestawDlaSkali(przegladowa, Zestaw("nowa"), 2.0, 49.244, False, 120)
+
+        Dim edytowana = Assert.Single(stylPieszy.PlanBiezacy(2.0, 49.244, False, 120),
+                                       Function(s) s.Stopien.Opis = przegladowa.Opis)
+        Assert.Equal("nowa", Assert.Single(edytowana.WarstwyEfektywne).Warstwa)
+    End Sub
+
+    <Fact>
+    Public Sub Rower_WarstwaTopograficznaINiezalezneGrupyTrasWPlanie()
+        Dim s = Styl("rower_mtb")
+        Assert.Equal({"Trasy rowerowe", "Trasy MTB"}, s.GrupyDoWyboru())
+        Dim plan = s.PlanAutomatyczny(2.0, 51.0, False)
+        Assert.All(plan, Sub(st) Assert.Equal("TOPO_WMTS", s.UtworzZestawStopnia(st)(0).Zbior))
+        Assert.Single(s.UtworzZestawStopnia(plan.Last()).Warstwy)
+        For Each grupa In {"Trasy rowerowe", "Trasy MTB"}
+            s.WylaczoneGrupy.Clear()
+            s.WylaczoneGrupy.Add(grupa)
+            For Each st In plan.Take(2)
+                Dim wybrane = s.UtworzZestawStopnia(st).Warstwy
+                Assert.DoesNotContain(wybrane, Function(w) w.Nazwa = If(grupa = "Trasy MTB", "mtb", "cycling"))
+                Assert.Contains(wybrane, Function(w) w.Nazwa = If(grupa = "Trasy MTB", "cycling", "mtb"))
+            Next
+        Next
+    End Sub
+
+    <Fact>
     Public Sub ZestawNiestandardowy_KrycieZOknaNadrzedne_SuwakProporcjonalny()
         Dim s = Styl("dziedzictwo")
         Dim wlasny = s.UtworzZestaw(1.0)

@@ -23,6 +23,9 @@ Imports MapoTero.Core
 
 ''' <summary>Parametry jednego pobierania segmentów mapy z serwera WMS.</summary>
 Public Class ZadaniePobierania
+    ''' <summary>Opcjonalna kontrola podkładu, współdzielona podczas ponawiania pobierania.</summary>
+    Public Property KontrolaPodkladu As KontrolaPokryciaPodkladu
+
     Public Property AdresSerwera As String = ""
     Public Property Warstwy As New List(Of String)
     ''' <summary>Krycie kolejnych warstw (procent); brak wartości - warstwa w pełni kryjąca.</summary>
@@ -280,6 +283,7 @@ Public NotInheritable Class PobieranieSegmentow
             .Adresy = New List(Of String)(z.Adresy),
             .Zbiory = New List(Of String)(z.Zbiory),
             .ZrodlaMap = z.ZrodlaMap,
+            .KontrolaPodkladu = z.KontrolaPodkladu,
             .Uklad = z.Uklad,
             .Siatka = z.Siatka,
             .Format = z.Format,
@@ -362,7 +366,8 @@ Public NotInheritable Class PobieranieSegmentow
 
         'jedna grupa WMS o pełnym kryciu i zwykłym trybie mieszania - jedno zapytanie i zapis tego, co przysłał serwer (jak w starszych wersjach);
         'w pozostałych przypadkach segment składany jest z grup w programie
-        Dim skladanie As Boolean = grupy.Count > 1 OrElse grupy(0).CzyKafelkowa OrElse grupy(0).Krycie < ZestawWarstw.PelneKrycie OrElse grupy(0).TrybMieszania <> TrybMieszania.Zwykly
+        Dim skladanie As Boolean = z.KontrolaPodkladu IsNot Nothing OrElse grupy.Count > 1 OrElse grupy(0).CzyKafelkowa OrElse
+            grupy(0).Krycie < ZestawWarstw.PelneKrycie OrElse grupy(0).TrybMieszania <> TrybMieszania.Zwykly
 
         Dim nazwa As Func(Of OpisSegmentu, String) = Function(sg) NazwaSegmentuZadania(z, sg)
         'adres do wykazów koordynaty.txt i error.txt - zapytanie (lub kafel) pierwszej grupy
@@ -862,11 +867,20 @@ Public NotInheritable Class PobieranieSegmentow
                                                    bok As Integer, plikDocelowy As String, token As CancellationToken,
                                                    Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing,
                                                    Optional poUzupelnieniu As Action = Nothing) As Task(Of String)
-        Dim wynik = Await ZlozWarstwyAsync(z, grupy, uslugiWmts, zasieg, bok, token, ukladyZastepcze, poUzupelnieniu).ConfigureAwait(False)
+        Dim maPodklad As Boolean = False
+        Dim sprawdzGrupe As Action(Of GrupaZapytania, Integer()) = Nothing
+        If z.KontrolaPodkladu IsNot Nothing Then
+            sprawdzGrupe = Sub(grupa, piksele)
+                               If Not maPodklad Then maPodklad = z.KontrolaPodkladu.ZawieraDane(grupa, piksele, zasieg, bok)
+                           End Sub
+        End If
+        Dim wynik = Await ZlozWarstwyAsync(z, grupy, uslugiWmts, zasieg, bok, token, ukladyZastepcze,
+                                         poUzupelnieniu, sprawdzGrupe).ConfigureAwait(False)
         If wynik.Item2 <> "" Then Return wynik.Item2
         Try
             Dim dane() As Byte = Await Task.Run(Function() ZrodloWmts.Koduj(NakladanieObrazow.DoBitmapy(wynik.Item1, bok, bok), z.Format, z.JakoscJpegWmts), token).ConfigureAwait(False)
             ZapiszPlik(plikDocelowy, dane)
+            z.KontrolaPodkladu?.ZapiszWynik(plikDocelowy, maPodklad)
             Return ""
         Catch ex As OperationCanceledException When token.IsCancellationRequested
             Throw
@@ -884,7 +898,8 @@ Public NotInheritable Class PobieranieSegmentow
                                                   uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg, bok As Integer,
                                                   token As CancellationToken,
                                                   Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing,
-                                                  Optional poUzupelnieniu As Action = Nothing) As Task(Of Tuple(Of Integer(), String))
+                                                  Optional poUzupelnieniu As Action = Nothing,
+                                                  Optional sprawdzGrupe As Action(Of GrupaZapytania, Integer()) = Nothing) As Task(Of Tuple(Of Integer(), String))
         Dim piksele(bok * bok - 1) As Integer
         Dim i As Integer = 0
         While i < grupy.Count
@@ -894,9 +909,11 @@ Public NotInheritable Class PobieranieSegmentow
                 Dim gora = grupy(i + 1)
                 Dim pxGora = Await PikseleGrupyAsync(z, grupy, i + 1, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
                 If pxGora.Item2 <> "" Then Return pxGora
+                sprawdzGrupe?.Invoke(gora, pxGora.Item1)
                 If LukiWarstwy.MaLuki(pxGora.Item1) Then
                     Dim pxDol = Await PikseleGrupyAsync(z, grupy, i, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
                     If pxDol.Item2 <> "" Then Return pxDol
+                    sprawdzGrupe?.Invoke(g, pxDol.Item1)
                     NakladanieWarstw.Naloz(piksele, pxDol.Item1, g.Krycie, TrybMieszania.Zwykly)
                     poUzupelnieniu?.Invoke()
                 End If
@@ -906,6 +923,7 @@ Public NotInheritable Class PobieranieSegmentow
             End If
             Dim px = Await PikseleGrupyAsync(z, grupy, i, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
             If px.Item2 <> "" Then Return px
+            sprawdzGrupe?.Invoke(g, px.Item1)
             NakladanieWarstw.Naloz(piksele, px.Item1, g.Krycie, g.TrybMieszania)
             i += 1
         End While
