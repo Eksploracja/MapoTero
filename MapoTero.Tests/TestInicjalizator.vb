@@ -78,6 +78,20 @@ Friend Module OknoTestowe
     Private Function CloseDesktop(hDesktop As IntPtr) As Boolean
     End Function
 
+    <DllImport("ole32.dll")>
+    Private Sub CoUninitialize()
+    End Sub
+
+    <DllImport("ole32.dll")>
+    Private Function OleInitialize(pvReserved As IntPtr) As Integer
+    End Function
+
+    ''' <summary>Opis startu wspólnego wątku okien: wynik SetThreadDesktop i apartament COM wątku.</summary>
+    Friend Property StanWatku As String = ""
+
+    ''' <summary>True, gdy wątek okien działa na ukrytym pulpicie (SetThreadDesktop się powiódł).</summary>
+    Friend Property UkrytyPulpitAktywny As Boolean
+
     Private ReadOnly _blokada As New Object()
     Private _watekSta As Thread
     Private _kotwica As Control
@@ -98,14 +112,44 @@ Friend Module OknoTestowe
 
             Using gotowy As New ManualResetEventSlim(False)
                 Dim startBlad As Exception = Nothing
+                ' Wątek startuje jako MTA, bez SetApartmentState(STA): w procesie testów wątek STA ma od razu
+                ' ukryte okno OLE, a SetThreadDesktop odmawia wątkom z oknami (błąd 170, ERROR_BUSY), więc okna
+                ' testów trafiały na pulpit autora. Apartament STA włącza OleInitialize dopiero po zmianie pulpitu.
+                ' WinForms (schowek, AllowDrop, okna plików) sprawdza apartament przez Application.OleRequired(),
+                ' które po tym OleInitialize zwraca STA, choć Thread.GetApartmentState() nadal podaje MTA.
                 _watekSta = New Thread(
                     Sub()
                         Try
+                            Dim opis As New Text.StringBuilder()
+                            UkrytyPulpitAktywny = False
                             If _hPulpit <> IntPtr.Zero Then
-                                If Not SetThreadDesktop(_hPulpit) Then
+                                If SetThreadDesktop(_hPulpit) Then
+                                    UkrytyPulpitAktywny = True
+                                    opis.Append("SetThreadDesktop=True")
+                                Else
+                                    opis.Append($"SetThreadDesktop=False błąd={Marshal.GetLastWin32Error()}")
                                     CloseDesktop(_hPulpit)
                                     _hPulpit = IntPtr.Zero
                                 End If
+                            ElseIf Environment.GetEnvironmentVariable("MAPOTERO_AUDYT") = "1" Then
+                                opis.Append("ukryty pulpit wyłączony (MAPOTERO_AUDYT=1)")
+                            Else
+                                opis.Append("CreateDesktop nie utworzył pulpitu")
+                            End If
+                            CoUninitialize()
+                            Dim hr = OleInitialize(IntPtr.Zero)
+                            Dim oleWinForms = Application.OleRequired()
+                            opis.Append($"; OleInitialize hr=0x{hr:X8}; Application.OleRequired={oleWinForms}; GetApartmentState={Thread.CurrentThread.GetApartmentState()}")
+                            StanWatku = opis.ToString()
+                            ZapiszStanWatku()
+                            If oleWinForms <> ApartmentState.STA Then
+                                Throw New InvalidOperationException("Wątek okien testowych nie działa w apartamencie STA: " & StanWatku)
+                            End If
+                            ' Lokalnie (poza GitHub Actions i trybem audytu) okna bez ukrytego pulpitu pojawiłyby się
+                            ' na ekranie autora i blokowały klikanie, więc testy UI kończą się wtedy czytelnym błędem.
+                            If Not UkrytyPulpitAktywny AndAlso Environment.GetEnvironmentVariable("GITHUB_ACTIONS") <> "true" AndAlso
+                               Environment.GetEnvironmentVariable("MAPOTERO_AUDYT") <> "1" Then
+                                Throw New InvalidOperationException("Ukryty pulpit dla testów UI nie działa; testy przerwano, żeby okna nie pojawiły się na pulpicie: " & StanWatku)
                             End If
                             Dim k As New Control()
                             Dim __ = k.Handle
@@ -118,12 +162,19 @@ Friend Module OknoTestowe
                         End Try
                     End Sub)
                 _watekSta.IsBackground = True
-                _watekSta.SetApartmentState(ApartmentState.STA)
                 _watekSta.Start()
                 gotowy.Wait()
                 If startBlad IsNot Nothing Then ExceptionDispatchInfo.Capture(startBlad).Throw()
             End Using
         End SyncLock
+    End Sub
+
+    Private Sub ZapiszStanWatku()
+        Try
+            IO.File.AppendAllText(IO.Path.Combine(AppContext.BaseDirectory, "ukryty_pulpit.log"),
+                                  $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {StanWatku}{Environment.NewLine}")
+        Catch
+        End Try
     End Sub
 
     ''' <summary>
