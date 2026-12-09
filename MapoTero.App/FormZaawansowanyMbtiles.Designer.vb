@@ -20,6 +20,7 @@ Partial Class FormZaawansowanyMbtiles
         Me.components = New System.ComponentModel.Container()
         Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(FormZaawansowanyMbtiles))
         Me.grpWarstwy = New System.Windows.Forms.GroupBox()
+        Me.lblInstrukcjaSesji = New System.Windows.Forms.Label()
         Me.dgvWarstwy = New System.Windows.Forms.DataGridView()
         Me.colWlaczona = New System.Windows.Forms.DataGridViewCheckBoxColumn()
         Me.colTytul = New System.Windows.Forms.DataGridViewTextBoxColumn()
@@ -92,6 +93,7 @@ Partial Class FormZaawansowanyMbtiles
         'grpWarstwy
         '
         Me.grpWarstwy.Controls.Add(Me.dgvWarstwy)
+        Me.grpWarstwy.Controls.Add(Me.lblInstrukcjaSesji)
         Me.grpWarstwy.Controls.Add(Me.btnDodajSesje)
         Me.grpWarstwy.Controls.Add(Me.btnUsunSesje)
         Me.grpWarstwy.Controls.Add(Me.btnWyczyscSesje)
@@ -103,7 +105,14 @@ Partial Class FormZaawansowanyMbtiles
         Me.grpWarstwy.Size = New System.Drawing.Size(610, 240)
         Me.grpWarstwy.TabIndex = 0
         Me.grpWarstwy.TabStop = False
-        Me.grpWarstwy.Text = "Pobrane sesje mapowe i zakresy powiększeń (góra listy = wierzch mapy)"
+        Me.grpWarstwy.Text = "Pobrane sesje i poziomy zoomu (góra listy = wierzch mapy)"
+        '
+        'lblInstrukcjaSesji
+        '
+        Me.lblInstrukcjaSesji.Location = New System.Drawing.Point(10, 20)
+        Me.lblInstrukcjaSesji.Name = "lblInstrukcjaSesji"
+        Me.lblInstrukcjaSesji.Size = New System.Drawing.Size(590, 18)
+        Me.lblInstrukcjaSesji.Text = "Dodaj wcześniej pobrane foldery sesji. Program połączy je w jeden plik mapy."
         '
         'dgvWarstwy
         '
@@ -111,12 +120,12 @@ Partial Class FormZaawansowanyMbtiles
         Me.dgvWarstwy.AllowUserToDeleteRows = False
         Me.dgvWarstwy.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
         Me.dgvWarstwy.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.colWlaczona, Me.colTytul, Me.colPoziomMin, Me.colPoziomMax, Me.colKrycie, Me.colTryb, Me.colSzare, Me.colBiale, Me.colFolder})
-        Me.dgvWarstwy.Location = New System.Drawing.Point(10, 22)
+        Me.dgvWarstwy.Location = New System.Drawing.Point(10, 42)
         Me.dgvWarstwy.MultiSelect = False
         Me.dgvWarstwy.Name = "dgvWarstwy"
         Me.dgvWarstwy.RowHeadersVisible = False
         Me.dgvWarstwy.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
-        Me.dgvWarstwy.Size = New System.Drawing.Size(590, 175)
+        Me.dgvWarstwy.Size = New System.Drawing.Size(590, 155)
         Me.dgvWarstwy.TabIndex = 0
         '
         'colWlaczona
@@ -134,13 +143,13 @@ Partial Class FormZaawansowanyMbtiles
         '
         'colPoziomMin
         '
-        Me.colPoziomMin.HeaderText = "Powiększenie od"
+        Me.colPoziomMin.HeaderText = "Zoom od"
         Me.colPoziomMin.Name = "colPoziomMin"
         Me.colPoziomMin.Width = 50
         '
         'colPoziomMax
         '
-        Me.colPoziomMax.HeaderText = "Powiększenie do"
+        Me.colPoziomMax.HeaderText = "Zoom do"
         Me.colPoziomMax.Name = "colPoziomMax"
         Me.colPoziomMax.Width = 50
         '
@@ -646,7 +655,7 @@ Partial Class FormZaawansowanyMbtiles
         Me.MaximizeBox = False
         Me.Name = "FormZaawansowanyMbtiles"
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent
-        Me.Text = "MBTiles wieloskalowy (łączenie pobranych sesji)"
+        Me.Text = "Mapa wieloskalowa (MBTiles / GeoPackage)"
         Me.grpWarstwy.ResumeLayout(False)
         CType(Me.dgvWarstwy, System.ComponentModel.ISupportInitialize).EndInit()
         Me.grpPodglad.ResumeLayout(False)
@@ -662,6 +671,7 @@ Partial Class FormZaawansowanyMbtiles
     End Sub
 
     Friend WithEvents grpWarstwy As GroupBox
+    Friend WithEvents lblInstrukcjaSesji As Label
     Friend WithEvents dgvWarstwy As DataGridView
     Friend WithEvents btnDodajSesje As Button
     Friend WithEvents btnUsunSesje As Button

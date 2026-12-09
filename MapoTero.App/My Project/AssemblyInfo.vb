@@ -9,11 +9,12 @@ Imports System.Runtime.InteropServices
 ' Review the values of the assembly attributes
 
 <Assembly: AssemblyTitle("MapoTero")>
-<Assembly: AssemblyDescription("Program stworzył i w latach 2009-2014 rozwijał pajakt." & vbCrLf &
+<Assembly: AssemblyDescription("Program do pobierania rastrowych map z serwerów WMS, WMTS i XYZ." & vbCrLf & vbCrLf &
+                               "Program stworzył i w latach 2009-2014 rozwijał pajakt." & vbCrLf &
                                "Od 2015 roku program rozwija Kazimierz Niecikowski." & vbCrLf & vbCrLf &
                                "Podziękowania za pomoc: Paweł_gdn, AAA222 oraz Edward Zadorski (moduł przeliczania współrzędnych).")>
 <Assembly: AssemblyCompany("Pomorskie Forum Eksploracyjne")>
-<Assembly: AssemblyProduct("Program do pobierania rastrowych map z serwerów WMS")>
+<Assembly: AssemblyProduct("MapoTero")>
 <Assembly: AssemblyCopyright("Copyright © 2009-2014 pajakt, 2015-2026 Kazimierz Niecikowski. Licencja GNU GPL v3")>
 
 <Assembly: AssemblyTrademark("MapoTero")>

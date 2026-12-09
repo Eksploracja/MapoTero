@@ -24,13 +24,13 @@ Partial Class FormEksportCad
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
         Me.lblFolder = New System.Windows.Forms.Label()
-        Me.txtFolder = New System.Windows.Forms.TextBox()
+        Me.txtFolder = New PoleSciezki()
         Me.btnFolder = New System.Windows.Forms.Button()
         Me.lblInfo = New System.Windows.Forms.Label()
         Me.grpRastry = New System.Windows.Forms.GroupBox()
         Me.rbSegmenty = New System.Windows.Forms.RadioButton()
         Me.rbArkusz = New System.Windows.Forms.RadioButton()
-        Me.txtArkusz = New System.Windows.Forms.TextBox()
+        Me.txtArkusz = New PoleSciezki()
         Me.btnArkusz = New System.Windows.Forms.Button()
         Me.btnScal = New System.Windows.Forms.Button()
         Me.btnKorektaCad = New System.Windows.Forms.Button()
@@ -47,7 +47,7 @@ Partial Class FormEksportCad
         Me.chkScr = New System.Windows.Forms.CheckBox()
         Me.chkLsp = New System.Windows.Forms.CheckBox()
         Me.lblPlik = New System.Windows.Forms.Label()
-        Me.txtPlik = New System.Windows.Forms.TextBox()
+        Me.txtPlik = New PoleSciezki()
         Me.btnPlik = New System.Windows.Forms.Button()
         Me.txtKomunikaty = New System.Windows.Forms.TextBox()
         Me.btnEksportuj = New System.Windows.Forms.Button()
@@ -64,12 +64,13 @@ Partial Class FormEksportCad
         '
         'lblFolder
         '
-        Me.lblFolder.AutoSize = True
+        Me.lblFolder.AutoEllipsis = True
         Me.lblFolder.Location = New System.Drawing.Point(12, 12)
         Me.lblFolder.Name = "lblFolder"
-        Me.lblFolder.Size = New System.Drawing.Size(190, 13)
+        Me.lblFolder.Size = New System.Drawing.Size(496, 16)
         Me.lblFolder.TabIndex = 0
-        Me.lblFolder.Text = "Folder sesji (segmenty i plik conf.txt):"
+        Me.lblFolder.Text = "Folder sesji"
+        Me.lblFolder.UseMnemonic = False
         '
         'txtFolder
         '
@@ -442,13 +443,13 @@ Partial Class FormEksportCad
     End Sub
 
     Friend WithEvents lblFolder As System.Windows.Forms.Label
-    Friend WithEvents txtFolder As System.Windows.Forms.TextBox
+    Friend WithEvents txtFolder As PoleSciezki
     Friend WithEvents btnFolder As System.Windows.Forms.Button
     Friend WithEvents lblInfo As System.Windows.Forms.Label
     Friend WithEvents grpRastry As System.Windows.Forms.GroupBox
     Friend WithEvents rbSegmenty As System.Windows.Forms.RadioButton
     Friend WithEvents rbArkusz As System.Windows.Forms.RadioButton
-    Friend WithEvents txtArkusz As System.Windows.Forms.TextBox
+    Friend WithEvents txtArkusz As PoleSciezki
     Friend WithEvents btnArkusz As System.Windows.Forms.Button
     Friend WithEvents btnScal As System.Windows.Forms.Button
     Friend WithEvents btnKorektaCad As System.Windows.Forms.Button
@@ -465,7 +466,7 @@ Partial Class FormEksportCad
     Friend WithEvents chkScr As System.Windows.Forms.CheckBox
     Friend WithEvents chkLsp As System.Windows.Forms.CheckBox
     Friend WithEvents lblPlik As System.Windows.Forms.Label
-    Friend WithEvents txtPlik As System.Windows.Forms.TextBox
+    Friend WithEvents txtPlik As PoleSciezki
     Friend WithEvents btnPlik As System.Windows.Forms.Button
     Friend WithEvents txtKomunikaty As System.Windows.Forms.TextBox
     Friend WithEvents btnEksportuj As System.Windows.Forms.Button

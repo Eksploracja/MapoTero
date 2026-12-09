@@ -31,7 +31,7 @@ Public Module PodsumowanieKreatora
                 Return New OpisCeluMapy With {
                     .Tytul = "Mapa offline na telefon lub tablet",
                     .Podsumowanie = "Kreator przygotuje kafelkową mapę gotową do użycia w terenie bez dostępu do internetu.",
-                    .Formaty = "MBTiles (zalecany, ze skalami) albo SQLiteDB.",
+                    .Formaty = "MBTiles (zalecany, ze skalami) albo SQLiteDB (np. dla OsmAnd).",
                     .Aplikacje = "Locus Map, OsmAnd, OruxMaps, QField.",
                     .Mozliwosci = "Wiele skal przy oddalaniu i przybliżaniu, opcjonalna ortofotomapa oraz bezpośrednie przesłanie na telefon przez Wi-Fi i kod QR.",
                     .Wskazowka = "Wybierz ten wariant na wycieczkę pieszą, rowerową lub do nawigacji terenowej na smartfonie."
@@ -130,9 +130,14 @@ Public Module PodsumowanieKreatora
         Throw New IOException("Nie udało się znaleźć wolnej nazwy mapy.")
     End Function
 
-    ''' <summary>Nazwa folderu segmentów sesji kreatora: „Kreator_” + nazwa mapy + czas z milisekundami (każde generowanie osobno).</summary>
+    ''' <summary>
+    ''' Nazwa folderu segmentów sesji kreatora: „Kreator_” + nazwa mapy + czas z milisekundami (każde generowanie osobno).
+    ''' Końcową datę z nazwy pliku („_2026-11-29” albo „_2026-11-29_2”) pomija, bo czas ją zawiera - dawniej
+    ''' powstawało „…_2026-11-29_2_20261129_230026_218”.
+    ''' </summary>
     Public Function NazwaFolderuSesji(plikDocelowy As String, czas As DateTime) As String
-        Return "Kreator_" & OczyscNazwePliku(Path.GetFileNameWithoutExtension(plikDocelowy)) & "_" &
+        Dim nazwa = Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(plikDocelowy), "_\d{4}-\d{2}-\d{2}(_\d+)?$", "")
+        Return "Kreator_" & OczyscNazwePliku(nazwa) & "_" &
                czas.ToString("yyyyMMdd_HHmmss_fff", Globalization.CultureInfo.InvariantCulture)
     End Function
 
@@ -329,8 +334,17 @@ Public Module PodsumowanieKreatora
     End Function
 
     ''' <summary>Opis piksela obok pola: skala wydruku o tej samej rozdzielczości i szczegółowość.</summary>
-    Public Function OpisPiksela(piksel As Double) As String
-        Return $"m/px  -  jak wydruk w skali 1:{ZarzadcaSzablonow.SkalaWydruku(piksel):N0}; {ZarzadcaSzablonow.OpisSzczegolowosci(piksel)}"
+    Public Function CzyPokazacSkaleWydruku(cel As CelMapy, czyAtlas As Boolean) As Boolean
+        Return cel = CelMapy.WydrukKomputer AndAlso Not czyAtlas
+    End Function
+
+    Public Function OpisSkaliWydruku(piksel As Double) As String
+        Return $"ok. 1:{ZarzadcaSzablonow.SkalaWydruku(piksel):N0} przy 254 dpi"
+    End Function
+
+    Public Function OpisPiksela(piksel As Double, pokazSkaleWydruku As Boolean) As String
+        Dim skala = If(pokazSkaleWydruku, " · " & OpisSkaliWydruku(piksel), "")
+        Return "m/px" & skala & " · " & ZarzadcaSzablonow.OpisSzczegolowosci(piksel)
     End Function
 
     ''' <summary>

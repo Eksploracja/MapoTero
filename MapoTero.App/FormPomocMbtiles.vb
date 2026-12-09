@@ -180,7 +180,7 @@ Public Class FormPomocMbtiles
         DodajNaglowek1("1. Obsługiwane formaty")
         DodajPunktor("Garmin BirdsEye (JNX v4): wielopoziomowy raster z piramidą powiększeń bez limitu 100 kafli (zalecany dla odbiorników Garmin z odblokowanym firmware). Plik .jnx kopiuje się do folderu Garmin/BirdsEye.")
         DodajPunktor("Garmin Custom Maps (KMZ): standardowy format Garmina. Posiada ograniczenie do 100 kafli na plik - w razie potrzeby włącz opcję 'automatyczny podział na tomy', a program utworzy spójne części mieszczące się w limicie urządzenia.")
-        DodajPunktor("MBTiles / SQLiteDB: kafelkowa baza SQLite w standardzie Web Mercator, dedykowana dla aplikacji mobilnych (Locus Map, OsmAnd, OruxMaps).")
+        DodajPunktor("MBTiles: mapa kafelkowa dla Locus Map i OruxMaps. Dla OsmAnd wybierz SQLiteDB.")
         DodajPunktor("GeoPackage (.gpkg): otwarty standard OGC kafelkowej mapy rastrowej dla mobilnego GIS (QField, Mergin Maps, SW Maps) i QGIS.")
         DodajPunktor("OruxMaps: folder z bazą kafli i plikiem XML gotowy do wrzucenia do katalogu map OruxMaps.")
         DodajPunktor("Arkusz (scalanie segmentów): jeden plik GeoTIFF, JPEG albo PNG z georeferencją (QGIS, Avenza Maps, QField, druk). Rysunek DXF, skrypt SCR i program LISP dla programów CAD tworzy przycisk Eksport do CAD... (lub menu Eksport > Eksport do CAD).")
@@ -234,13 +234,14 @@ Public Class FormPomocMbtiles
                     "Zawiera wbudowany katalog publicznych usług infrastruktury informacji przestrzennej (Geoportal, EZiUDP, powiaty, gminy).")
 
         DodajNaglowek1("1. Wybór z katalogu usług lub własny adres URL")
-        DodajPunktor("Kliknij 'Wybierz z listy usług...', aby przeszukać oficjalny wykaz usług GUGiK, e-mapa oraz portali powiatowych i gminnych.")
-        DodajPunktor("Możesz także wkleić bezpośredni adres zapytania GetCapabilities serwera WMS/WMTS lub szablon kafelków XYZ (np. https://serwer/{z}/{x}/{y}.png).")
+        DodajPunktor("Okno ma dwie zakładki. Zakładka 'Katalog usług publicznych' zawiera wykaz usług GUGiK, e-mapa oraz portali powiatowych i gminnych z wyszukiwarką i filtrem kategorii.")
+        DodajPunktor("Zakładka 'Własny adres URL' służy do wklejenia adresu GetCapabilities serwera WMS/WMTS, bazowego adresu serwera albo szablonu kafelków XYZ (np. https://serwer/{z}/{x}/{y}.png). Przycisk 'Wklej ze schowka' wstawia adres, a 'Dalej: pobierz listę warstw' łączy się z serwerem.")
+        DodajPunktor("Jeśli w schowku jest adres http(s), okno otwiera się od razu na zakładce własnego adresu z wklejonym linkiem. W pozostałych przypadkach otwiera ostatnio używaną zakładkę.")
 
         DodajNaglowek1("2. Konfiguracja warstwy")
         DodajPunktor("Kreator automatycznie pobierze metadane, sprawdzi dostępne formaty rastra (PNG z przezroczystością, JPEG) oraz obsługiwane układy współrzędnych.")
         DodajPunktor("Zalecany piksel [m/pix]: optymalna rozdzielczość terenowa, przy której mapa zachowuje idealną ostrość bez interpolacji i rozmycia.")
-        DodajPunktor("Zapis do zbioru: nowa usługa zostanie zapisana w folderze 'warstwy/' i pojawi się w drzewie 'Wybierz mapy' w oknie głównym.")
+        DodajPunktor("Nowa usługa zostanie zapisana w folderze 'warstwy/' i pojawi się w Katalogu warstw w oknie głównym.")
 
         DodajStopkeOnline(_urlOnline)
     End Sub
@@ -431,26 +432,26 @@ Public Class FormPomocMbtiles
     End Sub
 
     Private Sub PomocMbtiles()
-        Me.Text = "Pomoc i instrukcja - MBTiles wieloskalowy"
+        Me.Text = "Pomoc i instrukcja - Mapa wieloskalowa"
         _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/mbtiles-wielowarstwowy/"
 
-        DodajTytul("MBTiles wieloskalowy - różne mapy dla różnych powiększeń")
-        DodajAkapit("Narzędzie umożliwia skompilowanie wielu wcześniej pobranych sesji mapowych do jednego, uniwersalnego pliku bazy kafelków MBTiles. " &
-                    "Dzięki niemu w aplikacjach mobilnych (OruxMaps, Locus Map, OsmAnd i innych) możesz w zależności od skali powiększenia oglądać zupełnie inne mapy " &
+        DodajTytul("Mapa wieloskalowa (MBTiles / GeoPackage)")
+        DodajAkapit("Narzędzie łączy wcześniej pobrane sesje w jeden plik MBTiles lub GeoPackage. " &
+                    "Dzięki niemu w aplikacjach mobilnych (np. OruxMaps i Locus Map) możesz w zależności od poziomu powiększenia oglądać zupełnie inne mapy " &
                     "(np. z daleka przeglądową topo 1:100k, w zbliżeniu szczegółową topo 1:10k, a w maksymalnym powiększeniu ortofotomapę) lub łączyć je ze sobą.")
 
-        DodajNaglowek1("1. Przygotowanie danych przed uruchomieniem kreatora")
+        DodajNaglowek1("1. Przygotowanie sesji")
         DodajPunktor("Każdą mapę (warstwę) pobierz wcześniej w głównym oknie MapoTero do osobnego folderu (np. 'sesja_topo25', 'sesja_topo10', 'sesja_orto').")
         DodajPunktor("Pobierane foldery muszą obejmować ten sam rejon geograficzny i zawierać plik konfiguracyjny conf.txt oraz pobrane kafelki.")
-        DodajPunktor("Kreator nie pobiera kafelków z internetu - kompiluje lokalnie pobrane sesje w jedną zoptymalizowaną bazę SQLite MBTiles.")
+        DodajPunktor("Aby od razu pobrać i zapisać mapę, użyj Szybkiego kreatora (Ctrl+K).")
 
         DodajNaglowek1("2. Dodawanie warstw do projektu")
         DodajPunktor("Kliknij 'Dodaj folder sesji...' i wskaż folder z sesją mapy pobraną wcześniej w oknie głównym.")
         DodajPunktor("Możesz także wskazać folder nadrzędny (np. 'download') - program wykryje wszystkie podfoldery z sesjami i zaproponuje dodanie ich wszystkich naraz.")
         DodajPunktor("Program automatycznie odczyta rozdzielczość piksela i zaproponuje optymalne poziomy powiększeń (powiększenie od - do).")
 
-        DodajNaglowek1("3. Zakresy wyświetlania (powiększenie od – do)")
-        DodajPunktor("W kolumnach 'Powiększenie od' i 'Powiększenie do' precyzyjnie wskaż, w jakim przedziale powiększeń dana warstwa ma być widoczna.")
+        DodajNaglowek1("3. Zakresy wyświetlania warstw")
+        DodajPunktor("Kolumny 'Zoom od' i 'Zoom do' określają, na których poziomach powiększenia będzie widoczna dana warstwa.")
         DodajPunktor("Przykładowa konfiguracja wieloskalowa:" & vbCrLf &
                      "  • Poziom 11 - 13: Mapa topograficzna ogólna 1:100 000" & vbCrLf &
                      "  • Poziom 14 - 15: Mapa topograficzna 1:25 000" & vbCrLf &
@@ -502,7 +503,7 @@ Public Class FormPomocMbtiles
         DodajPunktor("Krok 1: Cel. Wybierz, gdzie będziesz używać mapy: telefon lub tablet (MBTiles, SQLiteDB), odbiornik Garmin, wydruk, program GIS albo projekt CAD (gotowy rysunek DXF, skrypt SCR / LISP i podkład JPEG, PNG lub GeoTIFF z world file i .prj w wybranej strefie PL-2000 5–8 lub PL-1992). Program dobierze format pliku i parametry.")
         DodajPunktor("Krok 2: Obszar. Gdy przed otwarciem kreatora zaznaczysz obszar na mapie prawym przyciskiem myszy, kreator pominie ten krok (wrócisz do niego, klikając Obszar na pasku kroków). Wyszukaj miejscowość i wybierz promień, zaznacz prostokąt na mapie albo wskaż plik trasy GPX/KML/KMZ (program pobierze tylko pas wzdłuż trasy). Plik trasy można przeciągnąć myszą na okno. W polu wyszukiwania można wkleić współrzędne punktu, np. 50.0614, 19.9366 (WGS84) albo X Y w PL-1992 lub PL-2000, albo działkę: identyfikator TERYT lub 'działka Wieliczka 123/4' (obszar to działka z pasem 150 m). Pozycja wg granic na liście promieni bierze prostokąt miejscowości z wyszukiwarki. Przycisk Profil... pokazuje profil wysokościowy wczytanej trasy.")
         DodajPunktor("Krok 3: Styl. Gotowe zestawy warstw z podglądem: turystyka piesza, góry z poziomicami (także za granicą), rower i MTB, dziedzictwo kulturowe z zabytkami NID (rejestr i ewidencja), mapy WIG 1918–1939, mapy niemieckie do 1945, działki EGiB albo własne warstwy z okna głównego. Suwaki regulują krycie cieniowania, szlaków, mapy topograficznej i zabytków (krycie z okna zaawansowanego jest nadrzędne); w dziedzictwie kulturowym pola wyboru włączają zabytki archeologiczne i nieruchome; pod treścią kroku widać ograniczenia pokrycia map historycznych. Przycisk w rogu podglądu otwiera duży podgląd w skali 1:1. Zapisz jako mój styl zapisuje bieżącą kompozycję pod własną nazwą (kategoria Moje style), Usuń mój styl ją usuwa.")
-        DodajPunktor("Krok 4: Zapis. Wybierz format (zalecany jest zaznaczony), sprawdź szacowany rozmiar i czas, a potem kliknij Generuj mapę. Korekta obrazu jest domyślnie wyłączona: zaznacz pole Korekta obrazu albo kliknij Profil / Podgląd, żeby ją ustawić (okno podpowiada profil, np. Garmin MIP; przycisk Resetuj korektę przywraca obraz bez zmian).")
+        DodajPunktor("Krok 4: Zapis. Wybierz format (zalecany jest zaznaczony), sprawdź szacowany rozmiar i czas, a potem kliknij Generuj mapę. Korekta obrazu jest domyślnie wyłączona: zaznacz pole Korekta obrazu albo kliknij przycisk Korekta obrazu…, żeby ją ustawić (okno podpowiada profil, np. Garmin MIP; przycisk Resetuj korektę przywraca obraz bez zmian).")
 
         DodajNaglowek1("2. Wskazówki")
         DodajPunktor("Rozmiar piksela jest dobrany do rozdzielczości danych stylu. Opis obok pola podaje odpowiadającą skalę wydruku. Jeśli piksel jest mniejszy niż dane, kreator to pokaże - mniejszy piksel tylko powiększa plik.")
@@ -515,6 +516,7 @@ Public Class FormPomocMbtiles
         DodajPunktor("Gdy części fragmentów nie uda się pobrać, program najpierw automatycznie próbuje uzupełnić braki (wolniej i mniejszą liczbą wątków), a potem pokazuje dokładną liczbę brakujących segmentów, przyczynę błędów oraz przycisk Ponów pobieranie (informujący, ile braków udało się uzupełnić). Wstecz wraca do ustawień bez utraty wyborów.")
         DodajPunktor("Pobrane segmenty kreator zapisuje w folderze download (podfolder Kreator_...). Przycisk Przejdź do mapy w oknie głównym wczytuje je jako sesję.")
         DodajPunktor("Po zakończeniu kreator podpowiada, do którego folderu w telefonie lub odbiorniku skopiować plik.")
+        DodajPunktor("Przy pierwszym uruchomieniu programu okno 'Jak chcesz zacząć?' pozwala od razu otworzyć Szybki kreator mapy albo przejść do okna głównego. Pole 'Nie pokazuj ponownie' wyłącza to okno. Włączysz je znowu w menu Pomoc, pozycja 'Sposób pracy przy starcie…'.")
 
         DodajStopkeOnline(_urlOnline)
     End Sub
@@ -584,7 +586,7 @@ Public Class FormPomocMbtiles
         DodajPunktor("Plik .map, .tif albo cały folder możesz po prostu przeciągnąć na okno konwertera albo na główne okno mapy.")
 
         DodajNaglowek1("2. Formaty docelowe i korekta obrazu")
-        DodajPunktor("Formaty wynikowe: MBTiles (Locus Map, OsmAnd, OruxMaps), GeoPackage (.gpkg dla QField i QGIS), SQLiteDB (RMaps), OruxMaps (folder), Garmin KMZ (z podziałem na tomy po 100 kafli) oraz Garmin BirdsEye JNX.")
+        DodajPunktor("Formaty wynikowe: MBTiles (Locus Map, OruxMaps), GeoPackage (.gpkg dla QField i QGIS), SQLiteDB (OsmAnd, Locus Map), OruxMaps (folder), Garmin KMZ (z podziałem na tomy po 100 kafli) oraz Garmin BirdsEye JNX.")
         DodajPunktor("Dla plików GeoTIFF (poza KMZ) możesz ustawić zakres poziomów powiększenia od-do; dla formatów Garmin KMZ i JNX ustawisz kolejność rysowania (drawOrder).")
         DodajPunktor("Pole Korekta obrazu z przyciskiem Korekta obrazu… pozwala poprawić kontrast, gammę, nasycenie i ostrość zarówno dla skanów OziExplorer, jak i GeoTIFF.")
 

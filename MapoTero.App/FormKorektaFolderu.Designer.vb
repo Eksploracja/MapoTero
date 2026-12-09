@@ -40,12 +40,13 @@ Partial Class FormKorektaFolderu
         '
         'lblFolderZrodlo
         '
-        Me.lblFolderZrodlo.AutoSize = True
+        Me.lblFolderZrodlo.AutoEllipsis = True
         Me.lblFolderZrodlo.Location = New System.Drawing.Point(12, 15)
         Me.lblFolderZrodlo.Name = "lblFolderZrodlo"
-        Me.lblFolderZrodlo.Size = New System.Drawing.Size(125, 13)
+        Me.lblFolderZrodlo.Size = New System.Drawing.Size(520, 15)
         Me.lblFolderZrodlo.TabIndex = 0
         Me.lblFolderZrodlo.Text = "Folder z obrazami (źródło):"
+        Me.lblFolderZrodlo.UseMnemonic = False
         '
         'txtFolderZrodlo
         '
@@ -65,12 +66,13 @@ Partial Class FormKorektaFolderu
         '
         'lblFolderCel
         '
-        Me.lblFolderCel.AutoSize = True
+        Me.lblFolderCel.AutoEllipsis = True
         Me.lblFolderCel.Location = New System.Drawing.Point(12, 64)
         Me.lblFolderCel.Name = "lblFolderCel"
-        Me.lblFolderCel.Size = New System.Drawing.Size(142, 13)
+        Me.lblFolderCel.Size = New System.Drawing.Size(520, 15)
         Me.lblFolderCel.TabIndex = 3
-        Me.lblFolderCel.Text = "Folder wynikowy (docelowy):"
+        Me.lblFolderCel.Text = "Folder wynikowy"
+        Me.lblFolderCel.UseMnemonic = False
         '
         'txtFolderCel
         '
@@ -116,7 +118,7 @@ Partial Class FormKorektaFolderu
         Me.btnDostosuj.Name = "btnDostosuj"
         Me.btnDostosuj.Size = New System.Drawing.Size(260, 26)
         Me.btnDostosuj.TabIndex = 1
-        Me.btnDostosuj.Text = "Korekta obrazu..."
+        Me.btnDostosuj.Text = "Korekta obrazu…"
         Me.btnDostosuj.UseVisualStyleBackColor = True
         '
         'chkKopiujGeo

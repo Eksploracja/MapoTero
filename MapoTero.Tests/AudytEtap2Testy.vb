@@ -143,7 +143,9 @@ Public Class AudytEtap2Testy
                         Assert.True(Kontrolka(Of RadioButton)(f, "rbGeoTiff").Checked)
                         Assert.True(Kontrolka(Of ComboBox)(f, "cmbFormatArkusza").Enabled)
                         Assert.True(Kontrolka(Of CheckBox)(f, "chkArkuszWorldFile").Enabled)
-                        Assert.Contains(zConf.TrimEnd("\"c), Kontrolka(Of TextBox)(f, "txtFolder").Text)
+                        Dim poleFolderu = Kontrolka(Of MapoTero.PoleSciezki)(f, "txtFolder")
+                        Assert.Equal(Path.GetFileName(zConf.TrimEnd("\"c)), poleFolderu.Text)
+                        Assert.Equal(zConf.TrimEnd("\"c), poleFolderu.Sciezka.TrimEnd("\"c))
                         Assert.True(Kontrolka(Of Button)(f, "btnEksportuj").Enabled)
                         Assert.Equal("", f.PlikArkusza)
                     End Using

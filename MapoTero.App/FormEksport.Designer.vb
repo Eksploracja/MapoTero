@@ -54,7 +54,7 @@ Partial Class FormEksport
 
     'Pola kontrolek inicjalizowane w FormEksport.Uklad.vb (zachowane dla zgodności ze zdarzeniami i testami UI)
     Friend WithEvents lblFolder As System.Windows.Forms.Label
-    Friend WithEvents txtFolder As System.Windows.Forms.TextBox
+    Friend WithEvents txtFolder As PoleSciezki
     Friend WithEvents btnFolder As System.Windows.Forms.Button
     Friend WithEvents lblInfo As System.Windows.Forms.Label
 
@@ -102,7 +102,7 @@ Partial Class FormEksport
     Friend WithEvents chkBialeNakladka As System.Windows.Forms.CheckBox
 
     Friend WithEvents lblPlikWyniku As System.Windows.Forms.Label
-    Friend WithEvents txtPlikWyniku As System.Windows.Forms.TextBox
+    Friend WithEvents txtPlikWyniku As PoleSciezki
     Friend WithEvents btnPlikWyniku As System.Windows.Forms.Button
     Friend WithEvents lblPlan As System.Windows.Forms.Label
     Friend WithEvents lblRozmiar As System.Windows.Forms.Label

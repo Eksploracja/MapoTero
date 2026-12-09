@@ -131,7 +131,18 @@ Public Class FormWarstwyZaawansowane
         _lblZapytania.Size = New Size(SzerokoscListy, 34)
         Controls.Add(_lblZapytania)
 
-        _btnDodajWarstwe.Location = New Point(lewa, pasekDolny)
+        ' „Pomoc” skrajnie z lewej, jak w stopkach pozostałych okien; przyciski listy za nim.
+        Dim btnPomoc As New Button With {
+            .Name = "btnPomoc",
+            .Text = "Pomoc",
+            .Location = New Point(lewa, pasekDolny),
+            .Size = New Size(80, WysokoscPrzycisku)
+        }
+        _podpowiedz.SetToolTip(btnPomoc, "Instrukcja obsługi zaawansowanych warstw i trybów mieszania (F1)")
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.WarstwyZaawansowane)
+        Controls.Add(btnPomoc)
+
+        _btnDodajWarstwe.Location = New Point(btnPomoc.Right + 6, pasekDolny)
         _btnDodajWarstwe.Size = New Size(150, WysokoscPrzycisku)
         _btnDodajWarstwe.Text = "➕ Dodaj warstwę…"
         _podpowiedz.SetToolTip(_btnDodajWarstwe, "Dodaj kolejną warstwę mapy z dostępnych w programie zbiorów.")
@@ -151,16 +162,6 @@ Public Class FormWarstwyZaawansowane
                 End If
             End Sub
         Controls.Add(_btnUlozAutomatycznie)
-
-        Dim btnPomoc As New Button With {
-            .Name = "btnPomoc",
-            .Text = "Pomoc",
-            .Location = New Point(_btnUlozAutomatycznie.Right + 6, pasekDolny),
-            .Size = New Size(80, WysokoscPrzycisku)
-        }
-        _podpowiedz.SetToolTip(btnPomoc, "Instrukcja obsługi zaawansowanych warstw i trybów mieszania (F1)")
-        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.WarstwyZaawansowane)
-        Controls.Add(btnPomoc)
 
         Dim lblPodglad As New Label With {.Location = New Point(prawa, 8), .Size = New Size(BokPodgladu, 38),
                                           .TextAlign = ContentAlignment.BottomLeft,
@@ -190,9 +191,10 @@ Public Class FormWarstwyZaawansowane
 
         _btnZoomReset.Location = New Point(_btnZoomMinus.Right + 4, wierszPodPodgladem)
         _btnZoomReset.Size = New Size(40, WysokoscPrzycisku)
-        _btnZoomReset.Text = "100%"
+        _btnZoomReset.Text = "1:1"
+        _btnZoomReset.AccessibleName = "Przywróć powiększenie podglądu 1:1"
         _btnZoomReset.Enabled = False
-        _podpowiedz.SetToolTip(_btnZoomReset, "Rzeczywista wielkość pikseli podglądu (100%)")
+        _podpowiedz.SetToolTip(_btnZoomReset, "Przywróć rzeczywistą wielkość pikseli podglądu (100%)")
         AddHandler _btnZoomReset.Click, AddressOf ZoomReset_Click
         Controls.Add(_btnZoomReset)
 

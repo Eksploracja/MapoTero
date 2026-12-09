@@ -470,4 +470,16 @@ Public Class KatalogSerwerowTesty
         Assert.Equal("Rzeźba terenu", zUkrywaniem(0).Nazwa)
     End Sub
 
+    <Fact>
+    Public Sub AdresUslugiZeSchowka_PrzyjmujeTylkoAdresHttp()
+        Assert.Equal("https://mapy.geoportal.gov.pl/wss/service/WMS", KatalogSerwerow.AdresUslugiZeSchowka("  https://mapy.geoportal.gov.pl/wss/service/WMS  "))
+        ' pierwszy niepusty wiersz
+        Assert.Equal("http://serwer.pl/{z}/{x}/{y}.png", KatalogSerwerow.AdresUslugiZeSchowka(vbCrLf & "http://serwer.pl/{z}/{x}/{y}.png" & vbCrLf & "drugi"))
+        Assert.Equal("", KatalogSerwerow.AdresUslugiZeSchowka(Nothing))
+        Assert.Equal("", KatalogSerwerow.AdresUslugiZeSchowka("zwykły tekst"))
+        Assert.Equal("", KatalogSerwerow.AdresUslugiZeSchowka("ftp://serwer.pl/plik"))
+        Assert.Equal("", KatalogSerwerow.AdresUslugiZeSchowka("https://a.pl i opis"))
+        Assert.Equal("", KatalogSerwerow.AdresUslugiZeSchowka("http://"))
+    End Sub
+
 End Class

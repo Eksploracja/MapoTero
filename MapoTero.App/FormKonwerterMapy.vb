@@ -904,7 +904,7 @@ Public Class FormKonwerterMapy
 
             _ostatniWynik = sciezkaWyjscia
             Dim cel = RozwiazCelWyniku()
-            If Not String.IsNullOrEmpty(cel) AndAlso File.Exists(cel) Then FormEksport.OstatniPlik = cel
+            FormEksport.OstatnieWyniki.Zapamietaj({cel})
             _prgPostep.Value = 100
             _lblStatus.ForeColor = StylOkien.SukcesTekst
             _lblStatus.Text = "Konwersja zakończona pomyślnie."
@@ -978,7 +978,7 @@ Public Class FormKonwerterMapy
 
             _ostatniWynik = If(wynik.WygenerowanePliki.Count = 1, wynik.WygenerowanePliki(0), folderWyjsciowy)
             If wynik.WygenerowanePliki.Count = 1 AndAlso File.Exists(wynik.WygenerowanePliki(0)) Then
-                FormEksport.OstatniPlik = wynik.WygenerowanePliki(0)
+                FormEksport.OstatnieWyniki.Zapamietaj(wynik.WygenerowanePliki)
             End If
             _prgPostep.Value = 100
             _lblStatus.ForeColor = If(wynik.Bledy.Count = 0, StylOkien.SukcesTekst, StylOkien.OstrzezenieTekst)
@@ -1063,7 +1063,7 @@ Public Class FormKonwerterMapy
 
             _ostatniWynik = sciezkaWyjscia
             Dim cel = RozwiazCelWyniku()
-            If Not String.IsNullOrEmpty(cel) AndAlso File.Exists(cel) Then FormEksport.OstatniPlik = cel
+            FormEksport.OstatnieWyniki.Zapamietaj({cel})
             _prgPostep.Value = 100
             _lblStatus.ForeColor = StylOkien.SukcesTekst
             _lblStatus.Text = "Konwersja zakończona pomyślnie."

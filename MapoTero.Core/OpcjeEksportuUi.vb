@@ -47,9 +47,9 @@ Public Module OpcjeEksportuUi
             RodzajEksportu.MBTiles,
             KategoriaFormatuEksportu.TelefonITablet,
             "MBTiles",
-            "Locus Map, OsmAnd, OruxMaps",
-            "Plik .mbtiles skopiuj do Locus/maps albo wskaż w OsmAnd lub OruxMaps.",
-            "Kafle Web Mercator w jednym pliku .mbtiles dla aplikacji mobilnych (Locus Map, OsmAnd, OruxMaps)."
+            "Locus Map, OruxMaps",
+            "Zaimportuj plik w Locus Map lub dodaj go w OruxMaps. Dla OsmAnd wybierz SQLiteDB.",
+            "Kafle Web Mercator w jednym pliku .mbtiles (np. Locus Map i OruxMaps). Dla OsmAnd wybierz SQLiteDB."
         ),
         New OpisFormatuEksportu(
             RodzajEksportu.GeoPackage,
@@ -111,8 +111,8 @@ Public Module OpcjeEksportuUi
             RodzajEksportu.GeoTiff,
             KategoriaFormatuEksportu.GisCadDruk,
             "Arkusz (GeoTIFF, JPEG, PNG)",
-            "Jeden raster z georeferencją (QGIS, Avenza, podkład CAD)",
-            "Scalony raster w układzie sesji. Do rysunku CAD (DXF/SCR/LISP) użyj 'Eksport do CAD…', a do wydruku — Atlasu PDF.",
+            "Jeden raster z georeferencją",
+            "Scalony raster. Rysunki i wydruki przygotujesz w Eksporcie do CAD i Atlasie PDF.",
             "Scalanie segmentów w jeden raster (GeoTIFF, JPEG, PNG) z georeferencją — QGIS, Avenza Maps, druk lub podkład do CAD."
         )
     }.AsReadOnly()

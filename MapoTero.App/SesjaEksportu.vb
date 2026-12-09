@@ -36,7 +36,7 @@ Friend NotInheritable Class SesjaEksportu
         blad = ""
         Dim plik As String = folder & "conf.txt"
         If File.Exists(plik) = False Then
-            blad = "W wybranym folderze nie ma pliku conf.txt z parametrami segmentów. Wskaż folder z pobranymi segmentami."
+            blad = "W tym folderze nie ma zapisanej sesji MapoTero. Wskaż folder pobranej mapy."
             Return Nothing
         End If
         Dim s As New SesjaEksportu With {.Folder = folder}

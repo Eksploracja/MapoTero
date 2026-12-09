@@ -62,12 +62,11 @@ Public Class FormEksportCad
         Else
             _folder = FolderSesjiDlaNarzedzia(Form1.FolderSesji, uwagaFolderu)
         End If
-        WczytajSesje()
+        WczytajSesje(uwagaFolderu)
         If ArkuszPoczatkowy <> "" AndAlso File.Exists(ArkuszPoczatkowy) AndAlso _konfiguracja IsNot Nothing Then
             rbArkusz.Checked = True
             WybierzArkusz(ArkuszPoczatkowy)
         End If
-        If uwagaFolderu <> "" Then Komunikat(uwagaFolderu & vbCrLf & txtKomunikaty.Text, StylOkien.OstrzezenieTekst)
     End Sub
 
     Private Sub FormEksportCad_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
@@ -93,17 +92,20 @@ Public Class FormEksportCad
     End Sub
 
     ''' <summary>Parametry sesji z conf.txt i opis segmentów.</summary>
-    Private Sub WczytajSesje()
-        txtFolder.Text = _folder
+    Private Sub WczytajSesje(Optional uwagaFolderu As String = "")
+        txtFolder.PokazSciezke(_folder, ToolTip1)
+        lblFolder.Text = "Folder sesji"
+        ToolTip1.SetToolTip(lblFolder, "")
+        lblFolder.ForeColor = SystemColors.ControlText
         lblInfo.Text = ""
         _konfiguracja = Nothing
         _plik = ""
-        txtArkusz.Text = ""
+        txtArkusz.PokazSciezke("", ToolTip1)
         _folderWyniku = ""
         btnOtworzFolder.Enabled = False
         Dim plik As String = _folder & "conf.txt"
         If Not File.Exists(plik) Then
-            Komunikat("W wybranym folderze nie ma pliku conf.txt z parametrami segmentów. Wskaż folder z pobranymi segmentami.", StylOkien.BladTekst)
+            Komunikat("W tym folderze nie ma zapisanej sesji MapoTero. Wskaż folder pobranej mapy.", StylOkien.BladTekst)
             UstawWidok()
             Exit Sub
         End If
@@ -122,6 +124,11 @@ Public Class FormEksportCad
             Exit Sub
         End If
         Dim uklad = UkladWspolrzednych.ZKodu(_konfiguracja.UkladEpsg)
+        If uwagaFolderu <> "" Then
+            lblFolder.Text = uwagaFolderu
+            lblFolder.ForeColor = StylOkien.OstrzezenieTekst
+            ToolTip1.SetToolTip(lblFolder, uwagaFolderu)
+        End If
         Dim istniejace As Integer = _konfiguracja.LiczbaPlikowSegmentow(_folder)
         _maTrase = Korytarz.ZFolderu(_folder) IsNot Nothing
         lblInfo.Text = "Segmenty: " & s.LiczbaKolumn & " x " & s.LiczbaWierszy & " po " & s.BokSegmentuPx & " px (pliki w folderze: " & istniejace &
@@ -187,11 +194,11 @@ Public Class FormEksportCad
         btnKorektaCad.Enabled = jest
         chkTrasa.Enabled = _maTrase
         chkSciezkiWzgledne.Enabled = chkDxf.Checked
-        txtPlik.Text = If(Not jest, "", If(_plik <> "", _plik, DomyslnyPlik()))
+        txtPlik.PokazSciezke(If(Not jest, "", If(_plik <> "", _plik, DomyslnyPlik())), ToolTip1)
         'bez rastrów i bez elementów wektorowych plik byłby pusty
         Dim cosDoZapisu As Boolean = Not rbBezRastrow.Checked OrElse chkObrys.Checked OrElse chkSiatka.Checked OrElse
                                      (chkNumery.Checked AndAlso (chkDxf.Checked OrElse chkLsp.Checked)) OrElse (chkTrasa.Checked AndAlso _maTrase)
-        btnEksportuj.Enabled = jest AndAlso (chkDxf.Checked OrElse chkScr.Checked OrElse chkLsp.Checked) AndAlso (Not rbArkusz.Checked OrElse txtArkusz.Text <> "") AndAlso cosDoZapisu
+        btnEksportuj.Enabled = jest AndAlso (chkDxf.Checked OrElse chkScr.Checked OrElse chkLsp.Checked) AndAlso (Not rbArkusz.Checked OrElse txtArkusz.Sciezka <> "") AndAlso cosDoZapisu
     End Sub
 
     Private Sub OpcjeZmienione(sender As Object, e As EventArgs) Handles rbSegmenty.CheckedChanged, rbArkusz.CheckedChanged, rbBezRastrow.CheckedChanged,
@@ -248,18 +255,18 @@ Public Class FormEksportCad
                 uwagi.Insert(0, "Uwaga: arkusz leży poza obszarem tej sesji - może pochodzić z innej sesji lub być zapisany w innym układzie " &
                                 "współrzędnych niż " & UkladWspolrzednych.ZKodu(_konfiguracja.UkladEpsg).Nazwa & ".")
             End If
-            txtArkusz.Text = sciezka
+            txtArkusz.PokazSciezke(sciezka, ToolTip1)
             Komunikat("Arkusz " & a.SzerokoscPx & " x " & a.WysokoscPx & " px." & If(uwagi.Count > 0, vbCrLf & String.Join(vbCrLf, uwagi), ""),
                       If(uwagi.Any(Function(u) u.StartsWith("Uwaga")), StylOkien.BladTekst, StylOkien.TekstGlowny))
         Catch ex As Exception
-            txtArkusz.Text = ""
+            txtArkusz.PokazSciezke("", ToolTip1)
             Komunikat("Nie można wstawić arkusza " & Path.GetFileName(sciezka) & ": " & OpisBledu.Z(ex), StylOkien.BladTekst)
         End Try
         UstawWidok()
     End Sub
 
     Private Sub btnPlik_Click(sender As Object, e As EventArgs) Handles btnPlik.Click
-        Dim biezacy As String = txtPlik.Text
+        Dim biezacy As String = txtPlik.Sciezka
         dlgPlik.InitialDirectory = Path.GetDirectoryName(biezacy)
         dlgPlik.FileName = Path.GetFileName(biezacy)
         If dlgPlik.ShowDialog(Me) = DialogResult.OK Then
@@ -271,14 +278,14 @@ Public Class FormEksportCad
 
     Private Async Sub btnEksportuj_Click(sender As Object, e As EventArgs) Handles btnEksportuj.Click
         If _konfiguracja Is Nothing Then Exit Sub
-        Dim plikDxf As String = txtPlik.Text
+        Dim plikDxf As String = txtPlik.Sciezka
         Dim plikScr As String = Path.ChangeExtension(plikDxf, ".scr")
         Dim plikLsp As String = Path.ChangeExtension(plikDxf, ".lsp")
         Dim folder As String = _folder
         Dim konfiguracja = _konfiguracja
         Dim numeracja = Siatka.StylZTekstu(If(konfiguracja.Numeracja = "", Ustawienia.Numeracja, konfiguracja.Numeracja))
         Dim segmenty As Boolean = rbSegmenty.Checked
-        Dim arkusz As String = If(rbArkusz.Checked, txtArkusz.Text, "")
+        Dim arkusz As String = If(rbArkusz.Checked, txtArkusz.Sciezka, "")
         Dim dxf As Boolean = chkDxf.Checked, scr As Boolean = chkScr.Checked, lsp As Boolean = chkLsp.Checked
         Dim wzgledne As Boolean = chkSciezkiWzgledne.Checked
         Dim obrys As Boolean = chkObrys.Checked, siatkaSegmentow As Boolean = chkSiatka.Checked, numery As Boolean = chkNumery.Checked

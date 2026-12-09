@@ -42,8 +42,6 @@
     <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <!-- przestrzenie nazw importowane w całym projekcie - jak w poprzednich wersjach -->
     <DisableImplicitNamespaceImports>true</DisableImplicitNamespaceImports>
-    <AssemblyOriginatorKeyFile>MapoTero.snk</AssemblyOriginatorKeyFile>
-    <SignAssembly>false</SignAssembly>
     <DefaultItemExcludes>$(DefaultItemExcludes);packages\**</DefaultItemExcludes>
     <!-- 4201x/4235x - ostrzeżenia VB o niejawnych konwersjach i składni z poprzednich wersji kodu,
          SYSLIB0014 - ServicePointManager (w .NET 10 bez znaczenia, potrzebny przy kompilacji dla .NET Framework) -->

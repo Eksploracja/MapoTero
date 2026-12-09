@@ -461,12 +461,13 @@ Partial Public Class FormKreatorMapy
         _kartaObszaru.Text = NazwaAktywnegoObszaru()
         If _wybranyZasieg.Poprawny Then
             _kartaObszaru.Text &= vbCrLf & ObszarKreatora.FormatujWymiary(_wybranyZasieg)
-            Dim wgs = ObszarKreatora.FormatujWspolrzedneSkrot(_wybranyZasieg)
+            Dim wgs = ObszarKreatora.FormatujWspolrzedneSkrot(_wybranyZasieg, dwaWiersze:=True)
             If wgs <> "" Then _kartaObszaru.Text &= vbCrLf & wgs
         Else
             _kartaObszaru.Text &= vbCrLf & "Wyszukaj miejsce, narysuj prostokąt lub wczytaj trasę."
         End If
         _kartaObszaru.BackColor = If(wybrany AndAlso Not SystemInformation.HighContrast, TloWyboruKreatora, TloKreatora)
+        _panelKartyObszaru.BackColor = _kartaObszaru.BackColor
         _btnPotwierdzObszar.Visible = czeka
         If _kartaInstrukcjiMapy IsNot Nothing Then _kartaInstrukcjiMapy.Invalidate()
         Dim etykietaZazn = If(_wybieramNarozniki, "Anuluj zaznaczanie", "Zaznacz obszar")

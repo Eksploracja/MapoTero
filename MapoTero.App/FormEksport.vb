@@ -20,7 +20,7 @@ Imports MapoTero.Core
 
 ''' <summary>
 ''' Eksport pobranych segmentów do formatów map dla odbiorników GPS i aplikacji mobilnych:
-''' KMZ (Garmin Custom Maps, Locus Map, OruxMaps), MBTiles (Locus Map, OsmAnd, OruxMaps), SQLiteDB (OsmAnd, Locus Map)
+''' KMZ (Garmin Custom Maps, Locus Map, OruxMaps), MBTiles (Locus Map, OruxMaps), SQLiteDB (OsmAnd, Locus Map)
 ''' i mapy offline OruxMaps, mapa TrekBuddy / Locus Map (.tar) oraz arkusz - segmenty scalone w jeden plik GeoTIFF, JPEG
 ''' albo PNG z georeferencją (dawne okno Scalanie segmentów). Na mapę można nałożyć warstwy z innych folderów sesji
 ''' (np. granice działek na ortofotomapę), a mapę z przezroczystym tłem wyeksportować jako nakładkę.
@@ -41,7 +41,6 @@ Public Class FormEksport
     Private _folder As String = ""
     Private _sesja As SesjaEksportu
     Private _przerwanie As CancellationTokenSource
-    Private Shared _ostatniPlikEksportu As String = ""
     Private _wyeksportowanyPlikSesji As String = ""
     Private _opcjeMip As New OpcjeKorekcjiMip()
     Private _plikSladuArkusza As String = ""
@@ -52,15 +51,8 @@ Public Class FormEksport
     Private _folderSesjiWczytanych As String = ""
     Private ReadOnly _heksy As New PanelSiatkiHeksagonalnej()
 
-    ''' <summary>Ścieżka do ostatnio wyeksportowanego pliku mapy (dla wysyłki Wi-Fi / eksploratora).</summary>
-    Public Shared Property OstatniPlik As String
-        Get
-            Return _ostatniPlikEksportu
-        End Get
-        Set(value As String)
-            _ostatniPlikEksportu = value
-        End Set
-    End Property
+    ''' <summary>Ostatnie wyniki zapisu sugerowane przez polecenia transferu w oknie głównym.</summary>
+    Friend Shared ReadOnly OstatnieWyniki As New WynikiTransferu()
 
     ''' <summary>
     ''' Okno otwarte poleceniem „Scalanie segmentów” (menu, przycisk okna głównego, okno CAD) - zaznaczony format Arkusz.
@@ -187,11 +179,6 @@ Public Class FormEksport
             chkKorekcjaMip.Checked = _opcjeMip.Wlaczona
             AktualizujPrzyciskMip()
 
-            If uwagaFolderu <> "" AndAlso txtKomunikaty.Text <> "" Then
-                Komunikat(uwagaFolderu & vbCrLf & txtKomunikaty.Text, Color.OrangeRed)
-            ElseIf uwagaFolderu <> "" Then
-                Komunikat(uwagaFolderu, Color.OrangeRed)
-            End If
         Finally
             _ladowanie = False
             UstawWidok()
@@ -286,11 +273,12 @@ Public Class FormEksport
 
     ''' <summary>Parametry segmentów z conf.txt.</summary>
     Private Sub WczytajSesje(Optional uwagaFolderu As String = "")
-        txtFolder.Text = _folder
-        ToolTip1.SetToolTip(txtFolder, _folder)
+        txtFolder.PokazSciezke(_folder, ToolTip1)
         _sesja = Nothing
         _lblNazwaSesji.Text = "Brak wczytanej sesji"
-        lblInfo.Text = "Wskaż folder pobranej mapy (zawierający plik conf.txt) lub upuść go na okno."
+        lblInfo.Text = "Wskaż folder pobranej mapy lub upuść go na okno."
+        _lblZrodloSesji.Text = ""
+        ToolTip1.SetToolTip(_lblZrodloSesji, "")
         lblRozmiar.Text = ""
         _lblHintPoziomy.Text = ""
         _pnlOstrzezenieSesji.Visible = False
@@ -324,8 +312,9 @@ Public Class FormEksport
         lblInfo.Text = "Siatka: " & s.Siatka.LiczbaKolumn & " × " & s.Siatka.LiczbaWierszy & " segmentów po " & s.Siatka.BokSegmentuPx & " px (pobrano " &
                        s.Zrodlo.LiczbaSegmentow & " z " & liczbaOczekiwana & "), piksel " & c.RozmiarPiksela & If(s.Uklad.Geograficzny, "°", " m") &
                        ", układ " & s.Uklad.Nazwa &
-                       If(zrodlo <> "", "  •  Źródło: " & zrodlo, "") &
                        If(c.DataPobrania <> "", "  •  " & c.DataPobrania, "")
+        _lblZrodloSesji.Text = If(zrodlo = "", "", "Źródło: " & zrodlo)
+        ToolTip1.SetToolTip(_lblZrodloSesji, _lblZrodloSesji.Text)
 
         'mapa pobrana z przezroczystym tłem - domyślnie eksport jako nakładka
         chkNakladka.Checked = c.Przezroczystosc AndAlso Wms.CzyFormatZPrzezroczystoscia(c.Format)
@@ -349,7 +338,7 @@ Public Class FormEksport
             ostrzezenia.Add("W folderze brakuje " & (liczbaOczekiwana - s.Zrodlo.LiczbaSegmentow) & " z " & liczbaOczekiwana & " segmentów — brakujące miejsca pozostaną białe.")
         End If
         If ostrzezenia.Count > 0 Then
-            _lblOstrzezenieSesji.Text = String.Join(" ", ostrzezenia)
+            _lblOstrzezenieSesji.Text = String.Join(vbCrLf, ostrzezenia)
             _pnlOstrzezenieSesji.BackColor = If(maError, TloBledu, TloOstrzezenia)
             _lblOstrzezenieSesji.ForeColor = If(maError, TekstBledu, TekstOstrzezenia)
             _pnlOstrzezenieSesji.Visible = True
@@ -430,14 +419,7 @@ Public Class FormEksport
     End Function
 
     Private Sub OdswiezPlikWyniku()
-        Dim sciezka = SciezkaWyniku()
-        txtPlikWyniku.Text = sciezka
-        ToolTip1.SetToolTip(txtPlikWyniku, sciezka)
-        If sciezka <> "" Then
-            'koniec ścieżki (nazwa pliku) widoczny bez przewijania pola
-            txtPlikWyniku.SelectionStart = sciezka.Length
-            txtPlikWyniku.ScrollToCaret()
-        End If
+        txtPlikWyniku.PokazSciezke(SciezkaWyniku(), ToolTip1)
     End Sub
 
     Private Sub btnPlikWyniku_Click(sender As Object, e As EventArgs) Handles btnPlikWyniku.Click
@@ -1000,17 +982,16 @@ Public Class FormEksport
                                                    End If
                                                End Sub)
         Try
-            Await Task.Run(Sub()
-                               If z.Rodzaj = RodzajEksportu.GeoTiff Then
-                                   EksportMapy.Eksportuj(z, postep, token)
-                               Else
-                                   EksportMapy.EksportujBezpiecznie(z, postep, token)
-                               End If
-                           End Sub)
+            Dim zapisane = Await Task.Run(
+                Function()
+                    If z.Rodzaj <> RodzajEksportu.GeoTiff Then Return EksportMapy.EksportujBezpiecznie(z, postep, token)
+                    EksportMapy.Eksportuj(z, postep, token)
+                    Return {z.Plik}
+                End Function)
+            OstatnieWyniki.Zapamietaj(zapisane, dopuszczajKmzGarmin:=(z.Rodzaj = RodzajEksportu.KmzGarmin))
             If Not Me.IsDisposed AndAlso Not Me.Disposing Then
                 prgEksport.Value = 100
                 _wyeksportowanyPlikSesji = z.Plik
-                _ostatniPlikEksportu = z.Plik
                 Select Case z.Rodzaj
                     Case RodzajEksportu.GeoTiff
                         Dim rozmiar As Long = If(File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0)
@@ -1040,7 +1021,7 @@ Public Class FormEksport
                         End If
                     Case RodzajEksportu.MBTiles
                         Dim rozmiar As Long = If(File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0)
-                        Komunikat("Zapisano plik MBTiles: " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "). Locus Map: skopiuj do Locus/maps; OsmAnd/Orux: wskaż plik w menedżerze map.", Color.Green)
+                        Komunikat("Zapisano plik MBTiles: " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "). Zaimportuj go w Locus Map albo dodaj w menedżerze map OruxMaps.", Color.Green)
                     Case RodzajEksportu.GeoPackage
                         Dim rozmiar As Long = If(File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0)
                         Komunikat("Zapisano plik GeoPackage: " & z.Plik & " (" & SzacunekRozmiaru.Tekst(rozmiar) & "). Plik rastrowy OGC gotowy do użycia w QField, Mergin Maps lub QGIS.", Color.Green)

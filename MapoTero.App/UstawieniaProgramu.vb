@@ -15,7 +15,7 @@
 
 Imports MapoTero.Core
 
-''' <summary>
+    ''' <summary>
 ''' Ustawienia programu (zapisywane w lastsettings.txt) oraz parametry bieżącej sesji pobierania
 ''' (zapisywane w conf.txt). Dawniej zmienne publiczne Module1.
 ''' </summary>
@@ -96,6 +96,14 @@ Public Class UstawieniaProgramu
     End Function
 
     ''' <summary>Style numeracji segmentów (tekst zapisywany w plikach).</summary>
+    Friend Shared Function NazwaStyluNumeracji(styl As StylNumeracji) As String
+        Select Case styl
+            Case StylNumeracji.KolejnyDwucyfrowy : Return "Kolejna (01, 02…)"
+            Case StylNumeracji.Kolejny : Return "Kolejna (1, 2…)"
+            Case Else : Return "Wiersz–kolumna"
+        End Select
+    End Function
+
     Public Shared ReadOnly Property StyleNumeracji As String()
         Get
             Return {"NrWiersza_NrKolumny", "01_02_03", "1_2_3"}
@@ -150,6 +158,12 @@ Public Class UstawieniaProgramu
     ''' </summary>
     Public Property OstatniEksport As RodzajEksportu = RodzajEksportu.MBTiles
 #End Region
+
+    ''' <summary>
+    ''' Okno wyboru sposobu pracy (kreator / okno główne) przy każdym starcie. Pierwszy start (brak lastsettings.txt)
+    ''' pokazuje je zawsze; pole „Nie pokazuj ponownie” zapisuje tu False (logika: <see cref="WyborStartu"/>).
+    ''' </summary>
+    Public Property PokazWyborStartu As Boolean = False
 
 #Region "Eksport do CAD"
     ''' <summary>Elementy wektorowe rysunku CAD: obrys zasięgu, siatka i numery segmentów, trasa korytarza, opis mapy.</summary>
@@ -301,6 +315,8 @@ Public Class UstawieniaProgramu
         AtlasFormat = Math.Max(0, Math.Min(5, u.Calkowita("atlas_format", AtlasFormat)))
         AtlasPapierSzerMm = Math.Max(50, Math.Min(2000, u.Calkowita("atlas_papier_szer_mm", AtlasPapierSzerMm)))
         AtlasPapierWysMm = Math.Max(50, Math.Min(2000, u.Calkowita("atlas_papier_wys_mm", AtlasPapierWysMm)))
+        ' brak wpisu (plik starszej wersji) = nie pokazywać: okno wyboru jest dla nowych użytkowników
+        PokazWyborStartu = u.Logiczna(WyborStartu.NazwaUstawienia, False)
         AtlasOrientacja = Math.Max(0, Math.Min(2, u.Calkowita("atlas_orientacja", AtlasOrientacja)))
         AtlasDpi = If(u.Calkowita("atlas_dpi", AtlasDpi) >= 300, 300, 150)
         AtlasSkorowidz = u.Logiczna("atlas_skorowidz", AtlasSkorowidz)
@@ -420,6 +436,7 @@ Public Class UstawieniaProgramu
         u.Ustaw("atlas_format_zapisu", AtlasFormatZapisu)
         u.Ustaw("atlas_papier_szer_mm", AtlasPapierSzerMm)
         u.Ustaw("atlas_papier_wys_mm", AtlasPapierWysMm)
+        u.Ustaw(WyborStartu.NazwaUstawienia, PokazWyborStartu)
         u.Zapisz(sciezka, KodowanieSystemowe())
     End Sub
 

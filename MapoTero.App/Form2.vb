@@ -34,7 +34,9 @@ Public Class Form2
 
     Private Sub Form2_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         StylOkien.StylDialogu(Me, btnOK)
-        PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Ustawienia, 202, 387)
+        ' „Pomoc” skrajnie z lewej jak w innych oknach, „Przywróć domyślne…” zaraz za nim (dawniej odwrotnie).
+        Dim pomoc = PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Ustawienia, 12, 387)
+        btnPrzywroc.Left = pomoc.Right + pomoc.Height \ 3
     End Sub
 
     Private Sub Form2_VisibleChanged(sender As Object, e As EventArgs) Handles MyBase.VisibleChanged
@@ -44,7 +46,8 @@ Public Class Form2
     ''' <summary>Listy wyboru (wypełniane raz).</summary>
     Private Sub PrzygotujListy()
         If cmbNumeracja.Items.Count > 0 Then Exit Sub
-        cmbNumeracja.Items.AddRange(UstawieniaProgramu.StyleNumeracji)
+        Dim style = UstawieniaProgramu.StyleNumeracji
+        cmbNumeracja.Items.AddRange(style.Select(Function(tekst) UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(tekst))).ToArray())
         For Each u In UkladWspolrzednych.Wszystkie
             cmbUkladDomyslny.Items.Add(u)
         Next
@@ -58,7 +61,7 @@ Public Class Form2
             Dim u = Ustawienia
             'sesja (format segmentów i przezroczystość są w karcie Parametry segmentów okna głównego)
             txtPrefiks.Text = u.Prefiks
-            cmbNumeracja.SelectedItem = u.Numeracja
+            cmbNumeracja.SelectedItem = UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(u.Numeracja))
             If cmbNumeracja.SelectedIndex < 0 Then cmbNumeracja.SelectedIndex = 0
             cmbUkladDomyslny.SelectedItem = u.UkladDomyslny
             'widok okna głównego
@@ -147,7 +150,7 @@ Public Class Form2
 
         'sesja (zapisywana w conf.txt przy rozpoczęciu pobierania; format i przezroczystość zmieniane w oknie głównym)
         u.Prefiks = txtPrefiks.Text
-        If cmbNumeracja.SelectedItem IsNot Nothing Then u.Numeracja = CStr(cmbNumeracja.SelectedItem)
+        If cmbNumeracja.SelectedIndex >= 0 Then u.Numeracja = UstawieniaProgramu.StyleNumeracji(cmbNumeracja.SelectedIndex)
         Dim uklad = TryCast(cmbUkladDomyslny.SelectedItem, UkladWspolrzednych)
         If uklad IsNot Nothing Then u.UkladDomyslny = uklad
 

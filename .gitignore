@@ -347,3 +347,8 @@ MapoTero_SingleFile/
 
 # Brudnopis: jednorazowe skrypty poprawek i wyniki prób (nie są częścią programu)
 scratch/
+
+# Lokalne foldery robocze
+dysk_google/
+tmp/
+output/

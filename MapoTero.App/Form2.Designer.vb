@@ -134,7 +134,7 @@ Partial Class Form2
         Me.cmbNumeracja.Name = "cmbNumeracja"
         Me.cmbNumeracja.Size = New System.Drawing.Size(214, 21)
         Me.cmbNumeracja.TabIndex = 6
-        Me.ToolTip1.SetToolTip(Me.cmbNumeracja, "Sposób numerowania segmentów w nazwach plików: NrWiersza_NrKolumny - numer wiersza i kolumny (np. _03_12), 01_02_03 - kolejne numery z zerem wiodącym (_01, _02 ...), 1_2_3 - kolejne numery bez zer (_1, _2 ...).")
+        Me.ToolTip1.SetToolTip(Me.cmbNumeracja, "Wiersz–kolumna: np. _03_12. Numeracja kolejna: _01, _02… albo _1, _2…")
         '
         'grpNowaSesja
         '

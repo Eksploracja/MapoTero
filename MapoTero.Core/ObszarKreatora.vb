@@ -161,7 +161,8 @@ Public Module ObszarKreatora
     End Function
 
     ''' <summary>Zwięzły zapis współrzędnych WGS84 narożników prostokąta do kart obszaru w kreatorze.</summary>
-    Public Function FormatujWspolrzedneSkrot(z As Zasieg, Optional uklad As UkladWspolrzednych = Nothing) As String
+    Public Function FormatujWspolrzedneSkrot(z As Zasieg, Optional uklad As UkladWspolrzednych = Nothing,
+                                              Optional dwaWiersze As Boolean = False) As String
         If Not z.Poprawny Then Return ""
         Dim crs = If(uklad, UkladWspolrzednych.PL1992)
         Dim rogi = {z.LewyGorny, z.PrawyGorny, z.PrawyDolny, z.LewyDolny}.Select(Function(p) crs.DoWgs84(p)).ToArray()
@@ -169,9 +170,20 @@ Public Module ObszarKreatora
         Dim maxLat = rogi.Max(Function(p) p.Szerokosc)
         Dim minLon = rogi.Min(Function(p) p.Dlugosc)
         Dim maxLon = rogi.Max(Function(p) p.Dlugosc)
+        Dim separator = If(dwaWiersze, vbCrLf, "  ")
+        Return $"N: {FormatujPrzedzialStopni(minLat, maxLat)}{separator}E: {FormatujPrzedzialStopni(minLon, maxLon)} · WGS84"
+    End Function
+
+    Private Function FormatujPrzedzialStopni(minimum As Double, maksimum As Double) As String
         Dim k = Globalization.CultureInfo.InvariantCulture
-        Return String.Format(k, "N: {0:0.00}°–{1:0.00}°  E: {2:0.00}°–{3:0.00}° · WGS84",
-                             minLat, maxLat, minLon, maxLon)
+        Dim od = minimum.ToString("0.0000", k)
+        Dim [do] = maksimum.ToString("0.0000", k)
+        If od = [do] AndAlso minimum < maksimum Then
+            od = minimum.ToString("0.00000", k)
+            [do] = maksimum.ToString("0.00000", k)
+            If od = [do] Then Return $"{od}° (rozpiętość < 0,00001°)"
+        End If
+        Return $"{od}°–{[do]}°"
     End Function
 
     ''' <summary>Szerokość geograficzna środka obszaru PL-1992 (bez obszaru - 52°, środek Polski).</summary>

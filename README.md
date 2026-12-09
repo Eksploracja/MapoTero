@@ -8,6 +8,8 @@
 [![Facebook](https://img.shields.io/badge/Facebook-MapoTero-1877F2?style=flat-square&logo=facebook&logoColor=white)](https://www.facebook.com/mapotero.opensource)
 [![Wesprzyj](https://img.shields.io/badge/Wesprzyj-BuyCoffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black)](https://buycoffee.to/mapy)
 
+**Polski** · [English](README.en.md)
+
 **MapoTero** to darmowy, otwartoźródłowy program dla systemu Windows do pobierania map rastrowych z usług **WMS, WMTS oraz XYZ/TMS**. Pozwala pobrać ortofotomapy, cieniowanie LiDAR/NMT, mapy topograficzne, historyczne i ewidencję działek (EGiB) → gotowe mapy offline na telefon, odbiorniki Garmin, do programów GIS oraz rysunków CAD.
 
 [Pobierz](#pobieranie-i-wymagania) · [Szybki start](#szybki-start) · [Galeria warstw](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/) · [Podręcznik online](https://eksploracja.github.io/MapoTero/pomoc/) · [Zgłoś błąd](https://github.com/Eksploracja/MapoTero/issues)
@@ -16,13 +18,23 @@
 
 ## Aktualności
 
+**Wybór sposobu pracy przy pierwszym starcie.** Nowy użytkownik widzi okno „Jak chcesz zacząć?” z dwoma wejściami: Szybki kreator mapy (zalecany) albo okno główne. Pole „Nie pokazuj ponownie” wyłącza to okno, a menu Pomoc → „Sposób pracy przy starcie…” otwiera je ponownie.
+
+**Dwie zakładki w oknie dodawania serwera.** „Katalog usług publicznych” zawiera wbudowane usługi, a „Własny adres URL” służy do wklejenia adresu WMS/WMTS lub szablonu XYZ, z przyciskiem „Wklej ze schowka”. Gdy w schowku jest adres http(s), okno otwiera się od razu na tej zakładce. Przyciski otwierające korektę obrazu mają w całym programie jedną nazwę „Korekta obrazu…”, a foldery sesji kreatora nie powtarzają już daty.
+
 **Najniższe powiększenie zależy od obszaru.** Przy małym zaznaczeniu szybki kreator pomija poziomy, na których mapa byłaby zbyt mała. Możesz nadal ustawić zakres ręcznie.
 
 **Gotowe style w szybkim kreatorze.** „Rower i MTB” łączy mapę topograficzną GUGiK z niezależnie włączanymi trasami rowerowymi i MTB. Style pieszy i górski mają lżejsze cieniowanie. Po zapisie mapy historycznej kreator wskazuje skale, w których wybrany obszar nie ma podkładu historycznego.
 
+**Lokalne zmiany po wydaniu 3.19.** Kreator pokazuje obszar do potwierdzenia z przyciskiem w tej samej karcie. Eksport, CAD i Atlas PDF informują o automatycznym otwarciu innej sesji. Dla OsmAnd wybierz SQLiteDB. Kopiowanie na Garmina przyjmuje mapy KMZ i JNX.
+
+**Czytelniejszy eksport i wybór mapy do transferu.** Polecenia Wi-Fi i Garmin w menu Eksport podpowiadają ostatni pasujący plik zapisany w tym uruchomieniu programu, także po zwykłym eksporcie. Przy mapie w kilku tomach możesz wybrać tom w oknie wyboru pliku. W zakładce Sesja oraz w oknach Eksport i CAD pola tylko do odczytu pokazują nazwy plików lub folderów. Po ustawieniu fokusu na polu skrót Ctrl+C kopiuje pełną ścieżkę. Przycisk „Własny adres URL…” jest nad katalogiem serwerów, a instrukcja bez internetu zaczyna się od „Pierwsza mapa w 3 krokach”.
+
+W oknie Eksport mapy skróty do Atlasu PDF, CAD i łączenia sesji znajdują się w sekcji „Inne narzędzia eksportu”. Atlas pokazuje źródło i zasięg, a korekta obrazu oznacza podgląd oparty na przykładowym obrazie. W korekcie folderu nazwa folderu wynikowego jest widoczna nad edytowalną ścieżką.
+
 **Wydanie 3.19 (grudzień 2026).** Pełna lista zmian, poprawek i archiwum do pobrania w [GitHub Releases (v3.19)](https://github.com/Eksploracja/MapoTero/releases/tag/v3.19).
 
-* **Szybki kreator map (`Ctrl+K`) i odświeżony interfejs:** tworzenie map wieloskalowych w 4 krokach z podglądem na żywo i szacowaniem rozmiaru, wyszukiwarka miejsc i działek (`Ctrl+F`) nad mapą, zapisane zasięgi *Moje obszary*, podgląd problemów z pobieraniem na mapie oraz powiadomienia o nowych wydaniach.
+* **Szybki kreator map (`Ctrl+K`) i odświeżony interfejs:** tworzenie map wieloskalowych w 4 krokach z podglądem na żywo i szacowaniem rozmiaru, wyszukiwarka miejsc i działek (`Ctrl+F`) nad mapą, zapisane zasięgi *Moje obszary* oraz podgląd problemów z pobieraniem na mapie.
 * **Atlas PDF i siatki kartograficzne:** wielostronicowe arkusze A4 do druku (obszar lub korytarz trasy z obrotem stron) oraz nakładanie siatek współrzędnych (PL-1992, PL-2000, UTM, WGS84) i numerowanej siatki heksagonalnej z ramką *Zebra*, marginesem 300 DPI i stopką redakcyjną.
 * **Historyczne ortofotomapy (Geoportal):** wyszukiwanie archiwalnych roczników zdjęć lotniczych, podgląd pokrycia i porównanie przed/po, dodawanie wybranych lat do warstw oraz pobieranie starszych arkuszy (sprzed 1995 r. i CIR) jako GeoTIFF.
 * **Nowe formaty i wysyłka map:** eksport i wczytywanie OGC GeoPackage (`.gpkg`), kafelkowany GeoTIFF z piramidą pomniejszeń (COG), obsługa kafli **WebP**, transfer na telefon przez Wi-Fi (kod QR) oraz bezpośredni zapis USB do `Garmin/CustomMaps` i `Garmin/BirdsEye`.
@@ -61,6 +73,8 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 **Wymagania systemowe:**
 * System Windows (64-bitowy).
 * Środowisko uruchomieniowe **[.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)** (jeśli nie jest zainstalowane, Windows zaproponuje jego automatyczne pobranie przy pierwszym uruchomieniu).
+
+**Deinstalacja:** program nie używa instalatora ani nie zapisuje ustawień w Rejestrze Windows. Aby go usunąć, skasuj folder z plikiem `MapoTero.exe` (oraz opcjonalnie katalog danych użytkownika `%LocalAppData%\MapoTero`).
 
 > [!NOTE]
 > **Pierwsze uruchomienie w systemie Windows (komunikat SmartScreen)**  
@@ -193,4 +207,6 @@ Podziękowania za pomoc w programowaniu: **„Paweł\_gdn”**, **„AAA222”**
 
 ## Licencja
 
-Program jest wolnym oprogramowaniem udostępnianym na warunkach licencji **GNU General Public License v3 (GPLv3)**. Szczegóły znajdują się w pliku [LICENSE](LICENSE).
+Program jest wolnym oprogramowaniem udostępnianym na warunkach licencji **GNU General Public License v3 (GPLv3)**. Szczegóły znajdują się w pliku [LICENSE](LICENSE), a zestawienie bibliotek zewnętrznych w pliku [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Zasady zgłaszania podatności opisuje [Polityka bezpieczeństwa (SECURITY.md)](SECURITY.md), a zasady podpisywania plików wykonywalnych i prywatności dokument [Code signing policy](CODE_SIGNING_POLICY.md).

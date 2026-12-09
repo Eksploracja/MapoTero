@@ -57,3 +57,4 @@ Więcej informacji, tryb ręczny z pełną kontrolą warstw oraz szczegółowe p
 * 🗺️ **[Galeria warstw i usług](pomoc/galeria-warstw/):** zestawienie polecanych serwisów (ortofotomapy, NMT/LiDAR, mapy archiwalne WIG i pruskie, zabytki NID, bazy EZiUDP).
 * 💬 **[Społeczność i forum](https://forum.eksploracja.pl/viewforum.php?f=205):** dyskusje, pomoc i zgłaszanie propozycji na forum eksploracja.pl.
 * 💻 **[Projekt na GitHubie](https://github.com/Eksploracja/MapoTero):** repozytorium kodu, historia wydań i zgłaszanie błędów (Issues).
+* 🔒 **[Code signing policy](https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md):** zasady podpisywania plików wykonywalnych, polityka prywatności i [zgłaszanie podatności (SECURITY.md)](https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md).

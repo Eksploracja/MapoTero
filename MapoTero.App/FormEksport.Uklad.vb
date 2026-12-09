@@ -17,6 +17,7 @@ Partial Public Class FormEksport
     'Kontrolki nagłówka sesji i ostrzeżenia
     Private _grpSesja As GroupBox
     Private _lblNazwaSesji As Label
+    Private _lblZrodloSesji As Label
     Private _pnlOstrzezenieSesji As Panel
     Private _lblOstrzezenieSesji As Label
 
@@ -26,6 +27,7 @@ Partial Public Class FormEksport
 
     'Prawa kolumna: trzy grupy w stylu okien dialogowych MapoTero
     Private _grpOpcjeFormatu As GroupBox
+    Private _grpInneNarzedzia As GroupBox
     Private _lblWskazowkaFormatu As Label
     Private _pnlOpcjePiramidy As Panel
     Private _pnlKaflePng As Panel
@@ -103,6 +105,7 @@ Partial Public Class FormEksport
         ZbudujSekcjeFormatow()
         ZbudujSekcjeOpcjiFormatu()
         ZbudujSekcjeWygladuIWarstw()
+        ZbudujSekcjeInnychNarzedzi()
         ZbudujSekcjeWyniku()
         ZbudujDolnyPasekAkcji()
 
@@ -114,7 +117,7 @@ Partial Public Class FormEksport
             .Name = "grpSesja",
             .Text = "Sesja źródłowa",
             .Location = New Point(12, 8),
-            .Size = New Size(836, 78)
+            .Size = New Size(836, 98)
         }
 
         _lblNazwaSesji = New Label With {
@@ -139,29 +142,36 @@ Partial Public Class FormEksport
             .ForeColor = SystemColors.ControlDarkDark,
             .AutoEllipsis = True
         }
+        _lblZrodloSesji = New Label With {
+            .Location = New Point(10, 56),
+            .Size = New Size(816, 17),
+            .ForeColor = SystemColors.ControlDarkDark,
+            .AutoEllipsis = True,
+            .UseMnemonic = False
+        }
         lblFolder = New Label With {
             .Name = "lblFolder",
             .Text = "Folder:",
             .AutoSize = True,
-            .Location = New Point(10, 57),
+            .Location = New Point(10, 77),
             .ForeColor = SystemColors.ControlDarkDark
         }
-        txtFolder = New TextBox With {
+        txtFolder = New PoleSciezki With {
             .Name = "txtFolder",
-            .Location = New Point(54, 56),
+            .Location = New Point(54, 76),
             .Size = New Size(772, 17),
             .ReadOnly = True,
             .BorderStyle = BorderStyle.None,
             .BackColor = SystemColors.Control,
             .ForeColor = SystemColors.ControlDarkDark,
-            .TabStop = False
+            .AccessibleName = "Folder sesji źródłowej"
         }
 
-        _grpSesja.Controls.AddRange({_lblNazwaSesji, btnFolder, lblInfo, lblFolder, txtFolder})
+        _grpSesja.Controls.AddRange({_lblNazwaSesji, btnFolder, lblInfo, _lblZrodloSesji, lblFolder, txtFolder})
         Me.Controls.Add(_grpSesja)
 
         _pnlOstrzezenieSesji = New Panel With {
-            .Location = New Point(12, 88),
+            .Location = New Point(12, 108),
             .Size = New Size(836, 22),
             .Visible = False,
             .BackColor = TloOstrzezenia
@@ -170,7 +180,7 @@ Partial Public Class FormEksport
             .Location = New Point(8, 3),
             .Size = New Size(820, 16),
             .ForeColor = TekstOstrzezenia,
-            .AutoEllipsis = True
+            .UseMnemonic = False
         }
         _pnlOstrzezenieSesji.Controls.Add(_lblOstrzezenieSesji)
         Me.Controls.Add(_pnlOstrzezenieSesji)
@@ -181,7 +191,7 @@ Partial Public Class FormEksport
             .Name = "grpFormat",
             .Text = "Format mapy",
             .Location = New Point(12, 92),
-            .Size = New Size(286, 456)
+            .Size = New Size(286, 404)
         }
 
         rbMBTiles = UtworzRadioFormatu("rbMBTiles")
@@ -235,30 +245,40 @@ Partial Public Class FormEksport
             y += 35
         Next
 
-        Dim linia As New Panel With {
-            .Location = New Point(10, 404),
-            .Size = New Size(266, 1),
-            .BackColor = SystemColors.ControlDark
-        }
+        Me.Controls.Add(_grpFormat)
+    End Sub
+
+    Private Sub ZbudujSekcjeInnychNarzedzi()
+        _grpInneNarzedzia = New GroupBox With {.Text = "Inne narzędzia eksportu", .Location = New Point(308, 360), .Size = New Size(540, 52)}
+
+        _btnAtlasZArkusza = New Button With {.Name = "btnAtlasZArkusza", .Text = "Atlas PDF…", .Location = New Point(12, 18),
+                                             .Size = New Size(146, 25), .UseVisualStyleBackColor = True}
+        ToolTip1.SetToolTip(_btnAtlasZArkusza, "Otwiera Atlas PDF z bieżącą sesją, nakładkami i śladem trasy.")
+        AddHandler _btnAtlasZArkusza.Click, AddressOf OtworzAtlasZArkusza
+
+        _btnCadZArkusza = New Button With {.Name = "btnCadZArkusza", .Text = "Eksport do CAD…", .Location = New Point(166, 18),
+                                           .Size = New Size(156, 25), .UseVisualStyleBackColor = True}
+        ToolTip1.SetToolTip(_btnCadZArkusza, "Otwiera Eksport do CAD dla bieżącej sesji i przekazuje właśnie zapisany arkusz, jeśli istnieje.")
+        AddHandler _btnCadZArkusza.Click, AddressOf OtworzCadZArkusza
+
         btnWielowarstwowyMbtiles = New Button With {
             .Name = "btnWielowarstwowyMbtiles",
             .Text = "Wieloskalowy MBTiles / GPKG…",
-            .Location = New Point(10, 414),
-            .Size = New Size(266, 28),
+            .Location = New Point(330, 18),
+            .Size = New Size(198, 25),
             .UseVisualStyleBackColor = True
         }
         ToolTip1.SetToolTip(btnWielowarstwowyMbtiles, "Łączy wcześniej pobrane sesje mapowe w jeden plik MBTiles lub GeoPackage wieloskalowy (różne mapy dla różnych powiększeń).")
 
-        _grpFormat.Controls.Add(linia)
-        _grpFormat.Controls.Add(btnWielowarstwowyMbtiles)
-        Me.Controls.Add(_grpFormat)
+        _grpInneNarzedzia.Controls.AddRange({_btnAtlasZArkusza, _btnCadZArkusza, btnWielowarstwowyMbtiles})
+        Me.Controls.Add(_grpInneNarzedzia)
     End Sub
 
     Private Shared Function NazwaKategoriiCzytelna(kat As KategoriaFormatuEksportu) As String
         Select Case kat
             Case KategoriaFormatuEksportu.TelefonITablet : Return "Telefon i tablet"
             Case KategoriaFormatuEksportu.Garmin : Return "Odbiornik Garmin"
-            Case Else : Return "GIS, CAD i druk"
+            Case Else : Return "Arkusz rastrowy"
         End Select
     End Function
 
@@ -417,7 +437,7 @@ Partial Public Class FormEksport
     End Sub
 
     Private Function ZbudujPanelArkusza() As Panel
-        Dim panel As New Panel With {.Size = New Size(516, 104)}
+        Dim panel As New Panel With {.Size = New Size(516, 76)}
 
         cmbFormatArkusza = New ComboBox With {
             .Name = "cmbFormatArkusza",
@@ -460,23 +480,13 @@ Partial Public Class FormEksport
         btnUsunSlad = New Button With {.Name = "btnUsunSlad", .Text = "✕", .Location = New Point(490, 50), .Size = New Size(26, 24), .Visible = False, .UseVisualStyleBackColor = True}
         ToolTip1.SetToolTip(btnUsunSlad, "Usuń ślad trasy z arkusza.")
 
-        _btnAtlasZArkusza = New Button With {.Name = "btnAtlasZArkusza", .Text = "Atlas PDF (A5–A1)…", .Location = New Point(132, 78), .Size = New Size(184, 24), .UseVisualStyleBackColor = True}
-        ToolTip1.SetToolTip(_btnAtlasZArkusza, "Otwiera Atlas PDF z bieżącą sesją, nakładkami i śladem trasy — wielostronicowy wydruk A5/A4/A3 w skali.")
-        AddHandler _btnAtlasZArkusza.Click, AddressOf OtworzAtlasZArkusza
-
-        _btnCadZArkusza = New Button With {.Name = "btnCadZArkusza", .Text = "Eksport do CAD (DXF / SCR)…", .Location = New Point(324, 78), .Size = New Size(192, 24), .UseVisualStyleBackColor = True}
-        ToolTip1.SetToolTip(_btnCadZArkusza, "Otwiera okno Eksport do CAD (DXF, skrypt SCR, LISP) dla bieżącej sesji (automatycznie wybiera właśnie zapisany arkusz).")
-        AddHandler _btnCadZArkusza.Click, AddressOf OtworzCadZArkusza
-
         panel.Controls.AddRange({
             New Label With {.AutoSize = True, .Text = "Format pliku:", .Location = New Point(0, 4)},
             cmbFormatArkusza, chkGeoTiffPiramidy,
             New Label With {.AutoSize = True, .Text = "Georeferencja:", .Location = New Point(0, 28)},
             chkArkuszWorldFile, chkArkuszMap, chkArkuszTab, chkArkuszKml,
             New Label With {.AutoSize = True, .Text = "Ślad trasy:", .Location = New Point(0, 54)},
-            btnSladWydruku, lblSladInfo, btnUsunSlad,
-            New Label With {.AutoSize = True, .Text = "Druk i CAD:", .Location = New Point(0, 83)},
-            _btnAtlasZArkusza, _btnCadZArkusza
+            btnSladWydruku, lblSladInfo, btnUsunSlad
         })
 
         Return panel
@@ -677,7 +687,7 @@ Partial Public Class FormEksport
             .Text = "Plik:",
             .Location = New Point(12, 22)
         }
-        txtPlikWyniku = New TextBox With {
+        txtPlikWyniku = New PoleSciezki With {
             .Name = "txtPlikWyniku",
             .ReadOnly = True,
             .Location = New Point(46, 19),
@@ -809,6 +819,12 @@ Partial Public Class FormEksport
         Me.SuspendLayout()
         Try
             Dim scrollY As Integer = If(Me.AutoScroll, -Me.AutoScrollPosition.Y, 0)
+            If _pnlOstrzezenieSesji.Visible Then
+                Dim rozmiar = TextRenderer.MeasureText(_lblOstrzezenieSesji.Text, _lblOstrzezenieSesji.Font,
+                                                      New Size(_lblOstrzezenieSesji.Width, 1000), TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix)
+                _lblOstrzezenieSesji.Height = Math.Max(Sy(16), rozmiar.Height)
+                _pnlOstrzezenieSesji.Height = _lblOstrzezenieSesji.Bottom + Sy(3)
+            End If
             Dim goraBloku As Integer = If(_pnlOstrzezenieSesji.Visible, _pnlOstrzezenieSesji.Bottom + Sy(6), _grpSesja.Bottom + Sy(6))
             _grpFormat.Top = goraBloku
 
@@ -852,7 +868,8 @@ Partial Public Class FormEksport
             _grpWygladWarstwy.Height = yW + Sy(6)
 
             '3. Plik wynikowy i podsumowanie (dociągnięte do dolnej krawędzi listy formatów)
-            _grpWynik.Top = _grpWygladWarstwy.Bottom + Sy(8)
+            _grpInneNarzedzia.Top = _grpWygladWarstwy.Bottom + Sy(8)
+            _grpWynik.Top = _grpInneNarzedzia.Bottom + Sy(8)
             Dim minWynikWys As Integer = Sy(138)
             Dim docelowyDol As Integer = Math.Max(_grpFormat.Bottom, _grpWynik.Top + minWynikWys)
             _grpWynik.Height = docelowyDol - _grpWynik.Top

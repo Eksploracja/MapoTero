@@ -18,6 +18,9 @@ Public Class PodsumowanieKreatoraTesty
         ' miejsce bez nazwy (np. wynik wyszukiwarki bez krótkiej nazwy) - jak dotąd „mapa”
         Assert.Equal("Mapa_mapa_x_2026-11-21", PodsumowanieKreatora.ProponowanaNazwaPliku("", "x", data))
         Assert.Equal("Kreator_Mapa_x_20261121_150405_678", PodsumowanieKreatora.NazwaFolderuSesji("C:\mapy\Mapa x.mbtiles", data))
+        ' data z nazwy pliku (także z numerem kolejnej mapy) nie powtarza się w nazwie folderu
+        Assert.Equal("Kreator_Mapa_topo_gugik_20261121_150405_678", PodsumowanieKreatora.NazwaFolderuSesji("C:\mapy\Mapa_topo_gugik_2026-11-29_2.mbtiles", data))
+        Assert.Equal("Kreator_Mapa_topo_gugik_20261121_150405_678", PodsumowanieKreatora.NazwaFolderuSesji("C:\mapy\Mapa_topo_gugik_2026-11-29.mbtiles", data))
     End Sub
 
     <Fact>
@@ -183,7 +186,21 @@ Public Class PodsumowanieKreatoraTesty
         Assert.Equal("Ortofotomapa przy zbliżeniu (zoom 17)", PodsumowanieKreatora.OpisOrtofotomapy(New PlanStopnia With {.PoziomMin = 17, .PoziomMax = 17}))
         Assert.Equal("Ortofotomapa przy zbliżeniu (zoom 16-18)", PodsumowanieKreatora.OpisOrtofotomapy(New PlanStopnia With {.PoziomMin = 16, .PoziomMax = 18}))
         Assert.Equal("Ortofotomapa przy zbliżeniu", PodsumowanieKreatora.OpisOrtofotomapy(Nothing))
-        Assert.StartsWith("m/px  -  jak wydruk w skali 1:", PodsumowanieKreatora.OpisPiksela(1))
+    End Sub
+
+    <Theory>
+    <InlineData(CelMapy.TelefonTablet, False, False)>
+    <InlineData(CelMapy.OdbiornikGarmin, False, False)>
+    <InlineData(CelMapy.ProjektCadGis, False, False)>
+    <InlineData(CelMapy.ProjektCad, False, False)>
+    <InlineData(CelMapy.WydrukKomputer, True, False)>
+    <InlineData(CelMapy.WydrukKomputer, False, True)>
+    Public Sub SkalaWydruku_PojawiaSieTylkoDlaPojedynczegoRastra(cel As CelMapy, atlas As Boolean, oczekiwana As Boolean)
+        Dim pokazSkale = PodsumowanieKreatora.CzyPokazacSkaleWydruku(cel, atlas)
+        Assert.Equal(oczekiwana, pokazSkale)
+        Dim opis = PodsumowanieKreatora.OpisPiksela(2, pokazSkale)
+        Assert.StartsWith("m/px", opis)
+        Assert.Equal(oczekiwana, opis.Contains("przy 254 dpi", StringComparison.Ordinal))
     End Sub
 
     <Fact>
@@ -348,7 +365,7 @@ Public Class PodsumowanieKreatoraTesty
         Dim nw = UkladWspolrzednych.PL1992.DoWgs84(zachod.XGora, zachod.YLewy)
         Dim sw = UkladWspolrzednych.PL1992.DoWgs84(zachod.XDol, zachod.YLewy)
         Assert.True(nw.Dlugosc < sw.Dlugosc - 0.05)
-        Assert.Contains(nw.Dlugosc.ToString("0.00", Globalization.CultureInfo.InvariantCulture), skrotZachod)
+        Assert.Contains(nw.Dlugosc.ToString("0.0000", Globalization.CultureInfo.InvariantCulture), skrotZachod)
 
         ' Układ docelowy PL-2000 strefa 6 (okolice Wrocławia ~51°N, 17°E)
         Dim pl2000s6 As New Zasieg(5650000, 6430000, 5655000, 6435000)
@@ -356,6 +373,15 @@ Public Class PodsumowanieKreatoraTesty
         Assert.StartsWith("N: 50.9", skrot2000)
         Assert.Contains("E: 17.0", skrot2000)
         Assert.Contains("WGS84", skrot2000)
+    End Sub
+
+    <Fact>
+    Public Sub FormatujWspolrzedneSkrot_ZwiekszaPrecyzjeTylkoDlaWaskiejOsi()
+        Dim zasieg As New Zasieg(52.23, 21.01, 52.23002, 21.012)
+        Dim skrot = ObszarKreatora.FormatujWspolrzedneSkrot(zasieg, UkladWspolrzednych.Wgs84, dwaWiersze:=True)
+        Assert.Equal("N: 52.23000°–52.23002°" & vbCrLf & "E: 21.0100°–21.0120° · WGS84", skrot)
+        Dim mniejszy As New Zasieg(52.23, 21.01, 52.230001, 21.010001)
+        Assert.Contains("rozpiętość < 0,00001°", ObszarKreatora.FormatujWspolrzedneSkrot(mniejszy, UkladWspolrzednych.Wgs84))
     End Sub
 
 #End Region

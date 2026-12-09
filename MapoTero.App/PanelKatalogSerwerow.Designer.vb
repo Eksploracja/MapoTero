@@ -65,6 +65,7 @@ Partial Class PanelKatalogSerwerow
         '
         Me.pnlGora.Controls.Add(Me.chkUkryjSkorowidze)
         Me.pnlGora.Controls.Add(Me.prgPostep)
+        Me.pnlGora.Controls.Add(Me.btnWlasnyAdres)
         Me.pnlGora.Controls.Add(Me.lblStatus)
         Me.pnlGora.Controls.Add(Me.chkUkryjDodane)
         Me.pnlGora.Controls.Add(Me.cmbKategoria)
@@ -196,27 +197,26 @@ Partial Class PanelKatalogSerwerow
         '
         Me.lblStatus.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.lblStatus.AutoEllipsis = True
-        Me.lblStatus.Location = New System.Drawing.Point(12, 73)
+        Me.lblStatus.Location = New System.Drawing.Point(222, 77)
         Me.lblStatus.Name = "lblStatus"
-        Me.lblStatus.Size = New System.Drawing.Size(660, 22)
-        Me.lblStatus.TabIndex = 11
+        Me.lblStatus.Size = New System.Drawing.Size(450, 22)
+        Me.lblStatus.TabIndex = 12
         Me.lblStatus.Text = "Gotowe."
         '
         'prgPostep
         '
         Me.prgPostep.Anchor = CType((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.prgPostep.Location = New System.Drawing.Point(680, 73)
+        Me.prgPostep.Location = New System.Drawing.Point(680, 77)
         Me.prgPostep.MarqueeAnimationSpeed = 30
         Me.prgPostep.Name = "prgPostep"
         Me.prgPostep.Size = New System.Drawing.Size(168, 15)
         Me.prgPostep.Style = System.Windows.Forms.ProgressBarStyle.Marquee
-        Me.prgPostep.TabIndex = 12
+        Me.prgPostep.TabIndex = 13
         Me.prgPostep.Visible = False
         '
         'pnlDol
         '
         Me.pnlDol.Controls.Add(Me.btnKopiujUrl)
-        Me.pnlDol.Controls.Add(Me.btnWlasnyAdres)
         Me.pnlDol.Controls.Add(Me.btnAnuluj)
         Me.pnlDol.Controls.Add(Me.btnWybierz)
         Me.pnlDol.Controls.Add(Me.txtOpisPodglad)
@@ -282,12 +282,11 @@ Partial Class PanelKatalogSerwerow
         '
         'btnWlasnyAdres
         '
-        Me.btnWlasnyAdres.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Left), System.Windows.Forms.AnchorStyles)
-        Me.btnWlasnyAdres.Location = New System.Drawing.Point(12, 120)
+        Me.btnWlasnyAdres.Location = New System.Drawing.Point(12, 70)
         Me.btnWlasnyAdres.Name = "btnWlasnyAdres"
-        Me.btnWlasnyAdres.Size = New System.Drawing.Size(272, 28)
-        Me.btnWlasnyAdres.TabIndex = 5
-        Me.btnWlasnyAdres.Text = "+ Wpisz własny adres URL (WMS / WMTS / XYZ)…"
+        Me.btnWlasnyAdres.Size = New System.Drawing.Size(202, 26)
+        Me.btnWlasnyAdres.TabIndex = 11
+        Me.btnWlasnyAdres.Text = "Własny adres URL…"
         Me.ToolTip1.SetToolTip(Me.btnWlasnyAdres, "Przechodzi do ręcznego wpisania własnego adresu serwera WMS, WMTS, szablonu XYZ/TMS lub TileJSON.")
         Me.btnWlasnyAdres.UseVisualStyleBackColor = True
         '

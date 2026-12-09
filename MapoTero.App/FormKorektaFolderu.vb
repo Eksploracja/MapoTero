@@ -58,6 +58,22 @@ Public Class FormKorektaFolderu
         _celZmienionyRecznie = False
         txtFolderZrodlo.Text = zrodlo
         UstawDomyslnyFolderCel(zrodlo)
+        ActiveControl = btnWybierzZrodlo
+    End Sub
+
+    Private Sub FormKorektaFolderu_Shown(sender As Object, e As EventArgs) Handles Me.Shown
+        PokazKoniecSciezki(txtFolderZrodlo)
+        PokazKoniecSciezki(txtFolderCel)
+    End Sub
+
+    ''' <summary>
+    ''' Długa ścieżka w wąskim polu: bez zaznaczenia i przewinięta do końca, żeby była widoczna nazwa folderu,
+    ''' a nie sam początek „C:\Users\…” (pełna ścieżka jest w dymku).
+    ''' </summary>
+    Private Shared Sub PokazKoniecSciezki(pole As TextBox)
+        pole.SelectionStart = pole.TextLength
+        pole.SelectionLength = 0
+        pole.ScrollToCaret()
     End Sub
 
     Friend Shared Function CzyAktualizowacDomyslnyCel(celZmienionyRecznie As Boolean, folderZrodloIstnieje As Boolean) As Boolean
@@ -77,9 +93,18 @@ Public Class FormKorektaFolderu
 
     Private Sub txtFolderCel_TextChanged(sender As Object, e As EventArgs) Handles txtFolderCel.TextChanged
         If Not _ustawiamCel Then _celZmienionyRecznie = True
+        Dim cel = txtFolderCel.Text.Trim()
+        Dim nazwa = PoleSciezki.Nazwa(cel)
+        lblFolderCel.Text = If(cel = "", "Folder wynikowy", "Folder wynikowy · " & nazwa)
+        ToolTip1.SetToolTip(lblFolderCel, cel)
+        ToolTip1.SetToolTip(txtFolderCel, cel)
     End Sub
 
     Private Sub txtFolderZrodlo_TextChanged(sender As Object, e As EventArgs) Handles txtFolderZrodlo.TextChanged
+        Dim zrodlo = txtFolderZrodlo.Text.Trim()
+        lblFolderZrodlo.Text = If(zrodlo = "", "Folder źródłowy", "Folder źródłowy · " & PoleSciezki.Nazwa(zrodlo))
+        ToolTip1.SetToolTip(lblFolderZrodlo, zrodlo)
+        ToolTip1.SetToolTip(txtFolderZrodlo, zrodlo)
         If CzyAktualizowacDomyslnyCel(_celZmienionyRecznie, Directory.Exists(txtFolderZrodlo.Text)) Then
             UstawDomyslnyFolderCel(txtFolderZrodlo.Text)
         End If
@@ -89,6 +114,8 @@ Public Class FormKorektaFolderu
         dlgFolder.SelectedPath = txtFolderZrodlo.Text
         If dlgFolder.ShowDialog(Me) = DialogResult.OK Then
             txtFolderZrodlo.Text = dlgFolder.SelectedPath
+            PokazKoniecSciezki(txtFolderZrodlo)
+            PokazKoniecSciezki(txtFolderCel)
         End If
     End Sub
 
@@ -97,6 +124,7 @@ Public Class FormKorektaFolderu
         If dlgFolder.ShowDialog(Me) = DialogResult.OK Then
             txtFolderCel.Text = dlgFolder.SelectedPath
             _celZmienionyRecznie = True
+            PokazKoniecSciezki(txtFolderCel)
         End If
     End Sub
 
@@ -138,7 +166,6 @@ Public Class FormKorektaFolderu
 
     Private Sub AktualizujEtykieteProfilu()
         lblProfilOpis.Text = "Profil: " & OpcjeKorekcjiMip.NazwaProfilu(_opcjeKorekty.Profil)
-        btnDostosuj.Text = "Profil: " & OpcjeKorekcjiMip.KrotkaNazwaProfilu(_opcjeKorekty.Profil) & "..."
     End Sub
 
     ''' <summary>
@@ -177,7 +204,7 @@ Public Class FormKorektaFolderu
         Dim plikiObrazow = PlikiDoKorekty(zrodlo, pominieteArkusze)
 
         If Not _opcjeKorekty.Wlaczona OrElse _opcjeKorekty.Profil = ProfilKorektyRastra.Brak Then
-            MessageBox.Show("Wybierz profil korekty przyciskiem ""Profil: …"".", "Korekta obrazów", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            MessageBox.Show("Wybierz profil przyciskiem ""Korekta obrazu…"".", "Korekta obrazów", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return
         End If
 

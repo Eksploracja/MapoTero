@@ -331,7 +331,7 @@ Public Class FormKreatorMapy
         _podpowiedzi.SetToolTip(btnOdswiezStyl, "Odśwież podgląd")
         btnDostosujWarstwy.Text = "Mikser warstw…"
         btnDostosujWarstwy.Width = 124
-        btnSkaleStylu = New Button With {.Name = "btnSkaleStylu", .Text = "Edytuj skale...",
+        btnSkaleStylu = New Button With {.Name = "btnSkaleStylu", .Text = "Ustawienia skal...",
                                          .Location = New Point(142, 386), .Size = New Size(88, 25),
                                          .UseVisualStyleBackColor = True}
         AddHandler btnSkaleStylu.Click, Sub() OtworzUstawieniaSkal()
@@ -463,7 +463,7 @@ Public Class FormKreatorMapy
         chkKorektaObrazu.Text = "Korekta obrazu"
         chkKorektaObrazu.AutoSize = True
         chkKorektaObrazu.Location = New Point(16, 22)
-        btnDostosujKorekte.Text = "Profil / Podgląd..."
+        btnDostosujKorekte.Text = "Korekta obrazu..."
         btnDostosujKorekte.Location = New Point(150, 17)
         btnDostosujKorekte.Size = New Size(150, 26)
         btnDostosujKorekte.Enabled = chkKorektaObrazu.Checked
@@ -657,9 +657,10 @@ Public Class FormKreatorMapy
         lblOpisSzablonu.Text = s.Opis
 
         lblSkladnikiSzablonu.Text = _styl.OpisSkladu()
+        grpSzczegolySzablonu.Text = If(String.IsNullOrWhiteSpace(s.Kategoria), "Wybrany styl i warstwy", s.Kategoria & " · warstwy stylu")
         _podpowiedzi.SetToolTip(lblOpisSzablonu, s.Opis)
         _podpowiedzi.SetToolTip(lblSkladnikiSzablonu, lblSkladnikiSzablonu.Text)
-        btnSkaleStylu.Text = If(_styl.CzyWieloskalowy, "Edytuj skale...", "Dodaj skale...")
+        btnSkaleStylu.Text = _styl.EtykietaPrzyciskuSkal()
         Dim skaleAktywne = (_wybranyCel <> CelMapy.WydrukKomputer AndAlso _wybranyCel <> CelMapy.ProjektCad)
         btnSkaleStylu.Enabled = skaleAktywne
         If btnWybierzWOknoGlownym IsNot Nothing Then btnWybierzWOknoGlownym.Visible = _styl.CzyWlasnyZestaw
@@ -929,6 +930,7 @@ Public Class FormKreatorMapy
         Dim piksel = CDbl(numRozmiarPiksela.Value)
         Dim korytarz = PobierzEfektywnyKorytarz()
         Dim trybAtlasu = CzyTrybAtlasu()
+        Dim pokazSkaleWydruku = PodsumowanieKreatora.CzyPokazacSkaleWydruku(_wybranyCel, trybAtlasu)
         Dim wydruk = (_wybranyCel = CelMapy.WydrukKomputer)
         Dim cad = (_wybranyCel = CelMapy.ProjektCad)
         If wydruk AndAlso rbWariantWielopoziomowy.Checked Then
@@ -1002,9 +1004,9 @@ Public Class FormKreatorMapy
                     ' Arkusz do druku: rozmiar papieru przy tej samej rozdzielczości co skala wydruku w polu piksela
                     If cad Then
                         lblSzacunekKomunikat.Text = ukladEfektywny.Nazwa
-                    ElseIf _formatDocelowy = RodzajEksportu.GeoTiff AndAlso Not trybAtlasu Then
+                    ElseIf pokazSkaleWydruku Then
                         lblSzacunekKomunikat.Text = ZarzadcaSzablonow.OpisArkuszaWydruku(_wybranyZasieg.Szerokosc, _wybranyZasieg.Wysokosc, piksel) &
-                                                     $" (skala 1:{ZarzadcaSzablonow.SkalaWydruku(piksel):N0})"
+                                                     $" ({PodsumowanieKreatora.OpisSkaliWydruku(piksel)})"
                     End If
                     lblSzacunekKomunikat.ForeColor = Color.FromArgb(0, 130, 40)
                 Case 1 : lblSzacunekKomunikat.ForeColor = Color.FromArgb(180, 110, 0)
@@ -1018,7 +1020,7 @@ Public Class FormKreatorMapy
         Select Case _wybranyCel
             Case CelMapy.TelefonTablet
                 grpWariant.Text = "Format pliku dla telefonu / tabletu"
-                rbWariantWielopoziomowy.Text = "MBTiles - zalecany (Locus Map, OruxMaps, QGIS)"
+                rbWariantWielopoziomowy.Text = "MBTiles - zalecany (Locus Map, OruxMaps)"
                 rbWariantPojedynczy.Text = "SQLiteDB (OsmAnd, Locus Map)"
             Case CelMapy.OdbiornikGarmin
                 grpWariant.Text = "Format pliku dla odbiornika Garmin"
@@ -1071,7 +1073,7 @@ Public Class FormKreatorMapy
                                       PodsumowanieKreatora.OpisFormatu(_formatDocelowy, wieloskalowa, CInt(numZoomMin.Value), CInt(numZoomMax.Value)))))
 
         ' Szczegółowość: skala wydruku, opis i ostrzeżenie przed pikselem dokładniejszym niż dane
-        lblPikselJednostka.Text = PodsumowanieKreatora.OpisPiksela(piksel)
+        lblPikselJednostka.Text = PodsumowanieKreatora.OpisPiksela(piksel, pokazSkaleWydruku)
         Dim zalecany = PodsumowanieKreatora.PikselZalecany(zestaw, piksel)
         If zalecany > 0 Then
             lnkPikselZalecany.Text = $"Dane mają rozdzielczość ok. {zalecany:0.##} m - mniejszy piksel nie doda szczegółów, a powiększy plik. Kliknij, aby ustawić {zalecany:0.##} m."
@@ -1313,32 +1315,15 @@ Public Class FormKreatorMapy
         End If
         Dim x = ramka.Right + Px(9)
         Dim szerDostepna = Math.Max(1, karta.Right - x - Px(8))
-        Const flagi As TextFormatFlags = TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine Or TextFormatFlags.VerticalCenter
-        Dim kategoria = s.Kategoria
-        Dim szerKat = 0
-        If Not String.IsNullOrWhiteSpace(kategoria) Then
-            szerKat = Math.Min(szerDostepna \ 2, TextRenderer.MeasureText(e.Graphics, kategoria, _czcionkaMala).Width + Px(10))
-        End If
-        Dim szerNazwy = Math.Max(1, szerDostepna - If(szerKat > 0, szerKat + Px(6), 0))
-        TextRenderer.DrawText(e.Graphics, s.Nazwa, _czcionkaNawigacji, New Rectangle(x, karta.Top + Px(6), szerNazwy, Px(18)),
-                              glowny, flagi)
-        If szerKat > 0 Then
-            Dim plakietka As New Rectangle(karta.Right - szerKat - Px(8), karta.Top + Px(6), szerKat, Px(17))
-            If Not wysokiKontrast Then
-                Using bKat As New SolidBrush(If(wybrany, SystemColors.Window, StylOkien.TloNaglowka)),
-                      pKat As New Pen(StylOkien.LiniaSeparatora)
-                    e.Graphics.FillRectangle(bKat, plakietka)
-                    e.Graphics.DrawRectangle(pKat, plakietka)
-                End Using
-            End If
-            TextRenderer.DrawText(e.Graphics, kategoria, _czcionkaMala, plakietka,
-                                  If(wysokiKontrast, glowny, StylOkien.TekstPomocniczy),
-                                  TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis)
-        End If
-        Dim opis = If(s.Warstwy.Count = 0, "Warstwy z okna głównego", s.OpisSkladnikow())
+        Const flagi As TextFormatFlags = TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix
+        Dim hNazwy = Math.Max(Px(17), _czcionkaNawigacji.Height)
+        TextRenderer.DrawText(e.Graphics, s.Nazwa, _czcionkaNawigacji, New Rectangle(x, karta.Top + Px(6), szerDostepna, hNazwy),
+                              glowny, flagi Or TextFormatFlags.SingleLine)
+        Dim opis = If(s.Warstwy.Count = 0, "Bieżący zestaw warstw", s.OpisSkladnikow(zKryciem:=False))
         If s.Wieloskalowy Then opis = $"{s.StopnieGlowne.Count} {Odmiana(s.StopnieGlowne.Count, "skala", "skale", "skal")} · {opis}"
-        TextRenderer.DrawText(e.Graphics, opis, _czcionkaPomocnicza, New Rectangle(x, karta.Top + Px(26), szerDostepna, Px(18)),
-                              pomocniczy, flagi)
+        Dim yOpisu = karta.Top + Px(9) + hNazwy
+        TextRenderer.DrawText(e.Graphics, opis, _czcionkaPomocnicza, New Rectangle(x, yOpisu, szerDostepna, Math.Max(1, karta.Bottom - yOpisu - Px(4))),
+                              pomocniczy, flagi Or TextFormatFlags.WordBreak)
         If (e.State And DrawItemState.Focus) <> 0 Then ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(karta, -Px(3), -Px(2)))
     End Sub
 
@@ -2690,7 +2675,7 @@ Public Class FormKreatorMapy
     End Sub
 
     Private Sub cboProfilKorekty_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboProfilKorekty.SelectedIndexChanged
-        'lista profili ukryta - profil wybiera się w oknie korekty (przycisk „Profil / Podgląd…”)
+        'lista profili ukryta - profil wybiera się w oknie korekty (przycisk „Korekta obrazu…”)
     End Sub
 
     Private Sub btnDostosujKorekte_Click(sender As Object, e As EventArgs) Handles btnDostosujKorekte.Click
@@ -3494,7 +3479,7 @@ Public Class FormKreatorMapy
                 End If
             End If
             _sciezkaWygenerowanegoPliku = plikDocelowy
-            FormEksport.OstatniPlik = plikDocelowy
+            FormEksport.OstatnieWyniki.Zapamietaj(plikiWyniku, dopuszczajKmzGarmin:=(_formatDocelowy = RodzajEksportu.KmzGarmin))
 
             pbPostep.Style = ProgressBarStyle.Blocks
             pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)

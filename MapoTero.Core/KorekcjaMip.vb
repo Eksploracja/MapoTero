@@ -111,7 +111,7 @@ Public Class OpcjeKorekcjiMip
                 Me.Nasycenie = 0.0
                 Me.Wyostrzanie = 0.75
             Case ProfilKorektyRastra.Brak
-                Me.Wlaczona = False
+                Resetuj()
             Case Else
                 Me.Wlaczona = True
         End Select

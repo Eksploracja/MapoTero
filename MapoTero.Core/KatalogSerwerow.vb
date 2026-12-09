@@ -283,6 +283,21 @@ Public NotInheritable Class KatalogSerwerow
     End Function
 
     ''' <summary>
+    ''' Adres usługi ze schowka do zakładki „Własny adres URL” okna dodawania serwera: pierwszy niepusty wiersz,
+    ''' jeśli zaczyna się od http:// lub https:// i nie zawiera spacji; w innym przypadku "" (zwykły tekst w schowku
+    ''' nie powinien otwierać zakładki adresu).
+    ''' </summary>
+    Public Shared Function AdresUslugiZeSchowka(tekst As String) As String
+        If String.IsNullOrWhiteSpace(tekst) Then Return ""
+        Dim wiersz = tekst.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).
+            Select(Function(w) w.Trim()).FirstOrDefault(Function(w) w <> "")
+        If wiersz Is Nothing OrElse wiersz.Contains(" "c) OrElse wiersz.Length < 12 Then Return ""
+        If Not (wiersz.StartsWith("http://", StringComparison.OrdinalIgnoreCase) OrElse
+                wiersz.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) Then Return ""
+        Return wiersz
+    End Function
+
+    ''' <summary>
     ''' Czyści adres usługi pobrany ze spisu rządowego: usuwa prefiksy WMS=/WMTS=, odrzuca WFS=,
     ''' dekoduje encje HTML i naprawia zdublowany znak zapytania w query stringu.
     ''' </summary>

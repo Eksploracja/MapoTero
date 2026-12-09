@@ -233,6 +233,10 @@ Public Class KorekcjaMipTesty
 
         opcje.UstawWgProfilu(ProfilKorektyRastra.Brak)
         Assert.False(opcje.Wlaczona)
+        Assert.Equal(1.0, opcje.Gamma)
+        Assert.Equal(1.0, opcje.Kontrast)
+        Assert.Equal(1.0, opcje.Nasycenie)
+        Assert.Equal(0.0, opcje.Wyostrzanie)
     End Sub
 
     <Fact>

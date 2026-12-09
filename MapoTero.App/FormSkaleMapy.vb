@@ -84,7 +84,7 @@ Public Class FormSkaleMapy
         dgvSkale.BackgroundColor = Color.White
         dgvSkale.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         dgvSkale.Columns.Add(New DataGridViewCheckBoxColumn With {.Name = "Uzyj", .HeaderText = "Użyj", .FillWeight = 40})
-        dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "Skala", .HeaderText = "Skala", .ReadOnly = False, .FillWeight = 110})
+        dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "Skala", .HeaderText = "Skala źródłowa", .ReadOnly = False, .FillWeight = 110})
         dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "Piksel", .HeaderText = "Piksel [m]", .FillWeight = 70})
         dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "ZoomOd", .HeaderText = "Zoom od", .FillWeight = 60})
         dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "ZoomDo", .HeaderText = "Zoom do", .FillWeight = 60})

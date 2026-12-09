@@ -57,7 +57,7 @@ W kroku wyboru stylu **Wybierz w oknie…** przy stylu *Moje warstwy z okna gł�
 Formaty MBTiles, GeoPackage, SQLiteDB i JNX mogą być tworzone jako **mapy wieloskalowe** – gotowe plany skal mają szablony turystyczne i historyczne, a do każdego stylu jednoskalowego możesz dodać własne skale przyciskiem **Dodaj skale...** (w kroku 4 zmienia on napis na **Ustawienia skal...** lub **Ustawienia skal (własne)**):
 * Przy dużym zbliżeniu widoczna jest mapa szczegółowa 1:10 000,
 * W miarę oddalania widok płynnie przełącza się na mapy 1:25 000, 1:50 000, 1:100 000 aż po mapę przeglądową, bez zlewających się napisów.
-* Okno **Ustawienia skal mapy wieloskalowej** wyświetla tabelę poziomów z kolumnami *Użyj*, *Skala*, *Piksel [m]*, *Powiększenie od*, *Zoom do* i *Wł. warstwy* oraz przyciski **Dodaj skalę**, **Usuń skalę**, **Edytuj warstwy skali...** i **Dobierz automatycznie**.
+* Okno **Ustawienia skal mapy wieloskalowej** wyświetla tabelę poziomów z kolumnami *Użyj*, *Skala źródłowa*, *Piksel [m]*, *Zoom od*, *Zoom do* i *Wł. warstwy* oraz przyciski **Dodaj skalę**, **Usuń skalę**, **Edytuj warstwy skali...** i **Dobierz automatycznie**.
 * **Dodaj skalę** zachowuje ręcznie ustawione zakresy powiększeń; **Dobierz automatycznie** pyta przed ich zastąpieniem.
 * Przycisk **Zakresy powiększeń i warstwy...** w kroku 4 otwiera okno *Podgląd kafli i dopasowanie warstw kreatora*, w którym sprawdzisz gotowe kafle na różnych poziomach zoom oraz zmienisz krycie i tryby mieszania przed pobraniem.
 

@@ -18,6 +18,7 @@ Partial Class FormPodgladMip
 
     Private Sub InitializeComponent()
         Me.picPodglad = New PictureBox()
+        Me.lblProbkaPrzykladowa = New Label()
         Me.rbPodgladMip = New RadioButton()
         Me.rbOryginal = New RadioButton()
         Me.lblGamma = New Label()
@@ -53,6 +54,14 @@ Partial Class FormPodgladMip
         Me.picPodglad.SizeMode = PictureBoxSizeMode.Zoom
         Me.picPodglad.TabIndex = 0
         Me.picPodglad.TabStop = False
+        '
+        'lblProbkaPrzykladowa
+        '
+        Me.lblProbkaPrzykladowa.AutoSize = True
+        Me.lblProbkaPrzykladowa.Location = New Point(12, 282)
+        Me.lblProbkaPrzykladowa.Name = "lblProbkaPrzykladowa"
+        Me.lblProbkaPrzykladowa.Text = "Przykładowy obraz"
+        Me.lblProbkaPrzykladowa.Visible = False
         '
         'rbPodgladMip
         '
@@ -217,7 +226,7 @@ Partial Class FormPodgladMip
         '
         'btnDomyslne
         '
-        Me.btnDomyslne.Location = New Point(12, 295)
+        Me.btnDomyslne.Location = New Point(12, 307)
         Me.btnDomyslne.Name = "btnDomyslne"
         Me.btnDomyslne.Size = New Size(130, 26)
         Me.btnDomyslne.TabIndex = 16
@@ -227,7 +236,7 @@ Partial Class FormPodgladMip
         'btnZastosuj
         '
         Me.btnZastosuj.DialogResult = DialogResult.OK
-        Me.btnZastosuj.Location = New Point(325, 295)
+        Me.btnZastosuj.Location = New Point(325, 307)
         Me.btnZastosuj.Name = "btnZastosuj"
         Me.btnZastosuj.Size = New Size(90, 26)
         Me.btnZastosuj.TabIndex = 17
@@ -237,7 +246,7 @@ Partial Class FormPodgladMip
         'btnAnuluj
         '
         Me.btnAnuluj.DialogResult = DialogResult.Cancel
-        Me.btnAnuluj.Location = New Point(425, 295)
+        Me.btnAnuluj.Location = New Point(425, 307)
         Me.btnAnuluj.Name = "btnAnuluj"
         Me.btnAnuluj.Size = New Size(85, 26)
         Me.btnAnuluj.TabIndex = 18
@@ -248,7 +257,8 @@ Partial Class FormPodgladMip
         '
         Me.AcceptButton = Me.btnZastosuj
         Me.CancelButton = Me.btnAnuluj
-        Me.ClientSize = New Size(524, 335)
+        Me.ClientSize = New Size(524, 347)
+        Me.Controls.Add(Me.lblProbkaPrzykladowa)
         Me.Controls.Add(Me.btnAnuluj)
         Me.Controls.Add(Me.btnZastosuj)
         Me.Controls.Add(Me.btnDomyslne)
@@ -285,6 +295,7 @@ Partial Class FormPodgladMip
     End Sub
 
     Friend WithEvents picPodglad As PictureBox
+    Friend WithEvents lblProbkaPrzykladowa As Label
     Friend WithEvents rbPodgladMip As RadioButton
     Friend WithEvents rbOryginal As RadioButton
     Friend WithEvents lblProfil As Label

@@ -1,17 +1,17 @@
 ---
-title: MBTiles wieloskalowy (łączenie sesji)
+title: Mapa wieloskalowa (MBTiles / GeoPackage)
 nav_order: 13
 description: "Kompilacja kilku pobranych sesji do jednego pliku MBTiles lub OGC GeoPackage (.gpkg): każda warstwa może być widoczna w swoim zakresie powiększeń albo…"
 ---
 
-# MBTiles wieloskalowy (łączenie pobranych sesji)
+# Mapa wieloskalowa (MBTiles / GeoPackage)
 {: .no_toc }
 
 Kompilacja kilku pobranych sesji do jednego pliku MBTiles lub OGC GeoPackage (.gpkg): każda warstwa może być widoczna w swoim zakresie
 powiększeń albo mieszać się z warstwami leżącymi pod nią.
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** menu *Eksport > Połącz kilka sesji w mapę wieloskalową (MBTiles / GPKG)…*, przycisk *Wieloskalowy...* w oknie *Eksport mapy* (aktywny przy każdym formacie) oraz przycisk *Zakresy powiększeń i warstwy...* w kroku 4 *Szybkiego kreatora mapy*<br>
+**Gdzie w programie:** menu *Eksport > Połącz kilka sesji w mapę wieloskalową (MBTiles / GPKG)…* lub przycisk *Wieloskalowy MBTiles / GPKG…* w sekcji *Inne narzędzia eksportu* w oknie *Eksport mapy*. Z kroku 4 *Szybkiego kreatora mapy* można otworzyć wariant okna służący do dopasowania warstw i zakresów powiększeń.<br>
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -24,7 +24,7 @@ powiększeń albo mieszać się z warstwami leżącymi pod nią.
 ## Do czego służy
 
 Zamiast wozić w telefonie osobne pliki map dla różnych skal, tworzysz **jedną bazę `.mbtiles`**, która automatycznie
-przełącza mapę wraz z przybliżaniem (np. w Locus Map, OruxMaps, OsmAnd, Guru Maps na iPhone czy QFieldzie):
+przełącza mapę wraz z przybliżaniem (np. w Locus Map i OruxMaps). Dla OsmAnd wybierz SQLiteDB w Szybkim kreatorze mapy.
 
 * z daleka (zoom `11–13`): mapa przeglądowa lub topograficzna `1:100 000`,
 * przy zbliżeniu (zoom `14–16`): szczegółowa mapa topograficzna `1:25 000` lub `1:10 000`,
@@ -35,11 +35,11 @@ przełącza mapę wraz z przybliżaniem (np. w Locus Map, OruxMaps, OsmAnd, Guru
 
 *Rysunek 1. Przykład działania mapy wieloskalowej w telefonie: wraz z przybliżaniem ekranu mapa automatycznie zmienia treść (od skali 1:50 000 przez 1:25 000 i 1:10 000 po cieniowanie rzeźby LiDAR i ortofotomapę wysokiej rozdzielczości).*
 
-Kreator łączy wyłącznie **wcześniej pobrane sesje** (foldery z `conf.txt`) – narzędzie samo niczego nie pobiera z sieci (przy próbie dodania jednej lub zera sesji dziennik ostrzega o potrzebie wskazania gotowych folderów sesji).
+To narzędzie łączy **wcześniej pobrane sesje** (foldery z `conf.txt`). Aby pobrać i od razu zapisać mapę wieloskalową, użyj **Szybkiego kreatora mapy** (`Ctrl+K`).
 
 ![Zaawansowany kreator wielowarstwowego / wieloskalowego MBTiles]({{ '/pomoc/obrazy/11-mbtiles-wielowarstwowy.png' | relative_url }}){: loading="lazy" width="983" height="731"}
 
-*Rysunek 2. Okno „MBTiles wieloskalowy (łączenie pobranych sesji)”.*
+*Rysunek 2. Łączenie pobranych sesji w poprzednim układzie okna.*
 
 ---
 
@@ -49,7 +49,7 @@ Możesz także dodać sesję pobraną w trybie TrekBuddy. Ponowne dodanie folder
 
 1. Kliknij **Dodaj folder sesji...** i wskaż folder pobranej sesji (możesz też wskazać nadrzędny folder `download`,
    z którego program sam wykryje wszystkie podfoldery sesji, albo przeciągnąć foldery myszą wprost do listy).
-2. Program odczyta `conf.txt` każdej warstwy i automatycznie podpowie zakres **Zoom Od** do **Zoom Do**.
+2. Program odczyta `conf.txt` każdej warstwy i podpowie wartości w kolumnach **Zoom od** i **Zoom do**.
 
 {: .informacja }
 **Tryb otwierany z Szybkiego kreatora mapy:** gdy uruchomisz to okno z kroku 4 kreatora (przycisk *Zakresy powiększeń i warstwy...*), okno otwiera się pod tytułem **Podgląd kafli i dopasowanie warstw kreatora**, sekcja zapisu pliku jest ukryta, a na dole pojawiają się przyciski **✓ Zastosuj i wróć do kreatora** oraz **Anuluj**. Ustawione zakresy zoom, krycie i tryby mieszania wracają bezpośrednio do kreatora przed pobraniem mapy.
@@ -62,7 +62,7 @@ Przycisk **W górę** wynosi warstwę na wierzch stosu, a **W dół** spycha ją
 |---|---|
 | *Wł.* | włącza lub tymczasowo wyłącza warstwę bez usuwania jej z projektu |
 | *Tytuł / Mapa* | nazwa warstwy (z `conf.txt`, można ją edytować) |
-| *Zoom Od* / *Zoom Do* | zakres powiększeń (`0–22`), w którym warstwa jest rysowana |
+| *Zoom od* / *Zoom do* | zakres powiększeń (`0–22`), w którym warstwa jest rysowana |
 | *Krycie %* | przezroczystość warstwy (`0–100%`) |
 | *Mieszanie* | tryb łączenia z warstwą pod spodem (tabela poniżej) |
 | *Szarość* | konwersja warstwy do odcieni szarości (świetne np. do stonowania ortofotomapy pod kolorowe szlaki) |

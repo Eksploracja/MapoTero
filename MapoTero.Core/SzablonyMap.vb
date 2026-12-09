@@ -18,7 +18,7 @@ Public Enum RodzajEksportu
     KmzGarmin
     ''' <summary>KMZ bez limitu liczby kafli (Locus Map, OruxMaps, Google Earth).</summary>
     Kmz
-    ''' <summary>MBTiles: kafle Web Mercator (Locus Map, OsmAnd, OruxMaps i inne).</summary>
+    ''' <summary>MBTiles: kafle Web Mercator (Locus Map, OruxMaps i inne).</summary>
     MBTiles
     ''' <summary>SQLiteDB (format RMaps): kafle Web Mercator dla OsmAnd i Locus Map.</summary>
     SQLiteDB
@@ -331,11 +331,11 @@ Public Class SzablonMapy
     End Function
 
     ''' <summary>Zwięzłe podsumowanie składników szablonu dla interfejsu użytkownika.</summary>
-    Public Function OpisSkladnikow() As String
+    Public Function OpisSkladnikow(Optional zKryciem As Boolean = True) As String
         Dim pozycje As New List(Of String)()
         For Each w In Warstwy
             Dim etykieta = If(Not String.IsNullOrWhiteSpace(w.NazwaWyswietlana), w.NazwaWyswietlana, w.Warstwa)
-            If w.Krycie < 100 Then
+            If zKryciem AndAlso w.Krycie < 100 Then
                 pozycje.Add(etykieta & " (" & w.Krycie & "%)")
             Else
                 pozycje.Add(etykieta)

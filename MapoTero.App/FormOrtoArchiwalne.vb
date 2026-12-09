@@ -149,7 +149,7 @@ Public Class FormOrtoArchiwalne
         Dim goraZoomu As Integer = goraTresci + BokPodgladu + 6
         Dim goraZakresu As Integer = goraZoomu + 32
         Dim goraPorownania As Integer = goraZakresu + 29
-        Dim goraSzczegolow As Integer = goraPorownania + 32
+        Dim goraSzczegolow As Integer = goraPorownania + 47
         Dim goraGeoTiff As Integer = goraSzczegolow + 88
         Dim dolnyPasek As Integer = goraGeoTiff + 38
         ClientSize = New Size(koniecPrawej + Margines, dolnyPasek + WysokoscPrzycisku + Margines)
@@ -242,7 +242,7 @@ Public Class FormOrtoArchiwalne
         _btnZoomReset.Location = New Point(_btnZoomMinus.Right + 4, goraZoomu)
         _btnZoomReset.Size = New Size(44, 26)
         _btnZoomReset.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-        _btnZoomReset.Text = "100%"
+        _btnZoomReset.Text = "1:1"
         _btnZoomReset.Enabled = False
         _podpowiedz.SetToolTip(_btnZoomReset, "Skala 1:1 i powrót na środek badanego obszaru")
         AddHandler _btnZoomReset.Click, AddressOf BtnZoomReset_Click
@@ -307,7 +307,11 @@ Public Class FormOrtoArchiwalne
         AddHandler _btnPorownaj.Click, AddressOf BtnPorownaj_Click
         Controls.Add(_btnPorownaj)
 
-        _trkPorownaj.Location = New Point(_btnPorownaj.Right + 4, goraPorownania + 1)
+        Dim lblPorownaj As New Label With {.Text = "Podział porównania", .AutoSize = True,
+                                           .Location = New Point(_btnPorownaj.Right + 4, goraPorownania),
+                                           .Anchor = AnchorStyles.Top Or AnchorStyles.Right}
+        Controls.Add(lblPorownaj)
+        _trkPorownaj.Location = New Point(lblPorownaj.Left, goraPorownania + 16)
         _trkPorownaj.Size = New Size(BokPodgladu - _btnPorownaj.Width - 4, 24)
         _trkPorownaj.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         _trkPorownaj.Minimum = 0
@@ -316,6 +320,7 @@ Public Class FormOrtoArchiwalne
         _trkPorownaj.TickStyle = TickStyle.None
         _trkPorownaj.AutoSize = False
         _trkPorownaj.Enabled = False
+        _trkPorownaj.AccessibleName = lblPorownaj.Text
         _podpowiedz.SetToolTip(_trkPorownaj, "Suwak podziału Przed / Po (lewa strona: przypięty rok, prawa strona: bieżący rok).")
         AddHandler _trkPorownaj.ValueChanged, Sub(s, e) ZastosujZoomDoPodgladu()
         Controls.Add(_trkPorownaj)

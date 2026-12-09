@@ -90,7 +90,6 @@ Friend NotInheritable Class FormSiatkaKilometrowa
         _rysowanie.Items.AddRange({"Pełna siatka", "Tylko ramka"})
         _rysowanie.SelectedIndex = If(trybOkna <> TrybOknaSiatkiKm.KafleKmz AndAlso _wstepne.TylkoRamka, 1, 0)
 
-        UstawKolor(Color.FromArgb(255, _wstepne.KolorLinii))
         _grubosc.Value = CDec(Math.Clamp(_wstepne.GruboscLiniiPx, 0.5F, 6.0F))
         _krycie.Value = CDec(Math.Clamp(CInt(Math.Round(_wstepne.KolorLinii.A * 100.0 / 255.0)), 0, 100))
         _tryb.Items.AddRange(TrybyMieszaniaSiatek.Nazwy)
@@ -120,6 +119,8 @@ Friend NotInheritable Class FormSiatkaKilometrowa
 
         Dim wyglad = FormSiatkaHeksagonalna.TabelaPol()
         FormSiatkaHeksagonalna.DodajPole(wyglad, 0, "Kolor linii", _wybierzKolor)
+        ' DodajPole ustawia domyślny kolor tekstu, więc kontrast próbki dobieramy po dodaniu przycisku.
+        UstawKolor(Color.FromArgb(255, _wstepne.KolorLinii))
         FormSiatkaHeksagonalna.DodajPole(wyglad, 1, "Grubość linii (px)", _grubosc)
         FormSiatkaHeksagonalna.DodajPole(wyglad, 2, "Krycie linii (%)", _krycie)
         FormSiatkaHeksagonalna.DodajPole(wyglad, 3, "Mieszanie", _tryb)

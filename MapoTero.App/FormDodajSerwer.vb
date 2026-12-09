@@ -58,8 +58,9 @@ Public Class FormDodajSerwer
                    Optional srodekMapy As PunktGeo? = Nothing,
                    Optional istniejaceZbiory As IEnumerable(Of KeyValuePair(Of String, String)) = Nothing)
         InitializeComponent()
+        UtworzZakladki()
         StylOkien.StylDialogu(Me, btnZapisz)
-        'na prawo od przycisków „Wpisz własny adres” (katalog) i „Wróć do listy usług” (warstwy) w lewym dolnym rogu
+        'W kroku wyboru warstw przycisk „Wróć do listy usług” zajmuje lewy dolny róg.
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.DodajSerwer, 292)
         _srodekMapy = srodekMapy
         If istniejaceZbiory IsNot Nothing Then
@@ -70,20 +71,165 @@ Public Class FormDodajSerwer
             txtAdres.Text = domyslnyAdres.Trim()
             PokazKrokWarstwy()
         Else
+            ' Adres usługi w schowku: ktoś skopiował link i chce go dodać - od razu zakładka adresu z wklejonym linkiem.
+            Dim zeSchowka = If(Form1.TrybTestowyBezSieci, "", AdresZeSchowka())
+            If zeSchowka <> "" Then
+                _txtWlasnyAdres.Text = zeSchowka
+                _zakladki.SelectedTab = _zakladkaAdresu
+            Else
+                _zakladki.SelectedIndex = Math.Max(0, Math.Min(_zakladki.TabCount - 1, _ostatniaZakladka))
+            End If
             PokazKrokKatalog()
         End If
     End Sub
 
+#Region "Zakładki: katalog usług i własny adres URL"
+
+    ''' <summary>Ostatnio wybrana zakładka (0 - katalog, 1 - własny adres), jak w oknie wyszukiwarki miejscowości i działek.</summary>
+    Private Shared _ostatniaZakladka As Integer = 0
+    Private _zakladki As TabControl
+    Private _zakladkaKatalogu As TabPage
+    Private _zakladkaAdresu As TabPage
+    Private _txtWlasnyAdres As TextBox
+    Private _btnDalejAdres As Button
+    Private _btnAnulujAdres As Button
+
+    ''' <summary>
+    ''' Dwa równorzędne wejścia: katalog gotowych usług i własny adres. Dawniej okno otwierało się na samej tabeli usług,
+    ''' a własny adres był przyciskiem pod nią, więc osoba z linkiem w schowku musiała go szukać.
+    ''' Kontrolki powstają po InitializeComponent (okno jest już przeskalowane), więc rozmiary biorą z czcionki (AutoSize).
+    ''' </summary>
+    Private Sub UtworzZakladki()
+        SuspendLayout()
+        Controls.Remove(pnlKatalog)
+        _zakladki = New TabControl With {.Name = "tabZrodloUslugi", .Dock = DockStyle.Fill}
+        _zakladkaKatalogu = New TabPage("Katalog usług publicznych") With {.Name = "tabKatalog", .UseVisualStyleBackColor = True}
+        _zakladkaKatalogu.Controls.Add(pnlKatalog)
+        pnlKatalog.Dock = DockStyle.Fill
+        _zakladkaAdresu = New TabPage("Własny adres URL (WMS / WMTS / XYZ)") With {.Name = "tabWlasnyAdres", .UseVisualStyleBackColor = True}
+        _zakladki.TabPages.Add(_zakladkaKatalogu)
+        _zakladki.TabPages.Add(_zakladkaAdresu)
+        _zakladkaAdresu.Controls.Add(UtworzPanelAdresu())
+        AddHandler _zakladki.SelectedIndexChanged, AddressOf Zakladki_SelectedIndexChanged
+        Controls.Add(_zakladki)
+        ' Pasek zakładek zabiera kawałek wysokości - okno rośnie o tyle, żeby tabela usług miała tyle miejsca co dawniej.
+        Dim pasek = Font.Height + 14
+        MinimumSize = New Size(MinimumSize.Width, MinimumSize.Height + pasek)
+        ClientSize = New Size(ClientSize.Width, ClientSize.Height + pasek)
+        ResumeLayout(True)
+    End Sub
+
+    Private Function UtworzPanelAdresu() As Control
+        Dim odstep = Font.Height \ 2
+        Dim uklad As New TableLayoutPanel With {.Name = "pnlWlasnyAdres", .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4,
+                                                .Padding = New Padding(odstep * 2)}
+        uklad.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+        uklad.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+        uklad.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+        uklad.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
+        uklad.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+
+        Dim naglowek As New Label With {.AutoSize = True, .Text = "Wklej adres usługi mapowej:", .Font = New Font(Font, FontStyle.Bold),
+                                        .Margin = New Padding(0, 0, 0, odstep)}
+        uklad.Controls.Add(naglowek, 0, 0)
+
+        Dim wierszAdresu As New TableLayoutPanel With {.Dock = DockStyle.Fill, .AutoSize = True, .ColumnCount = 2, .RowCount = 1, .Margin = New Padding(0)}
+        wierszAdresu.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+        wierszAdresu.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+        _txtWlasnyAdres = New TextBox With {.Name = "txtWlasnyAdres", .Anchor = AnchorStyles.Left Or AnchorStyles.Right,
+                                            .PlaceholderText = "https://… (adres GetCapabilities, adres serwera albo szablon {z}/{x}/{y})"}
+        AddHandler _txtWlasnyAdres.TextChanged, Sub() AktualizujPrzyciskAdresu()
+        Dim btnWklej As New Button With {.Name = "btnWklejAdres", .Text = "Wklej ze schowka", .AutoSize = True,
+                                         .AutoSizeMode = AutoSizeMode.GrowAndShrink, .Padding = New Padding(6, 2, 6, 2)}
+        AddHandler btnWklej.Click, Sub() WklejAdresZeSchowka()
+        wierszAdresu.Controls.Add(_txtWlasnyAdres, 0, 0)
+        wierszAdresu.Controls.Add(btnWklej, 1, 0)
+        uklad.Controls.Add(wierszAdresu, 0, 1)
+
+        Dim opis As New Label With {.AutoSize = True, .Margin = New Padding(0, odstep * 2, 0, 0), .ForeColor = SystemColors.ControlDarkDark,
+                                    .Text = "Program sam rozpozna rodzaj usługi i pobierze listę warstw. Przykłady adresów:" & vbCrLf & vbCrLf &
+                                            "•  WMS / WMTS - adres GetCapabilities albo bazowy adres serwera, np." & vbCrLf &
+                                            "    https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution" & vbCrLf &
+                                            "•  XYZ / TMS - szablon kafelków ze znacznikami {z}, {x}, {y}, np." & vbCrLf &
+                                            "    https://tile.openstreetmap.org/{z}/{x}/{y}.png" & vbCrLf & vbCrLf &
+                                            "Adres możesz też wkleić w wyszukiwarkę na zakładce katalogu - Enter łączy z serwerem."}
+        uklad.Controls.Add(opis, 0, 2)
+
+        Dim stopka As New FlowLayoutPanel With {.AutoSize = True, .FlowDirection = FlowDirection.RightToLeft, .WrapContents = False,
+                                                .Anchor = AnchorStyles.Bottom Or AnchorStyles.Right, .Margin = New Padding(0)}
+        Dim wzor = pnlKatalog.PrzyciskAnuluj
+        _btnAnulujAdres = New Button With {.Name = "btnAnulujAdres", .Text = "Anuluj", .AutoSize = True,
+                                           .MinimumSize = wzor.Size, .DialogResult = DialogResult.Cancel}
+        _btnDalejAdres = New Button With {.Name = "btnDalejAdres", .Text = "Dalej: pobierz listę warstw →", .AutoSize = True,
+                                          .MinimumSize = New Size(0, wzor.Height), .Padding = New Padding(8, 0, 8, 0), .Enabled = False}
+        StylOkien.StylGlownegoPrzycisku(_btnDalejAdres)
+        AddHandler _btnDalejAdres.Click, Sub() pnlKatalog_WlasnyAdresKlikniety(_txtWlasnyAdres.Text.Trim())
+        stopka.Controls.Add(_btnAnulujAdres)
+        stopka.Controls.Add(_btnDalejAdres)
+        uklad.Controls.Add(stopka, 0, 3)
+        Return uklad
+    End Function
+
+    Private Sub WklejAdresZeSchowka()
+        Dim adres = AdresZeSchowka()
+        If adres = "" Then
+            Try
+                adres = If(Clipboard.ContainsText(), Clipboard.GetText().Trim(), "")
+            Catch ex As Runtime.InteropServices.ExternalException
+                adres = "" ' schowek zajęty przez inny program
+            End Try
+        End If
+        If adres <> "" Then _txtWlasnyAdres.Text = adres
+        _txtWlasnyAdres.Focus()
+    End Sub
+
+    Private Sub AktualizujPrzyciskAdresu()
+        _btnDalejAdres.Enabled = _txtWlasnyAdres.Text.Trim().Length > 0
+        If _zakladki.Visible AndAlso _zakladki.SelectedTab Is _zakladkaAdresu Then
+            Me.AcceptButton = If(_btnDalejAdres.Enabled, _btnDalejAdres, Nothing)
+        End If
+    End Sub
+
+    Private Shared Function AdresZeSchowka() As String
+        Try
+            Return If(Clipboard.ContainsText(), KatalogSerwerow.AdresUslugiZeSchowka(Clipboard.GetText()), "")
+        Catch ex As Runtime.InteropServices.ExternalException
+            Return "" ' schowek zajęty przez inny program
+        Catch ex As ThreadStateException
+            Return "" ' wątek bez STA
+        End Try
+    End Function
+
+    Private Sub Zakladki_SelectedIndexChanged(sender As Object, e As EventArgs)
+        _ostatniaZakladka = _zakladki.SelectedIndex
+        PokazKrokKatalog()
+    End Sub
+
+    Private Sub pnlKatalog_LiczbaUslugZmieniona(liczba As Integer) Handles pnlKatalog.LiczbaUslugZmieniona
+        _zakladkaKatalogu.Text = If(liczba > 0, $"Katalog usług publicznych ({liczba})", "Katalog usług publicznych")
+    End Sub
+
+#End Region
+
     Private Sub PokazKrokKatalog()
-        pnlKatalog.Visible = True
+        _zakladki.Visible = True
         pnlKrokWarstwy.Visible = False
-        Me.AcceptButton = Nothing
-        Me.CancelButton = pnlKatalog.PrzyciskAnuluj
-        pnlKatalog.FokusujSzukaj()
+        If _zakladki.SelectedTab Is _zakladkaAdresu Then
+            Me.CancelButton = _btnAnulujAdres
+            AktualizujPrzyciskAdresu()
+            If IsHandleCreated Then
+                _txtWlasnyAdres.Focus()
+                _txtWlasnyAdres.SelectAll()
+            End If
+        Else
+            Me.AcceptButton = Nothing
+            Me.CancelButton = pnlKatalog.PrzyciskAnuluj
+            pnlKatalog.FokusujSzukaj()
+        End If
     End Sub
 
     Private Sub PokazKrokWarstwy()
-        pnlKatalog.Visible = False
+        _zakladki.Visible = False
         pnlKrokWarstwy.Visible = True
         Me.CancelButton = btnAnuluj
         AktualizujAcceptButton()
@@ -95,9 +241,7 @@ Public Class FormDodajSerwer
     End Sub
 
     Private Sub FormDodajSerwer_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
-        If pnlKatalog.Visible Then
-            pnlKatalog.FokusujSzukaj()
-        End If
+        If _zakladki.Visible Then PokazKrokKatalog()
     End Sub
 
     Private Sub UstawWidocznoscOpcjiXyz(widoczne As Boolean)
@@ -175,24 +319,8 @@ Public Class FormDodajSerwer
             PokazKrokWarstwy()
             Await PolaczIZaladujWarstwyAsync()
         Else
-            If _wynikCap IsNot Nothing Then
-                _wynikCap = Nothing
-                _komunikatPrzedZmianaAdresu = Nothing
-                _wybranaWarstwaWms = Nothing
-                _wybranaWarstwaWmts = Nothing
-                _rozmiaryPiksela.Clear()
-                txtAdres.Clear()
-                txtNazwaZbioru.Clear()
-                tvWarstwy.Nodes.Clear()
-                WyczyscSzczegoly()
-                UstawWidocznoscOpcjiXyz(False)
-                AktualizujLiczbeZaznaczonych()
-                lblStatus.ForeColor = Color.Black
-                lblStatus.Text = "Wpisz lub wklej adres serwera WMS / WMTS lub szablon kafelków XYZ/TMS i kliknij ""Pobierz listę warstw""."
-            End If
-            PokazKrokWarstwy()
-            txtAdres.Focus()
-            txtAdres.SelectAll()
+            ' przycisk „Własny adres URL…” pod tabelą katalogu prowadzi do zakładki adresu (zmiana zakładki wywoła PokazKrokKatalog)
+            If _zakladki.SelectedTab IsNot _zakladkaAdresu Then _zakladki.SelectedTab = _zakladkaAdresu Else PokazKrokKatalog()
         End If
     End Sub
 

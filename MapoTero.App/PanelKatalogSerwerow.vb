@@ -48,11 +48,14 @@ Public Class PanelKatalogSerwerow
     Private _ctsZapytania As CancellationTokenSource
     Private _ctsPodgladuCap As CancellationTokenSource
     Private _kolumnaSortowania As Integer = -1
+    Private _szerokoscKolumnyStanu As Integer
     Private _sortowanieMalejaco As Boolean = False
 
     Public Event UslugaWybrana(wpis As WpisKataloguSerwerow)
     Public Event WlasnyAdresKlikniety(wstepnyAdres As String)
     Public Event AnulujKlikniete()
+    ''' <summary>Liczba usług bieżącego źródła katalogu (okno pokazuje ją w tytule zakładki).</summary>
+    Public Event LiczbaUslugZmieniona(liczba As Integer)
 
     <Browsable(False)>
     <DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
@@ -165,9 +168,9 @@ Public Class PanelKatalogSerwerow
         If CzyWpisanoAdresUrl(txtSzukaj.Text) Then
             btnWlasnyAdres.Text = "Użyj wpisanego adresu URL →"
             lblStatus.ForeColor = Color.DarkBlue
-            lblStatus.Text = "Wykryto adres URL — naciśnij Enter lub kliknij przycisk po lewej, aby połączyć się bezpośrednio z tym serwerem."
+            lblStatus.Text = "Wykryto adres URL. Enter łączy z serwerem."
         Else
-            btnWlasnyAdres.Text = "+ Wpisz własny adres URL (WMS / WMTS / XYZ)…"
+            btnWlasnyAdres.Text = "Własny adres URL…"
             If cmbZrodlo.SelectedIndex <> TrybEziudpLokalne AndAlso _biezaceWpisy.Count > 0 AndAlso
                lblStatus.Text.StartsWith("Wykryto adres URL", StringComparison.Ordinal) Then
                 lblStatus.ForeColor = Color.DarkGreen
@@ -225,7 +228,7 @@ Public Class PanelKatalogSerwerow
             OdswiezKategorie(wpisy)
             WypelnijListe()
             lblStatus.ForeColor = Color.DarkGreen
-            lblStatus.Text = "Wczytano wbudowaną listę sprawdzonych usług (" & wpisy.Count & "). Wybierz usługę lub wpisz własny adres URL poniżej."
+            lblStatus.Text = "Wczytano wbudowaną listę sprawdzonych usług (" & wpisy.Count & "). Wybierz usługę albo otwórz zakładkę ""Własny adres URL""."
             Exit Function
         End If
 
@@ -419,6 +422,7 @@ Public Class PanelKatalogSerwerow
         Dim fraza = If(bezFiltraFrazy, "", txtSzukaj.Text)
         Dim kategoria = If(cmbKategoria.SelectedItem IsNot Nothing, cmbKategoria.SelectedItem.ToString(), "Wszystkie")
         Dim widoczne = KatalogSerwerow.Filtruj(_biezaceWpisy, fraza, kategoria, chkUkryjDodane.Checked, chkUkryjSkorowidze.Checked)
+        RaiseEvent LiczbaUslugZmieniona(_biezaceWpisy.Count)
 
         'dynamiczny licznik i dostępność filtrów ukrywania
         Dim liczbaDodanych = _biezaceWpisy.Where(Function(w) w.CzyJuzDodany).Count()
@@ -435,6 +439,15 @@ Public Class PanelKatalogSerwerow
 
         lvUslugi.BeginUpdate()
         Try
+            If chkUkryjDodane.Checked AndAlso colStan.ListView IsNot Nothing Then
+                _szerokoscKolumnyStanu = colStan.Width
+                colNazwa.Width += _szerokoscKolumnyStanu
+                lvUslugi.Columns.Remove(colStan)
+            ElseIf Not chkUkryjDodane.Checked AndAlso colStan.ListView Is Nothing Then
+                colNazwa.Width = Math.Max(1, colNazwa.Width - _szerokoscKolumnyStanu)
+                lvUslugi.Columns.Add(colStan)
+                colStan.Width = _szerokoscKolumnyStanu
+            End If
             lvUslugi.ListViewItemSorter = Nothing
             lvUslugi.Items.Clear()
             For Each w In widoczne

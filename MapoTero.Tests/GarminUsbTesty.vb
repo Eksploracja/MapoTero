@@ -41,9 +41,9 @@ Imports Xunit
 
         <Fact>
         Public Sub PobierzPodfolderDocelowy_RozpoznajeKmzIJnx()
-            Assert.Equal("CustomMaps", MenadzerGarminUsb.PobierzPodfolderDocelowy("trasa.kmz"))
-            Assert.Equal("BirdsEye", MenadzerGarminUsb.PobierzPodfolderDocelowy("trasa.jnx"))
-            Assert.Throws(Of NotSupportedException)(Sub() MenadzerGarminUsb.PobierzPodfolderDocelowy("trasa.mbtiles"))
+            Assert.Equal("CustomMaps", MenadzerGarminUsb.PobierzPodfolderDocelowy("trasa.KMZ"))
+            Assert.Equal("BirdsEye", MenadzerGarminUsb.PobierzPodfolderDocelowy("trasa.JNX"))
+            Assert.Throws(Of NotSupportedException)(Sub() MenadzerGarminUsb.PobierzPodfolderDocelowy("trasa.png"))
         End Sub
 
         <Fact>

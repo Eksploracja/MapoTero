@@ -45,7 +45,7 @@ Partial Class FormProfilNmt
         Me.lblPlik.Name = "lblPlik"
         Me.lblPlik.Size = New System.Drawing.Size(150, 13)
         Me.lblPlik.TabIndex = 0
-        Me.lblPlik.Text = "Plik trasy (GPX, KML, KMZ):"
+        Me.lblPlik.Text = "Plik trasy (GPX, KML, KMZ, GPKG):"
         '
         'txtPlik
         '

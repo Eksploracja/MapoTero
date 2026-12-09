@@ -17,7 +17,7 @@ Imports System.Threading
 Imports MapoTero.Core
 
 ''' <summary>
-''' Profil wysokościowy trasy GPX / KML / KMZ: wysokości terenu z NMT GUGiK (LIDAR) dla punktów trasy, wykres profilu
+''' Profil wysokościowy trasy GPX / KML / KMZ / GPKG: wysokości terenu z NMT GUGiK (LIDAR) dla punktów trasy, wykres profilu
 ''' z sumą podejść i zejść oraz zapis GPX z wysokościami. Dawniej część okna „Obszar pobierania wzdłuż trasy”, choć nie
 ''' ma związku z wyznaczaniem obszaru pobierania - teraz osobne narzędzie w menu Narzędzia.
 ''' </summary>

@@ -39,8 +39,8 @@ Friend NotInheritable Class FormAtlasPdf
         .Value = PlanAtlasu.DomyslnaZakladkaProcent, .Width = 54, .Enabled = False}
     Private _sugerowanyUtm As UkladWspolrzednych
     Private _sugerowanyPl2000 As UkladWspolrzednych
-    Private ReadOnly _sesjaBtn As New Button With {.Text = "Folder sesji…", .AutoSize = True}
-    Private ReadOnly _gpxBtn As New Button With {.Text = "Trasa GPX/KML…", .AutoSize = True}
+    Private ReadOnly _sesjaBtn As New Button With {.Text = "Zmień sesję…", .AutoSize = True}
+    Private ReadOnly _gpxBtn As New Button With {.Text = "Trasa z pliku…", .AutoSize = True}
     Private ReadOnly _obszarBtn As New Button With {.Text = "Obszar sesji", .AutoSize = True, .Enabled = False}
     Private ReadOnly _trasaSesjiBtn As New Button With {.Text = "Trasa z sesji", .AutoSize = True, .Enabled = False}
     Private ReadOnly _warstwy As New Button With {.Text = "Warstwy i korekta…", .Width = 304, .Height = 28, .Enabled = False}
@@ -79,7 +79,9 @@ Friend NotInheritable Class FormAtlasPdf
     Private ReadOnly _stopkaInfo As New Label With {.AutoSize = True, .ForeColor = StylOkien.TekstPomocniczy, .Anchor = AnchorStyles.Left}
     Private ReadOnly _zapisz As New Button With {.Text = "Zapisz PDF…", .AutoSize = True, .MinimumSize = New Size(132, 32), .Enabled = False}
     Private ReadOnly _zamknij As New Button With {.Text = "Zamknij", .AutoSize = True, .MinimumSize = New Size(88, 32)}
-    Private ReadOnly _zrodlo As New Label With {.AutoSize = True, .MaximumSize = New Size(302, 0), .ForeColor = StylOkien.TekstPomocniczy, .Margin = New Padding(0, 6, 0, 4)}
+    Private ReadOnly _zrodlo As New Label With {.AutoSize = True, .MaximumSize = New Size(302, 0), .ForeColor = StylOkien.TekstPomocniczy,
+                                               .Margin = New Padding(0, 6, 0, 4), .UseMnemonic = False}
+    Private _uwagaFolderu As String = ""
     Private ReadOnly _stan As New Label With {.AutoSize = True, .MaximumSize = New Size(286, 0), .ForeColor = StylOkien.TekstGlowny}
     Private ReadOnly _opcje As New FlowLayoutPanel With {.Dock = DockStyle.Fill, .FlowDirection = FlowDirection.TopDown,
         .WrapContents = False, .AutoScroll = True, .BackColor = StylOkien.TloPanelu, .Padding = New Padding(14, 10, 12, 12)}
@@ -228,20 +230,6 @@ Friend NotInheritable Class FormAtlasPdf
         _lblMianownik.Visible = False
         _opcje.Controls.Add(tabela)
 
-        Naglowek("Dodatki do wydruku")
-        Dim wierszTytul = UtworzTabelePol()
-        Pole(wierszTytul, "Tytuł atlasu", _tytul)
-        Pole(wierszTytul, "Zakres arkuszy", _zakresArkuszy)
-        _opcje.Controls.Add(wierszTytul)
-
-        For Each chk In {_skorowidz, _autoobrotSkorowidza, _ramka, _opisy, _podzialka, _pominPuste, _otworzPoZapisie}
-            chk.Margin = New Padding(0, 3, 0, 3)
-        Next
-        Dim wierszOprawy = WierszOpcji(_marginesOprawy, _marginesOprawyMm, New Label With {.Text = "mm", .AutoSize = True})
-        Dim wierszWypelniania = WierszOpcji(_wypelnijPuste, _dopelnijBtn)
-        Dim wierszZakladki = WierszOpcji(_zakladka, _procentZakladki, New Label With {.Text = "%", .AutoSize = True})
-        _opcje.Controls.AddRange({_skorowidz, _autoobrotSkorowidza, _ramka, _opisy, _podzialka, wierszOprawy, _pominPuste, wierszWypelniania, wierszZakladki})
-
         Naglowek("Siatki na mapie")
         Dim siatki = UtworzTabelePol()
         Pole(siatki, "Siatka kilometrowa", _siatka)
@@ -260,6 +248,20 @@ Friend NotInheritable Class FormAtlasPdf
                                         If Not _aktualizujeKontrolki AndAlso _plan IsNot Nothing AndAlso _cts Is Nothing Then Zaplanuj()
                                     End Sub
         _opcje.Controls.Add(siatki)
+
+        Naglowek("Dodatki do wydruku")
+        Dim wierszTytul = UtworzTabelePol()
+        Pole(wierszTytul, "Tytuł atlasu", _tytul)
+        Pole(wierszTytul, "Zakres arkuszy", _zakresArkuszy)
+        _opcje.Controls.Add(wierszTytul)
+
+        For Each chk In {_skorowidz, _autoobrotSkorowidza, _ramka, _opisy, _podzialka, _pominPuste, _otworzPoZapisie}
+            chk.Margin = New Padding(0, 3, 0, 3)
+        Next
+        Dim wierszOprawy = WierszOpcji(_marginesOprawy, _marginesOprawyMm, New Label With {.Text = "mm", .AutoSize = True})
+        Dim wierszWypelniania = WierszOpcji(_wypelnijPuste, _dopelnijBtn)
+        Dim wierszZakladki = WierszOpcji(_zakladka, _procentZakladki, New Label With {.Text = "%", .AutoSize = True})
+        _opcje.Controls.AddRange({_skorowidz, _autoobrotSkorowidza, _ramka, _opisy, _podzialka, wierszOprawy, _pominPuste, wierszWypelniania, wierszZakladki})
         _opcje.Controls.Add(_otworzPoZapisie)
 
         Dim kartaStanu As New Panel With {.Width = 304, .AutoSize = True, .BackColor = StylOkien.TloNaglowka,
@@ -775,7 +777,8 @@ Friend NotInheritable Class FormAtlasPdf
             End If
         Else
             Dim uwaga = ""
-            WczytajSesje(FolderSesjiDlaNarzedzia(_folderStartowy, uwaga))
+            Dim folder = FolderSesjiDlaNarzedzia(_folderStartowy, uwaga)
+            WczytajSesje(folder, uwaga)
         End If
     End Sub
 
@@ -854,7 +857,7 @@ Friend NotInheritable Class FormAtlasPdf
         _trasaSesjiBtn.Enabled = _trasaSesji IsNot Nothing
     End Sub
 
-    Private Sub WczytajSesje(folder As String)
+    Private Sub WczytajSesje(folder As String, Optional uwagaFolderu As String = "")
         Try
             Dim blad = ""
             Dim sesja = SesjaEksportu.Odczytaj(Path.TrimEndingDirectorySeparator(folder) & Path.DirectorySeparatorChar, blad)
@@ -874,6 +877,7 @@ Friend NotInheritable Class FormAtlasPdf
             _kompozycja.Insert(0, podklad)
             _warstwy.Text = $"Warstwy i korekta ({_kompozycja.Count})…"
             _sesja = sesja
+            _uwagaFolderu = uwagaFolderu
             Dim zSesjiKm = FormSiatkaKilometrowa.OdczytajZSesji(sesja.Folder, sesja.Uklad)
             _stylSiatkiKm = If(zSesjiKm, ParametrySiatkiKilometrowej.DomyslnaDlaAtlasu())
             _oczekujaceZadanie = Nothing
@@ -944,8 +948,17 @@ Friend NotInheritable Class FormAtlasPdf
     End Sub
 
     Private Sub PokazZrodlo()
-        Dim nazwa = If(_sesja Is Nothing, "Wybierz pobraną sesję.", Path.GetFileName(Path.TrimEndingDirectorySeparator(_sesja.Folder)))
-        _zrodlo.Text = If(_nazwaSladu = "", nazwa, nazwa & vbLf & "Trasa: " & _nazwaSladu)
+        Dim nazwa = If(_sesja IsNot Nothing, "Sesja: " & Path.GetFileName(Path.TrimEndingDirectorySeparator(_sesja.Folder)),
+                       If(_oczekujaceZadanie IsNot Nothing, "Źródło: mapa z kreatora", "Wybierz pobraną sesję."))
+        If _uwagaFolderu <> "" Then nazwa = _uwagaFolderu
+        _zrodlo.ForeColor = If(_uwagaFolderu = "", StylOkien.TekstPomocniczy, StylOkien.OstrzezenieTekst)
+        If _slad IsNot Nothing Then
+            Dim zrodloTrasy = If(_slad Is _trasaSesji, "trasa z sesji", "trasa z pliku")
+            nazwa &= vbLf & $"Zasięg: {zrodloTrasy} · {_nazwaSladu}"
+        ElseIf _sesja IsNot Nothing OrElse _oczekujaceZadanie IsNot Nothing Then
+            nazwa &= vbLf & "Zasięg: cały obszar mapy"
+        End If
+        _zrodlo.Text = nazwa
         _obszarBtn.Enabled = (_slad IsNot Nothing)
     End Sub
 

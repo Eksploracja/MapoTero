@@ -25,6 +25,7 @@ Imports MapoTero.Core
 Public Class FormPodgladMip
 
     Private _oryginalBmp As Bitmap
+    Private _probkaPrzykladowa As Boolean
     Private _opcje As OpcjeKorekcjiMip
     Private _wewnetrznaZmiana As Boolean
 
@@ -76,10 +77,10 @@ Public Class FormPodgladMip
                     g.DrawImage(probka, New Rectangle((240 - w) \ 2, (240 - h) \ 2, w, h), New Rectangle(x0, y0, w, h), GraphicsUnit.Pixel)
                 End Using
             Catch
-                _oryginalBmp = GenerujSyntetycznaProbke()
+                UstawProbkePrzykladowa()
             End Try
         Else
-            _oryginalBmp = GenerujSyntetycznaProbke()
+            UstawProbkePrzykladowa()
         End If
     End Sub
 
@@ -88,13 +89,19 @@ Public Class FormPodgladMip
         'F1 otwiera pomoc korekty obrazu; przycisku nie ma, bo dolny wiersz zajmują przyciski profilu (audyt ER-33)
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.KorektaObrazu).Visible = False
         ' Przycisk resetu: korekta wyłączona i neutralne suwaki - powrót do obrazu bez zmian
-        Dim btnResetuj As New Button With {.Name = "btnResetuj", .Text = "Resetuj korektę", .Location = New Point(150, 295),
-                                           .Size = New Size(130, 26), .UseVisualStyleBackColor = True}
+        Dim btnResetuj As New Button With {.Name = "btnResetuj", .Text = "Resetuj korektę",
+                                           .Location = New Point(btnDomyslne.Right + (btnDomyslne.Left * 2 \ 3), btnDomyslne.Top),
+                                           .Size = btnDomyslne.Size, .UseVisualStyleBackColor = True}
         AddHandler btnResetuj.Click, AddressOf btnResetuj_Click
         Controls.Add(btnResetuj)
+        lblProbkaPrzykladowa.Visible = _probkaPrzykladowa
         InicjalizujProfile()
         'podgląd pokazuje wybrany profil także wtedy, gdy korekta jest w oknie wywołującym odznaczona
-        _opcje.Wlaczona = (_opcje.Profil <> ProfilKorektyRastra.Brak)
+        If _opcje.Profil = ProfilKorektyRastra.Brak Then
+            _opcje.Resetuj()
+        Else
+            _opcje.Wlaczona = True
+        End If
         UstawKontrolkiZOpcji()
         OdswiezPodglad()
     End Sub
@@ -145,7 +152,13 @@ Public Class FormPodgladMip
         End Try
 
         ' Jeśli brak segmentu - generujemy syntetyczną próbkę mapy z terenem, lasem, drogą i poziomicami
+        UstawProbkePrzykladowa()
+    End Sub
+
+    Private Sub UstawProbkePrzykladowa()
+        _oryginalBmp?.Dispose()
         _oryginalBmp = GenerujSyntetycznaProbke()
+        _probkaPrzykladowa = True
     End Sub
 
     Private Shared Function GenerujSyntetycznaProbke() As Bitmap

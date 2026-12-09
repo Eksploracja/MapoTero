@@ -7,7 +7,7 @@ Partial Public Class Form1
     Private _zakladkaKomunikatow As TabPage
     Private _zakladkaSesji As TabPage
     Private _dziennikSesji As RichTextBox
-    Private _folderZakladki As TextBox
+    Private _folderZakladki As PoleSciezki
     Private _informacjeOPlikach As Label
     Private _szczegolyBledow As LinkLabel
     Private _liczbaBledowSesji As Integer
@@ -1485,7 +1485,8 @@ Partial Public Class Form1
             Sub()
                 Dim tekst = lblPodgladStan.Text
                 lblPodgladStan.Visible = _zestaw.Liczba > 0 AndAlso Not String.IsNullOrWhiteSpace(tekst)
-                lblPodgladStan.ForeColor = If(tekst.Contains("Błąd") OrElse tekst.StartsWith("Brak ", StringComparison.Ordinal),
+                lblPodgladStan.ForeColor = If(tekst.Contains("Błąd") OrElse tekst.StartsWith("Brak ", StringComparison.Ordinal) OrElse
+                                              tekst.StartsWith("Nie udało się", StringComparison.Ordinal),
                                               Color.Firebrick,
                                               If(tekst.StartsWith("Pusty obraz", StringComparison.Ordinal),
                                                  Color.FromArgb(180, 83, 9), KolorPomocniczy))
@@ -1585,14 +1586,15 @@ Partial Public Class Form1
         _zakladkaSesji.AutoScroll = True
         Dim tytulFolderu As New Label With {.Text = "Folder sesji", .AutoSize = True, .Font = _czcionkaNaglowka,
                                             .ForeColor = KolorPomocniczy, .Margin = New Padding(0, 0, 0, Px(3))}
-        _folderZakladki = New TextBox With {.ReadOnly = True, .AccessibleName = "Folder sesji",
+        _folderZakladki = New PoleSciezki With {.AccessibleName = "Folder sesji",
                                             .Font = _czcionkaRobocza, .BackColor = Color.White, .ForeColor = Atrament}
         _informacjeOPlikach = New Label With {.AutoSize = True, .Font = _czcionkaRobocza,
                                               .ForeColor = KolorPomocniczy, .Margin = New Padding(0, Px(5), 0, Px(6))}
-        Dim zapisz As New Button With {.Text = "Zapisz sesję w folderze…"}
+        Dim zapisz As New Button With {.Text = "Zapisz sesję…", .AccessibleName = "Zapisz sesję w folderze"}
         AddHandler zapisz.Click, Sub() ZapiszToolStripMenuItem.PerformClick()
 
-        btnOtworzFolderDolny.Text = "Otwórz folder sesji"
+        btnOtworzFolderDolny.Text = "Otwórz folder"
+        btnOtworzFolderDolny.AccessibleName = "Otwórz folder sesji"
         btnOtworzFolderDolny.Image = ZarejestrujIkone(IkonaOkna.Sesja, KolorAkcjiOkna)
         btnOtworzFolderDolny.TextImageRelation = TextImageRelation.ImageBeforeText
 
@@ -1615,8 +1617,10 @@ Partial Public Class Form1
         uklad.Controls.Add(tytulFolderu)
         _folderZakladki.Dock = DockStyle.Fill
         uklad.Controls.Add(_folderZakladki)
+        Dim akcje = PasekPrzyciskow(btnOtworzFolderDolny, zapisz, btnUsunPobrane)
+        akcje.Dock = DockStyle.Fill
+        uklad.Controls.Add(akcje)
         uklad.Controls.Add(_informacjeOPlikach)
-        uklad.Controls.Add(PasekPrzyciskow(btnOtworzFolderDolny, zapisz, btnUsunPobrane))
         _zakladkaSesji.Controls.Add(uklad)
     End Sub
 
@@ -1645,6 +1649,7 @@ Partial Public Class Form1
         _rozdzielczoscBelki = EtykietaBelki(_czcionkaWartosci)
         _podsumowanieParametrow = EtykietaBelki(_czcionkaRobocza, pomocnicza:=True)
         _podpowiedzBelki = EtykietaBelki(_czcionkaWartosci)
+        AddHandler _podpowiedzBelki.SizeChanged, Sub() DobierzCzcionkeStanuSesji()
         _szczegolyStanuBelki = EtykietaBelki(_czcionkaRobocza, pomocnicza:=True)
         _postepBelki = New ProgressBar With {.Dock = DockStyle.Top, .Height = Px(4), .Margin = New Padding(0, Px(1), 0, Px(2)), .Visible = False}
 
@@ -2044,7 +2049,7 @@ Partial Public Class Form1
 
     Private Sub OdswiezZakladkeSesji()
         If _folderZakladki Is Nothing Then Return
-        _folderZakladki.Text = FolderSesji
+        _folderZakladki.PokazSciezke(FolderSesji, ToolTip1)
         If _zakladkiPracy.SelectedTab IsNot _zakladkaSesji Then Return
         Dim konfiguracja = BiezacaKonfiguracja()
         Try
@@ -2058,8 +2063,7 @@ Partial Public Class Form1
             Return
         End Try
         Dim styl = Siatka.StylZTekstu(konfiguracja.Numeracja)
-        Dim nazwaNumeracji = If(styl = StylNumeracji.WierszKolumna, "Wiersz–kolumna",
-                               If(styl = StylNumeracji.KolejnyDwucyfrowy, "Kolejna (01, 02…)", "Kolejna (1, 2…)"))
+        Dim nazwaNumeracji = UstawieniaProgramu.NazwaStyluNumeracji(styl)
         Dim siatkaSesji = konfiguracja.SiatkaSesji()
         Dim nazwaPliku = If(konfiguracja.TrekBuddy, siatkaSesji.NazwaSegmentuTrekBuddy(konfiguracja.Prefiks, 1, 1),
                            siatkaSesji.NazwaSegmentu(konfiguracja.Prefiks, styl, 1, 1))
@@ -2175,6 +2179,8 @@ Partial Public Class Form1
         End If
         AktualizujLinkProblemowSegmentow(trwa)
         _podpowiedzBelki.Text = tekst.TrimEnd("."c)
+        DobierzCzcionkeStanuSesji()
+        ToolTip1.SetToolTip(_podpowiedzBelki, tekst)
         _podpowiedzBelki.ForeColor = If(blad, Color.Firebrick, If(lblStatusSesji.Text = "", Atrament, lblStatusSesji.ForeColor))
         _szczegolyStanuBelki.ForeColor = If(blad, Color.Firebrick, KolorPomocniczy)
         _szczegolyStanuBelki.Text = szczegoly
@@ -2189,6 +2195,11 @@ Partial Public Class Form1
         _szczegolyBledow.Visible = Not trwa AndAlso Not String.IsNullOrWhiteSpace(FolderSesji) AndAlso
                                   File.Exists(Path.Combine(FolderSesji, "error.txt"))
         OdswiezPasekSesji()
+    End Sub
+
+    Private Sub DobierzCzcionkeStanuSesji()
+        Dim szerokosc = TextRenderer.MeasureText(_podpowiedzBelki.Text, _czcionkaWartosci).Width
+        _podpowiedzBelki.Font = If(szerokosc <= _podpowiedzBelki.ClientSize.Width, _czcionkaWartosci, _czcionkaRobocza)
     End Sub
 
     ''' <summary>

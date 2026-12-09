@@ -40,6 +40,7 @@ Imports MapoTero.Core
 
         Private Sub ZbudujInterfejs()
             Me.Text = "Kopiuj do pamięci masowej Garmina (USB)"
+            Me.AutoScaleDimensions = New SizeF(96, 96)
             Me.AutoScaleMode = AutoScaleMode.Dpi
             Me.FormBorderStyle = FormBorderStyle.FixedDialog
             Me.MaximizeBox = False
@@ -87,11 +88,8 @@ Imports MapoTero.Core
                 .BorderStyle = BorderStyle.FixedSingle
             }
             _lblMtpInfo.SetBounds(8, 6, 510, 54)
-            _lblMtpInfo.Text = _
-                "Uwaga: funkcja wykrywa starsze odbiorniki pracujące w trybie pamięci masowej USB " &
-                "(widoczne jako dysk z literą, np. GPSMAP 62/64, eTrex 20/30, Oregon). " &
-                "Dla nowszych modeli MTP (np. GPSMAP 67, Montana 700, zegarki Fenix/Epix) " &
-                "użyj przycisku 'Pokaż w folderze' i przeciągnij plik ręcznie do pamięci urządzenia."
+            _lblMtpInfo.Text = "Automatyczne kopiowanie wymaga dysku z literą. W trybie MTP kliknij ""Pokaż w folderze"" " &
+                "i ręcznie skopiuj plik do folderu " & podfolder & " na urządzeniu."
             panelMtp.Controls.Add(_lblMtpInfo)
 
             _pasekPostepu.SetBounds(16, 306, 528, 18)
@@ -219,6 +217,13 @@ Imports MapoTero.Core
 
         Public Shared Sub PokazDlaPliku(rodzic As IWin32Window, sciezkaPliku As String)
             If Not File.Exists(sciezkaPliku) Then Exit Sub
+            Try
+                MenadzerGarminUsb.PobierzPodfolderDocelowy(sciezkaPliku)
+            Catch ex As NotSupportedException
+                MessageBox.Show(rodzic, "Wskaż mapę Garmin Custom Maps (.kmz) lub Garmin BirdsEye (.jnx).",
+                                "Kopiowanie na Garmina", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Return
+            End Try
             Using dlg As New FormKopiujNaGarmina(sciezkaPliku)
                 dlg.ShowDialog(rodzic)
             End Using

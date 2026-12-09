@@ -18,6 +18,7 @@ Partial Public Class FormKreatorMapy
     Private _kartaCelu As Panel
     Private _kartaInstrukcjiMapy As Panel
     Private _kartaObszaru As Label
+    Private _panelKartyObszaru As Panel
     Private _kartaZasieguZapisu As Label
     Private _lblFolderZapisu As Label
     Private _lblPodpowiedzSzukania As Label
@@ -139,6 +140,7 @@ Partial Public Class FormKreatorMapy
         rbObszarMapa.Text = "Na mapie"
         rbObszarTrasa.Text = "Trasa"
         btnZaznaczNaMapie.Text = "Otwórz mapę główną…"
+        _podpowiedzi.SetToolTip(btnZaznaczNaMapie, "Użyj mapy głównej, aby wskazać obszar z pliku poligonu lub sprawdzić własne warstwy.")
         For Each rb In {rbObszarMiejscowosc, rbObszarMapa, rbObszarTrasa}
             rb.Appearance = Appearance.Button
             rb.AutoSize = False
@@ -171,13 +173,15 @@ Partial Public Class FormKreatorMapy
         AddHandler _lblPodpowiedzSzukania.Click, Sub() txtSzukajMiejsca.Focus()
         Wstaw(pnlObszarMiejscowosc, _btnWyczyscSzukaj, _lblPodpowiedzSzukania)
         _lblPodpowiedzSzukania.BringToFront()
-        Wstaw(pnlObszarMapa, _btnPotwierdzObszar, _kartaInstrukcjiMapy)
+        Wstaw(pnlObszarMapa, _kartaInstrukcjiMapy)
         lblStanPodgladuObszar.AutoEllipsis = True
         lblWynikMiejscowosci.AutoEllipsis = True
         lblStatusTrasy.AutoEllipsis = True
         txtSzukajMiejsca.PlaceholderText = "Miejsce, działka, współrzędne"
         _kartaObszaru = KartaZasiegu()
-        Wstaw(_leweKolumny(pnlKrok3), _pasekTrybowObszaru, _panelTrybowObszaru, _kartaObszaru)
+        _panelKartyObszaru = New Panel
+        Wstaw(_panelKartyObszaru, _kartaObszaru, _btnPotwierdzObszar)
+        Wstaw(_leweKolumny(pnlKrok3), _pasekTrybowObszaru, _panelTrybowObszaru, _panelKartyObszaru)
         lblStatusZaznaczenia.Visible = False
 
         ' Krok 3: Styl (pełna lista stylów po lewej, opis + ustawienia + duży podgląd po prawej)
@@ -420,7 +424,9 @@ Partial Public Class FormKreatorMapy
         pnlObszarMiejscowosc.Visible = rbObszarMiejscowosc.Checked
         pnlObszarTrasa.Visible = rbObszarTrasa.Checked
 
-        Const hKarty As Integer = 60
+        Const hOpisu As Integer = 68
+        Dim czeka = rbObszarMapa.Checked AndAlso _obszarDoPotwierdzenia
+        Dim hKarty = hOpisu + If(czeka, 38, 0)
         Dim yKarty = Math.Max(210, wys - hKarty - 10)
         Dim hDostepne = Math.Max(155, yKarty - 52)
         Dim h As Integer
@@ -429,7 +435,7 @@ Partial Public Class FormKreatorMapy
         ElseIf rbObszarTrasa.Checked Then
             h = 114
         Else
-            h = If(_obszarDoPotwierdzenia, 168, 130)
+            h = 130
         End If
         Pozycja(_panelTrybowObszaru, MarginesTresci, 44, w, h)
         For Each p In {pnlObszarMapa, pnlObszarMiejscowosc, pnlObszarTrasa}
@@ -452,15 +458,9 @@ Partial Public Class FormKreatorMapy
         Pozycja(lblWynikMiejscowosci, 0, 68 + hWynikow, w, 30)
 
         ' Tryb: Na mapie (potwierdzenie z okna głównego + instrukcja + skrót do mapy głównej)
-        Dim yM = 0
-        If _obszarDoPotwierdzenia Then
-            Pozycja(_btnPotwierdzObszar, 0, yM, w, 32)
-            yM += 38
-        End If
-        Pozycja(_kartaInstrukcjiMapy, 0, yM, w, 96)
+        Pozycja(_kartaInstrukcjiMapy, 0, 0, w, 96)
         _kartaInstrukcjiMapy.Invalidate()
-        yM += 102
-        Pozycja(btnZaznaczNaMapie, 0, yM, w, 26)
+        Pozycja(btnZaznaczNaMapie, 0, 102, w, 26)
 
         ' Tryb: Trasa
         Pozycja(btnWybierzTrase, 0, 0, w - 84, 28)
@@ -469,11 +469,13 @@ Partial Public Class FormKreatorMapy
         Pozycja(numKorytarz, 172, 35, 82, 26)
         Pozycja(lblStatusTrasy, 0, 67, w, 44)
 
-        Pozycja(_kartaObszaru, MarginesTresci, Math.Max(52 + h, yKarty), w, hKarty)
+        Pozycja(_panelKartyObszaru, MarginesTresci, Math.Max(52 + h, yKarty), w, hKarty)
+        Pozycja(_kartaObszaru, 1, 1, w - 2, hOpisu - 2)
+        Pozycja(_btnPotwierdzObszar, 8, hOpisu, w - 16, 30)
     End Sub
 
     Private Sub UlozStyl(w As Integer, wys As Integer)
-        Const wiersz As Integer = 50
+        Const wiersz As Integer = 68
         Dim miejsceNaListe = Math.Max(2 * wiersz + 2, wys - 52)
         Dim liczbaWierszy = Math.Min(Math.Max(1, lstSzablony.Items.Count), (miejsceNaListe - 2) \ wiersz)
         Dim ramkaListy = Math.Max(2, lstSzablony.Height - lstSzablony.ClientSize.Height)
@@ -761,17 +763,18 @@ Partial Public Class FormKreatorMapy
     End Function
 
     Private Function UlozPraweOknoPodsumowania(w As Integer, h As Integer) As Integer
+        Const hKartyZasiegu As Integer = 70
         Dim hKomunikatu = WysokoscTekstu(lblSzacunekKomunikat, w - 24)
         Dim hSzacunku = 66 + hKomunikatu
         Dim hUwagi = If(_uwagiPokrycia(2).Visible, Math.Max(28, WysokoscTekstu(_uwagiPokrycia(2), w - 20) + 12), 0)
-        Dim wysDolu = 58 + 6 + hSzacunku + If(hUwagi > 0, 6 + hUwagi, 0)
+        Dim wysDolu = hKartyZasiegu + 6 + hSzacunku + If(hUwagi > 0, 6 + hUwagi, 0)
         Dim wMapy = w - 2
         Dim hPaska = UlozPasekMapy(_pasekObszaru, 1, 1, wMapy)
         Dim hMapki = Math.Max(68, h - hPaska - wysDolu - 10)
         Pozycja(_mapaObszaru, 1, hPaska + 1, wMapy, hMapki)
         Dim top = hPaska + hMapki + 8
-        Pozycja(_kartaZasieguZapisu, 0, top, w, 58)
-        top += 64
+        Pozycja(_kartaZasieguZapisu, 0, top, w, hKartyZasiegu)
+        top += hKartyZasiegu + 6
 
         Pozycja(grpSzacunki, 0, top, w, hSzacunku)
         lblSzacunekRozmiar.AutoSize = False
@@ -1023,13 +1026,15 @@ Partial Public Class FormKreatorMapy
         Dim piksel = CDbl(numRozmiarPiksela.Value)
         Dim indeks = {1, 0, 2}.FirstOrDefault(Function(i) Math.Abs(PikselSzczegolowosci(i) - piksel) < 0.0001, 3)
         _cboSzczegolowosc.SelectedIndex = If(numRozmiarPiksela.Enabled, indeks, 3)
+        Dim skala = If(PodsumowanieKreatora.CzyPokazacSkaleWydruku(_wybranyCel, CzyTrybAtlasu()),
+                       " · " & PodsumowanieKreatora.OpisSkaliWydruku(piksel), "")
         _lblSzczegolowosc.Text = If(numRozmiarPiksela.Enabled,
-                                    $"{piksel:0.##} m/px · 1:{ZarzadcaSzablonow.SkalaWydruku(piksel):N0}",
+                                    $"{piksel:0.##} m/px" & skala,
                                     "Własny plan skal")
         Dim uklad = If(_wybranyCel = CelMapy.ProjektCad, PobierzWybranyUklad(), UkladWspolrzednych.PL1992)
         Dim zasiegKarty = If(_wybranyCel = CelMapy.ProjektCad AndAlso _wybranyZasieg.Poprawny,
                              ZasiegArkuszaCad(uklad, piksel), _wybranyZasieg)
-        Dim wgs = ObszarKreatora.FormatujWspolrzedneSkrot(zasiegKarty, uklad)
+        Dim wgs = ObszarKreatora.FormatujWspolrzedneSkrot(zasiegKarty, uklad, dwaWiersze:=True)
         Dim wymiary = ObszarKreatora.FormatujWymiary(zasiegKarty) & If(_wybranyCel = CelMapy.ProjektCad, " · " & uklad.Nazwa, "")
         _kartaZasieguZapisu.Text = NazwaAktywnegoObszaru() & vbCrLf & wymiary &
                                    If(wgs <> "", vbCrLf & wgs, "")

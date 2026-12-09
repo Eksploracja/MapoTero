@@ -371,7 +371,7 @@ Public Class KokpitDolnaBelkaTesty
                     Dim btnPobierz = Kontrolka(Of Button)(f, "btnPobierz")
                     Dim lnkSzczegoly = Kontrolka(Of LinkLabel)(f, "lnkSzczegoly")
 
-                    Assert.Equal("24 z 24 segmentów gotowe", lblStatus.Text)
+                    Assert.Equal("Pobrano 24/24 segmentów", lblStatus.Text)
                     Assert.Equal("Pobierz segmenty", btnPobierz.Text)
                     Assert.False(lnkSzczegoly.Visible)
                     Assert.True(f._podswietlEksport)

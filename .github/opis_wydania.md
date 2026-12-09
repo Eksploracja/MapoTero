@@ -11,6 +11,8 @@ MapoTero 3.19: szybki kreator map (Ctrl+K), Atlas PDF, siatki współrzędnych i
 
 Ustawienia i zbiory map z poprzednich wersji (plik `lastsettings.txt`, folder `warstwy`) są w pełni zgodne z wersją 3.19.
 
+Zasady podpisywania plików wykonywalnych i prywatności: **[Code signing policy](https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md)** · [Security policy](https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md) · [Third-party notices](https://github.com/Eksploracja/MapoTero/blob/master/THIRD_PARTY_NOTICES.md).
+
 ## Zmiany w wersji 3.19
 
 * **Szybki kreator map (`Ctrl+K`):** prowadzi w 4 krokach przez wybór urządzenia (smartfon, Garmin, wydruk, GIS, projekt CAD), zaznaczenie obszaru na mapie OpenStreetMap, wybór gotowego lub własnego stylu z podglądem na żywo i zapis gotowego pliku. Automatycznie tworzy mapy wieloskalowe (MBTiles, GeoPackage, SQLiteDB, JNX), pozwala dodać ortofotomapę przy dużym zbliżeniu oraz szacuje rozmiar pliku i czas pobierania.

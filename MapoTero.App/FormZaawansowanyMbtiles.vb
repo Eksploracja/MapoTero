@@ -88,7 +88,7 @@ Public Class FormZaawansowanyMbtiles
     Private Sub AktualizujTytulOkna()
         If Not _trybKreatora Then
             Dim nazwa = If(_wybranyFormat = RodzajEksportu.GeoPackage, "GeoPackage", "MBTiles")
-            Me.Text = $"{nazwa} wieloskalowy (łączenie pobranych sesji)"
+            Me.Text = "Mapa wieloskalowa (MBTiles / GeoPackage)"
             If grpUstawienia IsNot Nothing Then grpUstawienia.Text = $"Parametry pliku {nazwa} i kompresji"
         End If
     End Sub
@@ -124,15 +124,13 @@ Public Class FormZaawansowanyMbtiles
             ' Na wstępie wczytaj wszystkie katalogi z mapami w download (oraz bieżącą sesję)
             WczytajWszystkieKatalogiDownload()
 
-            If _warstwy.Count <= 1 Then
-                Loguj("Wskazówka: to narzędzie łączy mapy już pobrane na dysk (nie pobiera z internetu). Pobierz w oknie głównym każdą skalę do osobnego folderu i kliknij ""Dodaj folder sesji..."", albo użyj Szybkiego kreatora (Ctrl+K).", Color.FromArgb(60, 70, 90))
-            End If
-
             ' Domyślna lokalizacja środka mapy (po wczytaniu warstw wyznacza środek z ich zasięgu)
             InicjalizujSrodekZMapyGlownej()
         Else
             Me.Text = "Podgląd kafli i dopasowanie warstw kreatora"
-            If grpWarstwy IsNot Nothing Then grpWarstwy.Text = "Warstwy i zakresy wyświetlania (góra listy = wierzch mapy)"
+            grpWarstwy.Text = "Warstwy i poziomy zoomu (góra listy = wierzch mapy)"
+            lblInstrukcjaSesji.Visible = False
+            dgvWarstwy.SetBounds(dgvWarstwy.Left, lblInstrukcjaSesji.Top, dgvWarstwy.Width, dgvWarstwy.Bottom - lblInstrukcjaSesji.Top)
             btnZastosujKreator.Visible = True
             btnZamknij.Text = "Anuluj"
             ' Pobieranie i zapis robi kreator - przycisk tylko wracał do kreatora, dublował „Zastosuj i wróć” i miał ucięty
@@ -969,7 +967,7 @@ Public Class FormZaawansowanyMbtiles
             st.Stop()
             If Zamkniete Then Exit Sub
             _ostatniPlikWynikowy = plik
-            FormEksport.OstatniPlik = plik
+            FormEksport.OstatnieWyniki.Zapamietaj({plik})
             If _btnWyslij IsNot Nothing Then _btnWyslij.Enabled = File.Exists(plik)
             Loguj($"SUKCES: Utworzono plik {nazwaFormatu} w czasie: " & CzasTrwania(st.Elapsed), Color.DarkGreen)
             'plik docelowy otwarty w innym programie - wynik zapisany pod inną nazwą

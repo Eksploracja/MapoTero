@@ -433,7 +433,42 @@ Public Class Form1
         AddHandler _timerPodgladu.Tick, AddressOf TimerPodgladu_Tick
     End Sub
 
+#Region "Wybór sposobu pracy przy starcie"
+
+    ''' <summary>Czy lastsettings.txt istniał przed startem - sprawdzane na początku Load, zanim program cokolwiek zapisze.</summary>
+    Private _bylPlikUstawienPrzyStarcie As Boolean = True
+
+    Private Sub Form1_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
+        If Not WyborStartu.CzyPokazac(_bylPlikUstawienPrzyStarcie, Ustawienia.PokazWyborStartu, TrybTestowyBezSieci) Then Return
+        ' BeginInvoke: okno główne najpierw się rysuje, a dopiero potem pojawia się nad nim okno wyboru
+        BeginInvoke(Sub() PokazWyborSposobuPracy(False))
+    End Sub
+
+    ''' <summary>Okno „Jak chcesz zacząć?” - przy starcie i z menu Pomoc → Sposób pracy przy starcie….</summary>
+    Private Sub PokazWyborSposobuPracy(niePokazujPonownie As Boolean)
+        Dim wybor As SposobPracy
+        Using okno As New FormWyborStartu(niePokazujPonownie)
+            okno.ShowDialog(Me)
+            wybor = okno.Wybor
+            Ustawienia.PokazWyborStartu = WyborStartu.PokazywacPonownie(okno.NiePokazujPonownie)
+        End Using
+        If wybor = SposobPracy.Kreator Then OtworzKreatorMapy()
+    End Sub
+
+    Private Sub DodajMenuWyboruStartu()
+        Dim pozycja As New ToolStripMenuItem("Sposób pracy przy starcie…") With {
+            .Name = "WyborStartuToolStripMenuItem",
+            .ToolTipText = "Okno wyboru: Szybki kreator mapy albo okno główne; tu włączysz je ponownie przy starcie programu"}
+        AddHandler pozycja.Click, Sub() PokazWyborSposobuPracy(Not Ustawienia.PokazWyborStartu)
+        Dim indeks = HelpToolStripMenuItem.DropDownItems.IndexOf(InstrukcjaObsługiToolStripMenuItem)
+        HelpToolStripMenuItem.DropDownItems.Insert(If(indeks >= 0, indeks + 1, HelpToolStripMenuItem.DropDownItems.Count), pozycja)
+    End Sub
+
+#End Region
+
     Private Sub Form1_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        _bylPlikUstawienPrzyStarcie = File.Exists(PlikLastsettings)
+        DodajMenuWyboruStartu()
         RejestrujKodowania()
         'silnik (MapoTero.Silnik) nie zna ustawień programu - dla sesji bez numeracji w conf.txt pyta o bieżącą
         UstawieniaSilnika.NumeracjaDomyslna = Function() Ustawienia.Numeracja
@@ -553,38 +588,6 @@ Public Class Form1
         'błędy startu sygnalizuje czerwony licznik na zakładce „Komunikaty”; automatyczne przełączenie na nią zasłaniało
         'podgląd warstw (przyciski podglądu na ukrytej zakładce nie działały)
         _zaladowany = True
-    End Sub
-
-
-    Private Async Sub SprawdzNowszaWersje(sender As Object, e As EventArgs) Handles MyBase.Shown
-        If TrybTestowyBezSieci Then Return
-        Dim katalogDanych = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
-        If String.IsNullOrWhiteSpace(katalogDanych) Then Return
-        Dim plik = Path.Combine(katalogDanych, "MapoTero", "sprawdzenie_wydania.txt")
-        Dim biezaca = GetType(Program).Assembly.GetName().Version
-        Try
-            Dim tag = Await Task.Run(
-                Async Function()
-                    Using klient As New Net.Http.HttpClient With {.Timeout = TimeSpan.FromSeconds(8)}
-                        Return Await AktualizacjeProgramu.SprawdzAsync(klient, plik, biezaca, Program.UserAgentProgramu, DateTimeOffset.UtcNow).
-                            ConfigureAwait(False)
-                    End Using
-                End Function)
-            If tag Is Nothing OrElse IsDisposed OrElse Disposing Then Return
-
-            Dim tekst = "Dostępny MapoTero " & tag.TrimStart("v"c, "V"c)
-            Dim link As New ToolStripStatusLabel(tekst) With {
-                .Name = "stNoweWydanie", .IsLink = True, .LinkColor = KolorAkcjiOkna,
-                .ActiveLinkColor = KolorAkcjiOkna, .LinkBehavior = LinkBehavior.HoverUnderline,
-                .Padding = New Padding(Px(8), 0, Px(8), 0),
-                .ToolTipText = "Otwórz opis i pobieranie nowego wydania na GitHubie."}
-            AddHandler link.Click, Sub() OtworzStrone(AdresWydan & "/tag/" & Uri.EscapeDataString(tag), tekst)
-            StatusStrip1.Items.Insert(StatusStrip1.Items.IndexOf(_stSesja), link)
-        Catch ex As IOException
-            Debug.WriteLine(ex)
-        Catch ex As UnauthorizedAccessException
-            Debug.WriteLine(ex)
-        End Try
     End Sub
 
     Private Sub Form1_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
@@ -800,7 +803,8 @@ Public Class Form1
         mapa.Zoom = Wartosc(lblZoom.Text, 6)
         mapa.Position = New PointLatLng(Wartosc(lblSrodekSzer.Text, 52.3), Wartosc(lblSrodekDlug.Text, 19.2))
 
-        Komunikat("Wczytano ostatnio zapisane ustawienia programu z lastsettings.txt. Styl numerowania segmentów to: " & Ustawienia.Numeracja, Color.Green)
+        Komunikat("Wczytano ostatnio zapisane ustawienia programu z lastsettings.txt. Numeracja: " &
+                  UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(Ustawienia.Numeracja)), Color.Green)
     End Sub
 
     ''' <summary>
@@ -909,7 +913,8 @@ Public Class Form1
         End If
 
         Komunikat("Wczytano ustawienia sesji z pliku conf.txt. Format graficzny pobieranych segmentów to " & Ustawienia.Format &
-                  ". Styl ich numerowania to: " & Ustawienia.Numeracja & If(_korytarz IsNot Nothing, ". " & OpisKorytarza(), ""), Color.Green)
+                  ". Numeracja: " & UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(Ustawienia.Numeracja)) &
+                  If(_korytarz IsNot Nothing, ". " & OpisKorytarza(), ""), Color.Green)
         _ostatniWynikPobierania = Nothing
         PrzygotujStanSegmentow(folder, c.SiatkaSesji())
         AktualizujStanBelki()
@@ -2060,7 +2065,7 @@ Public Class Form1
             lblPodgladStan.Text = ""
             ToolTip1.SetToolTip(lblPodgladStan, "")
         ElseIf brakujace.Count > 0 Then
-            lblPodgladStan.Text = If(brakujace.Count = _zestaw.Liczba, "Błąd pobierania", "Brak " & brakujace.Count & " z " & _zestaw.Liczba & " warstw")
+            lblPodgladStan.Text = If(brakujace.Count = _zestaw.Liczba, "Nie udało się pobrać podglądu", "Brak " & brakujace.Count & " z " & _zestaw.Liczba & " warstw")
             Dim opis As String = "Podgląd bez warstw: " & String.Join(", ", brakujace.Select(Function(w) NazwaWarstwy(w))) & "."
             If puste.Count > 0 Then opis &= vbCrLf & "Pusty biały obraz z serwera: " & String.Join(", ", puste.Select(Function(w) NazwaWarstwy(w))) & "."
             If bledy IsNot Nothing AndAlso bledy.Count > 0 Then opis &= vbCrLf & String.Join(vbCrLf, bledy)
@@ -2858,7 +2863,7 @@ Public Class Form1
                 UstawWyroznienieEksportu(False)
                 Exit Sub
             Else
-                lblStatusSesji.Text = $"{w.Wszystkie} z {w.Wszystkie} segmentów gotowe"
+                lblStatusSesji.Text = $"Pobrano {w.Wszystkie}/{w.Wszystkie} segmentów"
                 lblStatusSesji.ForeColor = Color.FromArgb(22, 101, 52)
                 lnkSzczegoly.Visible = False
                 btnPobierz.Text = "Pobierz segmenty"
@@ -2905,7 +2910,7 @@ Public Class Form1
                         End If
                         Dim plikErr = Path.Combine(FolderSesji, "error.txt")
                         If liczbaPlikow > 0 AndAlso liczbaPlikow >= oczekiwana AndAlso Not File.Exists(plikErr) Then
-                            lblStatusSesji.Text = $"{liczbaPlikow} z {oczekiwana} segmentów gotowe"
+                            lblStatusSesji.Text = $"Segmenty w sesji: {liczbaPlikow}/{oczekiwana}"
                             lblStatusSesji.ForeColor = Color.FromArgb(22, 101, 52)
                             UstawWyroznienieEksportu(True)
                             Exit Sub
@@ -4864,47 +4869,33 @@ Public Class Form1
     End Sub
 
     Private Sub PrzeslijNaTelefonToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles PrzeslijNaTelefonToolStripMenuItem.Click
-        Using ofd As New OpenFileDialog()
-            ofd.Title = "Wybierz mapę do przesłania na telefon (Wi-Fi)"
-            ofd.Filter = "Mapy mobilne (*.mbtiles;*.gpkg;*.tif;*.kmz;*.sqlitedb;*.tar)|*.mbtiles;*.gpkg;*.tif;*.kmz;*.sqlitedb;*.tar|Wszystkie pliki (*.*)|*.*"
-            ofd.FilterIndex = 1
-            ofd.RestoreDirectory = True
-            If Not String.IsNullOrEmpty(FormEksport.OstatniPlik) AndAlso File.Exists(FormEksport.OstatniPlik) Then
-                ofd.InitialDirectory = Path.GetDirectoryName(FormEksport.OstatniPlik)
-                ofd.FileName = Path.GetFileName(FormEksport.OstatniPlik)
-            ElseIf Not String.IsNullOrEmpty(Program.FolderDownload) AndAlso Directory.Exists(Program.FolderDownload) Then
-                ofd.InitialDirectory = Program.FolderDownload
-            ElseIf Not String.IsNullOrEmpty(Program.FolderDanych) AndAlso Directory.Exists(Program.FolderDanych) Then
-                ofd.InitialDirectory = Program.FolderDanych
-            End If
-
-            If ofd.ShowDialog(Me) = DialogResult.OK AndAlso File.Exists(ofd.FileName) Then
-                FormWyslijNaTelefon.PokazDlaPliku(Me, ofd.FileName)
-            End If
-        End Using
+        Dim plik = WybierzMapeDoTransferu(czyGarmin:=False)
+        If plik <> "" Then FormWyslijNaTelefon.PokazDlaPliku(Me, plik)
     End Sub
 
     Private Sub KopiujNaGarminaToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles KopiujNaGarminaToolStripMenuItem.Click
-        Using ofd As New OpenFileDialog()
-            ofd.Title = "Wybierz mapę do skopiowania na Garmina (USB)"
-            ofd.Filter = "Mapy Garmin (*.kmz;*.jnx)|*.kmz;*.jnx|Wszystkie pliki (*.*)|*.*"
-            ofd.FilterIndex = 1
-            ofd.RestoreDirectory = True
-            If Not String.IsNullOrEmpty(FormEksport.OstatniPlik) AndAlso File.Exists(FormEksport.OstatniPlik) Then
-                Dim ext = Path.GetExtension(FormEksport.OstatniPlik).ToLowerInvariant()
-                If ext = ".kmz" OrElse ext = ".jnx" Then
-                    ofd.InitialDirectory = Path.GetDirectoryName(FormEksport.OstatniPlik)
-                    ofd.FileName = Path.GetFileName(FormEksport.OstatniPlik)
-                End If
-            ElseIf Not String.IsNullOrEmpty(Program.FolderDownload) AndAlso Directory.Exists(Program.FolderDownload) Then
-                ofd.InitialDirectory = Program.FolderDownload
-            End If
-
-            If ofd.ShowDialog(Me) = DialogResult.OK AndAlso File.Exists(ofd.FileName) Then
-                FormKopiujNaGarmina.PokazDlaPliku(Me, ofd.FileName)
-            End If
-        End Using
+        Dim plik = WybierzMapeDoTransferu(czyGarmin:=True)
+        If plik <> "" Then FormKopiujNaGarmina.PokazDlaPliku(Me, plik)
     End Sub
+
+    Private Function WybierzMapeDoTransferu(czyGarmin As Boolean) As String
+        Using ofd As New OpenFileDialog With {
+            .Title = If(czyGarmin, "Wybierz mapę lub tom do skopiowania na Garmina (USB)", "Wybierz mapę do przesłania na telefon (Wi-Fi)"),
+            .Filter = If(czyGarmin, WynikiTransferu.FiltrGarmin, WynikiTransferu.FiltrTelefon),
+            .RestoreDirectory = True
+        }
+            Dim ostatni = FormEksport.OstatnieWyniki.OstatniPlik(czyGarmin)
+            If ostatni <> "" Then
+                ofd.InitialDirectory = Path.GetDirectoryName(ostatni)
+                ofd.FileName = Path.GetFileName(ostatni)
+            ElseIf Directory.Exists(Program.FolderDownload) Then
+                ofd.InitialDirectory = Program.FolderDownload
+            ElseIf Directory.Exists(Program.FolderDanych) Then
+                ofd.InitialDirectory = Program.FolderDanych
+            End If
+            Return If(ofd.ShowDialog(Me) = DialogResult.OK AndAlso File.Exists(ofd.FileName), ofd.FileName, "")
+        End Using
+    End Function
 
     Private Sub ZnajdzDzialkeToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles ZnajdzDzialkeToolStripMenuItem.Click
         OtworzWyszukiwarke()

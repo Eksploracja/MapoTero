@@ -58,6 +58,10 @@ Partial Public Class FormKreatorMapy
             AddHandler karta.Paint, Sub(sender, e) RysujKarteZasiegu(DirectCast(sender, Label), e.Graphics)
             AddHandler karta.TextChanged, Sub(sender, e) _podpowiedzi.SetToolTip(DirectCast(sender, Label), DirectCast(sender, Label).Text)
         Next
+        AddHandler _panelKartyObszaru.Paint,
+            Sub(sender, e) ControlPaint.DrawBorder(e.Graphics, _panelKartyObszaru.ClientRectangle,
+                                                 If(SystemInformation.HighContrast, SystemColors.ControlText, StylOkien.RamkaKarty),
+                                                 ButtonBorderStyle.Solid)
         If _kartaInstrukcjiMapy IsNot Nothing Then
             AddHandler _kartaInstrukcjiMapy.Paint, Sub(sender, e) RysujKarteInstrukcjiMapy(_kartaInstrukcjiMapy, e.Graphics)
         End If
@@ -582,13 +586,15 @@ Partial Public Class FormKreatorMapy
         Dim wysokiKontrast = SystemInformation.HighContrast
         Dim tekst = If(wysokiKontrast, SystemColors.ControlText, StylOkien.TekstNaglowka)
         Dim pomocniczy = If(wysokiKontrast, SystemColors.ControlText, StylOkien.TekstPomocniczy)
-        ControlPaint.DrawBorder(g, lbl.ClientRectangle, If(wysokiKontrast, tekst, StylOkien.RamkaKarty), ButtonBorderStyle.Solid)
+        If lbl IsNot _kartaObszaru Then
+            ControlPaint.DrawBorder(g, lbl.ClientRectangle, If(wysokiKontrast, tekst, StylOkien.RamkaKarty), ButtonBorderStyle.Solid)
+        End If
 
         Dim ikonaBok = Px(16)
         Dim ikonaRect As New RectangleF(Px(9), (lbl.Height - ikonaBok) / 2.0F, ikonaBok, ikonaBok)
         Form1.RysujIkone(g, Form1.IkonaOkna.Obszar, ikonaRect, If(wysokiKontrast, tekst, StylOkien.Akcent))
 
-        Dim tresc = lbl.Text.Split({vbCrLf}, 3, StringSplitOptions.None)
+        Dim tresc = lbl.Text.Split({vbCrLf}, 4, StringSplitOptions.None)
         Dim x = Px(32)
         Dim w = Math.Max(1, lbl.Width - x - Px(8))
         Dim y = If(tresc.Length >= 3, Px(5), If(tresc.Length = 2, Px(6), (lbl.Height - Px(18)) \ 2))
@@ -597,8 +603,8 @@ Partial Public Class FormKreatorMapy
         If tresc.Length > 1 Then
             TextRenderer.DrawText(g, tresc(1), _czcionkaPomocnicza, New Rectangle(x, y + Px(18), w, Px(16)), pomocniczy, flagi)
         End If
-        If tresc.Length > 2 AndAlso Not String.IsNullOrEmpty(tresc(2)) Then
-            TextRenderer.DrawText(g, tresc(2), _czcionkaMala, New Rectangle(x, y + Px(34), w, Px(15)), pomocniczy, flagi)
-        End If
+        For i = 2 To tresc.Length - 1
+            TextRenderer.DrawText(g, tresc(i), _czcionkaMala, New Rectangle(x, y + Px(34 + (i - 2) * 14), w, Px(14)), pomocniczy, flagi)
+        Next
     End Sub
 End Class

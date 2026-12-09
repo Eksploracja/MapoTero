@@ -1,5 +1,4 @@
-# Publikacja wydania programu: po wysłaniu tagu z numerem wersji (np. v3.12) albo po ręcznym uruchomieniu
-# (zakładka Actions > Wydanie > Run workflow, z numerem wersji) program jest testowany, publikowany jako jeden plik
+# Publikacja wydania programu: po wysłaniu tagu z numerem wersji (np. v3.19) program jest testowany, publikowany jako jeden plik
 # MapoTero.exe (jedyna wydawana wersja programu), pakowany razem z folderem warstwy do archiwum ZIP
 # i publikowany w zakładce Releases z opisem z pliku .github/opis_wydania.md.
 # Do opisu dopisywane są sumy kontrolne SHA-256 (MapoTero.exe i archiwum ZIP) oraz odnośnik do skanu VirusTotal;
@@ -11,24 +10,19 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      wersja:
-        description: 'Numer wersji (tag), np. v3.16 - samo 3.16 też zadziała'
-        required: true
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   wydanie:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - name: Numer wersji
-        # wpisane ręcznie "3.16" zamiast "v3.16" tworzyło osobne wydanie z tagiem 3.16 - dopisujemy "v"
         shell: pwsh
         env:
-          WEJSCIE: ${{ inputs.wersja || github.ref_name }}
+          WEJSCIE: ${{ github.ref_name }}
         run: |
           $w = $env:WEJSCIE.Trim()
           if ($w -notmatch '^v') { $w = "v$w" }
@@ -36,9 +30,9 @@ jobs:
           Write-Output "Wersja wydania: $w"
           "WERSJA=$w" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 10.0.x
 
@@ -47,6 +41,9 @@ jobs:
 
       - name: Kompilacja programu
         run: dotnet publish MapoTero.App/MapoTero_v3.vbproj -c Release -o MapoTero_SingleFile
+
+      # Po akceptacji wniosku w SignPath Foundation tutaj zostanie dodany krok wysłania MapoTero.exe do podpisu
+      # (signpath/github-action-submit-signing-request) i weryfikacji podpisu przez Get-AuthenticodeSignature.
 
       - name: Archiwum ZIP
         shell: pwsh
@@ -98,7 +95,7 @@ jobs:
             -H "x-apikey: $env:VIRUSTOTAL_API_KEY" -F "file=@MapoTero_SingleFile/MapoTero.exe"
 
       - name: Publikacja wydania
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ env.WERSJA }}
           target_commitish: ${{ github.sha }}

@@ -67,9 +67,8 @@ Public Module Program
         If Not String.IsNullOrEmpty(biezacy) AndAlso File.Exists(biezacy & "conf.txt") Then Return biezacy
         Dim najnowszy = MapoTero.Core.KonfiguracjaSesji.NajnowszyFolderSesji(FolderDownload)
         If String.IsNullOrEmpty(najnowszy) Then Return FolderDownload
-        uwaga = "Uwaga: folder bieżącej sesji (" & If(String.IsNullOrEmpty(biezacy), "brak", biezacy) &
-                ") nie zawiera pliku conf.txt, dlatego otwarto najnowszą sesję: " & najnowszy &
-                ". Inny folder wskażesz przyciskiem zmiany folderu."
+        Dim nazwaSesji = Path.GetFileName(Path.TrimEndingDirectorySeparator(najnowszy))
+        uwaga = $"Otwarto najnowszą sesję ""{nazwaSesji}"". Aby użyć innej, zmień folder sesji."
         Return najnowszy
     End Function
 

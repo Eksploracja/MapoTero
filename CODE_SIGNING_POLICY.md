@@ -1,0 +1,70 @@
+# Code Signing Policy
+
+This document describes how official release binaries of **MapoTero** are built, verified, and signed.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+> **Policy status:** This policy has been prepared for the MapoTero application to the SignPath Foundation and applies starting with the first release built and signed after project acceptance. Existing releases published prior to acceptance are unsigned and include SHA-256 checksums and VirusTotal scan links in [GitHub Releases](https://github.com/Eksploracja/MapoTero/releases).
+
+## Overview
+
+MapoTero is a free, open-source Windows desktop GIS application licensed under the [GNU General Public License v3.0 (GPLv3)](LICENSE). All source code is publicly hosted in the [Eksploracja/MapoTero](https://github.com/Eksploracja/MapoTero) repository, and official releases are distributed exclusively through [GitHub Releases](https://github.com/Eksploracja/MapoTero/releases).
+
+## What is Signed
+
+* Only the official single-file executable `MapoTero.exe` (Windows x64, .NET 10) produced by the automated release workflow is submitted for Authenticode signing.
+* Signed binaries are built strictly from immutable version tags (`v*`) on GitHub-hosted `windows-latest` runners from the public repository.
+* Binaries built locally on developer machines are never signed.
+* No third-party or unrelated executables are signed under this policy.
+
+## Team Roles (Solo Maintainer)
+
+MapoTero is developed and maintained by a single project lead:
+
+* **Authors / Committers:** Kazimierz Niecikowski ([@Eksploracja](https://github.com/Eksploracja))
+* **Reviewers:** Kazimierz Niecikowski ([@Eksploracja](https://github.com/Eksploracja)) — reviews all external pull requests and performs pre-release verification before tagging.
+* **Approvers:** Kazimierz Niecikowski ([@Eksploracja](https://github.com/Eksploracja)) — manually reviews and approves every signing request in SignPath.
+
+Multi-factor authentication (2FA/MFA) is enforced on the repository maintainer's GitHub account and SignPath account.
+
+## Build and Release Pipeline
+
+1. A maintainer pushes an immutable version tag (`v*`) to the public GitHub repository.
+2. GitHub Actions executes unit tests and builds the single-file `MapoTero.exe` on a GitHub-hosted `windows-latest` runner.
+3. The unsigned artifact is submitted to SignPath.io via the official SignPath GitHub Action.
+4. The designated **Approver** manually reviews and approves the signing request in the SignPath dashboard (manual approval gate).
+5. SignPath signs `MapoTero.exe` using keys stored in a Hardware Security Module (HSM) with an RFC 3161 timestamp.
+6. The workflow verifies the Authenticode signature, packages `MapoTero.exe` with the `warstwy/` map layer definitions and `Readme.txt`, computes SHA-256 checksums, and publishes the release to GitHub Releases.
+
+## Privacy Policy
+
+> **This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
+
+MapoTero collects no telemetry, analytics, crash reports, usage statistics, or personal data, includes no advertising, and does not perform automatic background update checks.
+
+Network connections made by the application occur solely in direct response to user actions or map display:
+
+* **Map tile and raster services (WMS, WMTS, XYZ/TMS):** fetching map tiles and raster segments from user-selected public or custom map servers (including OpenStreetMap base map tiles rendered in the main map view).
+* **Geographic search services:** querying OpenStreetMap Nominatim, GUGiK ULDK, EZiUDP, or WFS GUGiK only when the user explicitly triggers a location, parcel, or server search.
+* **Local Wi-Fi QR transfer server:** an optional local-network HTTP transfer server started explicitly by the user to send an exported map file directly to a mobile device.
+* **Local layer gallery bridge:** a loopback-only listener bound exclusively to `127.0.0.1` used to open a layer definition from the online documentation gallery on user click.
+
+### Third-Party Service Privacy Policies
+
+* **OpenStreetMap Foundation** (base map tiles loaded in the map view and optional Nominatim geocoding): [OpenStreetMap Foundation Privacy Policy](https://osmfoundation.org/wiki/Privacy_Policy)
+* **GUGiK / Geoportal.gov.pl** (Polish public WMS, WMTS, WFS, ULDK, and EZiUDP services): [Geoportal.gov.pl Privacy Policy](https://www.geoportal.gov.pl/o-geoportalu/polityka-prywatnosci)
+
+Other public map services (such as PIG-PIB, GDOŚ, State Forests, or neighboring national mapping agencies) and any custom map servers added by the user are governed by the privacy policies of their respective operators.
+
+Build metadata (such as commit SHA and artifact hash) is processed by SignPath.io exclusively to execute and audit signing requests.
+
+## Verification
+
+You can verify the digital signature of a signed `MapoTero.exe` binary in Windows:
+
+1. Right-click `MapoTero.exe` -> **Properties** -> **Digital Signatures**, and confirm the signer is **SignPath Foundation**.
+2. Or run in PowerShell:
+
+```powershell
+Get-AuthenticodeSignature .\MapoTero.exe | Format-List
+```
