@@ -137,9 +137,15 @@ Public Class FormWyslijNaTelefon
 
     ''' <summary>Stan oczekiwania z listą najczęstszych przyczyn, dla których telefon nie otwiera strony.</summary>
     Private Sub PokazStanGotowy()
-        lblStatus.Text = "Gotowy do pobrania (oczekiwanie na telefon...). Strona się nie otwiera? Telefon musi być w tej samej " &
-                         "sieci Wi-Fi (nie gościnnej), Zapora Windows musi zezwalać programowi na ruch, a sieć powinna być prywatna. " &
-                         "Przy włączonym VPN wybierz inny adres z listy."
+        'telefon z aplikacją VPN/zaporą (np. Rethink) w trybie Zawsze włączony VPN z blokadą nie łączy się z siecią lokalną,
+        'nawet gdy sama aplikacja jest zatrzymana - przełącznik jest w ustawieniach Androida, nie w aplikacji
+        lblStatus.Text = "Gotowy do pobrania (oczekiwanie na telefon...)." & vbCrLf &
+                         "Strona się nie otwiera? Sprawdź, czy:" & vbCrLf &
+                         "• telefon jest w tej samej sieci Wi-Fi (nie gościnnej)," & vbCrLf &
+                         "• Zapora Windows zezwala programowi na ruch, a sieć jest prywatna," & vbCrLf &
+                         "• na telefonie nie działa VPN ani zapora (np. Rethink, AdGuard) - wyłącz też " &
+                         "opcję Zawsze włączony VPN w Ustawienia > Sieć > VPN," & vbCrLf &
+                         "• przy VPN na komputerze wybrany jest inny adres z listy."
         lblStatus.ForeColor = Color.DarkSlateGray
     End Sub
 

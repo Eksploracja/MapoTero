@@ -63,7 +63,7 @@ Partial Class FormWyslijNaTelefon
         Me.lblInstrukcja.ForeColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
         Me.lblInstrukcja.Location = New System.Drawing.Point(13, 33)
         Me.lblInstrukcja.Name = "lblInstrukcja"
-        Me.lblInstrukcja.Size = New System.Drawing.Size(434, 38)
+        Me.lblInstrukcja.Size = New System.Drawing.Size(434, 50)
         Me.lblInstrukcja.TabIndex = 1
         Me.lblInstrukcja.Text = "Zeskanuj aparatem telefonu kod QR, aby pobrać mapę przez sieć Wi-Fi (oba urządzen" &
     "ia w tej samej sieci). Przy pierwszym użyciu zaakceptuj alert Zapory Windows (De" &
@@ -72,7 +72,7 @@ Partial Class FormWyslijNaTelefon
         'lblPlikInfo
         '
         Me.lblPlikInfo.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point)
-        Me.lblPlikInfo.Location = New System.Drawing.Point(13, 70)
+        Me.lblPlikInfo.Location = New System.Drawing.Point(13, 84)
         Me.lblPlikInfo.Name = "lblPlikInfo"
         Me.lblPlikInfo.Size = New System.Drawing.Size(434, 20)
         Me.lblPlikInfo.TabIndex = 2
@@ -82,7 +82,7 @@ Partial Class FormWyslijNaTelefon
         '
         Me.picQr.BackColor = System.Drawing.Color.White
         Me.picQr.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle
-        Me.picQr.Location = New System.Drawing.Point(100, 95)
+        Me.picQr.Location = New System.Drawing.Point(100, 109)
         Me.picQr.Name = "picQr"
         Me.picQr.Size = New System.Drawing.Size(260, 260)
         Me.picQr.SizeMode = System.Windows.Forms.PictureBoxSizeMode.CenterImage
@@ -93,7 +93,7 @@ Partial Class FormWyslijNaTelefon
         '
         Me.lblSiec.AutoSize = True
         Me.lblSiec.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
-        Me.lblSiec.Location = New System.Drawing.Point(13, 365)
+        Me.lblSiec.Location = New System.Drawing.Point(13, 379)
         Me.lblSiec.Name = "lblSiec"
         Me.lblSiec.Size = New System.Drawing.Size(146, 15)
         Me.lblSiec.TabIndex = 4
@@ -104,7 +104,7 @@ Partial Class FormWyslijNaTelefon
         Me.cmbInterfejsy.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.cmbInterfejsy.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
         Me.cmbInterfejsy.FormattingEnabled = True
-        Me.cmbInterfejsy.Location = New System.Drawing.Point(165, 362)
+        Me.cmbInterfejsy.Location = New System.Drawing.Point(165, 376)
         Me.cmbInterfejsy.Name = "cmbInterfejsy"
         Me.cmbInterfejsy.Size = New System.Drawing.Size(282, 23)
         Me.cmbInterfejsy.TabIndex = 5
@@ -114,7 +114,7 @@ Partial Class FormWyslijNaTelefon
         '
         Me.txtAdres.BackColor = System.Drawing.Color.White
         Me.txtAdres.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
-        Me.txtAdres.Location = New System.Drawing.Point(16, 393)
+        Me.txtAdres.Location = New System.Drawing.Point(16, 407)
         Me.txtAdres.Name = "txtAdres"
         Me.txtAdres.ReadOnly = True
         Me.txtAdres.Size = New System.Drawing.Size(344, 23)
@@ -123,7 +123,7 @@ Partial Class FormWyslijNaTelefon
         'btnKopiuj
         '
         Me.btnKopiuj.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
-        Me.btnKopiuj.Location = New System.Drawing.Point(366, 392)
+        Me.btnKopiuj.Location = New System.Drawing.Point(366, 406)
         Me.btnKopiuj.Name = "btnKopiuj"
         Me.btnKopiuj.Size = New System.Drawing.Size(81, 25)
         Me.btnKopiuj.TabIndex = 7
@@ -135,9 +135,9 @@ Partial Class FormWyslijNaTelefon
         '
         Me.lblStatus.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
         Me.lblStatus.ForeColor = System.Drawing.Color.DarkSlateGray
-        Me.lblStatus.Location = New System.Drawing.Point(13, 424)
+        Me.lblStatus.Location = New System.Drawing.Point(13, 438)
         Me.lblStatus.Name = "lblStatus"
-        Me.lblStatus.Size = New System.Drawing.Size(434, 56)
+        Me.lblStatus.Size = New System.Drawing.Size(434, 112)
         Me.lblStatus.TabIndex = 8
         Me.lblStatus.Text = "Gotowy do pobrania (oczekiwanie na telefon…)"
         '
@@ -145,7 +145,7 @@ Partial Class FormWyslijNaTelefon
         '
         Me.btnZamknij.DialogResult = System.Windows.Forms.DialogResult.Cancel
         Me.btnZamknij.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point)
-        Me.btnZamknij.Location = New System.Drawing.Point(357, 485)
+        Me.btnZamknij.Location = New System.Drawing.Point(357, 555)
         Me.btnZamknij.Name = "btnZamknij"
         Me.btnZamknij.Size = New System.Drawing.Size(90, 28)
         Me.btnZamknij.TabIndex = 9
@@ -158,7 +158,7 @@ Partial Class FormWyslijNaTelefon
         Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.CancelButton = Me.btnZamknij
-        Me.ClientSize = New System.Drawing.Size(460, 525)
+        Me.ClientSize = New System.Drawing.Size(460, 595)
         Me.Controls.Add(Me.btnZamknij)
         Me.Controls.Add(Me.lblStatus)
         Me.Controls.Add(Me.btnKopiuj)
