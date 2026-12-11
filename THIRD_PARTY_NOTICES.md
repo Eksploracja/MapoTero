@@ -6,7 +6,7 @@
 
 | Component | Version | License | Purpose |
 | --- | --- | --- | --- |
-| `GMap.NET.WinForms` | `2.1.7` | MIT License | Map control for OpenStreetMap base map display |
+| `GMap.NET.WinForms` / `GMap.NET.Core` | `2.1.7` | MIT License | Map control for base map display |
 | `BitMiracle.LibTiff.NET` | `2.4.660` | BSD-3-Clause | GeoTIFF reading and tiled writing |
 | `BitMiracle.LibJpeg.NET` | `1.5.324` | BSD-3-Clause | Streaming JPEG writing for large map sheets |
 | `System.Data.SQLite.Core` | `1.0.115.5` | Public Domain | SQLite storage for MBTiles, GeoPackage, SQLiteDB, and OruxMaps |

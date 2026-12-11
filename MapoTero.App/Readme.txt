@@ -21,7 +21,15 @@ WYMAGANIA SYSTEMOWE:
 - Środowisko .NET Desktop Runtime 10 (x64). Jeśli nie jest zainstalowane,
   system zaproponuje jego pobranie przy pierwszym uruchomieniu.
 
-LICENCJA I KOD ŹRÓDŁOWY:
+DEINSTALACJA:
+Program działa w trybie portable (bez instalatora i bez wpisów w Rejestrze Windows).
+Aby go usunąć, skasuj folder z programem (oraz opcjonalnie %LocalAppData%\MapoTero).
+
+LICENCJA, BEZPIECZEŃSTWO I KOD ŹRÓDŁOWY:
 Program jest wolnym oprogramowaniem udostępnianym na warunkach licencji GNU GPLv3.
 Kod źródłowy, historia wydań i zgłaszanie uwag:
 https://github.com/Eksploracja/MapoTero
+Code signing policy i prywatność:
+https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md
+Zgłaszanie podatności (SECURITY.md):
+https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md

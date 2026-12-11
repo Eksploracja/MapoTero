@@ -94,6 +94,8 @@ Get-FileHash .\MapoTero_v{{ site.wersja_programu }}.zip -Algorithm SHA256
 
 Wynik musi być identyczny z sumą podaną w opisie wydania.
 
+Zasady podpisywania plików wykonywalnych i prywatności opisuje [Code signing policy](https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md), zasady zgłaszania podatności [Polityka bezpieczeństwa (SECURITY.md)](https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md), a listę użytych bibliotek [Third-party notices](https://github.com/Eksploracja/MapoTero/blob/master/THIRD_PARTY_NOTICES.md).
+
 ---
 
 ## Aktualizacja do nowej wersji
@@ -110,6 +112,12 @@ Zachowaj własne pliki:
 
 {: .informacja }
 Nowe wersje odczytują pliki sesji (`conf.txt`) i ustawienia zapisane przez starsze wydania. Możesz bez przeszkód wracać do dawniej pobranych map.
+
+---
+
+## Deinstalacja
+
+MapoTero nie używa instalatora ani nie zapisuje ustawień w Rejestrze Windows. Aby całkowicie usunąć program, skasuj folder z plikiem `MapoTero.exe` (oraz opcjonalnie katalog `%LocalAppData%\MapoTero`, jeśli program zapisywał tam ustawienia, bufor galerii lub pobrane mapy).
 
 ---
 

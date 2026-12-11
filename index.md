@@ -45,7 +45,7 @@ Darmowy program na Windows (64-bit) · Bez instalacji (portable, pojedynczy plik
 
 ## Szybki start
 
-Program działa w trybie **portable (bez instalacji)** – pobierz i rozpakuj archiwum ZIP, a następnie uruchom `MapoTero.exe` (katalog `warstwy` musi znajdować się obok pliku `.exe`).
+Program działa w trybie **portable (bez instalacji)** – pobierz i rozpakuj archiwum ZIP, a następnie uruchom `MapoTero.exe` (katalog `warstwy` musi znajdować się obok pliku `.exe`). Program nie używa instalatora ani nie zapisuje wpisów w Rejestrze Windows. Deinstalacja polega na usunięciu folderu programu (oraz opcjonalnie katalogu `%LocalAppData%\MapoTero`).
 
 1. **Wybierz obszar i styl:** naciśnij <kbd>Ctrl</kbd>+<kbd>K</kbd>, aby uruchomić [Szybki kreator mapy](pomoc/narzedzia/#szybki-kreator-mapy) i wybrać cel (smartfon, Garmin, wydruk, CAD).
 2. **Pobierz dane:** program automatycznie pobierze segmenty map i przygotuje plik wynikowy.

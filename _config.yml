@@ -89,6 +89,7 @@ exclude:
   - README.md
   - MapoTero.App
   - MapoTero.Core
+  - MapoTero.Silnik
   - MapoTero.Tests
   - MapoTero_SingleFile
   - scratch

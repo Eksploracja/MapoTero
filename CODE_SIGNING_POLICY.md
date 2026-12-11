@@ -16,6 +16,7 @@ MapoTero is a free, open-source Windows desktop GIS application licensed under t
 * Signed binaries are built strictly from immutable version tags (`v*`) on GitHub-hosted `windows-latest` runners from the public repository.
 * Binaries built locally on developer machines are never signed.
 * No third-party or unrelated executables are signed under this policy.
+* Third-party open-source libraries bundled inside the .NET single-file package are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and are not signed individually.
 
 ## Team Roles (Solo Maintainer)
 
@@ -44,15 +45,17 @@ MapoTero collects no telemetry, analytics, crash reports, usage statistics, or p
 
 Network connections made by the application occur solely in direct response to user actions or map display:
 
-* **Map tile and raster services (WMS, WMTS, XYZ/TMS):** fetching map tiles and raster segments from user-selected public or custom map servers (including OpenStreetMap base map tiles rendered in the main map view).
-* **Geographic search services:** querying OpenStreetMap Nominatim, GUGiK ULDK, EZiUDP, or WFS GUGiK only when the user explicitly triggers a location, parcel, or server search.
+* **Map tile and raster services (WMS, WMTS, XYZ/TMS):** fetching map tiles and raster segments from user-selected public or custom map servers (OpenStreetMap base map tiles rendered in the main map view, and optionally Google Maps or Bing Satellite base maps only if selected by the user).
+* **Geographic search and elevation services:** querying Komoot Photon, OpenStreetMap Nominatim, GUGiK ULDK, EZiUDP, WFS GUGiK, Geoportal service catalog, or GUGiK NMT elevation service only when the user explicitly triggers a location, parcel, historical orthophoto, elevation profile, or server search.
 * **Local Wi-Fi QR transfer server:** an optional local-network HTTP transfer server started explicitly by the user to send an exported map file directly to a mobile device.
 * **Local layer gallery bridge:** a loopback-only listener bound exclusively to `127.0.0.1` used to open a layer definition from the online documentation gallery on user click.
 
 ### Third-Party Service Privacy Policies
 
-* **OpenStreetMap Foundation** (base map tiles loaded in the map view and optional Nominatim geocoding): [OpenStreetMap Foundation Privacy Policy](https://osmfoundation.org/wiki/Privacy_Policy)
-* **GUGiK / Geoportal.gov.pl** (Polish public WMS, WMTS, WFS, ULDK, and EZiUDP services): [Geoportal.gov.pl Privacy Policy](https://www.geoportal.gov.pl/o-geoportalu/polityka-prywatnosci)
+* **OpenStreetMap Foundation** (default base map tiles loaded in the map view and fallback Nominatim geocoding): [OpenStreetMap Foundation Privacy Policy](https://osmfoundation.org/wiki/Privacy_Policy)
+* **Komoot (Photon geocoding API)** (optional address and place search when triggered by the user): [Komoot Privacy Policy](https://www.komoot.com/privacy)
+* **GUGiK / Geoportal.gov.pl** (Polish public WMS, WMTS, WFS, ULDK, EZiUDP, and NMT elevation services): [Geoportal.gov.pl Privacy Policy](https://www.geoportal.gov.pl/pl/o-geoportalu/polityka-prywatnosci/)
+* **Google / Microsoft** (optional Google Maps or Bing Satellite base maps, used only if explicitly selected by the user): [Google Privacy Policy](https://policies.google.com/privacy), [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement)
 
 Other public map services (such as PIG-PIB, GDOŚ, State Forests, or neighboring national mapping agencies) and any custom map servers added by the user are governed by the privacy policies of their respective operators.
 
