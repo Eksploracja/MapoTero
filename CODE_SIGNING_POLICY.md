@@ -31,11 +31,14 @@ Multi-factor authentication (2FA/MFA) is enforced on the repository maintainer's
 ## Build and Release Pipeline
 
 1. A maintainer pushes an immutable version tag (`v*`) to the public GitHub repository.
-2. GitHub Actions executes unit tests and builds the single-file `MapoTero.exe` on a GitHub-hosted `windows-latest` runner.
-3. The unsigned artifact is submitted to SignPath.io via the official SignPath GitHub Action.
-4. The designated **Approver** manually reviews and approves the signing request in the SignPath dashboard (manual approval gate).
-5. SignPath signs `MapoTero.exe` using keys stored in a Hardware Security Module (HSM) with an RFC 3161 timestamp.
-6. The workflow verifies the Authenticode signature, packages `MapoTero.exe` with the `warstwy/` map layer definitions and `Readme.txt`, computes SHA-256 checksums, and publishes the release to GitHub Releases.
+2. The `kompilacja` (build) job of the release workflow runs on a GitHub-hosted `windows-latest` runner with a read-only `GITHUB_TOKEN` (`contents: read`) and no access to release secrets. It restores NuGet packages in locked mode from the committed `packages.lock.json` files (exact versions and content hashes), uses the .NET 10 SDK selected by `global.json`, runs the unit tests and builds the single-file `MapoTero.exe`. The output is uploaded as a workflow artifact with `actions/upload-artifact`.
+3. The `wydanie` (release) job runs only after a successful build, in the protected `release` environment (deployments restricted to `v*` tags). It downloads the build artifact; this job alone has write permissions.
+4. The unsigned artifact is submitted to SignPath.io via the official SignPath GitHub Action.
+5. The designated **Approver** manually reviews and approves the signing request in the SignPath dashboard (manual approval gate).
+6. SignPath signs `MapoTero.exe` using keys stored in a Hardware Security Module (HSM) with an RFC 3161 timestamp.
+7. The workflow verifies the Authenticode signature, packages `MapoTero.exe` with the `warstwy/` map layer definitions and `Readme.txt`, computes SHA-256 checksums, creates a signed build provenance attestation for `MapoTero.exe` and the ZIP archive (`actions/attest-build-provenance`, Sigstore), and publishes the release to GitHub Releases.
+
+All third-party GitHub Actions are pinned to full-length commit SHAs (enforced by a repository setting). Steps 4-6 are added to the workflow once the SignPath Foundation application is approved; until then releases are published unsigned, with the same build, checksum and attestation steps.
 
 ## Privacy Policy
 
@@ -70,4 +73,10 @@ You can verify the digital signature of a signed `MapoTero.exe` binary in Window
 
 ```powershell
 Get-AuthenticodeSignature .\MapoTero.exe | Format-List
+```
+
+To check that a downloaded file was built by the official GitHub Actions workflow from this repository, verify its build provenance attestation (releases from version 3.21 on) with the [GitHub CLI](https://cli.github.com/):
+
+```powershell
+gh attestation verify .\MapoTero.exe --repo Eksploracja/MapoTero
 ```

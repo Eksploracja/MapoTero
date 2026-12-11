@@ -46,6 +46,10 @@
     <!-- 4201x/4235x - ostrzeżenia VB o niejawnych konwersjach i składni z poprzednich wersji kodu,
          SYSLIB0014 - ServicePointManager (w .NET 10 bez znaczenia, potrzebny przy kompilacji dla .NET Framework) -->
     <NoWarn>$(NoWarn);42016;41999;42017;42018;42019;42032;42036;42020;42021;42022;42353;42354;42355;SYSLIB0014</NoWarn>
+    <!-- plik blokady packages.lock.json: dokładne wersje i skróty pakietów NuGet; w GitHub Actions
+         przywracanie w trybie zablokowanym (locked mode) przerywa kompilację, gdy pakiety nie zgadzają się z plikiem
+         (po zmianie pakietu: dotnet restore MapoTero.sln i zatwierdź zmieniony packages.lock.json) -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>

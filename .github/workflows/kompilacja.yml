@@ -1,6 +1,7 @@
 # Kompilacja programu i testy jednostkowe przy każdej zmianie w repozytorium.
 # Gotowy program - jeden plik MapoTero.exe z folderem warstwy (jedyna wydawana wersja programu) - jest dostępny
 # w zakładce Actions jako artefakt "MapoTero".
+# Pakiety NuGet są przywracane z plików packages.lock.json (--locked-mode), a wersję SDK .NET wyznacza global.json.
 name: Kompilacja i testy
 
 on:
@@ -16,16 +17,21 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
+
+      - name: Pakiety NuGet z plików blokady
+        run: dotnet restore MapoTero.sln --locked-mode
 
       - name: Testy jednostkowe
-        run: dotnet test MapoTero.Tests/MapoTero.Tests.vbproj -c Release --filter "Kategoria!=Siec&Kategoria!=Ciezkie"
+        run: dotnet test MapoTero.Tests/MapoTero.Tests.vbproj -c Release --no-restore --filter "Kategoria!=Siec&Kategoria!=Ciezkie"
 
       - name: Kompilacja programu
-        run: dotnet publish MapoTero.App/MapoTero_v3.vbproj -c Release -o MapoTero_SingleFile
+        run: dotnet publish MapoTero.App/MapoTero_v3.vbproj -c Release --no-restore -o MapoTero_SingleFile
 
       - name: Program do pobrania
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

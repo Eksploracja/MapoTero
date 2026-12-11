@@ -9,6 +9,10 @@
     <IsPackable>false</IsPackable>
     <OptionStrict>On</OptionStrict>
     <OptionInfer>On</OptionInfer>
+    <!-- plik blokady packages.lock.json: dokładne wersje i skróty pakietów NuGet; w GitHub Actions
+         przywracanie w trybie zablokowanym (locked mode) przerywa kompilację, gdy pakiety nie zgadzają się z plikiem
+         (po zmianie pakietu: dotnet restore MapoTero.sln i zatwierdź zmieniony packages.lock.json) -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <!-- Domyślne lokalne "dotnet test" uruchamia wyłącznie szybkie testy logiki (bez Siec, Ciezkie, UI, Wolne),

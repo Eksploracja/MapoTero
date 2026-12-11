@@ -4,6 +4,13 @@
 # Do opisu dopisywane są sumy kontrolne SHA-256 (MapoTero.exe i archiwum ZIP) oraz odnośnik do skanu VirusTotal;
 # plik MapoTero.exe jest wysyłany do skanu w VirusTotal, jeśli w ustawieniach repozytorium
 # (Settings > Secrets and variables > Actions) jest sekret VIRUSTOTAL_API_KEY z kluczem API konta VirusTotal.
+#
+# Dwa zadania (przygotowanie do podpisu kodu przez SignPath Foundation):
+# * kompilacja - tylko odczyt repozytorium: testy, publikacja MapoTero.exe, artefakt "MapoTero" (actions/upload-artifact);
+#   kod testów i kompilacji nie ma dostępu do uprawnień zapisu ani do sekretów wydania,
+# * wydanie - środowisko "release" (tylko tagi v*): pobranie artefaktu, (po akceptacji wniosku: podpis), ZIP, sumy SHA-256,
+#   poświadczenie pochodzenia (actions/attest-build-provenance), VirusTotal i publikacja w Releases.
+# Pakiety NuGet są przywracane z plików packages.lock.json (--locked-mode), a wersję SDK .NET wyznacza global.json.
 name: Wydanie
 
 on:
@@ -14,12 +21,16 @@ on:
 permissions: {}
 
 jobs:
-  wydanie:
+  kompilacja:
     runs-on: windows-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      wersja: ${{ steps.wersja.outputs.wersja }}
+      artefakt-id: ${{ steps.artefakt.outputs.artifact-id }}
     steps:
       - name: Numer wersji
+        id: wersja
         shell: pwsh
         env:
           WEJSCIE: ${{ github.ref_name }}
@@ -28,26 +39,67 @@ jobs:
           if ($w -notmatch '^v') { $w = "v$w" }
           if ($w -notmatch '^v\d+\.\d+$') { throw "Nieprawidłowy numer wersji: '$w' (oczekiwany np. v3.16)" }
           Write-Output "Wersja wydania: $w"
-          "WERSJA=$w" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "wersja=$w" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
+
+      - name: Pakiety NuGet z plików blokady
+        run: dotnet restore MapoTero.sln --locked-mode
 
       - name: Testy jednostkowe
-        run: dotnet test MapoTero.Tests/MapoTero.Tests.vbproj -c Release --filter "Kategoria!=Siec&Kategoria!=Ciezkie"
+        run: dotnet test MapoTero.Tests/MapoTero.Tests.vbproj -c Release --no-restore --filter "Kategoria!=Siec&Kategoria!=Ciezkie"
 
       - name: Kompilacja programu
-        run: dotnet publish MapoTero.App/MapoTero_v3.vbproj -c Release -o MapoTero_SingleFile
+        run: dotnet publish MapoTero.App/MapoTero_v3.vbproj -c Release --no-restore -o MapoTero_SingleFile
 
-      # Po akceptacji wniosku w SignPath Foundation tutaj zostanie dodany krok wysłania MapoTero.exe do podpisu
-      # (signpath/github-action-submit-signing-request) i weryfikacji podpisu przez Get-AuthenticodeSignature.
+      - name: Artefakt do podpisu i wydania
+        id: artefakt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MapoTero
+          path: MapoTero_SingleFile
+          if-no-files-found: error
+
+  wydanie:
+    needs: kompilacja
+    runs-on: windows-latest
+    # środowisko z polityką wdrożeń tylko dla tagów v*; po akceptacji wniosku trafi tu sekret z tokenem SignPath
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      WERSJA: ${{ needs.kompilacja.outputs.wersja }}
+    steps:
+      # z repozytorium potrzebny jest tylko opis wydania (program pochodzi z artefaktu zadania kompilacja)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Pobranie programu z zadania kompilacja
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: MapoTero
+          path: MapoTero_SingleFile
+
+      # Po akceptacji wniosku w SignPath Foundation tutaj zostanie dodany krok podpisu:
+      # signpath/github-action-submit-signing-request (przypięty do pełnego SHA, wait-for-completion: true)
+      # z github-artifact-id: ${{ needs.kompilacja.outputs.artefakt-id }} i tokenem z sekretu środowiska release,
+      # podmiana MapoTero_SingleFile\MapoTero.exe plikiem podpisanym oraz sprawdzenie Get-AuthenticodeSignature
+      # (przerwanie wydania przy statusie innym niż Valid). Wszystkie kroki niżej (ZIP, sumy SHA-256, poświadczenie
+      # pochodzenia, VirusTotal) dotyczą wtedy już podpisanego pliku.
 
       - name: Archiwum ZIP
         shell: pwsh
-        run: Compress-Archive -Path MapoTero_SingleFile\* -DestinationPath "MapoTero_${{ env.WERSJA }}.zip"
+        run: Compress-Archive -Path MapoTero_SingleFile\* -DestinationPath "MapoTero_$env:WERSJA.zip"
 
       - name: Sumy kontrolne SHA-256 i opis wydania
         shell: pwsh
@@ -85,6 +137,13 @@ jobs:
             if ($drugie -ge 0) { $opis = $opis.Insert($drugie, "`n`n" + $tekst) } else { $opis = $opis.TrimEnd() + "`n`n" + $tekst + "`n" }
           }
           $opis | Set-Content opis_wydania_z_sumami.md -NoNewline -Encoding utf8
+
+      - name: Poświadczenie pochodzenia (MapoTero.exe i ZIP)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            MapoTero_SingleFile/MapoTero.exe
+            MapoTero_${{ env.WERSJA }}.zip
 
       - name: Skan w VirusTotal
         # wysłanie pliku nie może zablokować wydania (limit zapytań, awaria serwisu)
