@@ -1320,12 +1320,26 @@ Public Class FormKreatorMapy
         Dim hNazwy = Math.Max(Px(17), _czcionkaNawigacji.Height)
         TextRenderer.DrawText(e.Graphics, s.Nazwa, _czcionkaNawigacji, New Rectangle(x, karta.Top + Px(6), szerDostepna, hNazwy),
                               glowny, flagi Or TextFormatFlags.SingleLine)
-        Dim opis = If(s.Warstwy.Count = 0, "Bieżący zestaw warstw", s.OpisSkladnikow(zKryciem:=False))
-        If s.Wieloskalowy Then opis = $"{s.StopnieGlowne.Count} {Odmiana(s.StopnieGlowne.Count, "skala", "skale", "skal")} · {opis}"
+        Dim opis = s.OpisWiersza()
         Dim yOpisu = karta.Top + Px(9) + hNazwy
         TextRenderer.DrawText(e.Graphics, opis, _czcionkaPomocnicza, New Rectangle(x, yOpisu, szerDostepna, Math.Max(1, karta.Bottom - yOpisu - Px(4))),
                               pomocniczy, flagi Or TextFormatFlags.WordBreak)
         If (e.State And DrawItemState.Focus) <> 0 Then ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(karta, -Px(3), -Px(2)))
+    End Sub
+
+    ' Pełny skład stylu w podpowiedzi wiersza pod kursorem - wiersz pokazuje tylko krótki opis
+    Private _indeksPodpowiedziStylu As Integer = -1
+
+    Private Sub lstSzablony_MouseMove(sender As Object, e As MouseEventArgs) Handles lstSzablony.MouseMove
+        Dim indeks = lstSzablony.IndexFromPoint(e.Location)
+        If indeks = _indeksPodpowiedziStylu Then Exit Sub
+        _indeksPodpowiedziStylu = indeks
+        Dim s = If(indeks >= 0 AndAlso indeks < lstSzablony.Items.Count, TryCast(lstSzablony.Items(indeks), SzablonMapy), Nothing)
+        _podpowiedzi.SetToolTip(lstSzablony, If(s Is Nothing, "", s.OpisPodpowiedzi()))
+    End Sub
+
+    Private Sub lstSzablony_MouseLeave(sender As Object, e As EventArgs) Handles lstSzablony.MouseLeave
+        _indeksPodpowiedziStylu = -1
     End Sub
 
     Private Sub lstSzablony_SelectedIndexChanged(sender As Object, e As EventArgs) Handles lstSzablony.SelectedIndexChanged

@@ -343,6 +343,69 @@ Public Class SzablonMapy
         Next
         Return String.Join(" + ", pozycje)
     End Function
+
+    ''' <summary>
+    ''' Krótki opis do wiersza listy stylów (mieści się w dwóch liniach). Gotowe style mają go wpisanego ręcznie;
+    ''' style użytkownika (puste) dostają opis składany ze skróconych nazw warstw w <see cref="OpisWiersza"/>.
+    ''' </summary>
+    Public Property OpisKrotki As String = ""
+
+    ' Skróty nazw warstw: pełne nazwy („Mapa topograficzna GUGiK + Cieniowanie rzeźby terenu + …”) nie mieściły się
+    ' w wierszu listy stylów i były ucinane w połowie trzeciej warstwy.
+    Private Shared ReadOnly SkrotyNazw As (Pelna As String, Krotka As String)() = {
+        ("Mapa topograficzna GUGiK", "mapa GUGiK"),
+        ("Cieniowanie rzeźby terenu", "cieniowanie"),
+        ("Rzeźba terenu LiDAR", "LiDAR"),
+        ("Ortofotomapa", "ortofoto"),
+        ("Mapa taktyczna WIG", "WIG"),
+        ("Mapa szczegółowa WIG", "WIG"),
+        ("Mapa operacyjna WIG", "WIG"),
+        ("Karte des Deutschen Reiches", "KdR"),
+        ("Übersichtskarte von Mitteleuropa", "ÜvM"),
+        ("Granice działek", "działki"),
+        ("Numery działek", "numery działek")}
+
+    ''' <summary>Skrócona nazwa warstwy do opisu wiersza, np. „Mapa topograficzna GUGiK” -> „mapa GUGiK”.</summary>
+    Public Shared Function SkrotNazwyWarstwy(nazwa As String) As String
+        If String.IsNullOrWhiteSpace(nazwa) Then Return ""
+        Dim wynik = nazwa.Trim()
+        For Each s In SkrotyNazw
+            If wynik.StartsWith(s.Pelna, StringComparison.OrdinalIgnoreCase) Then
+                wynik = s.Krotka & wynik.Substring(s.Pelna.Length)
+                Exit For
+            End If
+        Next
+        ' dopiski w nawiasach („(zasięgi)”, „(WMS)”) tylko wydłużają wiersz
+        Dim nawias = wynik.IndexOf(" (", StringComparison.Ordinal)
+        If nawias > 0 Then wynik = wynik.Substring(0, nawias)
+        Return wynik
+    End Function
+
+    ''' <summary>Opis wiersza listy stylów: liczba skal i krótki opis (ręczny albo ze skróconych nazw warstw bez powtórzeń).</summary>
+    Public Function OpisWiersza() As String
+        Dim opis = OpisKrotki
+        If String.IsNullOrWhiteSpace(opis) Then
+            If Warstwy.Count = 0 Then
+                opis = "Bieżący zestaw warstw"
+            Else
+                Dim nazwy = Warstwy.Select(Function(w) SkrotNazwyWarstwy(If(Not String.IsNullOrWhiteSpace(w.NazwaWyswietlana), w.NazwaWyswietlana, w.Warstwa))).
+                    Where(Function(n) n <> "").Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                opis = String.Join(", ", nazwy)
+                If opis <> "" Then opis = Char.ToUpper(opis(0), CultureInfo.CurrentCulture) & opis.Substring(1)
+            End If
+        End If
+        If Wieloskalowy Then opis = $"{StopnieGlowne.Count} {Odmiana(StopnieGlowne.Count, "skala", "skale", "skal")} · {opis}"
+        Return opis
+    End Function
+
+    ''' <summary>Pełny skład stylu do podpowiedzi na liście: opis, skale i wszystkie warstwy.</summary>
+    Public Function OpisPodpowiedzi() As String
+        Dim linie As New List(Of String) From {Nazwa}
+        If Not String.IsNullOrWhiteSpace(Opis) Then linie.Add(Opis)
+        If Wieloskalowy Then linie.Add("Skale: " & OpisSkal())
+        If Warstwy.Count > 0 Then linie.Add("Warstwy: " & OpisSkladnikow(zKryciem:=False))
+        Return String.Join(Environment.NewLine, linie)
+    End Function
 End Class
 
 ''' <summary>Wynik kalkulacji i szacunków dla wskazanego obszaru i parametrów w kreatorze.</summary>
@@ -1170,6 +1233,7 @@ Public Module ZarzadcaSzablonow
         sTopo.DodajStopien("1:100 000", 13.2, topo())
         sTopo.DodajStopien("pośrednia", 26.5, topo())
         sTopo.DodajStopien("przeglądowa", 66.0, topo())
+        sTopo.OpisKrotki = "Urzędowa mapa, skala zmienia się z powiększeniem"
         lista.Add(sTopo)
 
         ' 1. Turystyka piesza (próbka: Hala Gąsienicowa)
@@ -1192,6 +1256,7 @@ Public Module ZarzadcaSzablonow
         ' Na zoom 17 mapa 1:10 000 byłaby już tylko powiększonymi pikselami - na życzenie ortofotomapa ze szlakami
         ' (bez cieniowania, które na zdjęciu tylko przyciemnia). Poza Polską ortofotomapa GUGiK jest czarna.
         sPiesza.DodajStopienOpcjonalny(OpisStopniaOrtofotomapy, PikselStopniaOrtofotomapy, ortoPl(), szlakiPiesze())
+        sPiesza.OpisKrotki = "Mapa GUGiK, cieniowanie, szlaki piesze"
         lista.Add(sPiesza)
 
         ' 2. Góry po obu stronach granicy (próbka: Śnieżka) - OpenTopoMap obejmuje też Czechy i Słowację
@@ -1217,6 +1282,7 @@ Public Module ZarzadcaSzablonow
                                      New WarstwaSzablonu("czechy_orto_wms", "0", 100, True, TrybMieszania.Zwykly, "Ortofotomapa Czech"),
                                      New WarstwaSzablonu("niemcy_saksonia_dop_wms", "sn_dop_020", 100, True, TrybMieszania.Zwykly, "Ortofotomapa Saksonii"),
                                      szlakiPiesze())
+        sGory.OpisKrotki = "OpenTopoMap i szlaki, także Czechy i Słowacja"
         lista.Add(sGory)
 
         ' 3. Rower i MTB (próbka: Góry Izerskie, Świeradów-Zdrój - trasa rowerowa 13)
@@ -1235,6 +1301,7 @@ Public Module ZarzadcaSzablonow
         sRower.DodajStopien("1:100 000", 13.2, topo(), rower(), mtb())
         sRower.DodajStopien("pośrednia", 26.5, topo())
         sRower.DodajStopien("przeglądowa", 66.0, topo())
+        sRower.OpisKrotki = "Mapa GUGiK, cieniowanie, trasy rowerowe i MTB"
         lista.Add(sRower)
 
         ' 4. Dziedzictwo kulturowe (próbka: Ojców) - jednoskalowe, bo jego sensem są szczegóły terenu.
@@ -1256,6 +1323,7 @@ Public Module ZarzadcaSzablonow
         sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_zasiegi_NID", "Zabytki_nieruchome_I", 100, True, TrybMieszania.Zwykly, "Zabytki nieruchome (zasięgi)").ZGrupa("Zabytki nieruchome"))
         sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_archeo_NID", "Archaeological_Monuments", 100, True, TrybMieszania.Zwykly, "Rejestr zabytków archeologicznych").ZGrupa("Zabytki archeologiczne"))
         sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_ewidencja_archeo_NID", "Ewidencja_zabytków_archeologicznych", 100, True, TrybMieszania.Zwykly, "Ewidencja stanowisk archeologicznych").ZGrupa("Zabytki archeologiczne"))
+        sDziedzictwo.OpisKrotki = "LiDAR, mapa GUGiK, zabytki i stanowiska NID"
         lista.Add(sDziedzictwo)
 
         ' 6. Mapy WIG (próbka: Twierdza Modlin); 1:25 000 zachowała się tylko dla części kraju. W stopniu 1:25 000
@@ -1276,6 +1344,7 @@ Public Module ZarzadcaSzablonow
         ' 25 m, a nie 20 m: przy 20 m zoom 13 (11,8 m przy 52°) trafiał do mapy 1:300 000 powiększonej 1,7 raza,
         ' choć mapa 1:100 000 wygląda na nim dobrze (skan wig300k ma rozdzielczość ok. 20-25 m)
         sWig.DodajStopien("1:300 000", 25.0, New WarstwaSzablonu(ZbiorHistoryczny, "wig300k_3857", 100, False, TrybMieszania.Zwykly, "Mapa operacyjna WIG 1:300 000"))
+        sWig.OpisKrotki = "Mapy WIG z lat 1918–1939, uzupełnione Messtischblatt"
         lista.Add(sWig)
 
         ' 7. Mapy niemieckie (próbka: Olsztyn); Messtischblatt tylko dla ziem dawnych Niemiec - pod nim Karte des
@@ -1292,6 +1361,7 @@ Public Module ZarzadcaSzablonow
         sNiem.DodajStopien("1:100 000", 6.0, kdr())
         ' 25 m jak w mapach WIG: zoom 13 dostaje mapę 1:100 000 zamiast powiększonej 1:300 000
         sNiem.DodajStopien("1:300 000", 25.0, New WarstwaSzablonu(ZbiorHistoryczny, "ukvme_2180", 100, False, TrybMieszania.Zwykly, "Übersichtskarte von Mitteleuropa 1:300 000"))
+        sNiem.OpisKrotki = "Messtischblatt, KdR i ÜvM sprzed 1945 r."
         lista.Add(sNiem)
 
         ' 8. Działka i granice katastralne (próbka: Wieliczka)
@@ -1303,6 +1373,7 @@ Public Module ZarzadcaSzablonow
         sDzialka.Warstwy.Add(New WarstwaSzablonu("ortofotomapa_WMTS", "ORTOFOTOMAPA", 100, False, TrybMieszania.Zwykly, "Ortofotomapa"))
         sDzialka.Warstwy.Add(New WarstwaSzablonu("dzialki_ewid_EGIB", "dzialki", 100, True, TrybMieszania.Zwykly, "Granice działek"))
         sDzialka.Warstwy.Add(New WarstwaSzablonu("dzialki_ewid_EGIB", "numery_dzialek", 100, True, TrybMieszania.Zwykly, "Numery działek"))
+        sDzialka.OpisKrotki = "Ortofotomapa z granicami i numerami działek"
         lista.Add(sDzialka)
 
         ' 9. Podkład CAD: Działki i ortofotomapa (WMS) - natywna obsługa układu PL-2000 i PL-1992
@@ -1314,6 +1385,7 @@ Public Module ZarzadcaSzablonow
         sCadDzialka.Warstwy.Add(New WarstwaSzablonu("ortofotomapa", "Raster", 100, False, TrybMieszania.Zwykly, "Ortofotomapa (WMS)"))
         sCadDzialka.Warstwy.Add(New WarstwaSzablonu("dzialki_ewid_EGIB", "dzialki", 100, True, TrybMieszania.Zwykly, "Granice działek"))
         sCadDzialka.Warstwy.Add(New WarstwaSzablonu("dzialki_ewid_EGIB", "numery_dzialek", 100, True, TrybMieszania.Zwykly, "Numery działek"))
+        sCadDzialka.OpisKrotki = "Ortofotomapa i działki EGiB dla CAD (DXF, SCR)"
         lista.Add(sCadDzialka)
 
         ' 10. Własny zestaw z okna głównego
@@ -1321,6 +1393,7 @@ Public Module ZarzadcaSzablonow
             "wlasny_zestaw", "Warstwy z okna głównego", "Zaawansowane",
             "Używa wybranych warstw z okna głównego wraz z kolejnością, kryciem i trybami mieszania.",
             "⚙️", 1.0, ProfilKorektyRastra.Brak, CelMapy.TelefonTablet, CelMapy.OdbiornikGarmin, CelMapy.WydrukKomputer, CelMapy.ProjektCadGis, CelMapy.ProjektCad)
+        sWlasny.OpisKrotki = "Warstwy wybrane w oknie głównym"
         lista.Add(sWlasny)
 
         Return lista

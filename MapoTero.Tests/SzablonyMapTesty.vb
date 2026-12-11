@@ -499,4 +499,25 @@ Public Class SzablonyMapTesty
         Assert.False(ZarzadcaSzablonow.CzyZawieraAutomatyczneWmtsTopo(Nothing))
     End Sub
 
+    <Fact>
+    Public Sub GotoweStyle_MajaKrotkiOpisWiersza()
+        ' Pełna lista warstw w wierszu listy stylów była ucinana - opis wiersza musi zmieścić się w dwóch liniach
+        For Each s In ZarzadcaSzablonow.PobierzDomyslne()
+            Assert.False(String.IsNullOrWhiteSpace(s.OpisKrotki), s.Id)
+            Assert.True(s.OpisWiersza().Length <= 64, s.Id & ": " & s.OpisWiersza())
+        Next
+    End Sub
+
+    <Fact>
+    Public Sub StylBezKrotkiegoOpisu_SkladaOpisZeSkroconychNazwWarstw()
+        Dim s As New SzablonMapy With {.Nazwa = "Mój"}
+        s.DodajStopien("1:10 000", 2.0,
+                       New WarstwaSzablonu("TOPO_WMTS", "MAPA TOPOGRAFICZNA", 100, False, TrybMieszania.Zwykly, "Mapa topograficzna GUGiK"),
+                       New WarstwaSzablonu("c", "ISOK_Cien", 50, True, TrybMieszania.RzezbaTerenu, "Cieniowanie rzeźby terenu"),
+                       New WarstwaSzablonu("z", "Z", 100, True, TrybMieszania.Zwykly, "Zabytki nieruchome (zasięgi)"))
+        s.DodajStopien("1:25 000", 2.65, New WarstwaSzablonu("TOPO_WMTS", "MAPA TOPOGRAFICZNA", 100, False, TrybMieszania.Zwykly, "Mapa topograficzna GUGiK"))
+        Assert.Equal("2 skale · Mapa GUGiK, cieniowanie, Zabytki nieruchome", s.OpisWiersza())
+        Assert.Contains("Warstwy: Mapa topograficzna GUGiK + Cieniowanie rzeźby terenu", s.OpisPodpowiedzi())
+    End Sub
+
 End Class
