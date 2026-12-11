@@ -38,6 +38,7 @@ Public Class FormZaawansowanyMbtiles
     Private _wybranyFormat As RodzajEksportu = RodzajEksportu.MBTiles
     Private _ostatniPlikWynikowy As String = ""
     Private _btnWyslij As Button
+    Private _btnPodgladMbtiles As Button
 
     <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property WybranyFormat As RodzajEksportu
@@ -53,11 +54,12 @@ Public Class FormZaawansowanyMbtiles
         End Set
     End Property
 
-    Private Sub DodajPrzyciskWyslijNaTelefon()
+    Private Sub DodajPrzyciskiWyniku()
         If _btnWyslij IsNot Nothing Then Exit Sub
         Dim odstep = Math.Max(6, btnPomoc.Height \ 4)
         Dim szerWyslij = Math.Max(140, CInt(Math.Round(btnKompiluj.Width * 1.07)))
-        Dim nowaSzerPaska = btnKompiluj.Left - prgPostep.Left - szerWyslij - odstep * 2
+        Dim szerPodgladu = btnKompiluj.Width
+        Dim nowaSzerPaska = btnKompiluj.Left - prgPostep.Left - szerWyslij - szerPodgladu - odstep * 3
         If nowaSzerPaska < 100 Then Exit Sub
         prgPostep.Width = nowaSzerPaska
         _btnWyslij = New Button With {
@@ -74,7 +76,17 @@ Public Class FormZaawansowanyMbtiles
                                              FormWyslijNaTelefon.PokazDlaPliku(Me, _ostatniPlikWynikowy)
                                          End If
                                      End Sub
-        Me.Controls.Add(_btnWyslij)
+        _btnPodgladMbtiles = New Button With {
+            .Name = "btnPodgladMbtiles",
+            .Text = "Podgląd mapy",
+            .Location = New Point(_btnWyslij.Right + odstep, btnKompiluj.Top),
+            .Size = New Size(szerPodgladu, btnKompiluj.Height),
+            .Visible = False,
+            .UseVisualStyleBackColor = True
+        }
+        ToolTip1.SetToolTip(_btnPodgladMbtiles, "Pokazuje poziomy zapisane w pliku MBTiles.")
+        AddHandler _btnPodgladMbtiles.Click, Sub() FormPodgladMbtiles.Pokaz(Me, _ostatniPlikWynikowy)
+        Me.Controls.AddRange({_btnWyslij, _btnPodgladMbtiles})
     End Sub
 
     Private Function NazwaFormatuWyjsciowego() As String
@@ -98,7 +110,7 @@ Public Class FormZaawansowanyMbtiles
         Me.AcceptButton = If(_trybKreatora, btnZastosujKreator, btnKompiluj)
         StylOkien.StylDialogu(Me, btnKompiluj)
         StylOkien.StylGlownegoPrzycisku(btnZastosujKreator)
-        If Not _trybKreatora Then DodajPrzyciskWyslijNaTelefon()
+        If Not _trybKreatora Then DodajPrzyciskiWyniku()
         lblPodgladInfo.BackColor = StylOkien.TloNaglowka
         lblPodgladInfo.ForeColor = StylOkien.TekstGlowny
         PomocProgramu.DopasujDoEkranu(Me)
@@ -1002,6 +1014,9 @@ Public Class FormZaawansowanyMbtiles
     End Sub
 
     Private Sub UstawStanKompilacji(wTrakcie As Boolean)
+        If _btnPodgladMbtiles IsNot Nothing Then
+            _btnPodgladMbtiles.Visible = Not wTrakcie AndAlso FormPodgladMbtiles.CzyMbtiles(_ostatniPlikWynikowy) AndAlso File.Exists(_ostatniPlikWynikowy)
+        End If
         btnKompiluj.Enabled = Not wTrakcie
         btnPrzerwij.Enabled = wTrakcie
         btnDodajSesje.Enabled = Not wTrakcie

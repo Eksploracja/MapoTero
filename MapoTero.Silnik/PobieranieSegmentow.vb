@@ -79,6 +79,11 @@ Public Class ZadaniePobierania
     ''' <summary>Ogranicza zapytanie przy ponawianiu: nie nadpisuje pliku koordynaty.txt (przydatne dla sondy 1 segmentu i automatycznego uzupełniania).</summary>
     Public Property PomijajZapisKoordynatow As Boolean
     Public Property ZapisujStanSegmentow As Boolean
+    ''' <summary>
+    ''' Przerwy [s] przed kolejnymi rundami ponawiania segmentów, w których podkład lub cieniowanie wróciło puste
+    ''' (<see cref="PustaWarstwa"/>); rundy odbywają się po głównym pobieraniu. Pusta tablica - bez rund.
+    ''' </summary>
+    Public Property PrzerwyPonowienPustych As Integer() = CType(PustaWarstwa.DomyslnePrzerwySekundy.Clone(), Integer())
 
     Public ReadOnly Property Rozszerzenie As String
         Get
@@ -125,6 +130,8 @@ Public Class PostepPobierania
     Public Property Segment As String = ""
     ''' <summary>Komunikat dla użytkownika (np. o oczekiwaniu na kolejną próbę); pusty - bez zmian.</summary>
     Public Property Komunikat As String = ""
+    ''' <summary>Raport z rund ponawiania segmentów z pustą warstwą (Pobrane/Wszystkie liczą tylko te segmenty).</summary>
+    Public Property PonawianiePustych As Boolean
 End Class
 
 ''' <summary>Wynik pobierania.</summary>
@@ -139,6 +146,8 @@ Public Class WynikPobierania
     Public Property MaUzupelnienie As Boolean
     ''' <summary>Liczba segmentów, dla których pobrano warstwę uzupełniającą (warstwa nad nią miała luki).</summary>
     Public Property Uzupelnione As Integer
+    ''' <summary>Segmenty, w których podkład lub cieniowanie pozostało puste po wszystkich rundach ponawiania (także wpisy z poprzednich pobrań sesji).</summary>
+    Public Property PusteWarstwy As New List(Of PustaWarstwaSegmentu)
 End Class
 
 ''' <summary>
@@ -209,6 +218,9 @@ Public NotInheritable Class PobieranieSegmentow
         Public Wiersz As Integer
         Public Kolumna As Integer
     End Structure
+
+    ''' <summary>Przerwa [ms] przed natychmiastowym ponowieniem warstwy, która wróciła pusta (testy ustawiają 0).</summary>
+    Friend Shared Property PrzerwaSzybkiegoPonowieniaMs As Integer = 2000
 
     ''' <summary>Odstęp raportów postępu [ms] - przy setkach segmentów na sekundę okno nie nadążało z ich obsługą.</summary>
     Private Const OdstepRaportuMs As Long = 100
@@ -307,6 +319,7 @@ Public NotInheritable Class PobieranieSegmentow
             .Odswiez = False,
             .IgnorujSsl = z.IgnorujSsl,
             .WiekWalidacjiCacheSekundy = z.WiekWalidacjiCacheSekundy,
+            .PrzerwyPonowienPustych = z.PrzerwyPonowienPustych,
             .PomijajZapisKoordynatow = True
         }
     End Function
@@ -317,6 +330,8 @@ Public NotInheritable Class PobieranieSegmentow
         Dim ext As String = z.Rozszerzenie
         Dim wynik As New WynikPobierania()
         Dim plikStanu = Path.Combine(z.Folder, StanSegmentowSesji.NazwaPliku)
+        'segmenty z pustą warstwą z poprzedniego pobrania - składane od nowa (stan sesji jest zaraz usuwany)
+        Dim poprzedniePuste = StanSegmentowSesji.WczytajPusteWarstwy(z.Folder, s)
         If File.Exists(plikStanu) Then
             Try
                 File.Delete(plikStanu)
@@ -414,6 +429,37 @@ Public NotInheritable Class PobieranieSegmentow
         wynik.MaUzupelnienie = Enumerable.Range(0, grupy.Count).Any(Function(ix) GrupaZapytania.CzyUzupelnienie(grupy, ix))
         'odświeżanie: segmenty już pobrane ponownie (kolejne próby pomijają je); każdy wątek zapisuje inne pozycje
         Dim odswiezone(Math.Max(0, segmenty.Count - 1)) As Boolean
+        'segmenty z pustym podkładem lub cieniowaniem: nazwy pustych warstw, liczba prób i wymuszenie ponownego złożenia
+        Dim pusteSegmenty As New ConcurrentDictionary(Of Integer, String)
+        Dim probyPustych(odswiezone.Length - 1) As Integer
+        Dim wymus(odswiezone.Length - 1) As Boolean
+        Dim pozostalePuste As New List(Of PustaWarstwaSegmentu)
+        If poprzedniePuste.Count > 0 Then
+            Dim wSesji As New Dictionary(Of (Integer, Integer), OpisSegmentu)
+            For Each sg In segmenty
+                wSesji((sg.Wiersz, sg.Kolumna)) = sg
+            Next
+            For Each p In poprzedniePuste
+                Dim sg As OpisSegmentu
+                If Not wSesji.TryGetValue((p.Wiersz, p.Kolumna), sg) Then
+                    'segment poza tym przebiegiem (np. sonda jednego segmentu) - wpis zostaje bez zmian
+                    pozostalePuste.Add(p)
+                ElseIf skladanie Then
+                    wymus(sg.Indeks) = True
+                    probyPustych(sg.Indeks) = Math.Max(0, p.Proby)
+                    pusteSegmenty(sg.Indeks) = p.Warstwa
+                End If
+            Next
+        End If
+        Dim zapiszPuste As Func(Of Integer, Action(Of List(Of String))) =
+            Function(indeks) Sub(puste)
+                                 If puste.Count = 0 Then
+                                     pusteSegmenty.TryRemove(indeks, Nothing)
+                                 Else
+                                     pusteSegmenty(indeks) = String.Join("; ", puste)
+                                     Interlocked.Increment(probyPustych(indeks))
+                                 End If
+                             End Sub
         Dim rozpoczete As Boolean() = Nothing, zapisane As Boolean() = Nothing
         If z.ZapisujStanSegmentow Then
             ReDim rozpoczete(odswiezone.Length - 1)
@@ -440,15 +486,16 @@ Public NotInheritable Class PobieranieSegmentow
                             Dim zasieg = s.Segment(sg.Wiersz, sg.Kolumna)
                             Dim plikNaDysku As New FileInfo(plik)
                             Dim pobierz As Boolean = Not plikNaDysku.Exists OrElse plikNaDysku.Length = 0 OrElse
-                                (z.Odswiez AndAlso Not odswiezone(sg.Indeks))
+                                (z.Odswiez AndAlso Not odswiezone(sg.Indeks)) OrElse wymus(sg.Indeks)
                             If pobierz Then
                                 If skladanie Then
                                     blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze,
-                                                                  Sub() uzupelnione.TryAdd(sg.Indeks, 0)).ConfigureAwait(False)
+                                                                  Sub() uzupelnione.TryAdd(sg.Indeks, 0), zapiszPuste(sg.Indeks)).ConfigureAwait(False)
                                 Else
                                     blad = Await PobierzPojedynczySegmentWmsAsync(z, grupy(0), zasieg, s.BokSegmentuPx, plik, ukladyZastepcze, token).ConfigureAwait(False)
                                 End If
                                 If blad = "" AndAlso zapisane IsNot Nothing Then zapisane(sg.Indeks) = True
+                                If blad = "" Then wymus(sg.Indeks) = False
                             End If
                             'biały kadr: jedno natychmiastowe ponowienie zapytania; drugi biały wynik to obszar naprawdę biały
                             '(np. poza zasięgiem danych) i zostaje przyjęty. Dawniej biały segment liczył się jako błąd, więc każdy
@@ -458,7 +505,7 @@ Public NotInheritable Class PobieranieSegmentow
                                CzyPustyBialyPlik(plik) Then
                                 If skladanie Then
                                     blad = Await ZlozSegmentAsync(z, grupy, uslugiWmts, zasieg, s.BokSegmentuPx, plik, token, ukladyZastepcze,
-                                                                  Sub() uzupelnione.TryAdd(sg.Indeks, 0)).ConfigureAwait(False)
+                                                                  Sub() uzupelnione.TryAdd(sg.Indeks, 0), zapiszPuste(sg.Indeks)).ConfigureAwait(False)
                                 Else
                                     blad = Await PobierzPojedynczySegmentWmsAsync(z, grupy(0), zasieg, s.BokSegmentuPx, plik, ukladyZastepcze, token).ConfigureAwait(False)
                                 End If
@@ -522,9 +569,64 @@ Public NotInheritable Class PobieranieSegmentow
                     .Komunikat = "Nie pobrano " & przyczyny.Count & If(przyczyny.Count = 1, " segmentu", " segmentów") & ". Kolejna próba (" & (proba + 1) & " z " & z.IloscProb & ") za " & z.PrzerwaSekundy & " s"})
                 Await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, z.PrzerwaSekundy)), token).ConfigureAwait(False)
             Next
+
+            'Rundy ponawiania segmentów z pustym podkładem lub cieniowaniem. Serwer TOPO_SERIA losowo zwraca pusty obraz dla
+            'obszaru z danymi, a to samo zapytanie kilka minut później daje pełną mapę - dlatego segment jest zapisywany,
+            'a po głównym pobieraniu składany od nowa z rosnącą przerwą. Wpis znika po udanej próbie.
+            Dim przerwy = If(z.PrzerwyPonowienPustych, Array.Empty(Of Integer)())
+            For runda = 0 To If(skladanie, przerwy.Length - 1, -1)
+                Dim doPonowienia = doPobrania.Where(Function(sg) pusteSegmenty.ContainsKey(sg.Indeks) AndAlso Not przyczyny.ContainsKey(sg.Indeks)).ToList()
+                If doPonowienia.Count = 0 Then Exit For
+                Dim warstwyPuste = String.Join("; ", doPonowienia.Select(Function(sg) pusteSegmenty.GetValueOrDefault(sg.Indeks, "")).
+                                                     Where(Function(t) t <> "").Distinct(StringComparer.OrdinalIgnoreCase))
+                postep?.Report(New PostepPobierania With {.Pobrane = 0, .Wszystkie = doPonowienia.Count, .Proba = runda + 1, .PonawianiePustych = True,
+                    .Komunikat = "Pusta warstwa (" & warstwyPuste & ") w " & doPonowienia.Count & " " &
+                                 Odmiana(doPonowienia.Count, "segmencie", "segmentach", "segmentach") & ". Ponowne złożenie (" & (runda + 1) &
+                                 " z " & przerwy.Length & ") za " & Math.Max(0, przerwy(runda)) & " s"})
+                Await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, przerwy(runda))), token).ConfigureAwait(False)
+                Dim nastepnyR As Integer = -1, gotowe As Integer = 0
+                Dim biezacaRunda = runda + 1
+                Dim watkiR As New List(Of Task)
+                For i = 1 To Math.Max(1, Math.Min(z.LiczbaWatkow, doPonowienia.Count))
+                    watkiR.Add(Task.Run(
+                        Async Function()
+                            Do
+                                token.ThrowIfCancellationRequested()
+                                Dim j As Integer = Interlocked.Increment(nastepnyR)
+                                If j >= doPonowienia.Count Then Exit Do
+                                Dim sg = doPonowienia(j)
+                                Dim nazwaSegmentu = nazwa(sg)
+                                Dim plik As String = Path.Combine(folderDocelowy, nazwaSegmentu & "." & ext)
+                                Try
+                                    'błąd zapytania zostawia poprzedni obraz segmentu i wpis o pustej warstwie
+                                    Await ZlozSegmentAsync(z, grupy, uslugiWmts, s.Segment(sg.Wiersz, sg.Kolumna), s.BokSegmentuPx, plik, token,
+                                                           ukladyZastepcze, Sub() uzupelnione.TryAdd(sg.Indeks, 0), zapiszPuste(sg.Indeks)).ConfigureAwait(False)
+                                Catch ex As OperationCanceledException When token.IsCancellationRequested
+                                    Throw
+                                Catch ex As Exception
+                                    Debug.WriteLine(ex)
+                                End Try
+                                Dim n = Interlocked.Increment(gotowe)
+                                postep?.Report(New PostepPobierania With {.Pobrane = n, .Wszystkie = doPonowienia.Count, .Proba = biezacaRunda, .Segment = nazwaSegmentu,
+                                                                          .PonawianiePustych = True})
+                            Loop
+                        End Function, token))
+                Next
+                Await Task.WhenAll(watkiR).ConfigureAwait(False)
+            Next
         Catch ex As OperationCanceledException
             wynik.Przerwano = True
         End Try
+
+        'wpisy segmentów z pustą warstwą: z tego przebiegu i spoza niego (poprzednie pobrania sesji)
+        For Each sg In doPobrania
+            Dim warstwa As String = Nothing
+            If pusteSegmenty.TryGetValue(sg.Indeks, warstwa) AndAlso Not CzySegmentBrakuje(z, folderDocelowy, sg) Then
+                pozostalePuste.Add(New PustaWarstwaSegmentu With {.Wiersz = sg.Wiersz, .Kolumna = sg.Kolumna, .Nazwa = nazwa(sg) & "." & ext,
+                                                                  .Warstwa = warstwa, .Proby = probyPustych(sg.Indeks)})
+            End If
+        Next
+        wynik.PusteWarstwy = pozostalePuste
 
         'wykaz brakujących segmentów (także po przerwaniu - scalanie ostrzeże o niekompletnym zestawie); brakujący jest
         'też segment z błędem ostatniej próby (np. zapisu plików georeferencyjnych) i - przy odświeżaniu - segment,
@@ -538,10 +640,21 @@ Public NotInheritable Class PobieranieSegmentow
         Next
         wynik.Nieudane = brakujace.Count
         wynik.Uzupelnione = uzupelnione.Count
+        Dim zapiszStan = Sub(stanSesji As StanSegmentowSesji)
+                             Try
+                                 stanSesji.Zapisz(z.Folder)
+                             Catch ex As IOException
+                                 postep?.Report(New PostepPobierania With {.Komunikat = "Nie udało się zapisać stanu segmentów: " & OpisBledu.Z(ex)})
+                             Catch ex As UnauthorizedAccessException
+                                 postep?.Report(New PostepPobierania With {.Komunikat = "Nie udało się zapisać stanu segmentów: " & OpisBledu.Z(ex)})
+                             End Try
+                         End Sub
         If brakujace.Count = 0 Then
             If File.Exists(plikBledow) Then File.Delete(plikBledow)
             'komplet segmentów - pobrane kafle WMTS nie są już potrzebne
             If uslugiWmts.Count > 0 AndAlso Not wynik.Przerwano AndAlso Not z.ZachowajKafleWmts Then uslugiWmts.Values.First().UsunKafle()
+            'komplet plików, ale z pustymi warstwami - stan sesji bez wykazu błędów zapamiętuje je dla wznowienia i scalania
+            If pozostalePuste.Count > 0 Then zapiszStan(New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie, .PusteWarstwy = pozostalePuste})
         Else
             Dim stan = If(z.ZapisujStanSegmentow, New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie}, Nothing)
             Using plik As New StreamWriter(plikBledow, False, KodowanieSystemowe())
@@ -580,14 +693,11 @@ Public NotInheritable Class PobieranieSegmentow
             End Using
             If stan IsNot Nothing Then
                 If stan.BrakObrazu = stan.Wszystkie Then stan.Problemy.Clear()
+                stan.PusteWarstwy = pozostalePuste
                 wynik.StanSegmentow = stan
-                Try
-                    stan.Zapisz(z.Folder)
-                Catch ex As IOException
-                    postep?.Report(New PostepPobierania With {.Komunikat = "Nie udało się zapisać stanu segmentów: " & OpisBledu.Z(ex)})
-                Catch ex As UnauthorizedAccessException
-                    postep?.Report(New PostepPobierania With {.Komunikat = "Nie udało się zapisać stanu segmentów: " & OpisBledu.Z(ex)})
-                End Try
+                zapiszStan(stan)
+            ElseIf pozostalePuste.Count > 0 Then
+                zapiszStan(New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie, .PusteWarstwy = pozostalePuste})
             End If
         End If
 
@@ -866,8 +976,10 @@ Public NotInheritable Class PobieranieSegmentow
                                                    uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg,
                                                    bok As Integer, plikDocelowy As String, token As CancellationToken,
                                                    Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing,
-                                                   Optional poUzupelnieniu As Action = Nothing) As Task(Of String)
+                                                   Optional poUzupelnieniu As Action = Nothing,
+                                                   Optional pusteWarstwy As Action(Of List(Of String)) = Nothing) As Task(Of String)
         Dim maPodklad As Boolean = False
+        Dim puste = If(pusteWarstwy IsNot Nothing, New List(Of String), Nothing)
         Dim sprawdzGrupe As Action(Of GrupaZapytania, Integer()) = Nothing
         If z.KontrolaPodkladu IsNot Nothing Then
             sprawdzGrupe = Sub(grupa, piksele)
@@ -875,12 +987,13 @@ Public NotInheritable Class PobieranieSegmentow
                            End Sub
         End If
         Dim wynik = Await ZlozWarstwyAsync(z, grupy, uslugiWmts, zasieg, bok, token, ukladyZastepcze,
-                                         poUzupelnieniu, sprawdzGrupe).ConfigureAwait(False)
+                                         poUzupelnieniu, sprawdzGrupe, puste).ConfigureAwait(False)
         If wynik.Item2 <> "" Then Return wynik.Item2
         Try
             Dim dane() As Byte = Await Task.Run(Function() ZrodloWmts.Koduj(NakladanieObrazow.DoBitmapy(wynik.Item1, bok, bok), z.Format, z.JakoscJpegWmts), token).ConfigureAwait(False)
             ZapiszPlik(plikDocelowy, dane)
             z.KontrolaPodkladu?.ZapiszWynik(plikDocelowy, maPodklad)
+            pusteWarstwy?.Invoke(puste)
             Return ""
         Catch ex As OperationCanceledException When token.IsCancellationRequested
             Throw
@@ -893,13 +1006,16 @@ Public NotInheritable Class PobieranieSegmentow
     ''' Pobiera grupy warstw obszaru i nakłada je z kryciem. Wynik: (piksele ARGB wierszami, pusty tekst) albo (Nothing, błąd).
     ''' Grupa w trybie „Tylko w lukach” jest pobierana dopiero po grupie leżącej nad nią i tylko wtedy, gdy ta ma luki
     ''' (przezroczyste piksele); wtedy wywoływane jest <paramref name="poUzupelnieniu"/>.
+    ''' Gdy podano <paramref name="pusteWarstwy"/>, podkład i cieniowanie, które wróciły puste, są raz od razu ponawiane,
+    ''' a nazwy nadal pustych trafiają do tej listy (<see cref="PustaWarstwa"/>).
     ''' </summary>
     Friend Shared Async Function ZlozWarstwyAsync(z As ZadaniePobierania, grupy As List(Of GrupaZapytania),
                                                   uslugiWmts As Dictionary(Of String, ZrodloWmts), zasieg As Zasieg, bok As Integer,
                                                   token As CancellationToken,
                                                   Optional ukladyZastepcze As ConcurrentDictionary(Of String, UkladWspolrzednych) = Nothing,
                                                   Optional poUzupelnieniu As Action = Nothing,
-                                                  Optional sprawdzGrupe As Action(Of GrupaZapytania, Integer()) = Nothing) As Task(Of Tuple(Of Integer(), String))
+                                                  Optional sprawdzGrupe As Action(Of GrupaZapytania, Integer()) = Nothing,
+                                                  Optional pusteWarstwy As List(Of String) = Nothing) As Task(Of Tuple(Of Integer(), String))
         Dim piksele(bok * bok - 1) As Integer
         Dim i As Integer = 0
         While i < grupy.Count
@@ -923,11 +1039,26 @@ Public NotInheritable Class PobieranieSegmentow
             End If
             Dim px = Await PikseleGrupyAsync(z, grupy, i, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
             If px.Item2 <> "" Then Return px
+            If pusteWarstwy IsNot Nothing AndAlso CzySprawdzacPustke(z, grupy, i) AndAlso PustaWarstwa.CzyPusta(px.Item1) Then
+                'jedno szybkie ponowienie - chwilowa pustka serwera często mija po kilku sekundach; dalsze próby w rundach PobierzAsync
+                Await Task.Delay(Math.Max(0, PrzerwaSzybkiegoPonowieniaMs), token).ConfigureAwait(False)
+                Dim ponowne = Await PikseleGrupyAsync(z, grupy, i, uslugiWmts, zasieg, bok, token, ukladyZastepcze).ConfigureAwait(False)
+                If ponowne.Item2 = "" Then px = ponowne
+                If ponowne.Item2 <> "" OrElse PustaWarstwa.CzyPusta(px.Item1) Then pusteWarstwy.Add(String.Join(",", g.Warstwy))
+            End If
             sprawdzGrupe?.Invoke(g, px.Item1)
             NakladanieWarstw.Naloz(piksele, px.Item1, g.Krycie, g.TrybMieszania)
             i += 1
         End While
         Return Tuple.Create(piksele, "")
+    End Function
+
+    ''' <summary>
+    ''' Czy sprawdzać pustkę grupy. Warstwy map historycznych objęte <see cref="KontrolaPokryciaPodkladu"/> są pomijane:
+    ''' ich luki są celowe (arkusze nie pokrywają całego obszaru), a brak danych zgłasza sama kontrola podkładu.
+    ''' </summary>
+    Private Shared Function CzySprawdzacPustke(z As ZadaniePobierania, grupy As List(Of GrupaZapytania), i As Integer) As Boolean
+        Return PustaWarstwa.CzySprawdzac(grupy, i) AndAlso Not (z.KontrolaPodkladu IsNot Nothing AndAlso z.KontrolaPodkladu.ObejmujeGrupe(grupy(i)))
     End Function
 
     ''' <summary>Piksele jednej grupy warstw segmentu: (piksele ARGB, pusty tekst) albo (Nothing, błąd z nazwą warstwy).</summary>

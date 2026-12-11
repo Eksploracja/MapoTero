@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
@@ -416,7 +416,8 @@ Public Class ZestawWarstwTesty
         Assert.Equal(100, z(0).Krycie)
         Assert.Equal(TrybMieszania.RzezbaTerenu, z(1).TrybMieszania)
         Assert.Equal(70, z(1).Krycie)
-        Assert.Equal(TrybMieszania.Mnozenie, z(2).TrybMieszania)
+        ' hipsometria nad ortofotomapą: Nakładka (pomiar 2026-12-10: zachowuje kontrast zdjęcia 0,98, Mnożenie 0,79)
+        Assert.Equal(TrybMieszania.Nakladka, z(2).TrybMieszania)
         Assert.Equal(50, z(2).Krycie)
         Assert.Equal(TrybMieszania.Zwykly, z(3).TrybMieszania)
         Assert.Equal(100, z(3).Krycie)

@@ -205,7 +205,7 @@ Partial Public Class Form1
     ''' <summary>
     ''' Menu główne w kolejności pracy: Sesja pobierania → Eksport → Narzędzia → Pomoc.
     ''' Menu „Eksport” rozdziela wyraźnie narzędzia działające od razu po zaznaczeniu (Szybki kreator),
-    ''' narzędzia wymagające pobranych segmentów sesji oraz konwersję/wysyłkę gotowych plików z dysku.
+    ''' narzędzia wymagające pobranych segmentów sesji oraz podgląd, konwersję i wysyłkę gotowych plików z dysku.
     ''' </summary>
     Private Sub UlozMenuPracy()
         Dim sesja = SesjaToolStripMenuItem.DropDownItems
@@ -291,10 +291,14 @@ Partial Public Class Form1
         }
         PrzeslijNaTelefonToolStripMenuItem.Text = "Prześlij mapę na telefon (Wi-Fi)…"
         KopiujNaGarminaToolStripMenuItem.Text = "Kopiuj mapę na Garmina (USB)…"
+        Dim podgladMbtiles As New ToolStripMenuItem("Podgląd pliku MBTiles…", Nothing, AddressOf OtworzPodgladMbtiles) With {
+            .Name = "PodgladMbtilesToolStripMenuItem",
+            .ToolTipText = "Otwórz rastrową mapę MBTiles z dysku i sprawdź zapisane poziomy powiększenia"
+        }
 
         _menuEksportGlowne = New ToolStripMenuItem("Eksport") With {
             .Name = "EksportMenuToolStripMenuItem",
-            .ToolTipText = "Szybki kreator mapy, eksport pobranych segmentów oraz konwersja i wysyłka gotowych plików z dysku"
+            .ToolTipText = "Szybki kreator mapy, eksport pobranych segmentów oraz podgląd, konwersja i wysyłka gotowych plików z dysku"
         }
         _menuEksportGlowne.DropDownItems.AddRange(New ToolStripItem() {
             naglowekBezPobierania,
@@ -308,6 +312,7 @@ Partial Public Class Form1
             EksportCadToolStripMenuItem,
             New ToolStripSeparator(),
             naglowekZPlikow,
+            podgladMbtiles,
             _menuKonwertujMape,
             PrzeslijNaTelefonToolStripMenuItem,
             KopiujNaGarminaToolStripMenuItem
@@ -346,6 +351,15 @@ Partial Public Class Form1
             New ToolStripSeparator(),
             UstawieniaToolStripMenuItem
         })
+    End Sub
+
+    Private Sub OtworzPodgladMbtiles(sender As Object, e As EventArgs)
+        Using dialog As New OpenFileDialog With {
+            .Title = "Wybierz mapę MBTiles do podglądu",
+            .Filter = "Pliki MBTiles (*.mbtiles)|*.mbtiles"
+        }
+            If dialog.ShowDialog(Me) = DialogResult.OK Then FormPodgladMbtiles.Pokaz(Me, dialog.FileName)
+        End Using
     End Sub
 
     Private Function CzyBiezacaSesjaMaSegmenty() As Boolean

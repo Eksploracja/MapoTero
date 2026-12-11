@@ -137,9 +137,14 @@ Public Class FormWybierzDodatkowaWarstwe
 
     Private _wybranaWarstwa As WarstwaWybrana = Nothing
 
-    Public Sub New(zrodla As Dictionary(Of String, PlikWarstw), Optional juzDodane As ZestawWarstw = Nothing)
+    ' Udział białego papieru w próbce podkładu (dobór trybu cieniowania); Nothing - bez próbki
+    Private ReadOnly _udzialBieli As Func(Of WarstwaWybrana, Double?)
+
+    Public Sub New(zrodla As Dictionary(Of String, PlikWarstw), Optional juzDodane As ZestawWarstw = Nothing,
+                   Optional udzialBieli As Func(Of WarstwaWybrana, Double?) = Nothing)
         _zrodla = zrodla
         _juzDodane = juzDodane
+        _udzialBieli = udzialBieli
         Text = "Wybierz warstwę do dodania do kompozycji"
         FormBorderStyle = FormBorderStyle.FixedDialog
         MaximizeBox = False
@@ -485,8 +490,9 @@ Public Class FormWybierzDodatkowaWarstwe
         Dim tryb As TrybMieszania = TrybMieszania.Zwykly
         Dim krycie As Integer = ZestawWarstw.PelneKrycie
         If maInneWarstwy AndAlso rola = RolaWarstwy.Cieniowanie Then
-            tryb = TrybMieszania.RzezbaTerenu
-            krycie = 70
+            Dim podklad = DoborCieniowania.PodkladPod(_juzDodane.Warstwy, _juzDodane.Liczba)
+            tryb = DoborCieniowania.TrybDlaPodkladu(podklad, If(podklad Is Nothing OrElse _udzialBieli Is Nothing, Nothing, _udzialBieli(podklad)))
+            krycie = DoborCieniowania.KrycieCieniowania
         ElseIf maInneWarstwy AndAlso rola = RolaWarstwy.Hipsometria Then
             tryb = TrybMieszania.Mnozenie
             krycie = 50

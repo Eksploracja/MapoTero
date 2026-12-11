@@ -51,6 +51,7 @@ Partial Public Class FormEksport
 
     Private _grpWynik As GroupBox
     Private _btnZamknij As Button
+    Private _btnPodgladMbtiles As Button
 
     Private ReadOnly _czcionkiUkladu As New List(Of Font)()
     Private _fBold As Font
@@ -774,6 +775,17 @@ Partial Public Class FormEksport
         }
         ToolTip1.SetToolTip(btnWyslijNaTelefon, "Prześlij wyeksportowaną mapę bezpośrednio na telefon (Wi-Fi / QR) lub skopiuj na urządzenie Garmin.")
 
+        _btnPodgladMbtiles = New Button With {
+            .Name = "btnPodgladMbtiles",
+            .Text = "Podgląd mapy",
+            .Visible = False,
+            .Location = New Point(384, 558),
+            .Size = New Size(112, 28),
+            .UseVisualStyleBackColor = True
+        }
+        ToolTip1.SetToolTip(_btnPodgladMbtiles, "Pokazuje poziomy zapisane w pliku MBTiles.")
+        AddHandler _btnPodgladMbtiles.Click, Sub() FormPodgladMbtiles.Pokaz(Me, _wyeksportowanyPlikSesji)
+
         btnEksportuj = New Button With {
             .Name = "btnEksportuj",
             .Text = "Eksportuj mapę",
@@ -804,7 +816,7 @@ Partial Public Class FormEksport
         Me.CancelButton = _btnZamknij
         StylOkien.StylDialogu(Me, btnEksportuj)
 
-        Me.Controls.AddRange({btnPokazPlik, btnWyslijNaTelefon, btnEksportuj, btnPrzerwij, _btnZamknij})
+        Me.Controls.AddRange({btnPokazPlik, btnWyslijNaTelefon, _btnPodgladMbtiles, btnEksportuj, btnPrzerwij, _btnZamknij})
     End Sub
 
     Private Sub UstawStylPrzyciskuEksportuj(aktywny As Boolean)
@@ -913,7 +925,7 @@ Partial Public Class FormEksport
                 If Me.Bottom > ekran.Bottom Then Me.Top = Math.Max(ekran.Top, ekran.Bottom - Me.Height)
             End If
 
-            For Each b As Control In {btnPokazPlik, btnWyslijNaTelefon, btnEksportuj, btnPrzerwij, _btnZamknij}
+            For Each b As Control In {btnPokazPlik, btnWyslijNaTelefon, _btnPodgladMbtiles, btnEksportuj, btnPrzerwij, _btnZamknij}
                 b.Top = dolY
             Next
             Dim btnPomoc = TryCast(Me.Controls("btnPomoc"), Button)
@@ -924,6 +936,7 @@ Partial Public Class FormEksport
                     btnWyslijNaTelefon.Left = btnPokazPlik.Right + Sx(6)
                 End If
             End If
+            _btnPodgladMbtiles.Left = btnWyslijNaTelefon.Right + Sx(6)
         Finally
             Me.ResumeLayout(False)
         End Try

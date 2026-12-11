@@ -130,7 +130,8 @@ Friend NotInheritable Class AdapterSesjiCli
             .LiczbaWatkow = Math.Max(1, Ustawienia.LiczbaWatkow),
             .LimitCzasuSekundy = Math.Max(30, Ustawienia.LimitCzasuSekundy),
             .IloscProb = Math.Max(1, Ustawienia.IloscProbPobrania),
-            .PrzerwaSekundy = 1
+            .PrzerwaSekundy = 1,
+            .PrzerwyPonowienPustych = PustaWarstwa.PrzerwyZTekstu(Ustawienia.PrzerwyPonowienPustychWarstw)
         }
 
         Dim postepPobierania As New BezposredniPostep(Of PostepPobierania)(

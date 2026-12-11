@@ -79,6 +79,7 @@ Public Class Form2
             'pobieranie
             Ustaw(nudIloscProb, u.IloscProbPobrania)
             Ustaw(nudPrzerwa, u.PrzerwaMiedzyProbami)
+            txtPustePrzerwy.Text = u.PrzerwyPonowienPustychWarstw
             Ustaw(nudWatki, u.LiczbaWatkow)
             Ustaw(nudLimitCzasu, u.LimitCzasuSekundy)
             chkZachowajKafle.Checked = u.ZachowajKafleWmts
@@ -179,6 +180,7 @@ Public Class Form2
         'pobieranie
         u.IloscProbPobrania = CInt(nudIloscProb.Value)
         u.PrzerwaMiedzyProbami = CInt(nudPrzerwa.Value)
+        u.PrzerwyPonowienPustychWarstw = PustaWarstwa.TekstPrzerw(PustaWarstwa.PrzerwyZTekstu(txtPustePrzerwy.Text))
         u.LiczbaWatkow = CInt(nudWatki.Value)
         u.LimitCzasuSekundy = CInt(nudLimitCzasu.Value)
         u.ZachowajKafleWmts = chkZachowajKafle.Checked

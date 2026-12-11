@@ -21,10 +21,38 @@ Public Class StanSegmentowSesji
     Public Property PoprzednieObrazy As Integer
     Public Property PierwszaPrzyczyna As String = ""
     Public Property Problemy As New List(Of ProblemSegmentuSesji)
+    ''' <summary>
+    ''' Segmenty zapisane z pustym podkładem lub cieniowaniem (<see cref="PustaWarstwa"/>). Kolejne pobieranie sesji
+    ''' (wznowienie, „Ponów pobieranie”) składa je od nowa, a scalanie i eksport pytają, czy ponowić.
+    ''' </summary>
+    Public Property PusteWarstwy As New List(Of PustaWarstwaSegmentu)
 
     Public Sub Zapisz(folder As String)
         ZapisAtomowy.Bajty(Path.Combine(folder, NazwaPliku), JsonSerializer.SerializeToUtf8Bytes(Me))
     End Sub
+
+    ''' <summary>
+    ''' Segmenty z pustą warstwą z ostatniego pobrania sesji. Plik stanu może nie mieć wykazu błędów (error.txt):
+    ''' segment z pustą warstwą jest zapisany, więc nie jest brakujący. Odczyt pomija wpisy spoza siatki.
+    ''' </summary>
+    Public Shared Function WczytajPusteWarstwy(folder As String, siatka As Siatka) As List(Of PustaWarstwaSegmentu)
+        Dim wynik As New List(Of PustaWarstwaSegmentu)
+        If String.IsNullOrEmpty(folder) OrElse siatka Is Nothing Then Return wynik
+        Dim plik = Path.Combine(folder, NazwaPliku)
+        If Not File.Exists(plik) Then Return wynik
+        Try
+            Using strumien = File.OpenRead(plik)
+                Dim stan = JsonSerializer.Deserialize(Of StanSegmentowSesji)(strumien)
+                If stan?.PusteWarstwy Is Nothing Then Return wynik
+                wynik.AddRange(stan.PusteWarstwy.Where(Function(p) p IsNot Nothing AndAlso p.Wiersz >= 1 AndAlso p.Wiersz <= siatka.LiczbaWierszy AndAlso
+                                                                    p.Kolumna >= 1 AndAlso p.Kolumna <= siatka.LiczbaKolumn))
+            End Using
+        Catch ex As IOException
+        Catch ex As UnauthorizedAccessException
+        Catch ex As JsonException
+        End Try
+        Return wynik
+    End Function
 
     Public Shared Function Wczytaj(folder As String, siatka As Siatka) As StanSegmentowSesji
         Dim plik As New FileInfo(Path.Combine(folder, NazwaPliku))

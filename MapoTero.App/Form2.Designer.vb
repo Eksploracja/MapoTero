@@ -72,6 +72,8 @@ Partial Class Form2
         Me.chkZachowajKafle = New System.Windows.Forms.CheckBox()
         Me.lblJakoscWmts = New System.Windows.Forms.Label()
         Me.nudJakoscWmts = New System.Windows.Forms.NumericUpDown()
+        Me.lblPustePrzerwy = New System.Windows.Forms.Label()
+        Me.txtPustePrzerwy = New System.Windows.Forms.TextBox()
         Me.btnPrzywroc = New System.Windows.Forms.Button()
         Me.btnOK = New System.Windows.Forms.Button()
         Me.btnAnuluj = New System.Windows.Forms.Button()
@@ -316,9 +318,11 @@ Partial Class Form2
         Me.grpPobieranie.Controls.Add(Me.nudLimitCzasu)
         Me.grpPobieranie.Controls.Add(Me.lblJakoscWmts)
         Me.grpPobieranie.Controls.Add(Me.nudJakoscWmts)
+        Me.grpPobieranie.Controls.Add(Me.lblPustePrzerwy)
+        Me.grpPobieranie.Controls.Add(Me.txtPustePrzerwy)
         Me.grpPobieranie.Location = New System.Drawing.Point(516, 12)
         Me.grpPobieranie.Name = "grpPobieranie"
-        Me.grpPobieranie.Size = New System.Drawing.Size(252, 168)
+        Me.grpPobieranie.Size = New System.Drawing.Size(252, 196)
         Me.grpPobieranie.TabIndex = 5
         Me.grpPobieranie.TabStop = False
         Me.grpPobieranie.Text = "Pobieranie"
@@ -403,7 +407,7 @@ Partial Class Form2
         'grpWmts
         '
         Me.grpWmts.Controls.Add(Me.chkZachowajKafle)
-        Me.grpWmts.Location = New System.Drawing.Point(516, 186)
+        Me.grpWmts.Location = New System.Drawing.Point(516, 214)
         Me.grpWmts.Name = "grpWmts"
         Me.grpWmts.Size = New System.Drawing.Size(252, 48)
         Me.grpWmts.TabIndex = 6
@@ -439,6 +443,22 @@ Partial Class Form2
         Me.nudJakoscWmts.TabIndex = 9
         Me.ToolTip1.SetToolTip(Me.nudJakoscWmts, "Jakość kompresji JPEG segmentów, które program składa z kilku obrazów: z kafli WMTS/XYZ/TMS, z kilku serwerów WMS albo z warstw z kryciem poniżej 100 % lub innym trybem mieszania. Segment z jednego zapytania WMS program zapisuje bez ponownej kompresji.")
         Me.nudJakoscWmts.Value = New Decimal(New Integer() {90, 0, 0, 0})
+        '
+        'lblPustePrzerwy
+        '
+        Me.lblPustePrzerwy.AutoSize = True
+        Me.lblPustePrzerwy.Location = New System.Drawing.Point(12, 166)
+        Me.lblPustePrzerwy.Name = "lblPustePrzerwy"
+        Me.lblPustePrzerwy.TabIndex = 10
+        Me.lblPustePrzerwy.Text = "Pusta warstwa: ponów po [s]"
+        '
+        'txtPustePrzerwy
+        '
+        Me.txtPustePrzerwy.Location = New System.Drawing.Point(164, 163)
+        Me.txtPustePrzerwy.Name = "txtPustePrzerwy"
+        Me.txtPustePrzerwy.Size = New System.Drawing.Size(74, 20)
+        Me.txtPustePrzerwy.TabIndex = 11
+        Me.ToolTip1.SetToolTip(Me.txtPustePrzerwy, "Przerwy przed kolejnymi próbami złożenia segmentu, w którym podkład lub cieniowanie wróciło z serwera puste (np. ""30; 120; 300""). Serwery Geoportalu potrafią chwilowo odesłać pusty obraz dla obszaru z danymi. Puste pole - bez ponawiania.")
         '
         'btnPrzywroc
         '
@@ -547,6 +567,8 @@ Partial Class Form2
     Friend WithEvents nudIloscProb As System.Windows.Forms.NumericUpDown
     Friend WithEvents lblPrzerwa As System.Windows.Forms.Label
     Friend WithEvents nudPrzerwa As System.Windows.Forms.NumericUpDown
+    Friend WithEvents lblPustePrzerwy As System.Windows.Forms.Label
+    Friend WithEvents txtPustePrzerwy As System.Windows.Forms.TextBox
     Friend WithEvents lblWatki As System.Windows.Forms.Label
     Friend WithEvents nudWatki As System.Windows.Forms.NumericUpDown
     Friend WithEvents lblLimitCzasu As System.Windows.Forms.Label

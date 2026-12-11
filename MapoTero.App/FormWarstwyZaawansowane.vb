@@ -153,10 +153,12 @@ Public Class FormWarstwyZaawansowane
         _btnUlozAutomatycznie.Location = New Point(_btnDodajWarstwe.Right + 6, pasekDolny)
         _btnUlozAutomatycznie.Size = New Size(155, WysokoscPrzycisku)
         _btnUlozAutomatycznie.Text = "⚡ Ułóż automatycznie"
-        _podpowiedz.SetToolTip(_btnUlozAutomatycznie, "Porządkuje zestaw warstw (podkłady → cieniowanie → hipsometria → nakładki) i dobiera domyślne krycie oraz tryb mieszania.")
+        _podpowiedz.SetToolTip(_btnUlozAutomatycznie, "Porządkuje zestaw warstw (podkłady → cieniowanie → hipsometria → nakładki) i dobiera domyślne krycie oraz tryb mieszania." & vbCrLf &
+                               "Na próbce podglądu sprawdza, czy każda warstwa jest widoczna: drugi podkład 100% zasłaniający niższy dostaje tryb zachowujący obie mapy." & vbCrLf &
+                               "Krycie i tryby wybrane ręcznie zostają - problem z nimi opisuje komunikat pod listą warstw.")
         AddHandler _btnUlozAutomatycznie.Click,
             Sub(s, e)
-                If _zestaw.UlozAutomatycznie() Then
+                If _zestaw.UlozAutomatycznie(AddressOf _silnik.UdzialBieli, AddressOf _silnik.PikseleWarstwy) Then
                     _zaznaczona = Math.Min(_zaznaczona, _zestaw.Liczba - 1)
                     PoZmianieListy()
                 End If
@@ -415,7 +417,7 @@ Public Class FormWarstwyZaawansowane
         Dim grupy = _zestaw.GrupyZapytan()
         Dim wms As Integer = grupy.Where(Function(g) Not g.CzyKafelkowa).Count()
         Dim serwery As Integer = grupy.Select(Function(g) g.Adres.ToLowerInvariant()).Distinct().Count()
-        Dim ostrzezenie = _zestaw.OstrzezenieKolejnosci(AddressOf Form1.NazwaWarstwy)
+        Dim ostrzezenie = _zestaw.OstrzezenieKolejnosci(AddressOf Form1.NazwaWarstwy, AddressOf _silnik.PikseleWarstwy)
         Dim ostrzezenieNakladki As String = If(ostrzezenie <> "", " " & ostrzezenie, "")
         _lblZapytania.Text = "Zapytań WMS na segment: " & wms &
             If(grupy.Count > wms, ", warstw z kafli: " & (grupy.Count - wms), "") &
@@ -658,7 +660,7 @@ Public Class FormWarstwyZaawansowane
             Exit Sub
         End If
 
-        Using dlg As New FormWybierzDodatkowaWarstwe(zrodla, _zestaw)
+        Using dlg As New FormWybierzDodatkowaWarstwe(zrodla, _zestaw, AddressOf _silnik.UdzialBieli)
             If dlg.ShowDialog(Me) = DialogResult.OK AndAlso dlg.WybranaWarstwa IsNot Nothing Then
                 Dim nowa = dlg.WybranaWarstwa
                 If _zestaw.Warstwy.Any(Function(w) w.TaSama(nowa.Adres, nowa.Nazwa)) Then

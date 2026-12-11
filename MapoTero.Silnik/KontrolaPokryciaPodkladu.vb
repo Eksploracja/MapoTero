@@ -19,6 +19,11 @@ Public NotInheritable Class KontrolaPokryciaPodkladu
         _maska = maska
     End Sub
 
+    ''' <summary>Czy grupa zawiera warstwę objętą kontrolą (mapę historyczną z możliwymi lukami).</summary>
+    Friend Function ObejmujeGrupe(grupa As GrupaZapytania) As Boolean
+        Return grupa IsNot Nothing AndAlso grupa.Warstwy.Any(Function(w) _warstwy.Contains((grupa.Adres, w)))
+    End Function
+
     Friend Function ZawieraDane(grupa As GrupaZapytania, piksele As Integer(), segment As Zasieg, bok As Integer) As Boolean
         If piksele Is Nothing OrElse Not grupa.Warstwy.Any(Function(w) _warstwy.Contains((grupa.Adres, w))) Then Return False
         Dim krokX = segment.Wysokosc / bok

@@ -85,7 +85,7 @@ Partial Class FormZasiegXY
         'lblYPrawy
         '
         Me.lblYPrawy.AutoSize = True
-        Me.lblYPrawy.Location = New System.Drawing.Point(180, 72)
+        Me.lblYPrawy.Location = New System.Drawing.Point(180, 69)
         Me.lblYPrawy.Name = "lblYPrawy"
         Me.lblYPrawy.Size = New System.Drawing.Size(117, 13)
         Me.lblYPrawy.TabIndex = 4
@@ -102,7 +102,7 @@ Partial Class FormZasiegXY
         'lblYLewy
         '
         Me.lblYLewy.AutoSize = True
-        Me.lblYLewy.Location = New System.Drawing.Point(15, 72)
+        Me.lblYLewy.Location = New System.Drawing.Point(15, 69)
         Me.lblYLewy.Name = "lblYLewy"
         Me.lblYLewy.Size = New System.Drawing.Size(115, 13)
         Me.lblYLewy.TabIndex = 2
@@ -119,7 +119,7 @@ Partial Class FormZasiegXY
         'lblXDol
         '
         Me.lblXDol.AutoSize = True
-        Me.lblXDol.Location = New System.Drawing.Point(97, 122)
+        Me.lblXDol.Location = New System.Drawing.Point(97, 119)
         Me.lblXDol.Name = "lblXDol"
         Me.lblXDol.Size = New System.Drawing.Size(118, 13)
         Me.lblXDol.TabIndex = 6
@@ -136,7 +136,7 @@ Partial Class FormZasiegXY
         'lblXGora
         '
         Me.lblXGora.AutoSize = True
-        Me.lblXGora.Location = New System.Drawing.Point(97, 22)
+        Me.lblXGora.Location = New System.Drawing.Point(97, 19)
         Me.lblXGora.Name = "lblXGora"
         Me.lblXGora.Size = New System.Drawing.Size(114, 13)
         Me.lblXGora.TabIndex = 0

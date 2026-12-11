@@ -165,9 +165,9 @@ Partial Class FormEksportCad
         '
         'btnKorektaCad
         '
-        Me.btnKorektaCad.Location = New System.Drawing.Point(315, 16)
+        Me.btnKorektaCad.Location = New System.Drawing.Point(323, 16)
         Me.btnKorektaCad.Name = "btnKorektaCad"
-        Me.btnKorektaCad.Size = New System.Drawing.Size(171, 23)
+        Me.btnKorektaCad.Size = New System.Drawing.Size(165, 23)
         Me.btnKorektaCad.TabIndex = 6
         Me.btnKorektaCad.Text = "Korekta obrazów w folderze…"
         Me.ToolTip1.SetToolTip(Me.btnKorektaCad, "Wsadowa optymalizacja rastrów pod CAD (np. stonowane podkłady lub wysoki kontrast skanów).")

@@ -46,6 +46,11 @@ Public Class UstawieniaProgramu
     Public Property IloscProbPobrania As Integer = 3
     ''' <summary>Przerwa między kolejnymi próbami [s].</summary>
     Public Property PrzerwaMiedzyProbami As Integer = 5
+    ''' <summary>
+    ''' Przerwy [s] przed rundami ponawiania segmentów z pustym podkładem lub cieniowaniem, np. "30; 120; 300"
+    ''' (<see cref="PustaWarstwa"/>); pusty tekst - bez rund.
+    ''' </summary>
+    Public Property PrzerwyPonowienPustychWarstw As String = PustaWarstwa.TekstPrzerw(PustaWarstwa.DomyslnePrzerwySekundy)
     ''' <summary>Liczba segmentów pobieranych jednocześnie.</summary>
     Public Property LiczbaWatkow As Integer = 4
     ''' <summary>Limit czasu oczekiwania na odpowiedź serwera [s].</summary>
@@ -271,6 +276,7 @@ Public Class UstawieniaProgramu
         Numeracja = u.Tekst("numeracja_", u.Tekst("numeracja", Numeracja))
         IloscProbPobrania = Math.Clamp(u.Calkowita("iloscProbPobrania", IloscProbPobrania), 1, 20)
         PrzerwaMiedzyProbami = Math.Clamp(u.Calkowita("przerwaMiedzyProbami", PrzerwaMiedzyProbami), 0, 300)
+        PrzerwyPonowienPustychWarstw = PustaWarstwa.TekstPrzerw(PustaWarstwa.PrzerwyZTekstu(u.Tekst("przerwyPustychWarstw", PrzerwyPonowienPustychWarstw)))
         SrodekMapySzerokosc = u.Tekst("x_start", SrodekMapySzerokosc)
         SrodekMapyDlugosc = u.Tekst("y_start", SrodekMapyDlugosc)
         SkalaMapy = u.Tekst("zoom_start", SkalaMapy)
@@ -378,6 +384,7 @@ Public Class UstawieniaProgramu
         u.Ustaw("numeracja_", Numeracja)
         u.Ustaw("iloscProbPobrania", IloscProbPobrania)
         u.Ustaw("przerwaMiedzyProbami", PrzerwaMiedzyProbami)
+        u.Ustaw("przerwyPustychWarstw", PrzerwyPonowienPustychWarstw)
         u.Ustaw("x_start", SrodekMapySzerokosc.Replace(","c, "."c))
         u.Ustaw("y_start", SrodekMapyDlugosc.Replace(","c, "."c))
         u.Ustaw("zoom_start", SkalaMapy.Replace(","c, "."c))
@@ -459,6 +466,7 @@ Public Class UstawieniaProgramu
         Numeracja = "NrWiersza_NrKolumny"
         IloscProbPobrania = 3
         PrzerwaMiedzyProbami = 5
+        PrzerwyPonowienPustychWarstw = PustaWarstwa.TekstPrzerw(PustaWarstwa.DomyslnePrzerwySekundy)
         LiczbaWatkow = 4
         LimitCzasuSekundy = 120
         ZachowajKafleWmts = False

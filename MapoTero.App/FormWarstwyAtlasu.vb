@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports MapoTero.Core
 
 Friend NotInheritable Class WarstwaAtlasu
@@ -77,7 +77,12 @@ Friend NotInheritable Class FormWarstwyAtlasu
         stopka.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
         stopka.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         stopka.Controls.Add(pomoc, 0, 0)
-        stopka.Controls.Add(Pasek(ok, anuluj), 2, 0)
+        'panel przycisków bez Dock.Fill i bez zawijania: przy Dock.Fill dostawał szerokość od kolumny AutoSize,
+        'zawijał Anuluj do drugiego wiersza, a stopka (wysokość jednego wiersza) go ucinała
+        Dim przyciski As New FlowLayoutPanel With {.AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                                                   .WrapContents = False, .Anchor = AnchorStyles.Right, .Margin = New Padding(0)}
+        przyciski.Controls.AddRange({ok, anuluj})
+        stopka.Controls.Add(przyciski, 2, 0)
         panel.Controls.Add(stopka, 0, 4)
         Controls.Add(panel)
         AcceptButton = ok

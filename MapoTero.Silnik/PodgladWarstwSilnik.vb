@@ -78,6 +78,25 @@ Public Class PodgladWarstwSilnik
         Return _buforWarstw.ContainsKey(Klucz(w, przezroczysty))
     End Function
 
+    ''' <summary>Piksele ARGB warstwy z bieżącej próbki (bez przezroczystego tła albo z nim) lub Nothing, gdy jej nie pobrano.</summary>
+    Public Function PikseleWarstwy(w As WarstwaWybrana) As Integer()
+        Dim px As Integer() = Nothing
+        If _buforWarstw.TryGetValue(Klucz(w, False), px) OrElse _buforWarstw.TryGetValue(Klucz(w, True), px) Then Return px
+        Return Nothing
+    End Function
+
+    ''' <summary>Udział białego papieru w próbce podkładu (<see cref="DoborCieniowania"/>) lub Nothing, gdy próbki brak.</summary>
+    Public Function UdzialBieli(w As WarstwaWybrana) As Double?
+        Return DoborCieniowania.UdzialBieli(PikseleWarstwy(w))
+    End Function
+
+    ''' <summary>Rozmiar piksela bieżącej próbki [m]; 0 - brak parametrów.</summary>
+    Public ReadOnly Property PikselProbki As Double
+        Get
+            Return _ostatniPiksel
+        End Get
+    End Property
+
     ''' <summary>Liczba warstw znajdujących się w buforze.</summary>
     Public ReadOnly Property LiczbaWarstwWBuforze As Integer
         Get
@@ -297,7 +316,9 @@ Public Class PodgladWarstwSilnik
             Dim czyTransparent As Boolean = (i > 0 AndAlso Not w.CzyKafelkowa)
             Dim obraz() As Integer = Nothing
             If _buforWarstw.TryGetValue(Klucz(w, czyTransparent), obraz) OrElse (i = 0 AndAlso _buforWarstw.TryGetValue(Klucz(w, True), obraz)) Then
-                NakladanieWarstw.Naloz(piksele, obraz, w.Krycie, w.TrybMieszania)
+                ' najniższa warstwa zawsze zwykle: przy pobieraniu leży na przezroczystym tle, więc jej tryb nie działa;
+                ' na szachownicy podglądu Ekran lub Jaśniej dawały biel zamiast mapy (różnica z eksportem 82-150 poziomów)
+                NakladanieWarstw.Naloz(piksele, obraz, w.Krycie, If(i = 0, TrybMieszania.Zwykly, w.TrybMieszania))
             End If
         Next
 

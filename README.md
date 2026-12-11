@@ -1,4 +1,4 @@
-# MapoTero
+﻿# MapoTero
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)](LICENSE)
 [![Platforma](https://img.shields.io/badge/.NET-10-purple?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
@@ -17,6 +17,14 @@
 ![Główne okno programu MapoTero](pomoc/obrazy/03-okno-glowne.png)
 
 ## Aktualności
+
+**Ponawianie pustych warstw.** Serwery Geoportalu (np. skany map topograficznych 1:10 000 z 1965 r.) potrafią chwilowo odesłać pusty obraz dla obszaru z danymi. Gdy w segmencie złożonym z kilku warstw podkład albo cieniowanie wróci puste, program od razu ponawia tę warstwę, a po pobraniu składa taki segment od nowa w trzech rundach z rosnącą przerwą (domyślnie 30 s, 2 min i 5 min; *Ustawienia → Pobieranie → Pusta warstwa: ponów po [s]*). Puste nakładki (szlaki, działki, zabytki) są normalne i nie są ponawiane. Jeśli warstwa pozostanie pusta, przed scaleniem i eksportem program pokaże listę warstw z liczbą segmentów i zapyta: „Ponów jeszcze raz” albo „Scal mimo to”. Wznowienie pobierania sesji także składa te segmenty od nowa.
+
+**Mikser sprawdza, czy każda warstwa jest widoczna.** Program mierzy na próbce podglądu, czy usunięcie warstwy zmienia obraz. Jeśli warstwa jest całkowicie zasłonięta (np. drugi podkład z kryciem 100% w trybie „Zwykły”, „Tylko w lukach” pod warstwą bez luk) albo jej tryb mieszania nic nie zmienia (np. ortofotomapa w trybie „Jaśniej” nad jasną mapą), pod listą warstw pojawia się ostrzeżenie. Ostrzeżenie dostają też: krycie 10% i mniej, dwa cieniowania naraz, tryby „Ekran” i „Jaśniej” na białym papierze, „Tylko w lukach” na wierzchu oraz najniższa warstwa z kryciem poniżej 100%. „Ułóż automatycznie” zmienia tylko ustawienia domyślne. Wyższy podkład, który zasłania niższy, dostaje „Mnożenie” (dwie mapy), „Nakładkę” (mapa nad ortofotomapą) albo „Mnożenie 70%” (ortofotomapa nad mapą). Hipsometria nad mapą barwną i ortofotomapą dostaje „Nakładkę”, bo nie przyciemnia mapy, a na białym papierze zostaje „Mnożenie”. Krycie i tryby wybrane ręcznie zostają. Podgląd najniższej warstwy w trybie „Ekran” lub „Jaśniej” pokazywał biel zamiast mapy, choć pobrana mapa była poprawna; teraz podgląd zgadza się z pobraną mapą.
+
+**Cieniowanie rzeźby dobrane do mapy.** Cieniowanie dodane na mapę z przewagą białego papieru (np. skany map 1:10 000 z 1965 r.) dostaje tryb „Mnożenie” z kryciem 70%. Rzeźba jest wtedy łagodniejsza i widać obie strony stoku. Na mapach barwnych i ortofotomapie zostaje tryb „Rzeźba terenu”, który nie szarzy kolorów. Program mierzy udział bieli w próbce podglądu, a „Ułóż automatycznie” dobiera tryb ponownie. Tak samo działa szybki kreator: na poziomie 1:10 000 mapy topograficznej GUGiK (w dużej części skan z 1965 r.) styl dostaje mnożenie o tej samej sile rzeźby. Kreator pobiera też podkład bez przezroczystego tła, chyba że jest to mapa historyczna z lukami między arkuszami.
+
+**Podgląd zapisanej mapy MBTiles.** Po zapisie wybierz „Podgląd mapy”, aby obejrzeć na komputerze rzeczywiste kafle i przejścia między poziomami powiększenia. Wcześniejszy plik otworzysz z menu Eksport, w sekcji „Z gotowych plików na dysku”.
 
 **Wybór sposobu pracy przy pierwszym starcie.** Nowy użytkownik widzi okno „Jak chcesz zacząć?” z dwoma wejściami: Szybki kreator mapy (zalecany) albo okno główne. Pole „Nie pokazuj ponownie” wyłącza to okno, a menu Pomoc → „Sposób pracy przy starcie…” otwiera je ponownie.
 
@@ -106,6 +114,7 @@ Sumy kontrolne SHA-256 i wynik skanu VirusTotal znajdziesz w opisie każdego [wy
 5. **Wyeksportuj lub scal mapę:**
    * **Telefon, Garmin lub scalony arkusz:** otwórz *Eksport > Eksportuj mapę (telefon, Garmin, GIS)...* (`Ctrl+E`), *Eksport > Zapisz jako jeden arkusz...* (`Ctrl+L`) albo kliknij **Eksportuj pobraną mapę…** w karcie *Stan sesji* (przycisk jest widoczny także po pobraniu z brakami), aby zapisać mapę jako MBTiles, OGC GeoPackage (`.gpkg`), Garmin JNX/KMZ, SQLiteDB, OruxMaps albo scalony arkusz *GeoTIFF / JPEG / PNG* (format *Arkusz*). Z tego okna możesz także wysłać plik na telefon przez **Wi-Fi (kod QR)** lub zapisać prosto na podłączony **Garmin USB**.
    * **Łączenie pobranych sesji w mapę wieloskalową:** jeśli pobrałeś różne mapy dla tego samego terenu do osobnych folderów sesji, wybierz *Eksport > Połącz kilka sesji w mapę wieloskalową (MBTiles / GPKG)...* (lub kliknij *Wieloskalowy...* w oknie eksportu).
+   * **Sprawdzenie zapisanego MBTiles.** Kliknij *Podgląd mapy* po zapisie lub wybierz *Eksport → Podgląd pliku MBTiles…*. Przesuwaj mapę myszą, zmieniaj powiększenie kółkiem lub wybierz poziom `z` z listy. Podgląd działa offline, a w miejscach bez zapisanych kafli widać tło.
    * **Programy CAD:** wybierz *Eksport > Eksport do CAD* (albo kliknij *Eksport do CAD…* w oknie eksportu), aby utworzyć rysunek DXF, skrypt `SCRIPT` (`.scr`) lub program LISP (`APPLOAD`) wstawiający mapę na warstwy `MAPOTERO_...` (przy dużej liczbie segmentów skorzystaj w tym oknie z przycisku *Utwórz arkusz…*, który domyślnie podpowiada JPEG z world file; ten sam zestaw plików CAD tworzy też Szybki kreator mapy dla celu *Projekt CAD*).
    * **Gotowe mapy z dysku (OziExplorer, GeoTIFF):** wybierz *Eksport > Konwertuj mapę z dysku (OziExplorer, GeoTIFF)...* albo przeciągnij plik `.map` / `.tif` na okno programu, aby przeliczyć je na MBTiles, GeoPackage, SQLiteDB, OruxMaps, Garmin KMZ lub JNX (z korektą obrazu i wysyłką).
 

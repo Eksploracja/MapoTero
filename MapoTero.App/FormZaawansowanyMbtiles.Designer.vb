@@ -295,11 +295,11 @@ Partial Class FormZaawansowanyMbtiles
         'tbZoom
         '
         Me.tbZoom.AutoSize = False
-        Me.tbZoom.Location = New System.Drawing.Point(85, 25)
+        Me.tbZoom.Location = New System.Drawing.Point(90, 25)
         Me.tbZoom.Maximum = 20
         Me.tbZoom.Minimum = 6
         Me.tbZoom.Name = "tbZoom"
-        Me.tbZoom.Size = New System.Drawing.Size(170, 30)
+        Me.tbZoom.Size = New System.Drawing.Size(165, 30)
         Me.tbZoom.TabIndex = 2
         Me.tbZoom.TickStyle = System.Windows.Forms.TickStyle.None
         Me.tbZoom.Value = 14

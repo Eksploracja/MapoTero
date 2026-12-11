@@ -1,4 +1,4 @@
-'Copyright (C) <2026> pajakt, Kazimierz Niecikowski
+﻿'Copyright (C) <2026> pajakt, Kazimierz Niecikowski
 'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
@@ -45,6 +45,12 @@ Public Class StylKreatora
     Public Property ZmianyWygladu As New ZestawWarstw.ZmianyWygladu()
     ''' <summary>Plan skal ustawiony w oknie „Ustawienia skal” (Nothing - plan automatyczny).</summary>
     Public Property PlanWlasny As List(Of PlanStopnia)
+
+    ''' <summary>
+    ''' Udział białego papieru w próbce podkładu (podkład, piksel stopnia) albo Nothing - do doboru trybu cieniowania
+    ''' w gotowych stylach (<see cref="DoborCieniowania.DobierzWStylu"/>). Nothing - tylko znana charakterystyka map.
+    ''' </summary>
+    Public Property UdzialBieli As Func(Of WarstwaWybrana, Double, Double?)
     ''' <summary>Wartości suwaków krycia grup warstw.</summary>
     Public ReadOnly Property Regulacje As New Dictionary(Of RodzajRegulacji, Integer)()
     ''' <summary>Krycie grup warstw w szablonie albo w zestawie własnym - podstawa proporcji przy przesunięciu suwaka.</summary>
@@ -116,6 +122,18 @@ Public Class StylKreatora
 #Region "Zestawy warstw"
 
     ''' <summary>
+    ''' Przezroczyste tło segmentów kreatora: gdy przezroczysta jest najniższa warstwa albo leży na niej mapa historyczna.
+    ''' Mapy historyczne mają luki między arkuszami, a KontrolaPokryciaPodkladu wykrywa je po kanale alfa. Pozostałe
+    ''' style (dawniej zawsze z przezroczystym tłem) pobierają podkład bez niego - przezroczyste tło skanów TOPO_SERIA
+    ''' dawało półprzezroczyste dziury NoData.
+    ''' </summary>
+    Public Shared Function PrzezroczystoscKreatora(zestaw As ZestawWarstw) As Boolean
+        If zestaw Is Nothing OrElse zestaw.Liczba = 0 Then Return True
+        Return zestaw.CzyPrzezroczystyPodklad() OrElse
+               String.Equals(zestaw(0).Zbior, ZarzadcaSzablonow.ZbiorMapHistorycznych, StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>
     ''' Zestaw warstw stylu z kryciem po suwakach, bez wyłączonych grup i ze zmianami wyglądu.
     ''' </summary>
     ''' <param name="piksel">Piksel pobierania - w stylu wieloskalowym wybiera stopień skali (0 - najdokładniejszy).</param>
@@ -142,6 +160,7 @@ Public Class StylKreatora
             zestaw = Szablon.UtworzZestaw(ZrodlaMap(), warstwy)
             ZastosujRegulacje(zestaw, warstwy)
             ZmianyWygladu.Zastosuj(zestaw)
+            DoborCieniowania.DobierzWStylu(zestaw, If(stopien IsNot Nothing, stopien.Piksel, If(piksel > 0, piksel, If(Szablon.StopnieSkali.Count > 0, Szablon.StopnieSkali.Min(Function(st) st.Piksel), Szablon.DomyslnyPiksel))), UdzialBieli)
             Return zestaw
         End If
         ZastosujRegulacje(zestaw, Nothing)
@@ -154,6 +173,7 @@ Public Class StylKreatora
         Dim zestaw = Szablon.UtworzZestaw(ZrodlaMap(), warstwy)
         ZastosujRegulacje(zestaw, warstwy)
         ZmianyWygladu.Zastosuj(zestaw)
+        DoborCieniowania.DobierzWStylu(zestaw, plan.Piksel, UdzialBieli)
         Return zestaw
     End Function
 

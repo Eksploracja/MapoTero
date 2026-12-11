@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 
 'This program is free software: you can redistribute it and/or modify
 'it under the terms of the GNU General Public License as published by
@@ -85,6 +85,11 @@ Public Class GrupaZapytania
     Public Property TypZrodla As TypUslugiMapowej = TypUslugiMapowej.Nieznana
     Public Property Nakladka As Boolean
     Public Property IgnorujSsl As Boolean
+    ''' <summary>
+    ''' Najniższa kartograficzna rola warstw grupy (podkład przed cieniowaniem, hipsometrią i nakładką).
+    ''' Pobieranie sprawdza na tej podstawie, czy warstwa nie wróciła pusta (<see cref="PustaWarstwa"/>).
+    ''' </summary>
+    Public Property Rola As RolaWarstwy = RolaWarstwy.Podklad
 
     ''' <summary>Czy grupa jest warstwą uzupełniającą (tryb „Tylko w lukach” - pobierana tylko pod lukami grupy nad nią).</summary>
     Public ReadOnly Property Uzupelniajaca As Boolean
@@ -404,13 +409,35 @@ Public Class ZestawWarstw
         Return RozpoznajRole(zbior, nazwa, False) = RolaWarstwy.Cieniowanie
     End Function
 
+    ''' <summary>
+    ''' Czy wynik ma przezroczyste tło: tylko wtedy, gdy przezroczysta jest najniższa warstwa (same nakładki, nakładka
+    ''' albo krycie poniżej 100% na spodzie). Warstwy wyżej (np. cieniowanie 70%) program nakłada w pamięci na pełny
+    ''' podkład, więc nie wymagają pobierania podkładu z przezroczystym tłem - serwer TOPO_SERIA oddaje wtedy część
+    ''' pikseli skanu jako NoData i w mapie powstają półprzezroczyste dziury.
+    ''' </summary>
+    Public Function CzyPrzezroczystyPodklad() As Boolean
+        Return CzySameNakladki() OrElse (_warstwy.Count > 0 AndAlso (_warstwy(0).Krycie < PelneKrycie OrElse _warstwy(0).Nakladka))
+    End Function
+
     ''' <summary>Czy wszystkie wybrane warstwy są przezroczystymi nakładkami (brak podkładu pod spodem).</summary>
     Public Function CzySameNakladki() As Boolean
         Return _warstwy.Count > 0 AndAlso _warstwy.All(Function(w) w.Nakladka)
     End Function
 
-    ''' <summary>Zwraca pierwszą nakładkę przykrytą przez pełnokryjącą warstwę w trybie Zwykłym leżącą nad nią, albo Nothing.</summary>
-    Public Function ZnajdzPrzykrytaNakladke() As WarstwaWybrana
+    ''' <summary>
+    ''' Zwraca pierwszą nakładkę zasłoniętą przez warstwy nad nią albo Nothing. Z próbkami podglądu wszystkich warstw
+    ''' (<paramref name="piksele"/>) decyduje pomiar widoczności (<see cref="KontrolaKanapki"/>), bez nich - reguła:
+    ''' nad nakładką leży pełnokryjąca warstwa w trybie Zwykłym.
+    ''' </summary>
+    Public Function ZnajdzPrzykrytaNakladke(Optional piksele As Func(Of WarstwaWybrana, Integer()) = Nothing) As WarstwaWybrana
+        Dim pomiary = If(_warstwy.Count > 1, KontrolaKanapki.Zmierz(_warstwy, piksele), Nothing)
+        If pomiary IsNot Nothing Then
+            For i = 0 To _warstwy.Count - 2
+                If _warstwy(i).Nakladka AndAlso pomiary(i).MaTresc AndAlso pomiary(i).NaWierzchu >= 0.2 AndAlso
+                   pomiary(i).Widocznosc < KontrolaKanapki.ProgZasloniecia Then Return _warstwy(i)
+            Next
+            Return Nothing
+        End If
         For i = 0 To _warstwy.Count - 2
             If Not _warstwy(i).Nakladka Then Continue For
             For j = i + 1 To _warstwy.Count - 1
@@ -423,12 +450,26 @@ Public Class ZestawWarstw
     End Function
 
     ''' <summary>
-    ''' Zwraca czytelne ostrzeżenie o problemie z kolejnością lub kryciem warstw (np. zasłonięta nakładka,
-    ''' zasłonięte cieniowanie albo drugi pełnokryjący podkład zasłaniający warstwy poniżej), albo pusty tekst.
+    ''' Zwraca czytelne ostrzeżenie o problemie z kolejnością, kryciem lub trybem mieszania warstw (np. zasłonięta
+    ''' nakładka, drugi pełnokryjący podkład, warstwa niewidoczna przez tryb mieszania), albo pusty tekst.
+    ''' Z próbkami podglądu wszystkich warstw (<paramref name="piksele"/>) zasłonięcie wynika z pomiaru
+    ''' (<see cref="KontrolaKanapki"/>) - podkład z lukami nie zasłania warstw pod lukami; bez próbek - z reguł dla ról warstw.
     ''' </summary>
-    Public Function OstrzezenieKolejnosci(Optional nazwaWarstwy As Func(Of WarstwaWybrana, String) = Nothing) As String
-        If _warstwy.Count < 2 Then Return ""
+    Public Function OstrzezenieKolejnosci(Optional nazwaWarstwy As Func(Of WarstwaWybrana, String) = Nothing,
+                                          Optional piksele As Func(Of WarstwaWybrana, Integer()) = Nothing) As String
+        If _warstwy.Count = 0 Then Return ""
         Dim dajNazwe = If(nazwaWarstwy, Function(w As WarstwaWybrana) w.Nazwa)
+        Dim zPomiarem As Boolean = _warstwy.Count > 1 AndAlso piksele IsNot Nothing AndAlso _warstwy.All(Function(w) piksele(w) IsNot Nothing)
+        Dim problemy = KontrolaKanapki.Problemy(_warstwy, dajNazwe, If(zPomiarem, piksele, Nothing))
+        If zPomiarem Then Return If(problemy.Count > 0, problemy(0).Opis, "")
+        Dim zRegul = OstrzezenieZRegul(dajNazwe)
+        If zRegul <> "" Then Return zRegul
+        Return If(problemy.Count > 0, problemy(0).Opis, "")
+    End Function
+
+    ' Zasłonięcie bez próbek: warstwa nie-podkład pod pełnokryjącym podkładem w trybie Zwykłym, drugi taki podkład.
+    Private Function OstrzezenieZRegul(dajNazwe As Func(Of WarstwaWybrana, String)) As String
+        If _warstwy.Count < 2 Then Return ""
 
         For i = 0 To _warstwy.Count - 2
             Dim rolaI = RozpoznajRole(_warstwy(i))
@@ -459,11 +500,16 @@ Public Class ZestawWarstw
     ''' <summary>
     ''' Porządkuje kanapkę według ról kartograficznych (podkłady → cieniowanie → hipsometria → nakładki)
     ''' z zachowaniem kolejności względnej w grupach. Dla cieniowania i hipsometrii nad innymi warstwami
-    ''' ustawia domyślny tryb mieszania i krycie (tylko gdy miały wartości domyślne Zwykły / 100%).
-    ''' Zwraca True, jeśli kolejność, krycie lub tryb mieszania uległy zmianie.
+    ''' ustawia domyślny tryb mieszania i krycie (tylko gdy miały wartości domyślne). Tryb cieniowania zależy od
+    ''' podkładu pod nim: <paramref name="udzialBieli"/> podaje udział białego papieru w próbce podkładu
+    ''' (<see cref="DoborCieniowania"/>), tak samo tryb hipsometrii. Z próbkami podglądu (<paramref name="piksele"/>) wyższy
+    ''' podkład 100% Zwykły, który zasłania niższy, dostaje tryb zachowujący obie mapy. Tryb najniższej warstwy wraca
+    ''' do Zwykłego. Zwraca True, jeśli kolejność, krycie lub tryb mieszania uległy zmianie.
     ''' </summary>
-    Public Function UlozAutomatycznie() As Boolean
+    Public Function UlozAutomatycznie(Optional udzialBieli As Func(Of WarstwaWybrana, Double?) = Nothing,
+                                      Optional piksele As Func(Of WarstwaWybrana, Integer()) = Nothing) As Boolean
         If _warstwy.Count <= 1 Then Return False
+        If udzialBieli Is Nothing AndAlso piksele IsNot Nothing Then udzialBieli = Function(w) DoborCieniowania.UdzialBieli(piksele(w))
 
         Dim podklady As New List(Of WarstwaWybrana)()
         Dim cieniowania As New List(Of WarstwaWybrana)()
@@ -495,27 +541,72 @@ Public Class ZestawWarstw
 
         For i = 1 To nowaLista.Count - 1
             Dim w = nowaLista(i)
+            ' nad warstwą „Tylko w lukach” warstwa jest podkładem tej pary (uzupełnienie tylko pod jej lukami), więc
+            ' krycie i tryb cieniowania lub hipsometrii zrobiłyby z niej półprzezroczysty obraz bez uzupełnienia
+            If nowaLista(i - 1).TrybMieszania = TrybMieszania.UzupelnijLuki Then Continue For
             Select Case RozpoznajRole(w)
                 Case RolaWarstwy.Cieniowanie
-                    If w.TrybMieszania = TrybMieszania.Zwykly Then
-                        w.TrybMieszania = TrybMieszania.RzezbaTerenu
-                        zmieniono = True
-                    End If
-                    If w.Krycie = PelneKrycie Then
-                        w.Krycie = 70
-                        zmieniono = True
+                    ' tryb zależny od podkładu (DoborCieniowania); ustawienia wybrane przez użytkownika zostają
+                    If DoborCieniowania.CzyUstawieniaDomyslne(w) Then
+                        Dim podklad = DoborCieniowania.PodkladPod(nowaLista, i)
+                        Dim tryb = DoborCieniowania.TrybDlaPodkladu(podklad, If(podklad Is Nothing OrElse udzialBieli Is Nothing, Nothing, udzialBieli(podklad)))
+                        If w.TrybMieszania <> tryb OrElse w.Krycie <> DoborCieniowania.KrycieCieniowania Then
+                            w.TrybMieszania = tryb
+                            w.Krycie = DoborCieniowania.KrycieCieniowania
+                            zmieniono = True
+                        End If
                     End If
                 Case RolaWarstwy.Hipsometria
-                    If w.TrybMieszania = TrybMieszania.Zwykly Then
-                        w.TrybMieszania = TrybMieszania.Mnozenie
-                        zmieniono = True
+                    ' tryb zależny od podkładu (KontrolaKanapki.TrybHipsometrii); tryb i krycie wybrane przez użytkownika zostają
+                    Dim domyslnyTryb = w.TrybMieszania = TrybMieszania.Zwykly OrElse
+                        (w.Krycie = KontrolaKanapki.KrycieHipsometrii AndAlso (w.TrybMieszania = TrybMieszania.Mnozenie OrElse w.TrybMieszania = TrybMieszania.Nakladka))
+                    If domyslnyTryb Then
+                        Dim podklad = DoborCieniowania.PodkladPod(nowaLista, i)
+                        Dim tryb = KontrolaKanapki.TrybHipsometrii(podklad, If(podklad Is Nothing OrElse udzialBieli Is Nothing, Nothing, udzialBieli(podklad)))
+                        If w.TrybMieszania <> tryb Then
+                            w.TrybMieszania = tryb
+                            zmieniono = True
+                        End If
                     End If
                     If w.Krycie = PelneKrycie Then
-                        w.Krycie = 50
+                        w.Krycie = KontrolaKanapki.KrycieHipsometrii
                         zmieniono = True
                     End If
             End Select
         Next
+
+        ' Najniższa warstwa: przy pobieraniu leży na przezroczystym tle, więc jej tryb mieszania nie ma znaczenia (a podgląd
+        ' i mikser pokazują ją jako Zwykły). Krycie nadane przez program cieniowaniu lub hipsometrii, które zostały bez
+        ' podkładu, robiło z mapy półprzezroczysty, wyblakły obraz (zmierzone: jasność +75 przy 50%).
+        Dim dol = nowaLista(0)
+        If dol.TrybMieszania <> TrybMieszania.Zwykly AndAlso dol.TrybMieszania <> TrybMieszania.UzupelnijLuki Then
+            Dim rolaDol = RozpoznajRole(dol)
+            Dim kryciePrzezProgram = (rolaDol = RolaWarstwy.Cieniowanie AndAlso DoborCieniowania.CzyUstawieniaDomyslne(dol)) OrElse
+                                     (rolaDol = RolaWarstwy.Hipsometria AndAlso dol.Krycie = KontrolaKanapki.KrycieHipsometrii)
+            If kryciePrzezProgram Then dol.Krycie = PelneKrycie
+            dol.TrybMieszania = TrybMieszania.Zwykly
+            zmieniono = True
+        End If
+
+        ' Wyższy podkład 100% w trybie Zwykłym (ustawienia domyślne), który w pomiarze na próbkach całkowicie zasłania
+        ' podkład pod nim, dostaje tryb mieszania zachowujący obie mapy (KontrolaKanapki.TrybWyzszegoPodkladu).
+        If piksele IsNot Nothing Then
+            For j = 1 To nowaLista.Count - 1
+                Dim gorny = nowaLista(j)
+                If RozpoznajRole(gorny) <> RolaWarstwy.Podklad OrElse gorny.Krycie <> PelneKrycie OrElse gorny.TrybMieszania <> TrybMieszania.Zwykly Then Continue For
+                Dim dolny = DoborCieniowania.PodkladPod(nowaLista, j)
+                If dolny Is Nothing OrElse dolny.TrybMieszania = TrybMieszania.UzupelnijLuki Then Continue For
+                Dim pomiary = KontrolaKanapki.Zmierz(nowaLista.Take(j + 1).ToList(), piksele)
+                If pomiary Is Nothing Then Continue For
+                Dim p = pomiary(nowaLista.IndexOf(dolny))
+                If p.MaTresc AndAlso p.NaWierzchu >= 0.2 AndAlso p.Widocznosc < KontrolaKanapki.ProgZasloniecia Then
+                    Dim nowe = KontrolaKanapki.TrybWyzszegoPodkladu(dolny, gorny)
+                    gorny.TrybMieszania = nowe.Tryb
+                    gorny.Krycie = nowe.Krycie
+                    zmieniono = True
+                End If
+            Next
+        End If
 
         If zmieniono Then
             _warstwy.Clear()
@@ -594,6 +685,7 @@ Public Class ZestawWarstw
                biezaca.EfektywnyTyp = w.EfektywnyTyp AndAlso
                biezaca.IgnorujSsl = w.IgnorujSsl Then
                 biezaca.Warstwy.Add(w.Nazwa)
+                biezaca.Rola = CType(Math.Min(CInt(biezaca.Rola), CInt(RozpoznajRole(w))), RolaWarstwy)
             Else
                 biezaca = New GrupaZapytania With {
                     .Krycie = w.Krycie,
@@ -601,7 +693,8 @@ Public Class ZestawWarstw
                     .Adres = w.Adres,
                     .TypZrodla = w.TypZrodla,
                     .Nakladka = w.Nakladka,
-                    .IgnorujSsl = w.IgnorujSsl
+                    .IgnorujSsl = w.IgnorujSsl,
+                    .Rola = RozpoznajRole(w)
                 }
                 biezaca.Warstwy.Add(w.Nazwa)
                 grupy.Add(biezaca)

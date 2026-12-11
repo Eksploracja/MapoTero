@@ -197,9 +197,9 @@ Partial Class PanelKatalogSerwerow
         '
         Me.lblStatus.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.lblStatus.AutoEllipsis = True
-        Me.lblStatus.Location = New System.Drawing.Point(222, 77)
+        Me.lblStatus.Location = New System.Drawing.Point(222, 74)
         Me.lblStatus.Name = "lblStatus"
-        Me.lblStatus.Size = New System.Drawing.Size(450, 22)
+        Me.lblStatus.Size = New System.Drawing.Size(450, 26)
         Me.lblStatus.TabIndex = 12
         Me.lblStatus.Text = "Gotowe."
         '

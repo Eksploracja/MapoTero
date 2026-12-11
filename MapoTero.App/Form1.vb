@@ -1716,8 +1716,10 @@ Public Class Form1
         Dim domyslnyTryb As TrybMieszania = TrybMieszania.Zwykly
         If Not bylaPusta Then
             If rola = RolaWarstwy.Cieniowanie Then
-                domyslneKrycie = 70
-                domyslnyTryb = TrybMieszania.RzezbaTerenu
+                ' cieniowanie trafia nad najwyższy podkład; tryb zależy od udziału bieli w jego próbce podglądu
+                Dim podklad = DoborCieniowania.PodkladPod(_zestaw.Warstwy, _zestaw.Liczba)
+                domyslneKrycie = DoborCieniowania.KrycieCieniowania
+                domyslnyTryb = DoborCieniowania.TrybDlaPodkladu(podklad, If(podklad Is Nothing, Nothing, _silnikPodgladu.UdzialBieli(podklad)))
             ElseIf rola = RolaWarstwy.Hipsometria Then
                 domyslneKrycie = 50
                 domyslnyTryb = TrybMieszania.Mnozenie
@@ -1812,7 +1814,7 @@ Public Class Form1
         If PobieranieTrwa("Zmiana kolejności warstw") Then Exit Sub
         Dim nowa As Integer = _zestaw.Przenies(zIndeksu, naIndeks)
         PoZmianieWarstw(nowa)
-        Dim ostrzezenie = _zestaw.OstrzezenieKolejnosci(AddressOf NazwaWarstwy)
+        Dim ostrzezenie = _zestaw.OstrzezenieKolejnosci(AddressOf NazwaWarstwy, AddressOf _silnikPodgladu.PikseleWarstwy)
         If ostrzezenie <> "" Then
             Komunikat(ostrzezenie, Color.DarkOrange)
         Else
@@ -1851,7 +1853,7 @@ Public Class Form1
             _zestaw = okno.Zestaw
             PoZmianieWarstw(Math.Min(okno.Zaznaczona, _zestaw.Liczba - 1))
             Dim opisPiksela As String = DobierzRozmiarPiksela(False)
-            Dim ostrzezenie = _zestaw.OstrzezenieKolejnosci(AddressOf NazwaWarstwy)
+            Dim ostrzezenie = _zestaw.OstrzezenieKolejnosci(AddressOf NazwaWarstwy, AddressOf _silnikPodgladu.PikseleWarstwy)
             If ostrzezenie <> "" Then
                 Komunikat(ostrzezenie, Color.DarkOrange)
             Else
@@ -2774,7 +2776,23 @@ Public Class Form1
         'okno eksportu otwiera się z ostatnio używanym formatem (Ustawienia.OstatniEksport)
         Using f As New FormEksport()
             f.ShowDialog(Me)
+            PonowPusteWarstwyPoEksporcie(f)
         End Using
+    End Sub
+
+    ''' <summary>
+    ''' „Ponów jeszcze raz” w oknie eksportu (segmenty z pustym podkładem lub cieniowaniem): pobieranie bieżącej sesji
+    ''' składa od nowa tylko te segmenty - pozostałe pliki są już w folderze.
+    ''' </summary>
+    Private Sub PonowPusteWarstwyPoEksporcie(f As FormEksport)
+        Dim folder = f.FolderPonowieniaPustych
+        If String.IsNullOrEmpty(folder) Then Exit Sub
+        If String.Equals(Path.GetFullPath(folder).TrimEnd("\"c), Path.GetFullPath(FolderSesji).TrimEnd("\"c), StringComparison.OrdinalIgnoreCase) Then
+            RozpocznijPobieranie(False)
+        Else
+            MessageBox.Show(Me, "Wczytaj sesję z folderu " & folder & " i użyj przycisku pobierania - program złoży od nowa segmenty z pustą warstwą.",
+                            "Puste warstwy", MessageBoxButtons.OK, MessageBoxIcon.Information)
+        End If
     End Sub
 
     Friend Structure WynikPobieraniaInfo
@@ -2989,9 +3007,9 @@ Public Class Form1
     End Function
 
     Private Function EfektywnaPrzezroczystosc() As Boolean
-        Dim maPrzezroczystosc As Boolean = _zestaw.CzySameNakladki() OrElse
-                                           (_zestaw.Liczba > 0 AndAlso (_zestaw(0).Krycie < 100 OrElse _zestaw(0).Nakladka)) OrElse
-                                           _zestaw.Warstwy.Any(Function(w) w.Krycie < 100 OrElse w.Nakladka)
+        ' Przezroczysty wynik tylko wtedy, gdy przezroczysta jest najniższa warstwa. Warstwy wyżej (np. cieniowanie 70%)
+        ' nakładane są w pamięci na nieprzezroczysty podkład, więc nie wymagają przezroczystego tła podkładu.
+        Dim maPrzezroczystosc As Boolean = _zestaw.CzyPrzezroczystyPodklad()
         Return Ustawienia.Przezroczystosc OrElse (maPrzezroczystosc AndAlso Wms.CzyFormatZPrzezroczystoscia(Ustawienia.Format))
     End Function
 
@@ -3088,32 +3106,16 @@ Public Class Form1
         If _zestaw.Warstwy.Any(Function(w) w.Adres = "") Then
             PokazBladSesji("Nie znam serwera którejś z wybranych warstw - usuń ją i wybierz ponownie ze zbioru map.") : Exit Sub
         End If
-        Dim przykryta = _zestaw.ZnajdzPrzykrytaNakladke()
+        Dim przykryta = _zestaw.ZnajdzPrzykrytaNakladke(AddressOf _silnikPodgladu.PikseleWarstwy)
         If przykryta IsNot Nothing Then
             If MessageBox.Show("Nakładka """ & NazwaWarstwy(przykryta) & """ znajduje się pod nieprzezroczystą warstwą (krycie 100%) i może być niewidoczna." & vbCrLf & vbCrLf &
                                "Kontynuować pobieranie?", "Kolejność warstw", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then
                 Exit Sub
             End If
         End If
-        Dim maPrzezroczystosc As Boolean = _zestaw.CzySameNakladki() OrElse
-                                           (_zestaw.Liczba > 0 AndAlso (_zestaw(0).Krycie < 100 OrElse _zestaw(0).Nakladka)) OrElse
-                                           _zestaw.Warstwy.Any(Function(w) w.Krycie < 100 OrElse w.Nakladka)
-        If maPrzezroczystosc AndAlso Not Wms.CzyFormatZPrzezroczystoscia(Ustawienia.Format) Then
-            Dim odpFormat = MessageBox.Show("Wybrane warstwy zawierają nakładki lub krycie mniejsze niż 100%, ale obecny format segmentów to ." & Ustawienia.Format &
-                                            " (tło i przezroczystości zostaną wypalone bez kanału alfa)." & vbCrLf & vbCrLf &
-                                            "Przełączyć na format PNG z przezroczystym tłem?", "Format z przezroczystością",
-                                            MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
-            If odpFormat = DialogResult.Cancel Then Exit Sub
-            If odpFormat = DialogResult.Yes Then
-                Ustawienia.Format = "png"
-                Ustawienia.Przezroczystosc = True
-                stFormat.Text = ".png"
-                Try
-                    Ustawienia.Zapisz(PlikLastsettings)
-                Catch
-                End Try
-            End If
-        End If
+        ' Bez pytania o przejście na PNG z przezroczystym tłem (usunięte 2026-12-10 na prośbę autora): warstwy nad podkładem
+        ' i tak są nakładane w pamięci z kanałem alfa, a przezroczyste tło podkładu dawało półprzezroczyste dziury
+        ' (serwer TOPO_SERIA oddaje część pikseli skanu jako NoData). Przezroczystość włącza użytkownik ręcznie w ustawieniach.
 
         Dim zrodlaSesji = ZrodlaMapSesji()
         Dim grupyKafelkowe = _zestaw.GrupyZapytan().Where(Function(g) g.EfektywnyTyp = TypUslugiMapowej.Xyz OrElse g.EfektywnyTyp = TypUslugiMapowej.Tms).ToList()
@@ -3190,6 +3192,7 @@ Public Class Form1
             .Siatka = siatka, .Format = Ustawienia.Format, .Prefiks = Ustawienia.Prefiks,
             .Numeracja = Siatka.StylZTekstu(Ustawienia.Numeracja), .Folder = FolderSesji,
             .IloscProb = Math.Max(1, Ustawienia.IloscProbPobrania), .PrzerwaSekundy = Ustawienia.PrzerwaMiedzyProbami,
+            .PrzerwyPonowienPustych = PustaWarstwa.PrzerwyZTekstu(Ustawienia.PrzerwyPonowienPustychWarstw),
             .LiczbaWatkow = Ustawienia.LiczbaWatkow, .LimitCzasuSekundy = Ustawienia.LimitCzasuSekundy,
             .ZachowajKafleWmts = Ustawienia.ZachowajKafleWmts, .JakoscJpegWmts = Ustawienia.JakoscJpegWmts,
             .Georeferencja = Ustawienia.OpcjeGeoreferencji(), .TrekBuddy = Ustawienia.TrekBuddy, .NazwaTrekBuddy = Ustawienia.NazwaTrekBuddy,
@@ -3280,7 +3283,15 @@ Public Class Form1
             'warstwa uzupełniająca: ile segmentów miało luki - użytkownik widzi, ile pobierania zaoszczędził
             Dim opisLuk As String = If(wynik.MaUzupelnienie,
                 $" Warstwę uzupełniającą pobrano dla {wynik.Uzupelnione} z {wynik.Wszystkie} {Odmiana(wynik.Wszystkie, "segmentu", "segmentów", "segmentów")}.", "")
-            Komunikat("Zakończono pobieranie. Mapa znajduje się w katalogu " & zadanie.Folder & opisLuk, Color.Green)
+            If wynik.PusteWarstwy.Count > 0 Then
+                'segmenty zapisane, ale z pustym podkładem lub cieniowaniem - kolejne pobieranie składa je od nowa
+                Komunikat("Zakończono pobieranie, ale serwer zwrócił pustą warstwę w " & wynik.PusteWarstwy.Count & " " &
+                          Odmiana(wynik.PusteWarstwy.Count, "segmencie", "segmentach", "segmentach") & " (" &
+                          String.Join(", ", wynik.PusteWarstwy.Select(Function(p) p.Warstwa).Distinct(StringComparer.OrdinalIgnoreCase)) &
+                          "). Pustka bywa chwilowa - ponów pobieranie za kilka minut.", Color.DarkOrange)
+            Else
+                Komunikat("Zakończono pobieranie. Mapa znajduje się w katalogu " & zadanie.Folder & opisLuk, Color.Green)
+            End If
         End If
         'folder pobierania (FolderSesji mógł się w międzyczasie zmienić)
         btnScalanie.Enabled = True
@@ -4281,6 +4292,7 @@ Public Class Form1
         If PobieranieTrwa("Scalanie segmentów") Then Exit Sub
         Using f As New FormEksport() With {.ArkuszDomyslnie = True}
             f.ShowDialog(Me)
+            PonowPusteWarstwyPoEksporcie(f)
         End Using
     End Sub
 
@@ -4311,6 +4323,7 @@ Public Class Form1
         If PobieranieTrwa("Eksport") Then Exit Sub
         Using f As New FormEksport() With {.ArkuszDomyslnie = False}
             f.ShowDialog(Me)
+            PonowPusteWarstwyPoEksporcie(f)
         End Using
     End Sub
 

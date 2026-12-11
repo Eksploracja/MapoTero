@@ -224,6 +224,7 @@ Public Class FormKreatorMapy
         Else
             _styl = New StylKreatora()
         End If
+        _styl.UdzialBieli = AddressOf UdzialBieliProbkiStylu
         InitializeComponent()
         StylOkien.StylDialogu(Me)
         lblTytulKroku.ForeColor = StylOkien.TekstNaglowka
@@ -1557,6 +1558,15 @@ Public Class FormKreatorMapy
 
             Dim staraBaza = _bazaPodgladuStylu
             _bazaPodgladuStylu = wynik.Item1
+            ' tryb cieniowania zależy od bieli w próbce podkładu, której przed pobraniem nie było - po pobraniu składamy ponownie z RAM
+            Dim poDoborze = _styl.UtworzZestaw(_pikselPodgladuStylu, _stopienPodgladu)
+            If poDoborze IsNot Nothing AndAlso (poDoborze.TekstTrybowMieszania() <> zestaw.TekstTrybowMieszania() OrElse poDoborze.TekstKrycia() <> zestaw.TekstKrycia()) Then
+                Dim zDoborem = _silnikPodgladuStylu.ZlozObraz(poDoborze)
+                If zDoborem IsNot Nothing Then
+                    _bazaPodgladuStylu = zDoborem
+                    wynik.Item1?.Dispose()
+                End If
+            End If
             _zasiegObrazuStylu = zasiegProbki
             staraBaza?.Dispose()
 
@@ -2831,6 +2841,16 @@ Public Class FormKreatorMapy
         End Using
     End Sub
 
+    ''' <summary>
+    ''' Udział bieli w próbce podkładu z podglądu stylu - tylko gdy próbkę pobrano przy podobnym pikselu (ta sama skala
+    ''' mapy; TOPO przy 2,65 m to już barwna mapa 1:25 000, a przy 1,3 m skan 1:10 000). Inaczej Nothing.
+    ''' </summary>
+    Private Function UdzialBieliProbkiStylu(podklad As WarstwaWybrana, piksel As Double) As Double?
+        Dim pikselProbki = _silnikPodgladuStylu.PikselProbki
+        If piksel <= 0 OrElse pikselProbki <= 0 OrElse Math.Abs(Math.Log(piksel / pikselProbki)) > Math.Log(1.5) Then Return Nothing
+        Return _silnikPodgladuStylu.UdzialBieli(podklad)
+    End Function
+
     Private Function UtworzZadaniePobierania(zestaw As ZestawWarstw, siatka As Siatka, folder As String, korytarz As Korytarz, Optional uklad As UkladWspolrzednych = Nothing) As ZadaniePobierania
         If korytarz IsNot Nothing Then korytarz.Zapisz(Path.Combine(folder, Korytarz.NazwaPliku))
         Dim zadanie As New ZadaniePobierania With {
@@ -2844,13 +2864,14 @@ Public Class FormKreatorMapy
             .Uklad = If(uklad, UkladWspolrzednych.PL1992),
             .Siatka = siatka,
             .Format = "png",
-            .Przezroczystosc = True,
+            .Przezroczystosc = StylKreatora.PrzezroczystoscKreatora(zestaw),
             .Prefiks = "seg",
             .Folder = folder,
             .Korytarz = korytarz,
             .LiczbaWatkow = Math.Max(1, Math.Min(4, Ustawienia.LiczbaWatkow)),
             .IloscProb = Math.Max(2, Ustawienia.IloscProbPobrania),
             .PrzerwaSekundy = Math.Max(3, Ustawienia.PrzerwaMiedzyProbami),
+            .PrzerwyPonowienPustych = PustaWarstwa.PrzerwyZTekstu(Ustawienia.PrzerwyPonowienPustychWarstw),
             .LimitCzasuSekundy = Math.Max(30, Math.Min(120, Ustawienia.LimitCzasuSekundy))}
         Dim historyczne = zestaw.Warstwy.Where(Function(w) String.Equals(w.Zbior, ZarzadcaSzablonow.ZbiorMapHistorycznych, StringComparison.OrdinalIgnoreCase) AndAlso
                                                                     w.Krycie > 0).ToArray()
@@ -3209,6 +3230,41 @@ Public Class FormKreatorMapy
     End Function
 
     ''' <summary>
+    ''' Segmenty, w których podkład lub cieniowanie pozostało puste mimo rund ponawiania (stan sesji każdej skali).
+    ''' Dopóki są, okno pyta: „Ponów jeszcze raz” składa je od nowa (z rundami), „Scal mimo to” tworzy mapę z nimi.
+    ''' Warstwy map historycznych (KontrolaPokryciaPodkladu) nie trafiają na tę listę - ich luki są celowe.
+    ''' </summary>
+    Private Async Function PonowPusteWarstwyAsync(nieudaneZadania() As Integer, token As CancellationToken) As Task
+        Do
+            If IsDisposed OrElse token.IsCancellationRequested Then Exit Function
+            Dim puste As New List(Of PustaWarstwaSegmentu)
+            Dim zadaniaZPustymi As New List(Of Integer)
+            For i = 0 To _zadaniaPobierania.Count - 1
+                Dim lista = StanSegmentowSesji.WczytajPusteWarstwy(_zadaniaPobierania(i).Folder, _zadaniaPobierania(i).Siatka)
+                If lista.Count = 0 Then Continue For
+                puste.AddRange(lista)
+                zadaniaZPustymi.Add(i)
+            Next
+            If puste.Count = 0 OrElse Not OknoPustychWarstw.CzyPonowic(Me, puste) Then Exit Function
+            lblStanPostepu.Text = "Ponowne pobieranie segmentów z pustą warstwą…"
+            For Each i In zadaniaZPustymi
+                Dim z = _zadaniaPobierania(i)
+                Dim etap = If(_zadaniaPobierania.Count > 1, NazwaSkaliZadania(i) & ": ", "")
+                Dim kopia = PobieranieSegmentow.KopiaDoUzupelnienia(z, z.LiczbaWatkow, z.LimitCzasuSekundy, z.IloscProb, z.PrzerwaSekundy)
+                lblSzczegolyPostepu.Text = etap & "składanie segmentów z pustą warstwą…"
+                Dim postep As New Progress(Of PostepPobierania)(
+                    Sub(p)
+                        If Not IsDisposed AndAlso Not String.IsNullOrEmpty(p.Komunikat) Then lblSzczegolyPostepu.Text = etap & p.Komunikat
+                    End Sub)
+                Dim wynik = Await PobieranieSegmentow.PobierzAsync(kopia, postep, token)
+                If IsDisposed Then Exit Function
+                If wynik.Przerwano Then Throw New OperationCanceledException(token)
+                nieudaneZadania(i) = PobieranieSegmentow.PoliczBrakujace(z)
+            Next
+        Loop
+    End Function
+
+    ''' <summary>
     ''' Pobiera segmenty (w mapie wieloskalowej - każdego stopnia skali) i tworzy plik mapy z zapamiętanych zadań.
     ''' Ponowne wywołanie (przycisk „Ponów pobieranie”) pobiera tylko brakujące segmenty - PobieranieSegmentow pomija istniejące pliki.
     ''' </summary>
@@ -3270,6 +3326,11 @@ Public Class FormKreatorMapy
                 Dim postepPobierania As New Progress(Of PostepPobierania)(
                     Sub(p)
                         If IsDisposed Then Exit Sub
+                        'rundy ponawiania pustych warstw liczą tylko ponawiane segmenty - etykieta pokazuje komunikat rundy
+                        If p.PonawianiePustych Then
+                            If Not String.IsNullOrEmpty(p.Komunikat) Then lblSzczegolyPostepu.Text = etap & p.Komunikat
+                            Exit Sub
+                        End If
                         If p.Wszystkie > 0 AndAlso sumaSegmentow > 0 Then
                             pbPostep.Style = ProgressBarStyle.Blocks
                             ' Zostaw 100% na rzeczywiste potwierdzenie kompletu plików po zakończeniu etapu
@@ -3300,6 +3361,10 @@ Public Class FormKreatorMapy
                 automatUruchomiony = stanAutomatu.Item1
                 automatPominalStaly = stanAutomatu.Item2
             End If
+
+            'segmenty z pustym podkładem lub cieniowaniem po wszystkich rundach: ponowienie albo zapis mimo to
+            Await PonowPusteWarstwyAsync(nieudaneZadania, token)
+            If IsDisposed Then Exit Function
 
             wszystkie = wszystkieZadania.Sum()
             nieudane = nieudaneZadania.Sum()
@@ -3373,6 +3438,7 @@ Public Class FormKreatorMapy
                 btnWyslijNaTelefon.Visible = False
                 btnOtworzMape.Text = "Otwórz Atlas…"
                 btnOtworzMape.Visible = True
+                _podpowiedzi.SetToolTip(btnOtworzMape, "Otwiera konfigurację Atlasu PDF.")
                 StylizujWynikKreatora(_wybranyCel)
                 lblSukcesWskazowka.Text = "W oknie Atlasu ustaw format papieru (A5–A1), skalę i siatkę, a potem zapisz PDF lub obrazy."
                 If nieudane > 0 Then
@@ -3512,10 +3578,12 @@ Public Class FormKreatorMapy
                 wykaz &= vbCrLf & PodsumowanieKreatora.WykazSkalWyniku(_planGenerowania)
             End If
             _podpowiedzi.SetToolTip(lblSukcesPlik, wykaz)
-            ' tylko gdy Windows ma program dla tego rozszerzenia - .mbtiles i .jnx zwykle go nie mają
             btnWyslijNaTelefon.Visible = Not czyCad
-            btnOtworzMape.Text = If(czyCad, "Otwórz DXF", "Otwórz mapę")
-            btnOtworzMape.Visible = MaProgramDoOtwarcia(Path.GetExtension(plikDocelowy))
+            Dim podgladMbtiles = FormPodgladMbtiles.CzyMbtiles(plikDocelowy)
+            btnOtworzMape.Text = If(podgladMbtiles, "Podgląd mapy", If(czyCad, "Otwórz DXF", "Otwórz mapę"))
+            btnOtworzMape.Visible = podgladMbtiles OrElse MaProgramDoOtwarcia(Path.GetExtension(plikDocelowy))
+            _podpowiedzi.SetToolTip(btnOtworzMape, If(podgladMbtiles, "Pokazuje poziomy zapisane w pliku MBTiles.",
+                                                     "Otwiera plik w programie przypisanym w Windows."))
             StylizujWynikKreatora(_wybranyCel)
             If czyCad Then
                 lblSukcesWskazowka.Text = PodsumowanieKreatora.WskazowkaCad(plikDocelowy, _cadZLisp)
@@ -3669,6 +3737,10 @@ Public Class FormKreatorMapy
     Private Sub btnOtworzMape_Click(sender As Object, e As EventArgs)
         If _generujAtlas Then
             OtworzAtlasDlaSesji()
+            Exit Sub
+        End If
+        If FormPodgladMbtiles.CzyMbtiles(_sciezkaWygenerowanegoPliku) Then
+            FormPodgladMbtiles.Pokaz(Me, _sciezkaWygenerowanegoPliku)
             Exit Sub
         End If
         If Not File.Exists(_sciezkaWygenerowanegoPliku) Then Exit Sub

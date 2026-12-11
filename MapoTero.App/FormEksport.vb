@@ -40,6 +40,19 @@ Public Class FormEksport
 
     Private _folder As String = ""
     Private _sesja As SesjaEksportu
+    ''' <summary>Folder sesji, dla której użytkownik wybrał „Scal mimo to” przy pustych warstwach (pytanie raz na sesję).</summary>
+    Private _pusteZaakceptowane As String = ""
+    Private _folderPonowieniaPustych As String = ""
+
+    ''' <summary>
+    ''' Folder sesji, którą użytkownik chce pobrać ponownie („Ponów jeszcze raz” przy pustych warstwach); pusty - bez ponowienia.
+    ''' Okno główne uruchamia wtedy pobieranie, które składa od nowa tylko segmenty z pustą warstwą.
+    ''' </summary>
+    Friend ReadOnly Property FolderPonowieniaPustych As String
+        Get
+            Return _folderPonowieniaPustych
+        End Get
+    End Property
     Private _przerwanie As CancellationTokenSource
     Private _wyeksportowanyPlikSesji As String = ""
     Private _opcjeMip As New OpcjeKorekcjiMip()
@@ -327,6 +340,7 @@ Public Class FormEksport
         _lblHintPoziomy.Text = "(zalecane maks.: " & zmax & ")"
 
         Dim maError = File.Exists(_folder & "error.txt")
+        Dim puste = StanSegmentowSesji.WczytajPusteWarstwy(_folder, s.Siatka)
         Dim czyKorytarz = Korytarz.ZFolderu(_folder) IsNot Nothing
         Dim brakiSegmentow = (Not czyKorytarz) AndAlso (s.Zrodlo.LiczbaSegmentow < liczbaOczekiwana)
 
@@ -336,6 +350,10 @@ Public Class FormEksport
             ostrzezenia.Add("Pobieranie lub odświeżanie nie zakończyło się w pełni — mapa może zawierać puste fragmenty lub wcześniejsze wersje segmentów.")
         ElseIf brakiSegmentow Then
             ostrzezenia.Add("W folderze brakuje " & (liczbaOczekiwana - s.Zrodlo.LiczbaSegmentow) & " z " & liczbaOczekiwana & " segmentów — brakujące miejsca pozostaną białe.")
+        End If
+        If puste.Count > 0 Then
+            ostrzezenia.Add("W " & puste.Count & " " & Odmiana(puste.Count, "segmencie", "segmentach", "segmentach") &
+                            " serwer zwrócił pusty podkład lub cieniowanie — przed eksportem program zaproponuje ponowienie.")
         End If
         If ostrzezenia.Count > 0 Then
             _lblOstrzezenieSesji.Text = String.Join(vbCrLf, ostrzezenia)
@@ -514,6 +532,7 @@ Public Class FormEksport
         Dim celWyniku As String = If(wolny, WynikDoOtwarcia(), "")
         btnPokazPlik.Enabled = wolny AndAlso Not String.IsNullOrEmpty(celWyniku)
         btnWyslijNaTelefon.Enabled = wolny AndAlso File.Exists(celWyniku)
+        _btnPodgladMbtiles.Visible = wolny AndAlso FormPodgladMbtiles.CzyMbtiles(celWyniku) AndAlso File.Exists(celWyniku)
 
         Dim rodzaj = WybranyRodzaj
         Dim opis = OpcjeEksportuUi.OpisFormatu(rodzaj)
@@ -954,6 +973,17 @@ Public Class FormEksport
 
     Private Async Sub btnEksportuj_Click(sender As Object, e As EventArgs) Handles btnEksportuj.Click
         If _sesja Is Nothing OrElse _przerwanie IsNot Nothing Then Exit Sub
+        'segmenty z pustym podkładem lub cieniowaniem: ponowienie w oknie głównym albo scalenie mimo to
+        Dim puste = StanSegmentowSesji.WczytajPusteWarstwy(_sesja.Folder, _sesja.Siatka)
+        If puste.Count > 0 AndAlso Not String.Equals(_pusteZaakceptowane, _sesja.Folder, StringComparison.OrdinalIgnoreCase) Then
+            If OknoPustychWarstw.CzyPonowic(Me, puste) Then
+                _folderPonowieniaPustych = _sesja.Folder
+                DialogResult = DialogResult.Retry
+                Close()
+                Exit Sub
+            End If
+            _pusteZaakceptowane = _sesja.Folder
+        End If
         Dim z = UtworzZadanie()
         'ponowny eksport (np. po zmianie powiększeń) nadpisywał poprzedni plik bez pytania (audyt ER-10)
         If WynikIstnieje(z.Plik) Then
@@ -992,6 +1022,7 @@ Public Class FormEksport
             If Not Me.IsDisposed AndAlso Not Me.Disposing Then
                 prgEksport.Value = 100
                 _wyeksportowanyPlikSesji = z.Plik
+                If z.Rodzaj = RodzajEksportu.MBTiles Then _wyeksportowanyPlikSesji = zapisane(0)
                 Select Case z.Rodzaj
                     Case RodzajEksportu.GeoTiff
                         Dim rozmiar As Long = If(File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0)
