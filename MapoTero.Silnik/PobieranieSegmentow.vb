@@ -324,6 +324,16 @@ Public NotInheritable Class PobieranieSegmentow
         }
     End Function
 
+    ''' <summary>
+    ''' Pobieranie uruchamiane z okna: cała praca, także część przed pierwszym zapytaniem (wykaz segmentów, koordynaty.txt,
+    ''' stan pustych warstw), idzie w wątku puli. Przy 360 000 segmentów ta część trwała kilkadziesiąt sekund w wątku okna,
+    ''' które przestawało odpowiadać (ręczne testy B7b). Postęp IProgress utworzony w oknie nadal trafia do wątku okna.
+    ''' </summary>
+    Public Shared Function PobierzWTleAsync(z As ZadaniePobierania, postep As IProgress(Of PostepPobierania),
+                                            token As CancellationToken) As Task(Of WynikPobierania)
+        Return Task.Run(Function() PobierzAsync(z, postep, token))
+    End Function
+
     Public Shared Async Function PobierzAsync(z As ZadaniePobierania, postep As IProgress(Of PostepPobierania),
                                               token As CancellationToken) As Task(Of WynikPobierania)
         Dim s As Siatka = z.Siatka

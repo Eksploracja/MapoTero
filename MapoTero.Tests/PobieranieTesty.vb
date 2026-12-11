@@ -1,4 +1,4 @@
-'Copyright (C) <2015>  pajakt
+﻿'Copyright (C) <2015>  pajakt
 'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
@@ -734,6 +734,29 @@ Public Class PobieranieTesty
                 Usun(folder)
             End Try
         End Using
+    End Function
+
+    ''' <summary>Ręczne testy B7b: wykaz segmentów budowany był w wątku okna, które przestawało odpowiadać.</summary>
+    <Fact>
+    Public Async Function PobierzWTle_WykazSegmentowPozaWatkiemWywolujacym() As Task
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-wtle-").FullName
+        Try
+            Dim watekWywolujacy = Environment.CurrentManagedThreadId
+            Dim watkiWykazu As New Concurrent.ConcurrentBag(Of Integer)
+            Dim z = New ZadaniePobierania With {
+                .AdresSerwera = "http://127.0.0.1:9/wms?layers=", .Warstwy = New List(Of String) From {"a"}, .Uklad = UkladWspolrzednych.PL1992,
+                .Siatka = New Siatka(New Zasieg(500000, 600000, 500064, 600064), 1.0, 64), .Format = "png", .Folder = folder,
+                .IloscProb = 1, .PrzerwaSekundy = 0, .LiczbaWatkow = 1, .LimitCzasuSekundy = 5,
+                .PominSegment = Function(w, k)
+                                    watkiWykazu.Add(Environment.CurrentManagedThreadId)
+                                    Return False
+                                End Function}
+            Await PobieranieSegmentow.PobierzWTleAsync(z, Nothing, Threading.CancellationToken.None)
+            Assert.NotEmpty(watkiWykazu)
+            Assert.DoesNotContain(watekWywolujacy, watkiWykazu)
+        Finally
+            Directory.Delete(folder, True)
+        End Try
     End Function
 
 End Class

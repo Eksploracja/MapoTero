@@ -3239,7 +3239,7 @@ Public Class Form1
         Dim postep As New Progress(Of PostepPobierania)(AddressOf PokazPostep)
         Dim wynik As WynikPobierania = Nothing
         Try
-            wynik = Await PobieranieSegmentow.PobierzAsync(zadanie, postep, przerwanie.Token)
+            wynik = Await PobieranieSegmentow.PobierzWTleAsync(zadanie, postep, przerwanie.Token)
         Catch ex As Exception
             If Not IsDisposed AndAlso Not Disposing Then
                 PokazBladSesji("Błąd pobierania: " & MetadaneMapy.MaskujSekrety(OpisBledu.Z(ex)))
