@@ -50,8 +50,10 @@
     <!-- SQLite dla zapisu MBTiles, SQLiteDB, OruxMaps (EksportMapy, KompilatorMbtiles, KonwerterOzi,
          KonwerterGeoTiff). Wpis jawny, bo wcześniej biblioteka przychodziła tylko jako zależność GMap.NET -
          aktualizacja lub wymiana GMap.NET mogłaby po cichu zmienić albo usunąć silnik zapisu map.
-         Wersja równa tej z GMap.NET 2.1.7 (podniesienie wymaga sprawdzenia eksportów). -->
-    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.115.5" />
+         Wersja nowsza niż w GMap.NET 2.1.7 (1.0.115.5) - nowszy silnik SQLite do otwierania plików .gpkg/.mbtiles
+         od użytkownika; metapakiet System.Data.SQLite w MapoTero_v3.vbproj ma tę samą wersję.
+         Podniesienie wymaga sprawdzenia eksportów; nie przechodź na 2.x bez osobnej decyzji. -->
+    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
   </ItemGroup>
 
 </Project>

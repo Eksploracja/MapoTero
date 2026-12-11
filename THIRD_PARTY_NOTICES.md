@@ -10,7 +10,7 @@
 | `Newtonsoft.Json` | `13.0.1` | MIT License | Transitive dependency of `GMap.NET.Core` |
 | `BitMiracle.LibTiff.NET` | `2.4.660` | BSD-3-Clause | GeoTIFF reading and tiled writing |
 | `BitMiracle.LibJpeg.NET` | `1.5.324` | BSD-3-Clause | Streaming JPEG writing for large map sheets |
-| `System.Data.SQLite.Core` | `1.0.115.5` | Public Domain | SQLite storage (`System.Data.SQLite.dll` and native `SQLite.Interop.dll`) for MBTiles, GeoPackage, SQLiteDB, and OruxMaps |
+| `System.Data.SQLite.Core` | `1.0.119` (SQLite engine `3.46.1`) | Public Domain | SQLite storage (`System.Data.SQLite.dll` and native `SQLite.Interop.dll`) for MBTiles, GeoPackage, SQLiteDB, and OruxMaps |
 
 ## External Runtime Requirement (Not Bundled in `MapoTero.exe`)
 

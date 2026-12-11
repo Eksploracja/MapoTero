@@ -71,9 +71,12 @@
     <PackageReference Include="GMap.NET.WinForms" Version="2.1.7" />
     <!-- SQLite (zapis MBTiles, SQLiteDB, OruxMaps; konwertery w MapoTero.Silnik) - jawny wpis w MapoTero.Silnik.vbproj,
          program dostaje go przez odwołanie do projektu Silnika -->
+    <!-- metapakiet SQLite z GMap.NET 2.1.7 (1.0.115.5) wymaga dokładnie swojej wersji Core i EF6 (ostrzeżenie NU1608);
+         jawna wersja metapakietu równa tej z Silnika. Sam metapakiet nie wnosi plików - Core przychodzi z Silnika -->
+    <PackageReference Include="System.Data.SQLite" Version="1.0.119" ExcludeAssets="all" />
     <!-- wykluczenie zbędnego Entity Framework 6 ciągniętego przez zależność SQLite z GMap.NET -->
     <PackageReference Include="EntityFramework" Version="6.4.4" ExcludeAssets="all" />
-    <PackageReference Include="System.Data.SQLite.EF6" Version="1.0.115.5" ExcludeAssets="all" />
+    <PackageReference Include="System.Data.SQLite.EF6" Version="1.0.119" ExcludeAssets="all" />
     <!-- nieużywany klient MS SQL ciągnięty przez GMap.NET: wersja bez znanych luk (ostrzeżenia NU1902/NU1903)
          i bez jego plików (w tym zamkniętej biblioteki sni.dll) w programie -->
     <PackageReference Include="System.Data.SqlClient" Version="4.9.0" ExcludeAssets="all" />
