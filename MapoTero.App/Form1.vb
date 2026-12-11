@@ -864,6 +864,8 @@ Public Class Form1
         txtRozmiarPiksela.Text = c.RozmiarPiksela
 
         _zestaw = c.WybranyZestaw()
+        ' conf.txt z wersji 3.11 i starszych nie ma adresu serwera - adres ze zbioru map (ręczne testy H5/B1)
+        _zestaw.UzupelnijBrakujaceAdresy(_zbiory.Select(Function(z) New KeyValuePair(Of String, PlikWarstw)(z.Nazwa, z.Plik)))
         'rozmiar piksela sesji równy zalecanemu dla najdokładniejszej warstwy - nadal dobierany automatycznie
         UzupelnijZalecanePiksele()
         Dim najdokladniejsza = _zestaw.NajdokladniejszaWarstwa()

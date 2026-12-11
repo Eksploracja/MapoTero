@@ -84,6 +84,11 @@ Public NotInheritable Class OpisBledu
         If TypeOf ex Is ArgumentException AndAlso ex.Message = "Parameter is not valid." Then
             Return "plik nie jest poprawnym obrazem lub obraz jest za duży"
         End If
+        ' HttpClient przy pustym lub względnym adresie (np. conf.txt starszej wersji bez adresu serwera - ręczne testy H5/B1)
+        If TypeOf ex Is UriFormatException OrElse
+           (TypeOf ex Is InvalidOperationException AndAlso ex.Message.Contains("request URI")) Then
+            Return "niepoprawny lub brakujący adres serwera mapy - wybierz warstwę ponownie z drzewa Wybierz mapy"
+        End If
         Return ex.Message
     End Function
 

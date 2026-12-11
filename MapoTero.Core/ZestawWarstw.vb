@@ -785,6 +785,29 @@ Public Class ZestawWarstw
         Return z
     End Function
 
+    ''' <summary>
+    ''' Uzupełnia brakujący adres serwera (i zbiór) warstw z wczytanych zbiorów map. conf.txt z wersji 3.11 i starszych
+    ''' nie ma wierszy z adresem, więc warstwa była czerwona, a podgląd kończył się angielskim wyjątkiem o złym URI
+    ''' (ręczne testy H5/B1). Najpierw szuka w zbiorze warstwy, potem we wszystkich zbiorach. Zwraca liczbę uzupełnionych.
+    ''' </summary>
+    Public Function UzupelnijBrakujaceAdresy(zbiory As IEnumerable(Of KeyValuePair(Of String, PlikWarstw))) As Integer
+        Dim lista = zbiory.Where(Function(p) p.Value IsNot Nothing).ToList()
+        Dim uzupelnione = 0
+        For Each w In Warstwy
+            If Not String.IsNullOrWhiteSpace(w.Adres) Then Continue For
+            Dim kandydaci = lista.Where(Function(p) String.Equals(p.Key, w.Zbior, StringComparison.OrdinalIgnoreCase)).
+                                  Concat(lista)
+            For Each p In kandydaci
+                If p.Value.Znajdz(w.Nazwa) Is Nothing OrElse String.IsNullOrWhiteSpace(p.Value.Adres) Then Continue For
+                w.Adres = p.Value.Adres
+                w.Zbior = p.Key
+                uzupelnione += 1
+                Exit For
+            Next
+        Next
+        Return uzupelnione
+    End Function
+
 End Class
 
 ''' <summary>Nakładanie warstw rastrowych z kryciem i trybami mieszania (piksele ARGB 32-bit, Format32bppArgb).</summary>
