@@ -1,7 +1,7 @@
 > **MapoTero 3.20** is a free, open-source (GPLv3) Windows desktop GIS application for downloading raster maps from public WMS, WMTS, and XYZ/TMS services and exporting offline maps for mobile apps, Garmin handhelds, GIS tools, printable PDF atlases, and CAD.
 > [English README](https://github.com/Eksploracja/MapoTero/blob/master/README.en.md) · [Code signing policy](https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md) · [Security policy](https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md) · [Third-party notices](https://github.com/Eksploracja/MapoTero/blob/master/THIRD_PARTY_NOTICES.md)
 
-MapoTero 3.20: nowe okno powitalne z wyborem trybu pracy, automatyczne ponawianie pustych warstw WMS, kontrola widoczności warstw i dobór cieniowania w mikserze, wbudowany podgląd plików MBTiles, ulepszony Szybki kreator mapy (`Ctrl+K`) oraz pełna dokumentacja bezpieczeństwa i prywatności.
+**MapoTero** to darmowy, otwartoźródłowy program (GPLv3) dla systemu Windows do pobierania map rastrowych z publicznych usług WMS, WMTS i XYZ/TMS oraz eksportu map offline na telefon, odbiorniki Garmin, do programów GIS, atlasów PDF i CAD.
 
 ![Szybki kreator map w MapoTero](https://raw.githubusercontent.com/Eksploracja/MapoTero/master/pomoc/obrazy/16-szybki-kreator.png)
 
