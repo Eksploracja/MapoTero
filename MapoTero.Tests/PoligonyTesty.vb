@@ -1,4 +1,4 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 
 Imports System.IO
@@ -342,6 +342,26 @@ Imports Xunit
             'Punkt środkowy PL-1992 (19°E na równoleżniku 52°N) ma Y = 500000
             Dim pl = ZestawPoligonow.PunktDoWgs84(RodzinaUkladuPoligonu.Pl1992, New Punkt2D(500000, 470000))
             Assert.Equal(19.0, pl.Wschod, 4)
+        End Sub
+
+            ''' <summary>Ręczne testy G7: obszar z poligonu pobierał wszystkie segmenty prostokąta otaczającego.</summary>
+        <Fact>
+        Public Sub FiltrSegmentow_PomijaSegmentyPozaTrojkatem()
+            Dim trojkat As New Wielokat(New PierscienPoligonu({
+                New Punkt2D(500000, 400000), New Punkt2D(503000, 400000), New Punkt2D(500000, 403000)}), Nothing)
+            Dim zestaw As New ZestawPoligonow({trojkat}) With {.WykrytyUklad = RodzinaUkladuPoligonu.Pl1992}
+            Dim siatka As New Siatka(New Zasieg(400000, 500000, 403000, 503000), 1.0, 1000)
+            Dim pomin = zestaw.FiltrPominieciaSegmentow(siatka, UkladWspolrzednych.PL1992)
+            Dim pobierane = 0
+            For w = 1 To siatka.LiczbaWierszy
+                For k = 1 To siatka.LiczbaKolumn
+                    If Not pomin(w, k) Then pobierane += 1
+                Next
+            Next
+            Assert.True(pomin(1, 3))   ' prawy górny - poza trójkątem
+            Assert.False(pomin(3, 1))  ' lewy dolny - wewnątrz
+            Assert.False(pomin(2, 2))  ' środek - przecina przeciwprostokątną
+            Assert.Equal(6, pobierane)
         End Sub
 
     End Class

@@ -3207,6 +3207,10 @@ Public Class Form1
             .ZachowajKafleWmts = Ustawienia.ZachowajKafleWmts, .JakoscJpegWmts = Ustawienia.JakoscJpegWmts,
             .Georeferencja = Ustawienia.OpcjeGeoreferencji(), .TrekBuddy = Ustawienia.TrekBuddy, .NazwaTrekBuddy = Ustawienia.NazwaTrekBuddy,
             .Przezroczystosc = EfektywnaPrzezroczystosc(), .Korytarz = _korytarz, .Odswiez = odswiez, .ZapisujStanSegmentow = True}
+        ' obszar z poligonu: tylko segmenty przecinające poligon, dopóki zasięg siatki jest tym z poligonu (ręczne testy G7)
+        If _korytarz Is Nothing AndAlso _poligonObszaru IsNot Nothing AndAlso TenSamZasieg(siatka.Obszar, _zasiegPoligonu) Then
+            zadanie.PominSegment = _poligonObszaru.FiltrPominieciaSegmentow(siatka, Ustawienia.Uklad)
+        End If
         WyczyscStanSegmentow()
 
         btnPobierz.Enabled = False
@@ -4020,10 +4024,23 @@ Public Class Form1
         UsunKorytarzToolStripMenuItem.Enabled = False
         Dim z = ZaokraglonyZasieg(zestaw.ZasiegWUkladzie(Ustawienia.Uklad))
         WpiszPolaZasiegu(Liczba(z.XDol), Liczba(z.YLewy), Liczba(z.XGora), Liczba(z.YPrawy))
+        _poligonObszaru = zestaw
+        _zasiegPoligonu = z
         WyczyscZnaczniki()
         PokazZnaczniki(centruj:=True)
-        Komunikat("Wczytano obszar poligonu: " & Path.GetFileName(plik) & " (" & zestaw.Wielokaty.Count & " obiektów).", Color.Green)
+        Komunikat("Wczytano obszar poligonu: " & Path.GetFileName(plik) & " (" & zestaw.Wielokaty.Count &
+                  " obiektów). Program pobierze tylko segmenty przecinające poligon.", Color.Green)
     End Sub
+
+    ' poligon ostatnio wczytanego obszaru i zasięg, który z niego wyznaczono - filtr segmentów działa tylko przy tym zasięgu
+    Private _poligonObszaru As ZestawPoligonow
+    Private _zasiegPoligonu As Zasieg
+
+    Private Shared Function TenSamZasieg(a As Zasieg, b As Zasieg) As Boolean
+        Const tolerancja As Double = 0.000001
+        Return Math.Abs(a.XDol - b.XDol) < tolerancja AndAlso Math.Abs(a.XGora - b.XGora) < tolerancja AndAlso
+               Math.Abs(a.YLewy - b.YLewy) < tolerancja AndAlso Math.Abs(a.YPrawy - b.YPrawy) < tolerancja
+    End Function
 
     Private Sub Form1_DragDrop(sender As Object, e As DragEventArgs) Handles Me.DragDrop, mapa.DragDrop
         If PobieranieTrwa("Wczytanie pliku") Then Exit Sub

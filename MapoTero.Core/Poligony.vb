@@ -391,6 +391,24 @@ Imports System.Text.RegularExpressions
             Return New Zasieg(xMin, yMin, xMax, yMax)
         End Function
 
+        ''' <summary>
+        ''' Filtr pobierania: True dla segmentu siatki (wiersz, kolumna), który nie przecina żadnego poligonu i ma być
+        ''' pominięty. Dawniej obszar z poligonu pobierał wszystkie segmenty prostokąta otaczającego (ręczne testy G7).
+        ''' </summary>
+        Public Function FiltrPominieciaSegmentow(siatka As Siatka, uklad As UkladWspolrzednych) As Func(Of Integer, Integer, Boolean)
+            Dim rodzina = WykrytyUklad
+            Dim wUkladzie = PrzeliczWspolrzedne(
+                Function(p)
+                    Dim g = PunktDoWgs84(rodzina, p)
+                    Dim xy = uklad.ZWgs84(New PunktGeo(g.Polnoc, g.Wschod))
+                    Return New Punkt2D(xy.Y, xy.X)
+                End Function)
+            Return Function(w, k)
+                       Dim s = siatka.Segment(w, k)
+                       Return Not wUkladzie.CzySegmentPrzecina(New ZakresAABB(s.YLewy, s.XDol, s.YPrawy, s.XGora))
+                   End Function
+        End Function
+
         Public Function ZamienOsie() As ZestawPoligonow
             Dim kopia As ZestawPoligonow = PrzeliczWspolrzedne(Function(p) New Punkt2D(p.Polnoc, p.Wschod))
             kopia.OsieZamienione = Not Me.OsieZamienione
