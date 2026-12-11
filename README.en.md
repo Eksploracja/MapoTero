@@ -27,7 +27,7 @@ MapoTero is distributed as a portable single-file executable (`MapoTero.exe`) pa
 * Windows (64-bit)
 * [.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-**Uninstall:** MapoTero is portable, uses no installer, and does not write to the Windows Registry. Delete the application folder (and optionally `%LocalAppData%\MapoTero`) to remove it completely.
+**Uninstall:** MapoTero is portable, uses no installer, and does not write to the Windows Registry. To remove it completely, delete the application folder and optionally `%LocalAppData%\MapoTero` (user data), `%LocalAppData%\GMap.NET` (base map tile cache), and `%TEMP%\.net\MapoTero` (native `SQLite.Interop.dll` extracted by .NET).
 
 ## Building from Source
 

@@ -11,7 +11,7 @@
 2. Rozpakuj archiwum do dowolnego folderu i uruchom **MapoTero.exe** (folder `warstwy` musi leżeć obok pliku `.exe`). Przy pierwszym starcie Windows może pokazać niebieskie okno SmartScreen (brak płatnego certyfikatu wydawcy): kliknij **Więcej informacji** → **Uruchom mimo to**.
 3. Jeśli na komputerze brakuje środowiska [.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0), Windows zaproponuje jego pobranie przy pierwszym uruchomieniu.
 
-Program działa w trybie portable (bez instalatora i bez wpisów w Rejestrze Windows). Deinstalacja polega na usunięciu folderu programu (oraz opcjonalnie `%LocalAppData%\MapoTero`).
+Program działa w trybie portable (bez instalatora i bez wpisów w Rejestrze Windows). Deinstalacja polega na usunięciu folderu programu oraz opcjonalnie katalogów `%LocalAppData%\MapoTero` (dane użytkownika), `%LocalAppData%\GMap.NET` (bufor kafli mapy bazowej) i `%TEMP%\.net\MapoTero` (biblioteka `SQLite.Interop.dll` wypakowywana przez .NET).
 
 <details>
 <summary>Zrzut ekranu okna SmartScreen i opcja „Odblokuj” przed rozpakowaniem</summary>

@@ -47,6 +47,8 @@ Folder bieżącej sesji jest widoczny w zakładce *Sesja* okna głównego (nazwa
 | `cache_katalogu\` | folder danych | lokalny bufor katalogu usług publicznych pobieranego w kreatorze serwerów |
 | `galeria_cache\` | `%LocalAppData%\MapoTero` | lokalny bufor miniaturek i opisów używany przy podglądzie próbek warstw w drzewie |
 | `awarie.log` | folder danych | rejestr nieoczekiwanych błędów programu, pomocny przy zgłaszaniu usterek (zob. [Problemy](../../problemy/)) |
+| `TileDBv5\`, `UrlCache\` | `%LocalAppData%\GMap.NET` | pamięć podręczna kafli mapy bazowej (OpenStreetMap i inne podkłady w oknie mapy) |
+| `SQLite.Interop.dll` | `%TEMP%\.net\MapoTero` | biblioteka natywna SQLite wypakowywana przez środowisko .NET z pliku jednoplikowego przy uruchomieniu |
 
 Zawartość folderu pojedynczej sesji pobierania opisuje rozdział [Sesje pobierania](../../sesje/).
 

@@ -8,7 +8,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## Overview
 
-MapoTero is a free, open-source Windows desktop GIS application licensed under the [GNU General Public License v3.0 (GPLv3)](LICENSE). All source code is publicly hosted in the [Eksploracja/MapoTero](https://github.com/Eksploracja/MapoTero) repository, and official releases are distributed exclusively through [GitHub Releases](https://github.com/Eksploracja/MapoTero/releases).
+MapoTero is a free, open-source Windows desktop GIS application licensed under the [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE). All source code is publicly hosted in the [Eksploracja/MapoTero](https://github.com/Eksploracja/MapoTero) repository, and official releases are distributed exclusively through [GitHub Releases](https://github.com/Eksploracja/MapoTero/releases).
 
 ## What is Signed
 
@@ -16,7 +16,7 @@ MapoTero is a free, open-source Windows desktop GIS application licensed under t
 * Signed binaries are built strictly from immutable version tags (`v*`) on GitHub-hosted `windows-latest` runners from the public repository.
 * Binaries built locally on developer machines are never signed.
 * No third-party or unrelated executables are signed under this policy.
-* Third-party open-source libraries bundled inside the .NET single-file package are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and are not signed individually.
+* `MapoTero.exe` is a framework-dependent .NET 10 single-file bundle that embeds the open-source libraries listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (restored from nuget.org during CI builds; the native `SQLite.Interop.dll` library is extracted to `%TEMP%\.net\MapoTero` at runtime).
 
 ## Team Roles (Solo Maintainer)
 
@@ -26,7 +26,7 @@ MapoTero is developed and maintained by a single project lead:
 * **Reviewers:** Kazimierz Niecikowski ([@Eksploracja](https://github.com/Eksploracja)) — reviews all external pull requests and performs pre-release verification before tagging.
 * **Approvers:** Kazimierz Niecikowski ([@Eksploracja](https://github.com/Eksploracja)) — manually reviews and approves every signing request in SignPath.
 
-Multi-factor authentication (2FA/MFA) is enforced on the repository maintainer's GitHub account and SignPath account.
+Multi-factor authentication (2FA/MFA) is enforced on the repository maintainer's GitHub account and will be enabled on the SignPath account upon onboarding.
 
 ## Build and Release Pipeline
 
@@ -41,7 +41,7 @@ Multi-factor authentication (2FA/MFA) is enforced on the repository maintainer's
 
 > **This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
 
-MapoTero collects no telemetry, analytics, crash reports, usage statistics, or personal data, includes no advertising, and does not perform automatic background update checks.
+MapoTero collects no telemetry, analytics, crash reports, or personal data, includes no advertising, and does not perform automatic background update checks. MapoTero runs in portable mode without an installer or Windows Registry modifications. To uninstall it completely, delete the program folder and optionally `%LocalAppData%\MapoTero` (user data), `%LocalAppData%\GMap.NET` (base map tile cache), and `%TEMP%\.net\MapoTero` (native `SQLite.Interop.dll` extracted by .NET).
 
 Network connections made by the application occur solely in direct response to user actions or map display:
 

@@ -75,8 +75,10 @@
     <PackageReference Include="EntityFramework" Version="6.4.4" ExcludeAssets="all" />
     <PackageReference Include="System.Data.SQLite.EF6" Version="1.0.115.5" ExcludeAssets="all" />
     <!-- nieużywany klient MS SQL ciągnięty przez GMap.NET: wersja bez znanych luk (ostrzeżenia NU1902/NU1903)
-         i bez jego plików w programie -->
+         i bez jego plików (w tym zamkniętej biblioteki sni.dll) w programie -->
     <PackageReference Include="System.Data.SqlClient" Version="4.9.0" ExcludeAssets="all" />
+    <PackageReference Include="runtime.native.System.Data.SqlClient.sni" Version="4.4.0" ExcludeAssets="all" />
+    <PackageReference Include="runtime.win-x64.runtime.native.System.Data.SqlClient.sni" Version="4.4.0" ExcludeAssets="all" />
   </ItemGroup>
 
   <!-- Ochrona przed publikacją wersji wieloplikowej (np. po zmianie ustawień albo z parametrem -p:PublishSingleFile=false):
@@ -86,11 +88,12 @@
            Text="MapoTero publikowany jest wyłącznie jako jeden plik MapoTero.exe (PublishSingleFile i IncludeNativeLibrariesForSelfExtract muszą mieć wartość true)." />
   </Target>
 
-  <!-- Usunięcie nieużywanych bibliotek MSSQL/JSON oraz zbędnych plików (.pdb, .config) z gotowej paczki programu -->
-  <Target Name="UsunZbedneDll" AfterTargets="ComputeFilesToPublish">
+  <!-- Usunięcie nieużywanych bibliotek MSSQL oraz zbędnych plików (.pdb, .config) przed pakowaniem single-file;
+       cel musi działać BeforeTargets="PrepareForBundle", inaczej zbieranie paczki bierze pliki przed usunięciem. -->
+  <Target Name="UsunZbedneDll" BeforeTargets="PrepareForBundle">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-        Condition="'%(Filename)' == 'System.Data.SqlClient' or '%(Filename)' == 'sni' or '%(Filename)' == 'Newtonsoft.Json' or '%(Extension)' == '.pdb' or '%(Extension)' == '.config'" />
+        Condition="'%(Filename)' == 'System.Data.SqlClient' or '%(Filename)' == 'sni' or '%(Extension)' == '.pdb' or '%(Extension)' == '.config'" />
     </ItemGroup>
   </Target>
 
