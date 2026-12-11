@@ -160,7 +160,7 @@ Public Class StylKreatora
             zestaw = Szablon.UtworzZestaw(ZrodlaMap(), warstwy)
             ZastosujRegulacje(zestaw, warstwy)
             ZmianyWygladu.Zastosuj(zestaw)
-            DoborCieniowania.DobierzWStylu(zestaw, If(stopien IsNot Nothing, stopien.Piksel, If(piksel > 0, piksel, If(Szablon.StopnieSkali.Count > 0, Szablon.StopnieSkali.Min(Function(st) st.Piksel), Szablon.DomyslnyPiksel))), UdzialBieli)
+            If Not _bezDoboruCieniowania Then DoborCieniowania.DobierzWStylu(zestaw, If(stopien IsNot Nothing, stopien.Piksel, If(piksel > 0, piksel, If(Szablon.StopnieSkali.Count > 0, Szablon.StopnieSkali.Min(Function(st) st.Piksel), Szablon.DomyslnyPiksel))), UdzialBieli)
             Return zestaw
         End If
         ZastosujRegulacje(zestaw, Nothing)
@@ -173,7 +173,7 @@ Public Class StylKreatora
         Dim zestaw = Szablon.UtworzZestaw(ZrodlaMap(), warstwy)
         ZastosujRegulacje(zestaw, warstwy)
         ZmianyWygladu.Zastosuj(zestaw)
-        DoborCieniowania.DobierzWStylu(zestaw, plan.Piksel, UdzialBieli)
+        If Not _bezDoboruCieniowania Then DoborCieniowania.DobierzWStylu(zestaw, plan.Piksel, UdzialBieli)
         Return zestaw
     End Function
 
@@ -556,8 +556,21 @@ Public Class StylKreatora
     ''' Punkt próbki - środek <paramref name="obszar"/> (bez obszaru - punkt próbki stylu bazowego).
     ''' </summary>
     Public Function UtworzStylWlasny(nazwa As String, obszar As Zasieg) As SzablonMapy
+        If Szablon Is Nothing Then Return Nothing
+        ' styl zapisuje krycie suwaka sprzed doboru cieniowania - dobór przy wczytaniu stylu przelicza je ponownie.
+        ' Dawniej zapisywał krycie po przeliczeniu (23% -> 33%), więc każde zapisanie podnosiło cieniowanie (ręczne testy F8)
+        _bezDoboruCieniowania = True
+        Try
+            Return UtworzStylWlasnyBezDoboru(nazwa, obszar)
+        Finally
+            _bezDoboruCieniowania = False
+        End Try
+    End Function
+
+    Private _bezDoboruCieniowania As Boolean
+
+    Private Function UtworzStylWlasnyBezDoboru(nazwa As String, obszar As Zasieg) As SzablonMapy
         Dim baza = Szablon
-        If baza Is Nothing Then Return Nothing
         Dim srodek = If(obszar.Poprawny, UkladWspolrzednych.PL1992.DoWgs84(obszar.Srodek), New PunktGeo(baza.ProbkaLat, baza.ProbkaLon))
         Dim s As New SzablonMapy(SzablonyWlasne.NoweId(), nazwa, SzablonyWlasne.KategoriaWlasna,
                                  "Mój styl na podstawie: " & baza.Nazwa & ".", "⭐", baza.DomyslnyPiksel, baza.ProfilKorekty,

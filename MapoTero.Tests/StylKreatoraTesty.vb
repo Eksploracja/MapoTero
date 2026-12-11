@@ -279,6 +279,26 @@ Public Class StylKreatoraTesty
         Assert.Equal(ProfilKorektyRastra.WyostrzenieKrawedzi, opcje.Profil)
     End Sub
 
+    ''' <summary>
+    ''' Ręczne testy F8: suwak cieniowania 23% przy mnożeniu na białej mapie zapisywał się w stylu jako 33%,
+    ''' a po wczytaniu dobór cieniowania przeliczał go ponownie. Styl zapisuje krycie suwaka sprzed doboru.
+    ''' </summary>
+    <Fact>
+    Public Sub StylWlasny_ZapisujeKrycieSuwakaSprzedDoboruCieniowania()
+        Dim s = Styl("rower_mtb")
+        s.UdzialBieli = Function(w, p) 95.0
+        s.Regulacje(RodzajRegulacji.Cieniowanie) = 23
+        Dim cien = s.UtworzZestaw(2.65).Warstwy.First(Function(w) w.Nazwa = "ISOK_Cien")
+        Assert.Equal(TrybMieszania.Mnozenie, cien.TrybMieszania)
+        Assert.Equal(33, cien.Krycie)
+        Dim wlasny = s.UtworzStylWlasny("Test F8", New Zasieg(500000, 600000, 502000, 604000))
+        Dim zapisany = wlasny.StopnieSkali(0).Warstwy.First(Function(w) w.Warstwa = "ISOK_Cien")
+        Assert.Equal(23, zapisany.Krycie)
+        Assert.Equal(TrybMieszania.RzezbaTerenu, zapisany.TrybMieszania)
+        ' po zapisie podgląd nadal dobiera cieniowanie
+        Assert.Equal(TrybMieszania.Mnozenie, s.UtworzZestaw(2.65).Warstwy.First(Function(w) w.Nazwa = "ISOK_Cien").TrybMieszania)
+    End Sub
+
     <Fact>
     Public Sub StylWlasny_SkaleZKryciemSuwaka()
         Dim s = Styl("historia_wig")
