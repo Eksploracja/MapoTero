@@ -1,12 +1,17 @@
-MapoTero 3.19: szybki kreator map (`Ctrl+K`), Atlas PDF, siatki współrzędnych i heksagonalne z ramką Zebra, historyczne ortofotomapy Geoportalu, transfer Wi-Fi z kodem QR, OGC GeoPackage (`.gpkg`), Cloud-Optimized GeoTIFF, kopiowanie USB Garmin i odświeżony układ okna głównego.
+> **MapoTero 3.20** is a free, open-source (GPLv3) Windows desktop GIS application for downloading raster maps from public WMS, WMTS, and XYZ/TMS services and exporting offline maps for mobile apps, Garmin handhelds, GIS tools, printable PDF atlases, and CAD.
+> [English README](https://github.com/Eksploracja/MapoTero/blob/master/README.en.md) · [Code signing policy](https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md) · [Security policy](https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md) · [Third-party notices](https://github.com/Eksploracja/MapoTero/blob/master/THIRD_PARTY_NOTICES.md)
+
+MapoTero 3.20: nowe okno powitalne z wyborem trybu pracy, automatyczne ponawianie pustych warstw WMS, kontrola widoczności warstw i dobór cieniowania w mikserze, wbudowany podgląd plików MBTiles, ulepszony Szybki kreator mapy (`Ctrl+K`) oraz pełna dokumentacja bezpieczeństwa i prywatności.
 
 ![Szybki kreator map w MapoTero](https://raw.githubusercontent.com/Eksploracja/MapoTero/master/pomoc/obrazy/16-szybki-kreator.png)
 
 ## Pobieranie i uruchomienie
 
-1. Pobierz **[MapoTero_v3.19.zip](https://github.com/Eksploracja/MapoTero/releases/download/v3.19/MapoTero_v3.19.zip)** (bezpośrednie pobranie lub poniżej w sekcji *Assets*).
+1. Pobierz **[MapoTero_v3.20.zip](https://github.com/Eksploracja/MapoTero/releases/download/v3.20/MapoTero_v3.20.zip)** (bezpośrednie pobranie lub poniżej w sekcji *Assets*).
 2. Rozpakuj archiwum do dowolnego folderu i uruchom **MapoTero.exe** (folder `warstwy` musi leżeć obok pliku `.exe`). Przy pierwszym starcie Windows może pokazać niebieskie okno SmartScreen (brak płatnego certyfikatu wydawcy): kliknij **Więcej informacji** → **Uruchom mimo to**.
 3. Jeśli na komputerze brakuje środowiska [.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0), Windows zaproponuje jego pobranie przy pierwszym uruchomieniu.
+
+Program działa w trybie portable (bez instalatora i bez wpisów w Rejestrze Windows). Deinstalacja polega na usunięciu folderu programu (oraz opcjonalnie `%LocalAppData%\MapoTero`).
 
 <details>
 <summary>Zrzut ekranu okna SmartScreen i opcja „Odblokuj” przed rozpakowaniem</summary>
@@ -19,9 +24,26 @@ Więcej w [instrukcji instalacji](https://eksploracja.github.io/MapoTero/pomoc/p
 
 </details>
 
-Ustawienia i zbiory map z poprzednich wersji (plik `lastsettings.txt`, folder `warstwy`) są w pełni zgodne z wersją 3.19.
+Ustawienia i zbiory map z poprzednich wersji (plik `lastsettings.txt`, folder `warstwy`) są w pełni zgodne z wersją 3.20.
 
 Zasady podpisywania plików wykonywalnych i prywatności: **[Code signing policy](https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md)** · [Security policy](https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md) · [Third-party notices](https://github.com/Eksploracja/MapoTero/blob/master/THIRD_PARTY_NOTICES.md).
+
+## Zmiany w wersji 3.20
+
+* **Nowe okno powitalne („Jak chcesz zacząć?”):** czytelne karty wyboru między *Szybkim kreatorem mapy* (zalecanym) a *Oknem głównym (trybem zaawansowanym)* przy pierwszym uruchomieniu oraz w menu *Pomoc → Sposób pracy przy starcie…*.
+* **Ponawianie pustych warstw:** automatyczne wykrywanie i ponawianie pustego podkładu lub cieniowania z serwerów WMS (np. skany map topograficznych 1:10 000 z 1965 r.) w trzech rundach z rosnącą przerwą (domyślnie 30 s, 2 min i 5 min), ponowne składanie przy wznowieniu sesji oraz raport z opcją „Ponów jeszcze raz” albo „Scal mimo to” przed eksportem.
+* **Kontrola widoczności warstw w mikserze i dobór cieniowania:** pomiar na próbce podglądu wykrywający warstwy całkowicie zasłonięte lub tryby mieszania bez efektu, ulepszone „Ułóż automatycznie” bez nadpisywania ręcznych ustawień, automatyczny dobór łagodniejszego cieniowania (*Mnożenie* 70%) na jasnych mapach z przewagą białego papieru oraz poprawny podgląd najniższej warstwy w trybach *Ekran* i *Jaśniej*.
+* **Podgląd zapisanych map MBTiles offline:** wbudowana przeglądarka zapisanych plików `.mbtiles` (przesuwanie, zmiana powiększenia kółkiem, wybór poziomu `z`), dostępna bezpośrednio po zapisie oraz w menu *Eksport → Podgląd pliku MBTiles…*.
+* **Usprawnienia Szybkiego kreatora mapy (`Ctrl+K`):** skrócone, czytelne opisy stylów na liście z pełnym składem i skalami w podpowiedzi po najechaniu, automatyczny dobór najniższego powiększenia do rozmiaru obszaru, niezależne przełączniki tras rowerowych i MTB w stylu *Rower i MTB*, lżejsze cieniowanie w stylach pieszym i górskim, pełne skale map topograficznych, poprawny zapis krycia cieniowania we własnych stylach oraz informacja o skalach bez podkładu historycznego.
+* **Wygodniejszy eksport, pobieranie i dodawanie serwerów:**
+  * Dwie zakładki w oknie dodawania serwera (*Katalog usług publicznych* i *Własny adres URL* z automatycznym wykryciem linku w schowku).
+  * Pobieranie obszaru z poligonu (KML, GeoJSON, GPKG) pobiera wyłącznie segmenty przecinające poligon.
+  * Ochrona przed pomyłkami i blokowaniem okna: pytanie przed bardzo dużym pobieraniem (ponad 20 000 segmentów), walidacja wpisanych współrzędnych zasięgu, start bardzo dużego pobierania w tle bez zawieszania okna głównego oraz pytanie przed zamknięciem okna korekty folderu w trakcie pracy.
+  * Podpowiadanie ostatniego zapisanego pliku w oknach transferu Wi-Fi i Garmin USB (w tym wybór tomu przy mapach wielotomowych oraz wskazówka o VPN), kopiowanie i wklejanie zestawów z archiwalną ortofotomapą WMS-T, wczytywanie starszych sesji `conf.txt` bez adresu serwera oraz czytelniejsze komunikaty po polsku.
+* **Bezpieczeństwo, prywatność i przejrzystość wydań:** usunięto automatyczne sprawdzanie aktualizacji w tle (brak połączeń sieciowych bez działania użytkownika), dodano dokumentację [Code signing policy](https://github.com/Eksploracja/MapoTero/blob/master/CODE_SIGNING_POLICY.md), [Security policy](https://github.com/Eksploracja/MapoTero/blob/master/SECURITY.md) i [Third-party notices](https://github.com/Eksploracja/MapoTero/blob/master/THIRD_PARTY_NOTICES.md), ujednolicono metadane pliku `MapoTero.exe` (`ProductName = MapoTero`) oraz zaktualizowano środowisko budowania w GitHub Actions.
+* **Stabilność i testy:** ponad 1620 testów automatycznych (.NET 10 x64), w tym testy okien uruchamiane na izolowanym ukrytym pulpicie.
+
+<!-- SHA256 -->
 
 ## Zmiany w wersji 3.19
 
@@ -38,8 +60,6 @@ Zasady podpisywania plików wykonywalnych i prywatności: **[Code signing policy
   * Obsługa kafli XYZ, TMS i WMTS w formacie WebP (pobieranie i podgląd w kreatorze serwerów; wymaga systemowego dodatku *Rozszerzenia obrazów WebP*).
 * **Internetowa galeria warstw i nowe zbiory Lasów Państwowych:** w [Galerii warstw online](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/) dodano podgląd zasięgu przestrzennego każdej warstwy na mapie wektorowej, plakietki terytorialne oraz rozwijaną sekcję *Adres usługi źródłowej* z możliwością skopiowania adresu WMS/WMTS/XYZ i otwarcia dokumentu GetCapabilities. Baza warstw została rozbudowana o 7 nowych zbiorów WMS z Banku Danych o Lasach (m.in. strefy *Zanocuj w lesie*, wiaty, dojazdy pożarowe, drzewostany, siedliska i obwody łowieckie).
 * **Stabilność i jakość:** ponad 1560 testów automatycznych (.NET 10 x64), obsługa polskich znaków w ścieżkach przy dowolnych ustawieniach regionalnych Windows i bezpieczne przenoszenie usuwanych plików sesji do Kosza.
-
-<!-- SHA256 -->
 
 ## Zmiany w wersji 3.18
 

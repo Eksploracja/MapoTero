@@ -18,35 +18,14 @@
 
 ## Aktualności
 
-**Ponawianie pustych warstw.** Serwery Geoportalu (np. skany map topograficznych 1:10 000 z 1965 r.) potrafią chwilowo odesłać pusty obraz dla obszaru z danymi. Gdy w segmencie złożonym z kilku warstw podkład albo cieniowanie wróci puste, program od razu ponawia tę warstwę, a po pobraniu składa taki segment od nowa w trzech rundach z rosnącą przerwą (domyślnie 30 s, 2 min i 5 min; *Ustawienia → Pobieranie → Pusta warstwa: ponów po [s]*). Puste nakładki (szlaki, działki, zabytki) są normalne i nie są ponawiane. Jeśli warstwa pozostanie pusta, przed scaleniem i eksportem program pokaże listę warstw z liczbą segmentów i zapyta: „Ponów jeszcze raz” albo „Scal mimo to”. Wznowienie pobierania sesji także składa te segmenty od nowa.
+**Wydanie 3.20 (grudzień 2026).** Pełna lista zmian i archiwum do pobrania w [GitHub Releases (v3.20)](https://github.com/Eksploracja/MapoTero/releases/tag/v3.20).
 
-**Mikser sprawdza, czy każda warstwa jest widoczna.** Program mierzy na próbce podglądu, czy usunięcie warstwy zmienia obraz. Jeśli warstwa jest całkowicie zasłonięta (np. drugi podkład z kryciem 100% w trybie „Zwykły”, „Tylko w lukach” pod warstwą bez luk) albo jej tryb mieszania nic nie zmienia (np. ortofotomapa w trybie „Jaśniej” nad jasną mapą), pod listą warstw pojawia się ostrzeżenie. Ostrzeżenie dostają też: krycie 10% i mniej, dwa cieniowania naraz, tryby „Ekran” i „Jaśniej” na białym papierze, „Tylko w lukach” na wierzchu oraz najniższa warstwa z kryciem poniżej 100%. „Ułóż automatycznie” zmienia tylko ustawienia domyślne. Wyższy podkład, który zasłania niższy, dostaje „Mnożenie” (dwie mapy), „Nakładkę” (mapa nad ortofotomapą) albo „Mnożenie 70%” (ortofotomapa nad mapą). Hipsometria nad mapą barwną i ortofotomapą dostaje „Nakładkę”, bo nie przyciemnia mapy, a na białym papierze zostaje „Mnożenie”. Krycie i tryby wybrane ręcznie zostają. Podgląd najniższej warstwy w trybie „Ekran” lub „Jaśniej” pokazywał biel zamiast mapy, choć pobrana mapa była poprawna; teraz podgląd zgadza się z pobraną mapą.
-
-**Cieniowanie rzeźby dobrane do mapy.** Cieniowanie dodane na mapę z przewagą białego papieru (np. skany map 1:10 000 z 1965 r.) dostaje tryb „Mnożenie” z kryciem 70%. Rzeźba jest wtedy łagodniejsza i widać obie strony stoku. Na mapach barwnych i ortofotomapie zostaje tryb „Rzeźba terenu”, który nie szarzy kolorów. Program mierzy udział bieli w próbce podglądu, a „Ułóż automatycznie” dobiera tryb ponownie. Tak samo działa szybki kreator: na poziomie 1:10 000 mapy topograficznej GUGiK (w dużej części skan z 1965 r.) styl dostaje mnożenie o tej samej sile rzeźby. Kreator pobiera też podkład bez przezroczystego tła, chyba że jest to mapa historyczna z lukami między arkuszami.
-
-**Podgląd zapisanej mapy MBTiles.** Po zapisie wybierz „Podgląd mapy”, aby obejrzeć na komputerze rzeczywiste kafle i przejścia między poziomami powiększenia. Wcześniejszy plik otworzysz z menu Eksport, w sekcji „Z gotowych plików na dysku”.
-
-**Wybór sposobu pracy przy pierwszym starcie.** Nowy użytkownik widzi okno „Jak chcesz zacząć?” z dwoma wejściami: Szybki kreator mapy (zalecany) albo okno główne. Pole „Nie pokazuj ponownie” wyłącza to okno, a menu Pomoc → „Sposób pracy przy starcie…” otwiera je ponownie.
-
-**Dwie zakładki w oknie dodawania serwera.** „Katalog usług publicznych” zawiera wbudowane usługi, a „Własny adres URL” służy do wklejenia adresu WMS/WMTS lub szablonu XYZ, z przyciskiem „Wklej ze schowka”. Gdy w schowku jest adres http(s), okno otwiera się od razu na tej zakładce. Przyciski otwierające korektę obrazu mają w całym programie jedną nazwę „Korekta obrazu…”, a foldery sesji kreatora nie powtarzają już daty.
-
-**Najniższe powiększenie zależy od obszaru.** Przy małym zaznaczeniu szybki kreator pomija poziomy, na których mapa byłaby zbyt mała. Możesz nadal ustawić zakres ręcznie.
-
-**Gotowe style w szybkim kreatorze.** „Rower i MTB” łączy mapę topograficzną GUGiK z niezależnie włączanymi trasami rowerowymi i MTB. Style pieszy i górski mają lżejsze cieniowanie. Po zapisie mapy historycznej kreator wskazuje skale, w których wybrany obszar nie ma podkładu historycznego.
-
-**Lokalne zmiany po wydaniu 3.19.** Kreator pokazuje obszar do potwierdzenia z przyciskiem w tej samej karcie. Eksport, CAD i Atlas PDF informują o automatycznym otwarciu innej sesji. Dla OsmAnd wybierz SQLiteDB. Kopiowanie na Garmina przyjmuje mapy KMZ i JNX.
-
-**Czytelniejszy eksport i wybór mapy do transferu.** Polecenia Wi-Fi i Garmin w menu Eksport podpowiadają ostatni pasujący plik zapisany w tym uruchomieniu programu, także po zwykłym eksporcie. Przy mapie w kilku tomach możesz wybrać tom w oknie wyboru pliku. W zakładce Sesja oraz w oknach Eksport i CAD pola tylko do odczytu pokazują nazwy plików lub folderów. Po ustawieniu fokusu na polu skrót Ctrl+C kopiuje pełną ścieżkę. Przycisk „Własny adres URL…” jest nad katalogiem serwerów, a instrukcja bez internetu zaczyna się od „Pierwsza mapa w 3 krokach”.
-
-W oknie Eksport mapy skróty do Atlasu PDF, CAD i łączenia sesji znajdują się w sekcji „Inne narzędzia eksportu”. Atlas pokazuje źródło i zasięg, a korekta obrazu oznacza podgląd oparty na przykładowym obrazie. W korekcie folderu nazwa folderu wynikowego jest widoczna nad edytowalną ścieżką.
-
-**Wydanie 3.19 (grudzień 2026).** Pełna lista zmian, poprawek i archiwum do pobrania w [GitHub Releases (v3.19)](https://github.com/Eksploracja/MapoTero/releases/tag/v3.19).
-
-* **Szybki kreator map (`Ctrl+K`) i odświeżony interfejs:** tworzenie map wieloskalowych w 4 krokach z podglądem na żywo i szacowaniem rozmiaru, wyszukiwarka miejsc i działek (`Ctrl+F`) nad mapą, zapisane zasięgi *Moje obszary* oraz podgląd problemów z pobieraniem na mapie.
-* **Atlas PDF i siatki kartograficzne:** wielostronicowe arkusze A4 do druku (obszar lub korytarz trasy z obrotem stron) oraz nakładanie siatek współrzędnych (PL-1992, PL-2000, UTM, WGS84) i numerowanej siatki heksagonalnej z ramką *Zebra*, marginesem 300 DPI i stopką redakcyjną.
-* **Historyczne ortofotomapy (Geoportal):** wyszukiwanie archiwalnych roczników zdjęć lotniczych, podgląd pokrycia i porównanie przed/po, dodawanie wybranych lat do warstw oraz pobieranie starszych arkuszy (sprzed 1995 r. i CIR) jako GeoTIFF.
-* **Nowe formaty i wysyłka map:** eksport i wczytywanie OGC GeoPackage (`.gpkg`), kafelkowany GeoTIFF z piramidą pomniejszeń (COG), obsługa kafli **WebP**, transfer na telefon przez Wi-Fi (kod QR) oraz bezpośredni zapis USB do `Garmin/CustomMaps` i `Garmin/BirdsEye`.
-* **Kompozycja warstw i nowe zbiory map:** tryby mieszania **7 Rzeźba terenu** (LiDAR) i **8 Tylko w lukach** (warstwa uzupełniająca pobierana tylko tam, gdzie brakuje danych), 7 nowych zbiorów WMS Lasów Państwowych (Bank Danych o Lasach) oraz podgląd zasięgów w [Galerii warstw online](https://eksploracja.github.io/MapoTero/pomoc/galeria-warstw/).
+* **Nowe okno powitalne („Jak chcesz zacząć?”):** czytelny wybór między *Szybkim kreatorem mapy* a *Oknem głównym (trybem zaawansowanym)* przy pierwszym starcie oraz w menu *Pomoc → Sposób pracy przy starcie…*.
+* **Ponawianie pustych warstw:** gdy serwer WMS chwilowo odeśle pusty podkład lub cieniowanie (np. skany map z 1965 r.), program automatycznie ponawia warstwę i składa segment od nowa w trzech rundach z rosnącą przerwą, a przed scaleniem pozwala ponowić brakujące warstwy.
+* **Kontrola widoczności warstw i dobór cieniowania:** mikser sprawdza na próbce podglądu, czy żadna warstwa nie jest całkowicie zasłonięta, i dobiera łagodniejsze cieniowanie (*Mnożenie* 70%) dla map z przewagą białego papieru.
+* **Podgląd zapisanych map MBTiles offline:** wbudowana przeglądarka zapisanych plików `.mbtiles` (przesuwanie, przybliżanie kółkiem, przełączanie poziomów `z`), dostępna od razu po zapisie oraz w menu *Eksport*.
+* **Usprawnienia Szybkiego kreatora mapy i eksportu:** krótkie opisy stylów na liście z pełnym składem w podpowiedzi, automatyczne najniższe powiększenie dobrane do obszaru, dwie zakładki dodawania serwerów (*Katalog* i *Własny adres URL*), pomijanie segmentów poza obrysem poligonu oraz ochrona przed przypadkowym uruchomieniem bardzo dużego pobierania.
+* **Prywatność i przejrzystość wydań:** usunięto automatyczne sprawdzanie aktualizacji w tle (brak połączeń bez działania użytkownika), dodano dokumentację bezpieczeństwa i licencji ([CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md), [SECURITY.md](SECURITY.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) oraz ujednolicono metadane pliku `MapoTero.exe`.
 
 ## Co zrobisz w MapoTero?
 
