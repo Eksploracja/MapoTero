@@ -1,4 +1,4 @@
-'Copyright (C) <2026> pajakt, Kazimierz Niecikowski
+﻿'Copyright (C) <2026> pajakt, Kazimierz Niecikowski
 'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
@@ -21,6 +21,11 @@ Public Class PozycjaZestawuGalerii
     <JsonPropertyName("warstwa")> Public Property Warstwa As String = ""
     <JsonPropertyName("krycie")> Public Property Krycie As Integer = ZestawWarstw.PelneKrycie
     <JsonPropertyName("tryb")> Public Property Tryb As String = "Zwykly"
+    ''' <summary>
+    ''' Adres usługi - tylko dla warstw bez pliku zbioru (archiwalna ortofotomapa WMS-T, zbiór Orto_Hist_… istnieje
+    ''' tylko w sesji). Bez niego wklejenie zestawu zgłaszało brak zbioru (ręczne testy J17/B4).
+    ''' </summary>
+    <JsonPropertyName("adres")> <JsonIgnore(Condition:=JsonIgnoreCondition.WhenWritingNull)> Public Property Adres As String
 End Class
 
 ''' <summary>Pojedyncza skala w wieloskalowym przepisie zestawu (.mapotero.json wersja 2).</summary>
@@ -160,11 +165,28 @@ Public Module PrzekazZestawu
                 .Zbior = If(w.Zbior, ""),
                 .Warstwa = If(w.Nazwa, ""),
                 .Krycie = w.Krycie,
-                .Tryb = NazwaTechnicznaTrybu(w.TrybMieszania)
+                .Tryb = NazwaTechnicznaTrybu(w.TrybMieszania),
+                .Adres = If(OrtoArchiwalne.CzyAdresArchiwalny(w.Adres), w.Adres, Nothing)
             })
         Next
         Return dane
     End Function
+
+    Private Sub DodajOrtoArchiwalna(wynik As WynikBudowyZestawuGalerii, poz As PozycjaZestawuGalerii,
+                                           nazwaZbioru As String, nazwaWarstwy As String)
+        Dim adres = poz.Adres.Trim()
+        Dim res = wynik.Zestaw.Dodaj(
+            nazwa:=nazwaWarstwy, krycie:=ZestawWarstw.PoprawneKrycie(poz.Krycie), adres:=adres, zbior:=nazwaZbioru,
+            zalecanyPiksel:=OrtoArchiwalne.ZalecanyPikselZMetadanych(adres, nazwaZbioru), typZrodla:=TypUslugiMapowej.Wms,
+            nakladka:=False, umiescPodNakladkami:=False, ignorujSsl:=False,
+            trybMieszania:=TrybMieszaniaRozszerzenia.ZTekstu(poz.Tryb))
+        If res = WynikDodania.Dodano Then
+            wynik.Zestaw.Warstwy.Last().MaksRozmiarSegmentu = OrtoArchiwalne.DomyslnyMaksSegmentTime
+        ElseIf res = WynikDodania.BrakMiejsca Then
+            wynik.PrzycietoDoLimitu = True
+            wynik.Pominiete.Add(nazwaZbioru & "/" & nazwaWarstwy & " (limit " & ZestawWarstw.MaksLiczba & " warstw)")
+        End If
+    End Sub
 
     ''' <summary>Buduje lokalny <see cref="ZestawWarstw"/> na podstawie słownika zbiorów map (nazwa zbioru -> PlikWarstw).</summary>
     Public Function ZbudujZestaw(dane As DaneZestawuGalerii,
@@ -200,6 +222,10 @@ Public Module PrzekazZestawu
 
             Dim plik As PlikWarstw = Nothing
             If Not mapaZrodel.TryGetValue(nazwaZbioru, plik) OrElse plik Is Nothing OrElse String.IsNullOrWhiteSpace(plik.Adres) Then
+                If OrtoArchiwalne.CzyAdresArchiwalny(poz.Adres) Then
+                    DodajOrtoArchiwalna(wynik, poz, nazwaZbioru, nazwaWarstwy)
+                    Continue For
+                End If
                 wynik.Pominiete.Add($"{nazwaZbioru}/{nazwaWarstwy} (brak zbioru)")
                 Continue For
             End If

@@ -1,4 +1,4 @@
-Option Strict On
+﻿Option Strict On
 Option Explicit On
 Option Infer On
 
@@ -286,6 +286,22 @@ Public Class PrzekazZestawuTesty
         Assert.NotNull(wynik.Szablon)
         Assert.Equal(2, wynik.Szablon.StopnieSkali.Count)
         Assert.Null(wynik.PlanWlasny)
+    End Sub
+
+    ''' <summary>Ręczne testy J17/B4: zestaw z archiwalną ortofotomapą (zbiór tylko w sesji) nie dawał się wkleić.</summary>
+    <Fact>
+    Public Sub ZestawZOrtoArchiwalnaWklejaSieBezPlikuZbioru()
+        Dim adres = OrtoArchiwalne.UrlWmsStandardTime & "?request=GetMap&version=1.3.0&CRS=EPSG:2180&TIME=2004-12-31&layers="
+        Dim zestaw As New ZestawWarstw()
+        zestaw.Dodaj("Raster", krycie:=80, adres:=adres, zbior:="Orto_Hist_2004_0.5m")
+        Dim json = PrzekazZestawu.DoTekstu(PrzekazZestawu.ZZestawuWarstw(zestaw))
+        Assert.Contains("TIME=2004", json)
+        Dim wynik = PrzekazZestawu.ZbudujZestaw(PrzekazZestawu.ZTekstu(json), UtworzTestoweZrodla())
+        Assert.Empty(wynik.Pominiete)
+        Dim w = Assert.Single(wynik.Zestaw.Warstwy)
+        Assert.Equal(adres, w.Adres)
+        Assert.Equal(80, w.Krycie)
+        Assert.Equal("Orto_Hist_2004_0.5m", w.Zbior)
     End Sub
 
 End Class
