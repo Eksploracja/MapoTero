@@ -130,6 +130,8 @@ Partial Public Class FormKreatorMapy
             .EmptyTileColor = StylOkien.TloObszaruPodgladu, .BackColor = StylOkien.TloObszaruPodgladu,
             .ShowCenter = False, .Cursor = Cursors.Hand
         }
+        'kreator może otworzyć się przed oknem głównym, więc ustawia folder bufora kafli także sam
+        _mapaObszaru.CacheLocation = Program.FolderBuforuKafli()
         If Form1.TrybTestowyBezSieci Then _mapaObszaru.Manager.Mode = AccessMode.CacheOnly
         GMapProvider.UserAgent = Program.UserAgentProgramu
         _mapaObszaru.MapProvider = GMapProviders.OpenStreetMap

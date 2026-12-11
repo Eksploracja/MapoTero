@@ -330,6 +330,14 @@ Public Module Program
         Return Path.GetTempPath()
     End Function
 
+    ''' <summary>Folder bufora kafli podkładu GMap.NET (<c>%LocalAppData%\MapoTero\GMap.NET</c>).
+    ''' Domyślny folder biblioteki (<c>%LocalAppData%\GMap.NET</c>) jest wspólny dla wszystkich programów z GMap.NET,
+    ''' więc deinstalacja MapoTero wymagałaby kasowania folderu, w którym mogą być dane innych programów.
+    ''' Ustawienie <c>CacheLocation</c> w GMap.NET 2.1.7 działa dla wszystkich map naraz (statyczny <c>CacheLocator</c>).</summary>
+    Public Function FolderBuforuKafli() As String
+        Return Path.Combine(FolderCacheGalerii(), "GMap.NET") & Path.DirectorySeparatorChar
+    End Function
+
     ''' <summary>Wspólny magazyn podglądu próbek i zasięgów warstw (współdzielony przez okno główne i kreator warstw).</summary>
     Public Function PobierzMagazynGalerii(Optional wylaczSiec As Boolean = False) As MagazynPodgladuGalerii
         SyncLock _blokadaMagazynuGalerii

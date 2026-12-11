@@ -62,7 +62,7 @@ Program działa w trybie **portable (bez instalacji)** jako pojedynczy plik `Map
 * Środowisko uruchomieniowe **[.NET Desktop Runtime 10 (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)** (jeśli nie jest zainstalowane, Windows zaproponuje jego automatyczne pobranie przy pierwszym uruchomieniu).
 * **Okno Windows SmartScreen:** program open source nie ma płatnego certyfikatu wydawcy, więc przy pierwszym starcie może pojawić się monit *System Windows ochronił ten komputer* (kliknij **Więcej informacji** → **Uruchom mimo to**).
 
-**Deinstalacja:** program nie używa instalatora ani nie zapisuje ustawień w Rejestrze Windows. Aby go usunąć w całości, skasuj folder z plikiem `MapoTero.exe`, a opcjonalnie także katalog danych użytkownika `%LocalAppData%\MapoTero`, bufor kafli podkładu `%LocalAppData%\GMap.NET` oraz katalog `%TEMP%\.net\MapoTero` (gdzie .NET wypakowuje natywną bibliotekę `SQLite.Interop.dll`).
+**Deinstalacja:** program nie używa instalatora ani nie zapisuje ustawień w Rejestrze Windows. Aby go usunąć w całości, skasuj folder z plikiem `MapoTero.exe`, a opcjonalnie także katalogi `%LocalAppData%\MapoTero` (ustawienia, bufor kafli mapy bazowej i bufor galerii) oraz `%TEMP%\.net\MapoTero` (gdzie .NET wypakowuje natywną bibliotekę `SQLite.Interop.dll`). Wersje do 3.20 zapisywały bufor kafli w `%LocalAppData%\GMap.NET`: ten folder możesz usunąć, jeśli nie używasz innych programów opartych na bibliotece GMap.NET.
 
 <details>
 <summary>Opcja „Odblokuj” przed rozpakowaniem i weryfikacja pliku (SHA-256, VirusTotal)</summary>

@@ -24,8 +24,7 @@ WYMAGANIA SYSTEMOWE:
 DEINSTALACJA:
 Program działa w trybie portable (bez instalatora i bez wpisów w Rejestrze Windows).
 Aby go usunąć w całości, skasuj folder z programem oraz opcjonalnie:
-- %LocalAppData%\MapoTero (ustawienia, bufor galerii i pobrane mapy),
-- %LocalAppData%\GMap.NET (bufor kafli mapy bazowej),
+- %LocalAppData%\MapoTero (ustawienia, bufor kafli mapy bazowej, bufor galerii i pobrane mapy),
 - %TEMP%\.net\MapoTero (natywna biblioteka SQLite.Interop.dll wypakowywana przez .NET).
 
 LICENCJA, BEZPIECZEŃSTWO I KOD ŹRÓDŁOWY:

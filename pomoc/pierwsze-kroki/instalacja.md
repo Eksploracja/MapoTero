@@ -117,7 +117,7 @@ Nowe wersje odczytują pliki sesji (`conf.txt`) i ustawienia zapisane przez star
 
 ## Deinstalacja
 
-MapoTero nie używa instalatora ani nie zapisuje ustawień w Rejestrze Windows. Aby całkowicie usunąć program, skasuj folder z plikiem `MapoTero.exe`, a opcjonalnie także katalogi `%LocalAppData%\MapoTero` (ustawienia, bufor galerii i pobrane mapy zapisane poza folderem programu), `%LocalAppData%\GMap.NET` (bufor kafli mapy bazowej) oraz `%TEMP%\.net\MapoTero` (natywna biblioteka `SQLite.Interop.dll` wypakowywana przez .NET).
+MapoTero nie używa instalatora ani nie zapisuje ustawień w Rejestrze Windows. Aby całkowicie usunąć program, skasuj folder z plikiem `MapoTero.exe`, a opcjonalnie także katalogi `%LocalAppData%\MapoTero` (ustawienia, bufor kafli mapy bazowej, bufor galerii i pobrane mapy zapisane poza folderem programu) oraz `%TEMP%\.net\MapoTero` (natywna biblioteka `SQLite.Interop.dll` wypakowywana przez .NET). Wersje do 3.20 zapisywały bufor kafli w `%LocalAppData%\GMap.NET` – ten folder możesz usunąć, jeśli nie używasz innych programów z biblioteką GMap.NET.
 
 ---
 

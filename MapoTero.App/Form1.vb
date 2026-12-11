@@ -480,6 +480,8 @@ Public Class Form1
 
         UstalFolderyProgramu()
         Directory.CreateDirectory(FolderDownload)
+        'bufor kafli podkładu w folderze MapoTero zamiast wspólnego %LocalAppData%\GMap.NET - przed pierwszym użyciem mapy
+        mapa.CacheLocation = Program.FolderBuforuKafli()
 
         'wyszukanie folderu sesji: zapamiętany w lastsettings.txt (sam download - po Nowej sesji), najnowszy podkatalog w download/
         Dim zapamietany As String = ""

@@ -13,7 +13,7 @@ Imports System.Runtime.InteropServices
                                "Program stworzył i w latach 2009-2014 rozwijał pajakt." & vbCrLf &
                                "Od 2015 roku program rozwija Kazimierz Niecikowski." & vbCrLf & vbCrLf &
                                "Podziękowania za pomoc: Paweł_gdn, AAA222 oraz Edward Zadorski (moduł przeliczania współrzędnych).")>
-<Assembly: AssemblyCompany("Pomorskie Forum Eksploracyjne")>
+<Assembly: AssemblyCompany("MapoTero")>
 <Assembly: AssemblyProduct("MapoTero")>
 <Assembly: AssemblyCopyright("Copyright © 2009-2014 pajakt, 2015-2026 Kazimierz Niecikowski. Licencja GNU GPL v3")>
 

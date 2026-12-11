@@ -41,7 +41,7 @@ Multi-factor authentication (2FA/MFA) is enforced on the repository maintainer's
 
 > **This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
 
-MapoTero collects no telemetry, analytics, crash reports, or personal data, includes no advertising, and does not perform automatic background update checks. MapoTero runs in portable mode without an installer or Windows Registry modifications. To uninstall it completely, delete the program folder and optionally `%LocalAppData%\MapoTero` (user data), `%LocalAppData%\GMap.NET` (base map tile cache), and `%TEMP%\.net\MapoTero` (native `SQLite.Interop.dll` extracted by .NET).
+MapoTero collects no telemetry, analytics, crash reports, or personal data, includes no advertising, and does not perform automatic background update checks. MapoTero runs in portable mode without an installer or Windows Registry modifications. To uninstall it completely, delete the program folder and optionally `%LocalAppData%\MapoTero` (settings and map caches) and `%TEMP%\.net\MapoTero` (native `SQLite.Interop.dll` extracted by .NET). Versions up to 3.20 stored the base map tile cache in the shared `%LocalAppData%\GMap.NET` folder.
 
 Network connections made by the application occur solely in direct response to user actions or map display:
 
