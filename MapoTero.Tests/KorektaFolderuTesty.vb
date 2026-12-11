@@ -25,6 +25,13 @@ Public Class KorektaFolderuTesty
         Assert.Contains(worldFile, MapoTero.FormKorektaFolderu.RozszerzeniaGeoreferencji)
     End Sub
 
+    ''' <summary>Przerwana korekta podaje, ile obrazów poprawiono (ręczne testy G12: okno znikało po 6 z 9 bez informacji).</summary>
+    <Fact>
+    Public Sub PrzerwanieKorektyPodajeLiczbeObrazow()
+        Dim t = MapoTero.FormKorektaFolderu.TekstPrzerwania(6, 9)
+        Assert.Contains("6 z 9", t)
+    End Sub
+
     ''' <summary>
     ''' Folder podany przed otwarciem okna (z eksportu do CAD) jest folderem źródłowym. (Błąd: Load nadpisywał
     ''' wpisany wcześniej folder folderem bieżącej sesji.)

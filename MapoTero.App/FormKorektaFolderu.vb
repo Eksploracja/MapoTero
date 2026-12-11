@@ -223,6 +223,10 @@ Public Class FormKorektaFolderu
 
         ' Przygotowanie UI
         _cts = New CancellationTokenSource()
+        ' fokus na Przerwij przed wyłączeniem Rozpocznij: dawniej fokus przechodził na Zamknij (Przerwij był jeszcze
+        ' wyłączony), a kolejna spacja zamykała okno po kilku obrazach bez komunikatu (ręczne testy G12)
+        btnPrzerwij.Enabled = True
+        btnPrzerwij.Focus()
         btnStart.Enabled = False
         btnWybierzZrodlo.Enabled = False
         btnWybierzCel.Enabled = False
@@ -267,7 +271,10 @@ Public Class FormKorektaFolderu
                 End If
             End If
         Catch ex As OperationCanceledException
-            lblStatus.Text = "Przetwarzanie zostało przerwane przez użytkownika."
+            lblStatus.Text = TekstPrzerwania(prgPostep.Value, plikiObrazow.Count)
+            If Not _zamknijPoZakonczeniu Then
+                MessageBox.Show(Me, lblStatus.Text, "Korekta przerwana", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            End If
         Catch ex As Exception
             lblStatus.Text = "Błąd: " & OpisBledu.Z(ex)
             If Not _zamknijPoZakonczeniu Then
@@ -464,6 +471,12 @@ Public Class FormKorektaFolderu
         Return True
     End Function
 
+    ''' <summary>Opis przerwanej korekty z liczbą poprawionych obrazów (dawniej okno znikało bez informacji - G12).</summary>
+    Friend Shared Function TekstPrzerwania(przetworzone As Integer, wszystkie As Integer) As String
+        Return String.Format("Korekta przerwana: poprawiono {0} z {1} obrazów. Pozostałe nie zostały zapisane w folderze docelowym.",
+                             przetworzone, wszystkie)
+    End Function
+
     Private Sub btnPrzerwij_Click(sender As Object, e As EventArgs) Handles btnPrzerwij.Click
         _cts?.Cancel()
     End Sub
@@ -478,6 +491,12 @@ Public Class FormKorektaFolderu
     ''' </summary>
     Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
         If _cts IsNot Nothing Then
+            If e.CloseReason = CloseReason.UserClosing AndAlso Not _zamknijPoZakonczeniu AndAlso
+               MessageBox.Show(Me, "Korekta obrazów trwa. Przerwać ją i zamknąć okno?", "Korekta obrazów",
+                               MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then
+                e.Cancel = True
+                Return
+            End If
             _cts.Cancel()
             _zamknijPoZakonczeniu = True
             lblStatus.Text = "Przerywanie przetwarzania…"
