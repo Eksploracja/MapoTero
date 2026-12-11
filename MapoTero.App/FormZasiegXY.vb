@@ -122,6 +122,11 @@ Public Class FormZasiegXY
         End If
 
         Dim zasieg As New Zasieg(xMin, yMin, xMax, yMax)
+        Dim bladUkladu = KontrolaObszaru.BladZasieguUkladu(zasieg, _czyGeograficzny)
+        If bladUkladu <> "" Then
+            MessageBox.Show(Me, bladUkladu, "Współrzędne zasięgu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Exit Sub
+        End If
         Dim siatka As New Siatka(zasieg, 1.0, 2000)
         If Not siatka.Poprawna Then
             Dim powod As String = siatka.PowodNiepoprawnosci

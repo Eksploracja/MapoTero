@@ -3173,6 +3173,14 @@ Public Class Form1
                 PokazBladSesji("Trasa nie przecina obszaru pobierania - wybierz trasę ponownie albo usuń obszar wzdłuż trasy (Sesja pobierania > Usuń obszar wzdłuż trasy).") : Exit Sub
             End If
         End If
+        ' dawniej 360 000 segmentów (88–176 GB) ruszało bez pytania (ręczne testy B7); przy wznawianiu też pytamy,
+        ' bo pomijanie gotowych plików nie zmniejsza wykazu segmentów
+        If KontrolaObszaru.WymagaPotwierdzenia(liczbaSegmentow) Then
+            If MessageBox.Show(Me, KontrolaObszaru.PytanieODuzePobieranie(liczbaSegmentow), "Bardzo duże pobieranie",
+                               MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then
+                Exit Sub
+            End If
+        End If
 
         'zapis parametrów sesji - na wszelki wypadek, żeby nie okazało się, że zapisuje w folderze głównym programu
         If FolderSesji = "" Then
