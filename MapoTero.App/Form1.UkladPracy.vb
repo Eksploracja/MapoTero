@@ -1415,6 +1415,27 @@ Partial Public Class Form1
         Return pasek
     End Function
 
+    Private Const InstrukcjaPodgladu As String = "Jak przygotować mapę?" & vbCrLf & vbCrLf &
+        "1. Wybierz warstwę w katalogu powyżej." & vbCrLf &
+        "2. Wskaż obszar na mapie." & vbCrLf &
+        "3. Pobierz segmenty i wyeksportuj mapę." & vbCrLf & vbCrLf &
+        "Wolisz gotowy styl? Szybki kreator (Ctrl+K)."
+
+    Private Sub DopasujInstrukcjePodgladu()
+        Dim pole = _pustyPodglad
+        Dim rozmiarKarty = pole.Parent.ClientSize
+        Dim szerokosc = rozmiarKarty.Width - pole.Padding.Horizontal
+        If szerokosc <= 0 Then Return
+        ' Przy niskiej karcie i wąskim katalogu zawijanie wierszy ucinało ostatnie kroki.
+        Dim rozmiar = TextRenderer.MeasureText(InstrukcjaPodgladu, pole.Font, New Size(szerokosc, Integer.MaxValue),
+                                               TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl)
+        pole.Text = If(rozmiar.Height <= rozmiarKarty.Height, InstrukcjaPodgladu,
+                       "1. Wybierz warstwę w katalogu." & vbCrLf &
+                       "2. Wskaż obszar na mapie." & vbCrLf &
+                       "3. Pobierz i wyeksportuj mapę." & vbCrLf &
+                       "Szybki kreator (Ctrl+K)")
+    End Sub
+
     Private Sub UlozPodglad(strona As TabPage)
         grpPodglad.SuspendLayout()
         ' Pasek sterowania nad próbką - dawna kolumna obok próbki zabierała niemal połowę szerokości panelu.
@@ -1490,11 +1511,7 @@ Partial Public Class Form1
         picPodglad.Cursor = Cursors.Hand
         ToolTip1.SetToolTip(picPodglad, "Kółko myszy: przybliż lub oddal próbkę (tak jak − i + powyżej). Podwójne kliknięcie otwiera Mikser warstw.")
         ' Pusta próbka mówi, jak zacząć - pierwsze uruchomienie i nowa sesja nie miały żadnej wskazówki poza kartą stanu (ER-13).
-        _pustyPodglad = New Label With {.Text = "Jak przygotować mapę?" & vbCrLf & vbCrLf &
-                                                "1. Wybierz warstwę w katalogu powyżej." & vbCrLf &
-                                                "2. Wskaż obszar na mapie." & vbCrLf &
-                                                "3. Pobierz segmenty i wyeksportuj mapę." & vbCrLf & vbCrLf &
-                                                "Wolisz gotowy styl? Szybki kreator (Ctrl+K).",
+        _pustyPodglad = New Label With {.Name = "instrukcjaPodgladu", .Text = InstrukcjaPodgladu,
                                         .Dock = DockStyle.Fill,
                                         .TextAlign = ContentAlignment.MiddleLeft, .Font = _czcionkaRobocza,
                                         .ForeColor = Atrament, .BackColor = Color.White, .Padding = New Padding(Px(8), 0, Px(8), 0)}
@@ -1523,6 +1540,10 @@ Partial Public Class Form1
         probka.Controls.Add(lblPodgladStan)
         probka.Controls.Add(_pustyPodglad)
         _pustyPodglad.BringToFront()
+        ' Dobierz tekst przed układem dzieci. Zmiana Text w trakcie dokowania etykiety
+        ' przywracała jej domyślne 100 × 23 px po powiększeniu karty.
+        AddHandler probka.Resize, Sub() DopasujInstrukcjePodgladu()
+        DopasujInstrukcjePodgladu()
         DolozKomorke(uklad, probka, 0, 1)
 
         AddHandler picPodglad.ClientSizeChanged,

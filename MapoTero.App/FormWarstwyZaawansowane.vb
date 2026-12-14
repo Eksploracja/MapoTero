@@ -167,7 +167,7 @@ Public Class FormWarstwyZaawansowane
 
         Dim lblPodglad As New Label With {.Location = New Point(prawa, 8), .Size = New Size(BokPodgladu, 38),
                                           .TextAlign = ContentAlignment.BottomLeft,
-                                          .Text = "Podgląd zestawu warstw - ta sama próbka co w oknie głównym:"}
+                                          .Text = "Podgląd zestawu warstw"}
         Controls.Add(lblPodglad)
         _podglad.Location = New Point(prawa, gora)
         _podglad.Size = New Size(BokPodgladu, BokPodgladu)

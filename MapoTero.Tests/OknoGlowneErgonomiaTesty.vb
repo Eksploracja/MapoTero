@@ -573,6 +573,31 @@ Public Class OknoGlowneErgonomiaTesty
     End Sub
 
     <Fact>
+    Public Sub Podglad_InstrukcjaMiesciSiePoZmniejszeniuIWracaDoPelnejWersji()
+        WWatkuSta(
+            Sub(f)
+                f.NowaSesja(pytaj:=False)
+                Dim opis = Kontrolka(Of Label)(f, "instrukcjaPodgladu")
+                Dim karta = opis.Parent
+                karta.MaximumSize = f.LogicalToDeviceUnits(New System.Drawing.Size(190, 115))
+                Application.DoEvents()
+                Assert.Equal(karta.ClientSize, opis.Size)
+                Assert.DoesNotContain("Jak przygotować", opis.Text)
+                Assert.Contains("w katalogu", opis.Text)
+                Assert.Contains("Ctrl+K", opis.Text)
+                Dim szerokosc = opis.ClientSize.Width - opis.Padding.Horizontal
+                Dim pomiar = TextRenderer.MeasureText(opis.Text, opis.Font, New System.Drawing.Size(szerokosc, Integer.MaxValue),
+                                                      TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl)
+                Assert.True(pomiar.Height <= opis.ClientSize.Height)
+                karta.MaximumSize = System.Drawing.Size.Empty
+                karta.MinimumSize = f.LogicalToDeviceUnits(New System.Drawing.Size(310, 190))
+                Application.DoEvents()
+                Assert.Equal(karta.ClientSize, opis.Size)
+                Assert.Contains("Jak przygotować mapę?", opis.Text)
+            End Sub)
+    End Sub
+
+    <Fact>
     Public Sub KatalogWarstw_PustyStanDodanieIUsuniecieWarstwy()
         WWatkuSta(
             Sub(f)
