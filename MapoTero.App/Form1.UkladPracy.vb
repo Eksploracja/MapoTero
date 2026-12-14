@@ -141,8 +141,10 @@ Partial Public Class Form1
         UlozKomunikaty()
         UlozZakladkeSesji()
 
+        ' Fill korzysta z obszaru wyznaczonego przez AutoScrollMinSize. Przy DockStyle.Top
+        ' po przywróceniu okna poprzednia wysokość tabeli wymuszała zbędny pasek przewijania.
         _prawyUklad = New TableLayoutPanel With {
-            .ColumnCount = 1, .RowCount = 3, .Dock = DockStyle.Top, .Padding = New Padding(Px(6), 0, Px(6), Px(5))
+            .ColumnCount = 1, .RowCount = 3, .Dock = DockStyle.Fill, .Padding = New Padding(Px(6), 0, Px(6), Px(5))
         }
         _prawyUklad.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
         _prawyUklad.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
@@ -796,7 +798,6 @@ Partial Public Class Form1
         grpWybraneWarstwy.Text = If(liczba = 0, "Wybrane warstwy", $"Wybrane warstwy ({liczba})")
         grpWybraneWarstwy.Invalidate()
         Dim wysokosc = Math.Max(Panel2.ClientSize.Height, _minWysokoscPanelu)
-        _prawyUklad.Height = wysokosc
         ' Lista wybranych warstw i zakładki z podglądem dostają ok. połowy wysokości panelu, a katalog resztę:
         ' przy niższym podziale podgląd był za mały, a lista mieściła tylko 2-4 warstwy.
         Dim wiersze = Math.Min(liczba, If(wysokosc < Px(485), 3, 6))

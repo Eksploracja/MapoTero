@@ -252,7 +252,13 @@ Public Class KokpitDolnaBelkaTesty
                     f.Show()
                     Application.DoEvents()
 
-                    ' Symulacja "Przywróć w dół" (stan normalny okna)
+                    f.WindowState = FormWindowState.Normal
+                    f.Size = f.LogicalToDeviceUnits(New System.Drawing.Size(1215, 672))
+                    Application.DoEvents()
+                    Dim katalog = Kontrolka(Of GroupBox)(f, "grpDaneZrodlowe")
+                    Dim szerokoscKatalogu = katalog.Width
+                    f.WindowState = FormWindowState.Maximized
+                    Application.DoEvents()
                     f.WindowState = FormWindowState.Normal
                     Application.DoEvents()
 
@@ -266,6 +272,9 @@ Public Class KokpitDolnaBelkaTesty
 
                     Assert.Equal(mapa.Width, belka.Width)
                     Assert.Equal(pasekStanu.Top, prawyPanel.Bottom)
+                    Assert.Equal(szerokoscKatalogu, katalog.Width)
+                    Assert.Equal(prawyPanel.Height < prawyPanel.AutoScrollMinSize.Height, prawyPanel.VerticalScroll.Visible)
+                    Assert.False(prawyPanel.HorizontalScroll.Visible)
                     Assert.True(belka.Right <= prawyPanel.Left)
 
                     f._ostatniWynikPobierania = New MapoTero.Form1.WynikPobieraniaInfo With {.Wszystkie = 1}
