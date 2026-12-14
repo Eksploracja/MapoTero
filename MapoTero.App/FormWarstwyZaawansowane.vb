@@ -66,7 +66,9 @@ Public Class FormWarstwyZaawansowane
         "Tryb ""8 Tylko w lukach"": warstwa uzupełniająca. Wypełnia miejsca, w których warstwa bezpośrednio nad nią nie ma danych" & vbCrLf &
         "(obszar poza jej zasięgiem, puste kafle, przezroczyste fragmenty). Program pobiera ją tylko dla segmentów z lukami," & vbCrLf &
         "więc pobieranie trwa krócej niż przy zwykłym układzie dwóch warstw. Białe tło obrazu bez przezroczystości nie jest luką."
-    Private ReadOnly _fontCombo As New Font(Font.FontFamily, 8.25!)
+    Private ReadOnly _fontOkna As New Font("Segoe UI", 9.0!)
+    Private ReadOnly _fontNaglowka As New Font("Segoe UI", 9.0!, FontStyle.Bold)
+    Private ReadOnly _fontCombo As New Font("Segoe UI", 8.25!)
     Private ReadOnly _fontSymbol As New Font("Segoe UI Symbol", 8.25!)
     Private _opcjeKorekty As New OpcjeKorekcjiMip()
 
@@ -96,6 +98,9 @@ Public Class FormWarstwyZaawansowane
         ShowInTaskbar = False
         StartPosition = FormStartPosition.CenterParent
         AutoScaleMode = AutoScaleMode.Font
+        Font = _fontOkna
+        BackColor = StylOkien.TloPanelu
+        ForeColor = StylOkien.TekstGlowny
         ' Dwie kolumny z marginesem 12 px: lista warstw (540 px) i podgląd (BokPodgladu). Lista i podgląd mają wspólną
         ' górną krawędź, wiersz informacji jest na jednej wysokości w obu kolumnach, a przyciski dolnego paska trzymają się
         ' krawędzi kolumn (dawniej elementy stały na przypadkowych współrzędnych i nie tworzyły linii).
@@ -113,7 +118,7 @@ Public Class FormWarstwyZaawansowane
 
         Dim lblOpis As New Label With {
             .Location = New Point(lewa, 3), .Size = New Size(SzerokoscListy, 22), .TextAlign = ContentAlignment.MiddleLeft,
-            .Text = "Warstwa 1 to podkład. Zmniejsz krycie górnej warstwy, aby odsłonić warstwy pod nią."}
+            .Text = "Warstwa 1 to podkład. Zmniejsz krycie wyższej warstwy, aby odsłonić niższą."}
         Controls.Add(lblOpis)
 
         Dim panelWarstw As New Panel With {.Location = New Point(lewa, gora),
@@ -131,7 +136,7 @@ Public Class FormWarstwyZaawansowane
         Dim naglowki As New TableLayoutPanel With {
             .Name = "naglowkiMiksera", .Location = New Point(lewa + 1, 26),
             .Size = New Size(_wiersze.ClientSize.Width, gora - 26), .RowCount = 1,
-            .BackColor = StylOkien.TloNaglowka, .ForeColor = StylOkien.TekstNaglowka}
+            .Font = _fontNaglowka, .BackColor = StylOkien.TloNaglowka, .ForeColor = StylOkien.TekstNaglowka}
         UstawKolumny(naglowki)
         Dim napisy = {"Nr", "Warstwa", "Tryb mieszania", "Krycie", "", "Akcje"}
         For Each kolumna In {0, 1, 2, 3, 5}
@@ -146,6 +151,7 @@ Public Class FormWarstwyZaawansowane
 
         _lblZapytania.Location = New Point(lewa, wierszInformacji)
         _lblZapytania.Size = New Size(SzerokoscListy, 34)
+        _lblZapytania.ForeColor = StylOkien.TekstPomocniczy
         Controls.Add(_lblZapytania)
 
         ' „Pomoc” skrajnie z lewej, jak w stopkach pozostałych okien; przyciski listy za nim.
@@ -161,7 +167,7 @@ Public Class FormWarstwyZaawansowane
 
         _btnDodajWarstwe.Location = New Point(btnPomoc.Right + 6, pasekDolny)
         _btnDodajWarstwe.Size = New Size(150, WysokoscPrzycisku)
-        _btnDodajWarstwe.Text = "➕ Dodaj warstwę…"
+        _btnDodajWarstwe.Text = "+ Dodaj warstwę…"
         _podpowiedz.SetToolTip(_btnDodajWarstwe, "Dodaj kolejną warstwę mapy z dostępnych w programie zbiorów.")
         AddHandler _btnDodajWarstwe.Click, AddressOf DodajWarstwe_Click
         Controls.Add(_btnDodajWarstwe)
@@ -169,7 +175,7 @@ Public Class FormWarstwyZaawansowane
         _btnUlozAutomatycznie.Name = "btnUlozAutomatycznie"
         _btnUlozAutomatycznie.Location = New Point(_btnDodajWarstwe.Right + 6, pasekDolny)
         _btnUlozAutomatycznie.Size = New Size(155, WysokoscPrzycisku)
-        _btnUlozAutomatycznie.Text = "⚡ Ułóż automatycznie"
+        _btnUlozAutomatycznie.Text = "Ułóż automatycznie"
         _podpowiedz.SetToolTip(_btnUlozAutomatycznie, "Porządkuje zestaw warstw (podkłady → cieniowanie → hipsometria → nakładki) i dobiera domyślne krycie oraz tryb mieszania." & vbCrLf &
                                "Na próbce podglądu sprawdza, czy każda warstwa jest widoczna: drugi podkład 100% zasłaniający niższy dostaje tryb zachowujący obie mapy." & vbCrLf &
                                "Krycie i tryby wybrane ręcznie zostają - problem z nimi opisuje komunikat pod listą warstw.")
@@ -185,7 +191,7 @@ Public Class FormWarstwyZaawansowane
         Dim lblPodglad As New Label With {.Location = New Point(prawa, 26), .Size = New Size(BokPodgladu, gora - 26),
                                           .BackColor = StylOkien.TloNaglowka, .ForeColor = StylOkien.TekstNaglowka,
                                           .TextAlign = ContentAlignment.MiddleLeft, .Padding = New Padding(5, 0, 0, 0),
-                                          .Text = "Podgląd zestawu warstw"}
+                                          .Font = _fontNaglowka, .Text = "Podgląd zestawu warstw"}
         Controls.Add(lblPodglad)
         _podglad.Location = New Point(prawa, gora)
         _podglad.Size = New Size(BokPodgladu, BokPodgladu)
@@ -203,7 +209,7 @@ Public Class FormWarstwyZaawansowane
         _btnZoomMinus.Location = New Point(prawa, wierszPodPodgladem)
         _btnZoomMinus.Size = New Size(WysokoscPrzycisku, WysokoscPrzycisku)
         _btnZoomMinus.Text = "−"
-        _btnZoomMinus.Font = New Font(Font.FontFamily, 10.0!, FontStyle.Bold)
+        _btnZoomMinus.Font = _fontNaglowka
         _btnZoomMinus.Enabled = False
         _podpowiedz.SetToolTip(_btnZoomMinus, "Oddal podgląd (lupa rastrowa)")
         AddHandler _btnZoomMinus.Click, AddressOf ZoomMinus_Click
@@ -221,7 +227,7 @@ Public Class FormWarstwyZaawansowane
         _btnZoomPlus.Location = New Point(_btnZoomReset.Right + 4, wierszPodPodgladem)
         _btnZoomPlus.Size = New Size(WysokoscPrzycisku, WysokoscPrzycisku)
         _btnZoomPlus.Text = "+"
-        _btnZoomPlus.Font = New Font(Font.FontFamily, 10.0!, FontStyle.Bold)
+        _btnZoomPlus.Font = _fontNaglowka
         _btnZoomPlus.Enabled = False
         _podpowiedz.SetToolTip(_btnZoomPlus, "Przybliż podgląd (lupa rastrowa)")
         AddHandler _btnZoomPlus.Click, AddressOf ZoomPlus_Click
@@ -231,7 +237,7 @@ Public Class FormWarstwyZaawansowane
         _lblZoom.Size = New Size(40, WysokoscPrzycisku)
         _lblZoom.TextAlign = ContentAlignment.MiddleLeft
         _lblZoom.Text = "100%"
-        _lblZoom.ForeColor = SystemColors.ControlDarkDark
+        _lblZoom.ForeColor = StylOkien.TekstPomocniczy
         Controls.Add(_lblZoom)
 
         ' „Odśwież podgląd” zamiast „Pobierz podgląd”: przycisk pobiera z serwerów próbkę i składa obraz w oknie,
@@ -244,6 +250,7 @@ Public Class FormWarstwyZaawansowane
         Controls.Add(_btnPodglad)
         _lblStan.Location = New Point(prawa, wierszInformacji)
         _lblStan.Size = New Size(BokPodgladu, 34)
+        _lblStan.ForeColor = StylOkien.TekstPomocniczy
         Controls.Add(_lblStan)
 
         ' Z kreatora korekta jest domyślnie wyłączona (dawniej zawsze zapamiętana korekta albo profil Garmin MIP)
@@ -266,6 +273,9 @@ Public Class FormWarstwyZaawansowane
         Controls.Add(btnAnuluj)
         AcceptButton = btnOk
         CancelButton = btnAnuluj
+        For Each przycisk In Controls.OfType(Of Button)()
+            If przycisk IsNot btnOk Then StylOkien.StylZwyklegoPrzycisku(przycisk)
+        Next
         StylOkien.StylDialogu(Me, btnOk)
         'fokus na OK - pierwszy suwak z fokusem zmieniałby krycie strzałkami i zaznaczał najwyższą warstwę
         ActiveControl = btnOk
@@ -322,12 +332,13 @@ Public Class FormWarstwyZaawansowane
         For i = _zestaw.Liczba - 1 To 0 Step -1
             Dim indeks As Integer = i
             Dim w = _zestaw(i)
-            _wiersze.RowStyles.Add(New RowStyle(SizeType.Absolute, 26))
-            Dim tlo As Color = If(i = _zaznaczona, SystemColors.GradientInactiveCaption, SystemColors.Window)
+            _wiersze.RowStyles.Add(New RowStyle(SizeType.Absolute, 30))
+            Dim tlo As Color = If(i = _zaznaczona, StylOkien.InfoTlo, SystemColors.Window)
 
-            Dim lblNr As New Label With {.Text = (i + 1) & ")", .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft, .BackColor = tlo}
+            Dim lblNr As New Label With {.Text = (i + 1).ToString(), .Dock = DockStyle.Fill, .Margin = Padding.Empty,
+                                         .TextAlign = ContentAlignment.MiddleCenter, .BackColor = tlo}
             'jedna linia z wielokropkiem (etykieta wysokości wiersza zawijała długie nazwy)
-            Dim lblNazwa As New Label With {.Text = Form1.NazwaWarstwy(w) & If(_zestaw.WieleZrodel AndAlso Form1.ZrodloWarstwy(w) <> "", "  [" & Form1.ZrodloWarstwy(w) & "]", ""), .Anchor = AnchorStyles.Left Or AnchorStyles.Right, .Height = 16,
+            Dim lblNazwa As New Label With {.Text = Form1.NazwaWarstwy(w) & If(_zestaw.WieleZrodel AndAlso Form1.ZrodloWarstwy(w) <> "", "  [" & Form1.ZrodloWarstwy(w) & "]", ""), .Dock = DockStyle.Fill, .Margin = Padding.Empty, .Padding = New Padding(3, 5, 3, 5),
                                             .TextAlign = ContentAlignment.MiddleLeft, .AutoEllipsis = True, .BackColor = tlo, .UseMnemonic = False}
             _podpowiedz.SetToolTip(lblNazwa, Form1.NazwaWarstwy(w) & If(i = 0, " - podkład", "") & vbCrLf & "Warstwa " & w.Nazwa & ", zbiór map " & w.Zbior & " (" & KafleXyz.NazwaTypu(w.EfektywnyTyp) & ")" &
                                    If(w.ZalecanyPiksel > 0, vbCrLf & "Zalecany rozmiar piksela: " & w.ZalecanyPiksel.ToString("0.###") & " m", ""))
@@ -335,7 +346,7 @@ Public Class FormWarstwyZaawansowane
             Dim cmbTryb As New ComboBox With {
                 .DropDownStyle = ComboBoxStyle.DropDownList,
                 .Dock = DockStyle.Fill,
-                .Margin = New Padding(1, 2, 1, 1),
+                .Margin = New Padding(1, 4, 1, 1),
                 .Font = _fontCombo
             }
             If i = 0 Then
@@ -355,7 +366,7 @@ Public Class FormWarstwyZaawansowane
                                             .Value = Math.Clamp(w.Krycie, ZestawWarstw.MinKrycie, ZestawWarstw.PelneKrycie),
                                             .AutoSize = False,
                                             .Dock = DockStyle.Fill, .BackColor = tlo, .Margin = New Padding(0)}
-            Dim lblProcent As New Label With {.Text = w.Krycie & " %", .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleRight, .BackColor = tlo}
+            Dim lblProcent As New Label With {.Text = w.Krycie & " %", .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleRight, .BackColor = tlo, .Margin = Padding.Empty, .Padding = New Padding(0, 0, 3, 0)}
             Dim btnUsun As New Button With {.Text = "✕", .Enabled = _zestaw.Liczba > 1, .Dock = DockStyle.Fill, .Margin = New Padding(1), .Font = _fontSymbol}
             _podpowiedz.SetToolTip(btnUsun, "Usuń warstwę")
             Dim panelStrzalek As New FlowLayoutPanel With {.Dock = DockStyle.Fill, .Margin = New Padding(0), .WrapContents = False, .BackColor = tlo}
@@ -364,6 +375,13 @@ Public Class FormWarstwyZaawansowane
             Dim btnNizej As New Button With {.Text = "▼", .Size = New Size(22, 22), .Margin = New Padding(1), .Enabled = i > 0,
                                              .Font = _fontSymbol}
             Dim opisWarstwy = $"warstwa {i + 1}, {lblNazwa.Text}"
+            For Each przycisk In {btnUsun, btnWyzej, btnNizej}
+                StylOkien.StylZwyklegoPrzycisku(przycisk)
+                przycisk.Margin = New Padding(1, 3, 1, 3)
+                przycisk.Height = 24
+            Next
+            btnUsun.FlatAppearance.MouseOverBackColor = StylOkien.BladTlo
+            btnUsun.ForeColor = StylOkien.BladTekst
             cmbTryb.AccessibleName = "Tryb mieszania, " & opisWarstwy
             suwak.AccessibleName = "Krycie w procentach, " & opisWarstwy
             btnUsun.AccessibleName = "Usuń, " & opisWarstwy
@@ -427,7 +445,7 @@ Public Class FormWarstwyZaawansowane
             Dim poz = _wiersze.GetPositionFromControl(c)
             Dim i As Integer = _zestaw.Liczba - 1 - poz.Row
             If TypeOf c Is Button OrElse TypeOf c Is ComboBox Then Continue For
-            c.BackColor = If(i = _zaznaczona, SystemColors.GradientInactiveCaption, SystemColors.Window)
+            c.BackColor = If(i = _zaznaczona, StylOkien.InfoTlo, SystemColors.Window)
         Next
     End Sub
 
@@ -676,6 +694,8 @@ Public Class FormWarstwyZaawansowane
             _bazaPodgladu = Nothing
             _podglad.Image?.Dispose()
             _podpowiedz.Dispose()
+            _fontOkna.Dispose()
+            _fontNaglowka.Dispose()
             _fontCombo.Dispose()
             _fontSymbol.Dispose()
         End If

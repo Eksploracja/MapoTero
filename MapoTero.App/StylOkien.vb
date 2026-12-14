@@ -37,6 +37,7 @@ Public Module StylOkien
     Public ReadOnly TloPanelu As Color = Color.FromArgb(242, 245, 249)
     Public ReadOnly TloStopki As Color = Color.FromArgb(242, 245, 249)
     Public ReadOnly TloNaglowka As Color = Color.FromArgb(236, 241, 247)
+    Public ReadOnly TloBelki As Color = Color.FromArgb(225, 232, 240)
     Public ReadOnly TloObszaruPodgladu As Color = Color.FromArgb(228, 234, 240)
     Public ReadOnly LiniaSeparatora As Color = Color.FromArgb(207, 218, 229)
     Public ReadOnly RamkaKarty As Color = Color.FromArgb(184, 198, 212)
@@ -56,6 +57,18 @@ Public Module StylOkien
     Public ReadOnly InfoTlo As Color = Color.FromArgb(234, 242, 251)
 
     Private ReadOnly _ostylowanePrzyciski As New ConditionalWeakTable(Of Button, Object)()
+
+    ''' <summary>Wygląd zwykłych przycisków bez zmiany ich rozmiaru i kroju pisma.</summary>
+    Public Sub StylZwyklegoPrzycisku(przycisk As Button)
+        przycisk.FlatStyle = FlatStyle.Flat
+        przycisk.FlatAppearance.BorderColor = LiniaSeparatora
+        przycisk.FlatAppearance.MouseOverBackColor = TloNaglowka
+        przycisk.FlatAppearance.MouseDownBackColor = TloBelki
+        przycisk.BackColor = Color.White
+        przycisk.ForeColor = TekstGlowny
+        przycisk.Cursor = Cursors.Hand
+        przycisk.UseVisualStyleBackColor = False
+    End Sub
 
     ''' <summary>
     ''' Nadaje przyciskowi głównej akcji spójny styl kartograficznego granatu z obsługą stanu nieaktywnego.

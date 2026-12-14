@@ -77,7 +77,7 @@ Partial Public Class Form1
         End Get
     End Property
     Private Shared ReadOnly KolorRamkiKarty As Color = StylOkien.RamkaKarty
-    Private Shared ReadOnly TloBelki As Color = Color.FromArgb(225, 232, 240)
+    Private Shared ReadOnly TloBelki As Color = StylOkien.TloBelki
     Private Shared ReadOnly KolorPomocniczy As Color = StylOkien.TekstPomocniczy
     Private Shared ReadOnly KolorLinii As Color = StylOkien.LiniaSeparatora
     Private Shared ReadOnly TloPaneli As Color = Color.FromArgb(240, 245, 250)
@@ -442,7 +442,7 @@ Partial Public Class Form1
         End Get
     End Property
 
-    Private Shared ReadOnly TloNaglowka As Color = Color.FromArgb(236, 241, 247)
+    Private Shared ReadOnly TloNaglowka As Color = StylOkien.TloNaglowka
 
     Friend ReadOnly Property WyroznijKatalog As Boolean
         Get
@@ -1410,14 +1410,7 @@ Partial Public Class Form1
         przycisk.AutoSizeMode = AutoSizeMode.GrowAndShrink
         przycisk.MinimumSize = New Size(Px(29), Px(30))
         przycisk.Padding = New Padding(Px(5), 0, Px(5), 0)
-        przycisk.FlatStyle = FlatStyle.Flat
-        przycisk.FlatAppearance.BorderColor = KolorLinii
-        przycisk.FlatAppearance.MouseOverBackColor = TloNaglowka
-        przycisk.FlatAppearance.MouseDownBackColor = TloBelki
-        przycisk.BackColor = Color.White
-        przycisk.ForeColor = Atrament
-        przycisk.Cursor = Cursors.Hand
-        przycisk.UseVisualStyleBackColor = False
+        StylOkien.StylZwyklegoPrzycisku(przycisk)
     End Sub
 
     Private Sub StylPrzyciskuAkcji(przycisk As Button, aktywny As Boolean)
