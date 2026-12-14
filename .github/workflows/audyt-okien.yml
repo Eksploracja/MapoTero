@@ -1,0 +1,51 @@
+name: Audyt okien
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  audyt:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: hashFiles('global.json') != ''
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: hashFiles('global.json') == ''
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Przywróć pakiety
+        shell: pwsh
+        run: |
+          if (Test-Path MapoTero.Tests/packages.lock.json) {
+            dotnet restore MapoTero.Tests/MapoTero.Tests.vbproj --locked-mode
+          } else {
+            dotnet restore MapoTero.Tests/MapoTero.Tests.vbproj
+          }
+
+      - name: Zbuduj testy
+        run: dotnet build MapoTero.Tests/MapoTero.Tests.vbproj -c Release --no-restore -m:1 -p:UseSharedCompilation=false
+
+      - name: Wykonaj audyt okien
+        shell: pwsh
+        run: ./.github/scripts/audyt-okien.ps1
+
+      - name: Zapisz wyniki audytu
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wyniki-audytu-okien
+          path: ${{ runner.temp }}/wyniki-audytu
+          if-no-files-found: error
+          retention-days: 7

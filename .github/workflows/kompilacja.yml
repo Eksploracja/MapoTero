@@ -8,12 +8,23 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      audyt_okien:
+        description: Wykonaj tylko audyt okien i zapisz zrzuty
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  # Ręczne uruchomienie z gałęzi roboczej: gh workflow run kompilacja.yml --ref <gałąź> -f audyt_okien=true
+  audyt:
+    if: github.event_name == 'workflow_dispatch' && inputs.audyt_okien
+    uses: ./.github/workflows/audyt-okien.yml
+
   kompilacja:
+    if: github.event_name != 'workflow_dispatch' || !inputs.audyt_okien
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

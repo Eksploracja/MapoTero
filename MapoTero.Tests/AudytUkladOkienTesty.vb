@@ -171,6 +171,8 @@ Public Class AudytUkladOkienTesty
 
     <FaktAudytu>
     Public Sub UkladOkienPrzySkalowaniu()
+        ' Ten audyt nie korzysta z OknaKreatoraFixture, więc sam wyłącza pobieranie map.
+        Global.MapoTero.Form1.TrybTestowyBezSieci = True
         Dim wyjatek As Exception = Nothing
         Dim t As New Thread(
             Sub()
