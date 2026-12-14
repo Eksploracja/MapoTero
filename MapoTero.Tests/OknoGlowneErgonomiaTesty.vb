@@ -576,6 +576,8 @@ Public Class OknoGlowneErgonomiaTesty
     Public Sub KatalogWarstw_PustyStanDodanieIUsuniecieWarstwy()
         WWatkuSta(
             Sub(f)
+                f.WindowState = FormWindowState.Normal
+                f.Width = f.LogicalToDeviceUnits(1215)
                 f.NowaSesja(pytaj:=False)
                 Application.DoEvents()
                 Dim wskazowka = Kontrolka(Of Label)(f, "stanSesjiWskazowka")
@@ -602,6 +604,9 @@ Public Class OknoGlowneErgonomiaTesty
                 f.AktualizujStanBelki()
                 Application.DoEvents()
                 Assert.Equal("Gotowe do pobrania", wskazowka.Text)
+                ' Samo Text zawierało pełny napis nawet wtedy, gdy na ekranie widać było „Gotowe do p…”.
+                Dim potrzebna = TextRenderer.MeasureText(wskazowka.Text, wskazowka.Font).Width
+                Assert.True(wskazowka.ClientSize.Width >= potrzebna, $"Stan sesji wymaga {potrzebna} px, dostępne {wskazowka.ClientSize.Width} px.")
                 Assert.NotEqual(MapoTero.Form1.KolorAkcjiOkna, zaznacz.BackColor)
 
                 f.WybranyZestaw().Usun(0)

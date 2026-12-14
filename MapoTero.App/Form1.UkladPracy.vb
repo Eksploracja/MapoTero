@@ -1674,7 +1674,7 @@ Partial Public Class Form1
         _podsumowanieObszaru = EtykietaBelki(_czcionkaRobocza, pomocnicza:=True)
         _rozdzielczoscBelki = EtykietaBelki(_czcionkaWartosci)
         _podsumowanieParametrow = EtykietaBelki(_czcionkaRobocza, pomocnicza:=True)
-        _podpowiedzBelki = EtykietaBelki(_czcionkaWartosci)
+        _podpowiedzBelki = EtykietaBelki(_czcionkaRobocza)
         _podpowiedzBelki.Name = "stanSesjiWskazowka"
         AddHandler _podpowiedzBelki.SizeChanged, Sub() DobierzCzcionkeStanuSesji()
         _szczegolyStanuBelki = EtykietaBelki(_czcionkaRobocza, pomocnicza:=True)
@@ -2239,7 +2239,9 @@ Partial Public Class Form1
     End Sub
 
     Private Sub DobierzCzcionkeStanuSesji()
-        If WyroznijKatalog AndAlso _bladSesji = "" Then
+        ' Przy zmianie fontu w SizeChanged etykieta wracała do 100 px i ucinała „Gotowe do pobrania”.
+        ' Wskazówki przed pobraniem mają stałą czcionkę. Wyróżniona jest właściwa akcja.
+        If lblStatusSesji.Text = "" AndAlso _bladSesji = "" Then
             _podpowiedzBelki.Font = _czcionkaRobocza
             Return
         End If
