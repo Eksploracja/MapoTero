@@ -818,6 +818,15 @@ Partial Public Class Form1
     Private Sub DopasujSekcjeWarstw()
         If _prawyUklad Is Nothing Then Return
         Dim liczba = _zestaw.Liczba
+        ' Próg zależy od szerokości całego panelu, więc pojawienie się paska listy nie zmienia wysokości wierszy.
+        Dim dwieLinie = Panel2.ClientSize.Width < Px(300)
+        If lstWybraneWarstwy.DwieLinieNazwy <> dwieLinie Then
+            lstWybraneWarstwy.DwieLinieNazwy = dwieLinie
+            ' Przy kilku warstwach część miejsca na nazwę zajmuje uchwyt przeciągania.
+            Dim bok = If(dwieLinie, Px(2), WciecieSekcji - Px(2))
+            _ukladKompozycji.Padding = New Padding(bok, Px(3), bok, Px(4))
+            lstWybraneWarstwy.Odswiez()
+        End If
         grpDaneZrodlowe.Invalidate(New Rectangle(0, 0, grpDaneZrodlowe.Width, WysokoscNaglowka))
         grpWybraneWarstwy.Text = If(liczba = 0, "Wybrane warstwy", $"Wybrane warstwy ({liczba})")
         grpWybraneWarstwy.Invalidate()

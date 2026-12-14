@@ -236,10 +236,14 @@ Public Class ListaWarstw
         Invalidate()
     End Sub
 
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Friend Property DwieLinieNazwy As Boolean
+
     ''' <summary>Wysokość wiersza proporcjonalna do czcionki i skalowania okna; mieści pole krycia.</summary>
     Friend ReadOnly Property WysokoscWiersza As Integer
         Get
             Dim h As Integer = Font.Height + Skaluj(8)
+            If DwieLinieNazwy Then h = 2 * Font.Height + Skaluj(4)
             If _edytorKrycia IsNot Nothing Then h = Math.Max(h, _edytorKrycia.Height + Skaluj(6))
             Return h
         End Get
@@ -288,6 +292,43 @@ Public Class ListaWarstw
             _pasek.Value = Math.Min(maks, gora + h - WysokoscWnetrza)
         End If
     End Sub
+
+    ' Końcówka odróżnia m.in. skany w układach 1942, 1965 i 1992. Mierzymy tekst
+    ' tą samą czcionką i bez dopełnienia, jak przy rysowaniu wiersza.
+    Friend Shared Function LinieNazwy(g As Graphics, nazwa As String, pismo As Font, szerokosc As Integer,
+                                      dwieLinie As Boolean) As (Gora As String, Dol As String)
+        Const opcje As TextFormatFlags = TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
+        Dim miesci As Func(Of String, Boolean) =
+            Function(s) TextRenderer.MeasureText(g, s, pismo, Size.Empty, opcje).Width <= szerokosc
+        If String.IsNullOrEmpty(nazwa) OrElse szerokosc <= 0 Then Return ("", "")
+        If miesci(nazwa) Then Return (nazwa, "")
+
+        ' Granice elementów tekstu chronią m.in. litery z dołączonym znakiem diakrytycznym.
+        Dim znaki = Globalization.StringInfo.ParseCombiningCharacters(nazwa)
+        Dim skrot As Func(Of Integer, String) =
+            Function(n) nazwa.Substring(0, znaki(n \ 2)) & "…" & nazwa.Substring(znaki(znaki.Length - (n + 1) \ 2))
+        Dim od = 0, doIlu = znaki.Length - 1
+        While od < doIlu
+            Dim n = (od + doIlu + 1) \ 2
+            Dim tekst = If(dwieLinie, nazwa.Substring(0, znaki(n)), skrot(n))
+            If miesci(tekst) Then od = n Else doIlu = n - 1
+        End While
+        If od = 0 Then Return ("…", "")
+        If Not dwieLinie Then Return (skrot(od), "")
+
+        Dim podzial = znaki(od)
+        Dim spacja = nazwa.LastIndexOf(" "c, podzial)
+        If spacja > 0 AndAlso miesci(nazwa.Substring(spacja + 1)) Then podzial = spacja
+        Dim gora = nazwa.Substring(0, podzial).TrimEnd()
+        Dim dol = nazwa.Substring(podzial).TrimStart()
+        If miesci(dol) Then Return (gora, dol)
+        doIlu = znaki.Length - 1
+        While od < doIlu
+            Dim n = (od + doIlu) \ 2
+            If miesci("…" & nazwa.Substring(znaki(n))) Then doIlu = n Else od = n + 1
+        End While
+        Return (gora, "…" & nazwa.Substring(znaki(od)))
+    End Function
 
     Protected Overrides Sub OnResize(e As EventArgs)
         MyBase.OnResize(e)
@@ -346,6 +387,7 @@ Public Class ListaWarstw
         Dim kolorRamki As Color = Color.FromArgb(207, 218, 229)
         For i = 0 To _zestaw.Liczba - 1
             Dim r = ProstokatMiejsca(i)
+            If r.Bottom <= 0 OrElse r.Top >= ClientSize.Height Then Continue For
             Dim w = _zestaw(i)
             Dim infoStan = StanWarstwy?(w)
             Dim stan = If(infoStan IsNot Nothing, infoStan.Stan, StanPodgladuWarstwy.Nieznany)
@@ -449,7 +491,16 @@ Public Class ListaWarstw
                                                              If(i = wybrana AndAlso Focused, kolor, SystemColors.GrayText)),
                                   flagiKrycia Or TextFormatFlags.HorizontalCenter)
             Dim tekstNazwy As String = NazwaWarstwy(w)
-            TextRenderer.DrawText(g, tekstNazwy, Font, obszarNazwy, kolor, flagi)
+            Dim linie = LinieNazwy(g, tekstNazwy, Font, obszarNazwy.Width, DwieLinieNazwy)
+            If linie.Dol <> "" Then
+                obszarNazwy.Height = Font.Height
+                obszarNazwy.Y = r.Y + (r.Height - 2 * Font.Height) \ 2
+                TextRenderer.DrawText(g, linie.Gora, Font, obszarNazwy, kolor, flagiKrycia)
+                obszarNazwy.Y += Font.Height
+                TextRenderer.DrawText(g, linie.Dol, Font, obszarNazwy, kolor, flagiKrycia)
+            Else
+                TextRenderer.DrawText(g, linie.Gora, Font, obszarNazwy, kolor, flagiKrycia)
+            End If
             'warstwy z różnych serwerów - po nazwie (szarym) zbiór map, jeśli się zmieści
             Dim zrodlo As String = ZrodloWarstwy(w)
             If wieleZrodel AndAlso zrodlo <> "" Then
