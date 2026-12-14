@@ -18,6 +18,8 @@
 
 ## Aktualności
 
+**W przygotowaniu.** W pustej sesji program wyróżnia nagłówek „Katalog warstw”. Po wybraniu warstwy wskazuje przycisk „Zaznacz obszar”, jeśli brakuje obszaru i zaznaczanie na mapie jest dostępne.
+
 **Wydanie 3.20 (grudzień 2026).** Pełna lista zmian i archiwum do pobrania w [GitHub Releases (v3.20)](https://github.com/Eksploracja/MapoTero/releases/tag/v3.20).
 
 * **Nowe okno powitalne („Jak chcesz zacząć?”):** czytelny wybór między *Szybkim kreatorem mapy* a *Oknem głównym (trybem zaawansowanym)* przy pierwszym starcie oraz w menu *Pomoc → Sposób pracy przy starcie…*.
@@ -86,7 +88,7 @@ Sumy kontrolne SHA-256 i wynik skanu VirusTotal znajdziesz w opisie każdego [wy
 
 ### Opcja B: Tryb ręczny (pełna kontrola nad warstwami)
 
-1. **Wybierz mapy i warstwy:** w drzewie *Wybierz mapy* po prawej stronie rozwiń grupę tematyczną (lub użyj pola *szukaj warstwy…*) i zaznacz warstwy. Pierwsza wybrana warstwa stanowi podkład, a kolejne nakładają się na nią. Możesz łączyć warstwy z różnych serwerów (WMS, WMTS i XYZ).
+1. **Wybierz mapy i warstwy.** W wyróżnionym *Katalogu warstw* po prawej stronie rozwiń grupę tematyczną lub użyj pola *Szukaj warstwy…*. Zaznacz pole przy nazwie warstwy. Wyróżnienie katalogu zniknie. Pierwsza wybrana warstwa stanowi podkład, a kolejne nakładają się na nią. Możesz łączyć warstwy z różnych serwerów (WMS, WMTS i XYZ).
 2. **Ustaw kolejność i krycie:** w panelu *Wybrane warstwy oraz ich kolejność* zmień kolejność przyciskami `▲` `▼` lub przeciągając myszą, dostosuj krycie albo kliknij `…`, aby otworzyć okno zaawansowane z trybami mieszania i podglądem na żywo.
 3. **Zaznacz obszar:** kliknij **Zaznacz obszar** i wskaż dwa narożniki albo przeciągnij prawym przyciskiem myszy na mapie, wyszukaj miejscowość lub działkę (`Ctrl+F` nad mapą lub `Ctrl+D` w oknie) albo przeciągnij na okno plik trasy GPX/KML/KMZ/GPKG (lub poligon `.gpkg`), aby wyznaczyć korytarz wzdłuż trasy.
 4. **Pobierz segmenty:** kliknij **„Pobierz segmenty”** w karcie *Stan sesji* albo naciśnij `F5`. Gdy czegoś brakuje (warstwy, obszaru, poprawnych parametrów), karta *Stan sesji* pokaże powód na czerwono. Format pobieranych segmentów oraz opcję *Przezroczyste tło* (dla PNG i GIF) wybierzesz bezpośrednio w karcie *Parametry segmentów*. Pliki trafią do osobnego podfolderu sesji wewnątrz katalogu `download` (ponowne kliknięcie wznawia sesję i dociąga wyłącznie brakujące segmenty).

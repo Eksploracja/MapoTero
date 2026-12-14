@@ -572,4 +572,45 @@ Public Class OknoGlowneErgonomiaTesty
             End Sub)
     End Sub
 
+    <Fact>
+    Public Sub KatalogWarstw_PustyStanDodanieIUsuniecieWarstwy()
+        WWatkuSta(
+            Sub(f)
+                f.NowaSesja(pytaj:=False)
+                Application.DoEvents()
+                Dim wskazowka = Kontrolka(Of Label)(f, "stanSesjiWskazowka")
+                Assert.Equal("Nie wybrano warstw", wskazowka.Text)
+                Assert.True(f.WyroznijKatalog)
+                Assert.False(wskazowka.Font.Bold)
+
+                Kontrolka(Of CheckBox)(f, "chkEdycjaXY").Checked = False
+                Dim zaznacz = Kontrolka(Of Button)(f, "btnZaznaczDwaNarozniki")
+                Dim odswiez = GetType(MapoTero.Form1).GetMethod("PokazWarstwy", Prywatne)
+                f.WybranyZestaw().Dodaj("Próbka")
+                odswiez.Invoke(f, Nothing)
+                f.AktualizujStanBelki()
+                Application.DoEvents()
+                Assert.False(f.WyroznijKatalog)
+                Assert.Equal("Brak obszaru", wskazowka.Text)
+                Assert.Equal(MapoTero.Form1.KolorAkcjiOkna, zaznacz.BackColor)
+                f.UstawEdycjeXY(True)
+                Assert.NotEqual(MapoTero.Form1.KolorAkcjiOkna, zaznacz.BackColor)
+                f.UstawEdycjeXY(False)
+                Assert.Equal(MapoTero.Form1.KolorAkcjiOkna, zaznacz.BackColor)
+
+                UstawObszar(f, "680000", "568000", "682000", "570000")
+                f.AktualizujStanBelki()
+                Application.DoEvents()
+                Assert.Equal("Gotowe do pobrania", wskazowka.Text)
+                Assert.NotEqual(MapoTero.Form1.KolorAkcjiOkna, zaznacz.BackColor)
+
+                f.WybranyZestaw().Usun(0)
+                odswiez.Invoke(f, Nothing)
+                f.AktualizujStanBelki()
+                Application.DoEvents()
+                Assert.True(f.WyroznijKatalog)
+                Assert.Equal("Nie wybrano warstw", wskazowka.Text)
+            End Sub)
+    End Sub
+
 End Class

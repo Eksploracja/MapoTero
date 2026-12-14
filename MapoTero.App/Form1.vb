@@ -309,6 +309,8 @@ Public Class Form1
         _ustawianieEdycjiXY = True
         chkEdycjaXY.Checked = wlaczona
         _ustawianieEdycjiXY = False
+        ' Zmiana trybu bez zmiany współrzędnych też zmienia następną dostępną czynność.
+        If _zaladowany Then OdswiezPodpowiedzBelki()
         'przy wpisywaniu z klawiatury narożniki siatki są zwykłymi pinezkami, inaczej - uchwytami zmiany zasięgu
         If _siatkaWidoczna Then OdswiezSiatke()
     End Sub

@@ -442,6 +442,12 @@ Partial Public Class Form1
 
     Private Shared ReadOnly TloNaglowka As Color = Color.FromArgb(236, 241, 247)
 
+    Friend ReadOnly Property WyroznijKatalog As Boolean
+        Get
+            Return _zestaw.Liczba = 0
+        End Get
+    End Property
+
     ''' <summary>
     ''' Sekcja panelu warstw jako karta: ramka jak w kartach pod mapą, nagłówek na przyciemnionym pasie z ikoną,
     ''' tytułem, opcjonalnym dopiskiem i akcją karty po prawej (dawniej osobne przyciski zajmowały wiersz w karcie).
@@ -476,19 +482,25 @@ Partial Public Class Form1
             Sub(s, e)
                 Dim g = e.Graphics
                 g.Clear(Color.White)
-                Using naglowek As New SolidBrush(TloNaglowka)
+                Dim wskazKatalog = sekcja Is grpDaneZrodlowe AndAlso WyroznijKatalog
+                Using naglowek As New SolidBrush(If(wskazKatalog, StylOkien.InfoTlo, TloNaglowka))
                     g.FillRectangle(naglowek, 0, 0, sekcja.Width, WysokoscNaglowka)
                 End Using
                 Using pioro As New Pen(KolorRamkiKarty)
                     g.DrawLine(pioro, 0, WysokoscNaglowka, sekcja.Width, WysokoscNaglowka)
                     g.DrawRectangle(pioro, 0, 0, sekcja.Width - 1, sekcja.Height - 1)
                 End Using
+                If wskazKatalog Then
+                    Using akcent As New SolidBrush(KolorAkcjiOkna)
+                        g.FillRectangle(akcent, 0, 0, Px(4), WysokoscNaglowka)
+                    End Using
+                End If
                 Dim bok = Px(16)
                 RysujIkone(g, ikona, New RectangleF(WciecieSekcji + 1, (WysokoscNaglowka - bok) / 2.0F, bok, bok), KolorAkcjiOkna)
                 Dim x = WciecieSekcji + bok + Px(8)
                 Dim prawa = If(akcja IsNot Nothing AndAlso akcja.Visible, akcja.Left - Px(6), sekcja.Width - WciecieSekcji)
                 Dim wysokosc = WysokoscNaglowka
-                TextRenderer.DrawText(g, sekcja.Text, _czcionkaNaglowka, New Rectangle(x, 0, Math.Max(0, prawa - x), wysokosc), Atrament,
+                TextRenderer.DrawText(g, sekcja.Text, _czcionkaNaglowka, New Rectangle(x, 0, Math.Max(0, prawa - x), wysokosc), If(wskazKatalog, KolorAkcjiOkna, Atrament),
                                       TextFormatFlags.NoPrefix Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
                 Dim tekst = dopisek?.Invoke()
                 If Not String.IsNullOrEmpty(tekst) Then
@@ -780,6 +792,7 @@ Partial Public Class Form1
     Private Sub DopasujSekcjeWarstw()
         If _prawyUklad Is Nothing Then Return
         Dim liczba = _zestaw.Liczba
+        grpDaneZrodlowe.Invalidate(New Rectangle(0, 0, grpDaneZrodlowe.Width, WysokoscNaglowka))
         grpWybraneWarstwy.Text = If(liczba = 0, "Wybrane warstwy", $"Wybrane warstwy ({liczba})")
         grpWybraneWarstwy.Invalidate()
         Dim wysokosc = Math.Max(Panel2.ClientSize.Height, _minWysokoscPanelu)
@@ -1169,7 +1182,7 @@ Partial Public Class Form1
         _przyciskZaznaczenia.Text = "Zaznacz obszar"
         _przyciskZaznaczenia.Font = _czcionkaRobocza
         _przyciskZaznaczenia.Image = _ikonaZaznaczeniaNormalna
-        StylPrzyciskuAkcji(_przyciskZaznaczenia, False)
+        OdswiezWyroznienieObszaru()
         _podpowiedzZaznaczenia.Text = ""
         If _banerZaznaczania IsNot Nothing Then _banerZaznaczania.Visible = False
         mapa.CanDragMap = True
@@ -1476,15 +1489,14 @@ Partial Public Class Form1
         picPodglad.Cursor = Cursors.Hand
         ToolTip1.SetToolTip(picPodglad, "Kółko myszy: przybliż lub oddal próbkę (tak jak − i + powyżej). Podwójne kliknięcie otwiera Mikser warstw.")
         ' Pusta próbka mówi, jak zacząć - pierwsze uruchomienie i nowa sesja nie miały żadnej wskazówki poza kartą stanu (ER-13).
-        _pustyPodglad = New Label With {.Text = "Tu pojawi się próbka wybranych warstw." & vbCrLf & vbCrLf &
-                                                "Jak zacząć:" & vbCrLf &
-                                                "1. Wybierz warstwę w katalogu warstw powyżej." & vbCrLf &
-                                                "2. Zaznacz obszar na mapie (przycisk Zaznacz obszar)." & vbCrLf &
-                                                "3. Kliknij Pobierz segmenty, potem Eksportuj." & vbCrLf & vbCrLf &
-                                                "Gotową mapę w kilku krokach utworzy Szybki kreator (Ctrl+K).",
+        _pustyPodglad = New Label With {.Text = "Jak przygotować mapę?" & vbCrLf & vbCrLf &
+                                                "1. Wybierz warstwę w katalogu powyżej." & vbCrLf &
+                                                "2. Wskaż obszar na mapie." & vbCrLf &
+                                                "3. Pobierz segmenty i wyeksportuj mapę." & vbCrLf & vbCrLf &
+                                                "Wolisz gotowy styl? Szybki kreator (Ctrl+K).",
                                         .Dock = DockStyle.Fill,
-                                        .TextAlign = ContentAlignment.MiddleCenter, .Font = _czcionkaRobocza,
-                                        .ForeColor = KolorPomocniczy, .BackColor = TloPaneli, .Padding = New Padding(Px(5))}
+                                        .TextAlign = ContentAlignment.MiddleLeft, .Font = _czcionkaRobocza,
+                                        .ForeColor = Atrament, .BackColor = Color.White, .Padding = New Padding(Px(8), 0, Px(8), 0)}
         lblPodgladStan.Dock = DockStyle.Bottom
         lblPodgladStan.AutoSize = False
         lblPodgladStan.Height = Px(22)
@@ -1663,6 +1675,7 @@ Partial Public Class Form1
         _rozdzielczoscBelki = EtykietaBelki(_czcionkaWartosci)
         _podsumowanieParametrow = EtykietaBelki(_czcionkaRobocza, pomocnicza:=True)
         _podpowiedzBelki = EtykietaBelki(_czcionkaWartosci)
+        _podpowiedzBelki.Name = "stanSesjiWskazowka"
         AddHandler _podpowiedzBelki.SizeChanged, Sub() DobierzCzcionkeStanuSesji()
         _szczegolyStanuBelki = EtykietaBelki(_czcionkaRobocza, pomocnicza:=True)
         _postepBelki = New ProgressBar With {.Dock = DockStyle.Top, .Height = Px(4), .Margin = New Padding(0, Px(1), 0, Px(2)), .Visible = False}
@@ -2156,16 +2169,19 @@ Partial Public Class Form1
         Dim szczegoly As String = ""
         If tekst = "" Then
             If _zestaw.Liczba = 0 Then
-                tekst = "Wybierz warstwę"
-                szczegoly = "Zaznacz ją w katalogu warstw."
+                tekst = "Nie wybrano warstw"
+                szczegoly = "Zaznacz warstwę w katalogu po prawej stronie."
             ElseIf BiezacaSiatka().Poprawna Then
                 tekst = "Gotowe do pobrania"
                 If lblSzacowanyCzas.Text <> "-" AndAlso lblSzacowanyCzas.Text <> "" Then
                     szczegoly = $"Szacunek: {lblSzacowanyRozmiar.Text} · {lblSzacowanyCzas.Text}"
+                Else
+                    Dim n = _zestaw.Liczba
+                    szczegoly = $"{n} {Odmiana(n, "warstwa", "warstwy", "warstw")} · {_podsumowanieObszaru.Text}"
                 End If
             Else
-                tekst = "Zaznacz obszar"
-                szczegoly = "Kliknij Zaznacz obszar albo przeciągnij prawym przyciskiem myszy na mapie."
+                tekst = "Brak obszaru"
+                szczegoly = If(Ustawienia.EdycjaXY, "Wpisz współrzędne obszaru.", "Kliknij ""Zaznacz obszar"" nad mapą.")
             End If
         ElseIf tekst.StartsWith("Zmieniono ", StringComparison.Ordinal) Then
             Dim kropka = tekst.IndexOf("."c)
@@ -2206,12 +2222,27 @@ Partial Public Class Form1
         If _btnAtlasSesji IsNot Nothing Then _btnAtlasSesji.Visible = btnPrzejdzDoEksportu.Visible
         btnPobierz.Enabled = Not trwa AndAlso _zestaw.Liczba > 0 AndAlso BiezacaSiatka().Poprawna
         OdswiezWygladPobierania()
+        OdswiezWyroznienieObszaru()
         _szczegolyBledow.Visible = Not trwa AndAlso Not String.IsNullOrWhiteSpace(FolderSesji) AndAlso
                                   File.Exists(Path.Combine(FolderSesji, "error.txt"))
         OdswiezPasekSesji()
     End Sub
 
+    Private Sub OdswiezWyroznienieObszaru()
+        ' Podczas wyboru narożników ten sam przycisk służy do anulowania.
+        If _przyciskZaznaczenia Is Nothing OrElse _trybZaznaczania Then Return
+        Dim wskaz = Not WyroznijKatalog AndAlso Not Ustawienia.EdycjaXY AndAlso
+                    _przerwanie Is Nothing AndAlso Not _podswietlEksport AndAlso
+                    _bladSesji = "" AndAlso Not BiezacaSiatka().Poprawna
+        _przyciskZaznaczenia.Image = If(wskaz, _ikonaZaznaczeniaAktywna, _ikonaZaznaczeniaNormalna)
+        StylPrzyciskuAkcji(_przyciskZaznaczenia, wskaz)
+    End Sub
+
     Private Sub DobierzCzcionkeStanuSesji()
+        If WyroznijKatalog AndAlso _bladSesji = "" Then
+            _podpowiedzBelki.Font = _czcionkaRobocza
+            Return
+        End If
         Dim szerokosc = TextRenderer.MeasureText(_podpowiedzBelki.Text, _czcionkaWartosci).Width
         _podpowiedzBelki.Font = If(szerokosc <= _podpowiedzBelki.ClientSize.Width, _czcionkaWartosci, _czcionkaRobocza)
     End Sub
