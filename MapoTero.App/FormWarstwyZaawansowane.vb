@@ -51,6 +51,10 @@ Public Class FormWarstwyZaawansowane
     Private ReadOnly _btnDodajWarstwe As New Button()
     Private ReadOnly _btnUlozAutomatycznie As New Button()
     Private ReadOnly _lblZapytania As New Label()
+    Private ReadOnly _lblOstrzezenie As New Label With {
+        .Name = "ostrzezenieMiksera", .Dock = DockStyle.Bottom, .Visible = False,
+        .BackColor = StylOkien.OstrzezenieTlo, .ForeColor = StylOkien.OstrzezenieTekst,
+        .Padding = New Padding(6, 4, 6, 4), .AutoEllipsis = True}
     Private ReadOnly _btnZoomMinus As New Button()
     Private ReadOnly _btnZoomReset As New Button()
     Private ReadOnly _btnZoomPlus As New Button()
@@ -108,24 +112,37 @@ Public Class FormWarstwyZaawansowane
         ClientSize = New Size(koniecPrawej + Margines, pasekDolny + WysokoscPrzycisku + Margines)
 
         Dim lblOpis As New Label With {
-            .Location = New Point(lewa, 8), .Size = New Size(SzerokoscListy, 38), .TextAlign = ContentAlignment.BottomLeft,
-            .Text = "Zestaw warstw: na górze warstwa najwyższa, na dole podkład (1). Krycie poniżej 100% i tryby mieszania sprawiają, że warstwy łączą się z podkładem."}
+            .Location = New Point(lewa, 3), .Size = New Size(SzerokoscListy, 22), .TextAlign = ContentAlignment.MiddleLeft,
+            .Text = "Warstwa 1 to podkład. Zmniejsz krycie górnej warstwy, aby odsłonić warstwy pod nią."}
         Controls.Add(lblOpis)
 
-        _wiersze.Location = New Point(lewa, gora)
-        _wiersze.Size = New Size(SzerokoscListy, wierszPodPodgladem + WysokoscPrzycisku - gora)
+        Dim panelWarstw As New Panel With {.Location = New Point(lewa, gora),
+            .Size = New Size(SzerokoscListy, wierszPodPodgladem + WysokoscPrzycisku - gora)}
+        _wiersze.Dock = DockStyle.Fill
         _wiersze.AutoScroll = True
-        _wiersze.ColumnCount = 7
-        _wiersze.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 26))
-        _wiersze.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-        _wiersze.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 105))
-        _wiersze.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 95))
-        _wiersze.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 45))
-        _wiersze.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 24))
-        _wiersze.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 48))
+        _wiersze.Name = "wierszeMiksera"
+        UstawKolumny(_wiersze)
         _wiersze.BorderStyle = BorderStyle.FixedSingle
         _wiersze.BackColor = SystemColors.Window
-        Controls.Add(_wiersze)
+        panelWarstw.Controls.Add(_wiersze)
+        panelWarstw.Controls.Add(_lblOstrzezenie)
+        Controls.Add(panelWarstw)
+        ' Nagłówki zostają nad przewijaną listą. Pasek przewijania zwęża kolumnę z nazwą.
+        Dim naglowki As New TableLayoutPanel With {
+            .Name = "naglowkiMiksera", .Location = New Point(lewa + 1, 26),
+            .Size = New Size(_wiersze.ClientSize.Width, gora - 26), .RowCount = 1,
+            .BackColor = StylOkien.TloNaglowka, .ForeColor = StylOkien.TekstNaglowka}
+        UstawKolumny(naglowki)
+        Dim napisy = {"Nr", "Warstwa", "Tryb mieszania", "Krycie", "", "Akcje"}
+        For Each kolumna In {0, 1, 2, 3, 5}
+            Dim podpis As New Label With {.Text = napisy(kolumna), .Dock = DockStyle.Fill,
+                                          .Margin = New Padding(2, 0, 2, 0),
+                                          .TextAlign = If(kolumna < 3, ContentAlignment.MiddleLeft, ContentAlignment.MiddleCenter)}
+            naglowki.Controls.Add(podpis, kolumna, 0)
+            If kolumna = 3 OrElse kolumna = 5 Then naglowki.SetColumnSpan(podpis, 2)
+        Next
+        Controls.Add(naglowki)
+        AddHandler _wiersze.ClientSizeChanged, Sub() naglowki.Width = _wiersze.ClientSize.Width
 
         _lblZapytania.Location = New Point(lewa, wierszInformacji)
         _lblZapytania.Size = New Size(SzerokoscListy, 34)
@@ -165,8 +182,9 @@ Public Class FormWarstwyZaawansowane
             End Sub
         Controls.Add(_btnUlozAutomatycznie)
 
-        Dim lblPodglad As New Label With {.Location = New Point(prawa, 8), .Size = New Size(BokPodgladu, 38),
-                                          .TextAlign = ContentAlignment.BottomLeft,
+        Dim lblPodglad As New Label With {.Location = New Point(prawa, 26), .Size = New Size(BokPodgladu, gora - 26),
+                                          .BackColor = StylOkien.TloNaglowka, .ForeColor = StylOkien.TekstNaglowka,
+                                          .TextAlign = ContentAlignment.MiddleLeft, .Padding = New Padding(5, 0, 0, 0),
                                           .Text = "Podgląd zestawu warstw"}
         Controls.Add(lblPodglad)
         _podglad.Location = New Point(prawa, gora)
@@ -267,6 +285,14 @@ Public Class FormWarstwyZaawansowane
         ZbudujWiersze()
     End Sub
 
+    Private Shared Sub UstawKolumny(tabela As TableLayoutPanel)
+        tabela.ColumnCount = 7
+        For Each szerokosc In {26, 0, 105, 95, 45, 24, 48}
+            tabela.ColumnStyles.Add(If(szerokosc = 0, New ColumnStyle(SizeType.Percent, 100),
+                                       New ColumnStyle(SizeType.Absolute, szerokosc)))
+        Next
+    End Sub
+
     ''' <summary>Zestaw po zmianach.</summary>
     <ComponentModel.Browsable(False), ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public ReadOnly Property Zestaw As ZestawWarstw
@@ -330,15 +356,21 @@ Public Class FormWarstwyZaawansowane
                                             .AutoSize = False,
                                             .Dock = DockStyle.Fill, .BackColor = tlo, .Margin = New Padding(0)}
             Dim lblProcent As New Label With {.Text = w.Krycie & " %", .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleRight, .BackColor = tlo}
-            Dim btnUsun As New Button With {.Text = "✕", .Dock = DockStyle.Fill, .Margin = New Padding(1), .Font = _fontSymbol}
+            Dim btnUsun As New Button With {.Text = "✕", .Enabled = _zestaw.Liczba > 1, .Dock = DockStyle.Fill, .Margin = New Padding(1), .Font = _fontSymbol}
             _podpowiedz.SetToolTip(btnUsun, "Usuń warstwę")
             Dim panelStrzalek As New FlowLayoutPanel With {.Dock = DockStyle.Fill, .Margin = New Padding(0), .WrapContents = False, .BackColor = tlo}
             Dim btnWyzej As New Button With {.Text = "▲", .Size = New Size(22, 22), .Margin = New Padding(1), .Enabled = i < _zestaw.Liczba - 1,
                                              .Font = _fontSymbol}
             Dim btnNizej As New Button With {.Text = "▼", .Size = New Size(22, 22), .Margin = New Padding(1), .Enabled = i > 0,
                                              .Font = _fontSymbol}
-            _podpowiedz.SetToolTip(btnWyzej, "Wyżej w kanapce")
-            _podpowiedz.SetToolTip(btnNizej, "Niżej w kanapce")
+            Dim opisWarstwy = $"warstwa {i + 1}, {lblNazwa.Text}"
+            cmbTryb.AccessibleName = "Tryb mieszania, " & opisWarstwy
+            suwak.AccessibleName = "Krycie w procentach, " & opisWarstwy
+            btnUsun.AccessibleName = "Usuń, " & opisWarstwy
+            btnWyzej.AccessibleName = "Przenieś wyżej, " & opisWarstwy
+            btnNizej.AccessibleName = "Przenieś niżej, " & opisWarstwy
+            _podpowiedz.SetToolTip(btnWyzej, "Przenieś warstwę wyżej")
+            _podpowiedz.SetToolTip(btnNizej, "Przenieś warstwę niżej")
             panelStrzalek.Controls.Add(btnWyzej)
             panelStrzalek.Controls.Add(btnNizej)
 
@@ -364,11 +396,7 @@ Public Class FormWarstwyZaawansowane
                 End Sub
             AddHandler btnUsun.Click,
                 Sub(s, e)
-                    If _zestaw.Liczba <= 1 Then
-                        MessageBox.Show("To ostatnia wybrana warstwa. Aby usunąć wszystkie warstwy, użyj kosza w oknie głównym.",
-                                        Text, MessageBoxButtons.OK, MessageBoxIcon.Information)
-                        Exit Sub
-                    End If
+                    If _zestaw.Liczba <= 1 Then Return
                     _zestaw.Usun(indeks)
                     _zaznaczona = Math.Min(_zaznaczona, _zestaw.Liczba - 1)
                     PoZmianieListy()
@@ -418,12 +446,19 @@ Public Class FormWarstwyZaawansowane
         Dim wms As Integer = grupy.Where(Function(g) Not g.CzyKafelkowa).Count()
         Dim serwery As Integer = grupy.Select(Function(g) g.Adres.ToLowerInvariant()).Distinct().Count()
         Dim ostrzezenie = _zestaw.OstrzezenieKolejnosci(AddressOf Form1.NazwaWarstwy, AddressOf _silnik.PikseleWarstwy)
-        Dim ostrzezenieNakladki As String = If(ostrzezenie <> "", " " & ostrzezenie, "")
+        ' Opis grup zapytań potrafił zająć obie linie i odciąć poradę o zasłoniętej warstwie.
+        If _lblOstrzezenie.Text <> ostrzezenie Then
+            _lblOstrzezenie.Text = ostrzezenie
+            If ostrzezenie <> "" Then
+                Dim rozmiar = _lblOstrzezenie.GetPreferredSize(New Size(_lblOstrzezenie.Parent.ClientSize.Width, 0))
+                _lblOstrzezenie.Height = Math.Min(rozmiar.Height, _lblOstrzezenie.Parent.ClientSize.Height \ 3)
+            End If
+            _lblOstrzezenie.Visible = ostrzezenie <> ""
+        End If
         _lblZapytania.Text = "Zapytań WMS na segment: " & wms &
             If(grupy.Count > wms, ", warstw z kafli: " & (grupy.Count - wms), "") &
             If(serwery > 1, "; serwerów: " & serwery, "") &
-            If(grupy.Count > 1, ". Grupy warstw (inny serwer, krycie lub tryb mieszania) pobierane są osobno i nakładane w programie.", ".") &
-            ostrzezenieNakladki
+            If(grupy.Count > 1, ". Grupy warstw (inny serwer, krycie lub tryb mieszania) pobierane są osobno i nakładane w programie.", ".")
     End Sub
 
     ''' <summary>Pobiera brakujące obrazy warstw próbki (każdą warstwę osobno, z przezroczystym tłem) i nakłada je.</summary>

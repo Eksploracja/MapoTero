@@ -2089,7 +2089,7 @@ Public Class Form1
         ToolTip1.SetToolTip(picPodglad, "Bieżący podgląd zestawu warstw (" & OpisWarstw() & ")." &
                             If(_brakWarstwPodgladu, " Czerwona ramka: części warstw nie udało się pobrać.",
                                If(puste.Count > 0, " Uwaga: serwer zwrócił pusty obraz dla części warstw.", "")) &
-                            " Kółko myszy: przybliż/oddal. Kliknij, aby otworzyć okno Zaawansowane.")
+                            " Kółko myszy zmienia powiększenie. Kliknij dwukrotnie, aby otworzyć Mikser warstw.")
     End Sub
 
     ''' <summary>

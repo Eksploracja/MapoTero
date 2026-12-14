@@ -541,6 +541,32 @@ Public Class OknoGlowneErgonomiaTesty
     End Sub
 
     <Fact>
+    Public Sub Mikser_NaglowkiOdpowiadajaKolumnomIOstatniejWarstwyNieMoznaUsunac()
+        OknoTestowe.WykonywajNaSta(
+            Sub()
+                Dim zestaw As New MapoTero.Core.ZestawWarstw()
+                zestaw.Dodaj("Podkład")
+                zestaw.Dodaj("Działki")
+                Using silnik As New MapoTero.PodgladWarstwSilnik(),
+                      okno As New MapoTero.FormWarstwyZaawansowane(zestaw, New MapoTero.ZadaniePobierania(), 1, silnik)
+                    OknoTestowe.Pokaz(okno)
+                    Dim lista = Kontrolka(Of TableLayoutPanel)(okno, "wierszeMiksera")
+                    Dim naglowki = Kontrolka(Of TableLayoutPanel)(okno, "naglowkiMiksera")
+                    Assert.Equal(lista.GetColumnWidths(), naglowki.GetColumnWidths())
+                    Assert.Equal("Tryb mieszania", naglowki.GetControlFromPosition(2, 0).Text)
+                    Assert.Equal("Krycie", naglowki.GetControlFromPosition(3, 0).Text)
+                    Assert.Contains("Działki", lista.GetControlFromPosition(3, 0).AccessibleName)
+                    Dim usun = DirectCast(lista.GetControlFromPosition(5, 0), Button)
+                    Assert.True(usun.Enabled)
+                    usun.PerformClick()
+                    Assert.Equal(1, zestaw.Liczba)
+                    Assert.False(lista.GetControlFromPosition(5, 0).Enabled)
+                    Assert.Contains("Podkład", lista.GetControlFromPosition(2, 0).AccessibleName)
+                End Using
+            End Sub)
+    End Sub
+
+    <Fact>
     Public Sub ListaWarstw_SkrotTrybuMieszania()
         Assert.Equal("", MapoTero.ListaWarstw.SkrotTrybuMieszania(MapoTero.Core.TrybMieszania.Zwykly))
         Assert.Equal("Mnoż.", MapoTero.ListaWarstw.SkrotTrybuMieszania(MapoTero.Core.TrybMieszania.Mnozenie))
