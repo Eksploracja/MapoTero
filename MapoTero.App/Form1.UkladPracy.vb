@@ -456,6 +456,12 @@ Partial Public Class Form1
     ''' Białe sekcje bez ramek i nagłówków słabo odróżniały się od siebie. Kontrolki wewnątrz są osobnymi oknami,
     ''' więc rysunek ich nie zasłania.
     ''' </summary>
+    Friend Function TytulKartyWarstw(sekcja As GroupBox, dostepne As Integer) As String
+        If TextRenderer.MeasureText(sekcja.Text, _czcionkaNaglowka).Width <= dostepne Then Return sekcja.Text
+        If sekcja Is grpDaneZrodlowe Then Return "Katalog"
+        Return If(_zestaw.Liczba = 0, "Wybrane", $"Wybrane ({_zestaw.Liczba})")
+    End Function
+
     Private Sub RysujJakKarte(sekcja As GroupBox, ikona As IkonaOkna, akcja As Button, dopisek As Func(Of String))
         sekcja.Margin = New Padding(0, 0, 0, Px(6))
         ' GroupBox zaczyna zawartość pod wysokością czcionki tytułu - dopełnienie przesuwa ją pod pas nagłówka.
@@ -498,15 +504,21 @@ Partial Public Class Form1
                     End Using
                 End If
                 Dim bok = Px(16)
-                RysujIkone(g, ikona, New RectangleF(WciecieSekcji + 1, (WysokoscNaglowka - bok) / 2.0F, bok, bok), KolorAkcjiOkna)
                 Dim x = WciecieSekcji + bok + Px(8)
                 Dim prawa = If(akcja IsNot Nothing AndAlso akcja.Visible, akcja.Left - Px(6), sekcja.Width - WciecieSekcji)
+                Dim tytul = TytulKartyWarstw(sekcja, prawa - x)
+                Dim szer = TextRenderer.MeasureText(g, tytul, _czcionkaNaglowka, Size.Empty, TextFormatFlags.NoPrefix).Width
+                If szer <= prawa - x Then
+                    RysujIkone(g, ikona, New RectangleF(WciecieSekcji + 1, (WysokoscNaglowka - bok) / 2.0F, bok, bok), KolorAkcjiOkna)
+                Else
+                    ' Liczba wybranych warstw ma pierwszeństwo przed ikoną.
+                    x = WciecieSekcji
+                End If
                 Dim wysokosc = WysokoscNaglowka
-                TextRenderer.DrawText(g, sekcja.Text, _czcionkaNaglowka, New Rectangle(x, 0, Math.Max(0, prawa - x), wysokosc), If(wskazKatalog, KolorAkcjiOkna, Atrament),
+                TextRenderer.DrawText(g, tytul, _czcionkaNaglowka, New Rectangle(x, 0, Math.Max(0, prawa - x), wysokosc), If(wskazKatalog, KolorAkcjiOkna, Atrament),
                                       TextFormatFlags.NoPrefix Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
                 Dim tekst = dopisek?.Invoke()
                 If Not String.IsNullOrEmpty(tekst) Then
-                    Dim szer = TextRenderer.MeasureText(g, sekcja.Text, _czcionkaNaglowka, Size.Empty, TextFormatFlags.NoPrefix).Width
                     Dim xd = x + szer + Px(4)
                     Dim tekstDopisku = "· " & tekst
                     ' Dopisek tylko w całości - ucięty „↑ na wie…” mówiłby mniej niż żaden.
@@ -630,6 +642,10 @@ Partial Public Class Form1
         _dopasowywanieZakladek = True
         Try
             Dim szerokosc = (_zakladkiPracy.ClientSize.Width - Px(6)) \ _zakladkiPracy.TabCount
+            ' Rezerwuj miejsce na pogrubiony tytuł także przed wyborem zakładki, żeby granice nie skakały.
+            Dim potrzeba = TextRenderer.MeasureText("Komunikaty", _czcionkaNaglowka).Width + Px(4)
+            Dim zapas = szerokosc - TextRenderer.MeasureText("Sesja", _czcionkaNaglowka).Width - Px(4)
+            DirectCast(_zakladkiPracy, PlaskieZakladki).PoszerzenieKomunikatow = Math.Max(0, Math.Min(potrzeba - szerokosc, zapas))
             Dim rozmiar As New Size(szerokosc, Px(28))
             If _zakladkiPracy.ItemSize <> rozmiar Then _zakladkiPracy.ItemSize = rozmiar
             Dim napis = "Komunikaty"
@@ -676,7 +692,7 @@ Partial Public Class Form1
         txtSzukajWarstwy.AutoSize = False
         txtSzukajWarstwy.BorderStyle = BorderStyle.None
         txtSzukajWarstwy.BackColor = Color.White
-        txtSzukajWarstwy.Anchor = AnchorStyles.None
+        txtSzukajWarstwy.Anchor = AnchorStyles.Top Or AnchorStyles.Left
         txtSzukajWarstwy.Dock = DockStyle.None
         txtSzukajWarstwy.Margin = Padding.Empty
         pnlSzukaj.Controls.Add(txtSzukajWarstwy)
@@ -719,7 +735,15 @@ Partial Public Class Form1
         AddHandler pnlSzukaj.Layout,
             Sub()
                 Dim lewa = pnlSzukaj.Padding.Left
-                Dim prawa = ikonaSzukaj.Left
+                ' Layout poprzedza dokowanie lupy. Jej Left może jeszcze pochodzić z szerszego panelu.
+                Dim prawa = pnlSzukaj.ClientSize.Width - pnlSzukaj.Padding.Right - ikonaSzukaj.Width
+                Dim opis = If(prawa - lewa - 2 >= TextRenderer.MeasureText("Szukaj warstwy…", txtSzukajWarstwy.Font).Width,
+                              "Szukaj warstwy…", "Szukaj…")
+                If podpowiedzSzukaj IsNot Nothing Then
+                    podpowiedzSzukaj.Text = opis
+                ElseIf txtSzukajWarstwy.PlaceholderText <> opis Then
+                    txtSzukajWarstwy.PlaceholderText = opis
+                End If
                 PoleWyszukiwaniaMiejsca.UlozPoleTekstowe(txtSzukajWarstwy, lewa, prawa, pnlSzukaj.ClientSize.Height, podpowiedzSzukaj)
             End Sub
         AddHandler pnlSzukaj.Resize, Sub() pnlSzukaj.Invalidate()
@@ -1475,7 +1499,7 @@ Partial Public Class Form1
         btnZoomReset.AutoSizeMode = AutoSizeMode.GrowAndShrink
         btnZoomReset.MinimumSize = New Size(Px(52), Px(24))
         btnZoomReset.MaximumSize = Size.Empty
-        btnZoomReset.Padding = New Padding(Px(4), 0, Px(4), 0)
+        btnZoomReset.Padding = Padding.Empty
         btnZoomReset.Margin = New Padding(0, 0, Px(2), 0)
 
         StylPrzycisku(btnPodgladOdswiez)
@@ -1500,7 +1524,7 @@ Partial Public Class Form1
         lblPodgladSkala.ForeColor = KolorPomocniczy
         lblPodgladSkala.TextAlign = ContentAlignment.MiddleRight
         lblPodgladSkala.AutoEllipsis = True
-        lblPodgladSkala.Margin = New Padding(Px(4), 0, 0, 0)
+        lblPodgladSkala.Margin = Padding.Empty
         pasek.Controls.Add(lblPodgladSkala, 1, 0)
         _pasekPodgladu = pasek
         uklad.Controls.Add(pasek, 0, 0)
@@ -2437,6 +2461,7 @@ Partial Public Class Form1
         Inherits TabControl
 
         Private _najechana As Integer = -1
+        Public PoszerzenieKomunikatow As Integer
         Public RysujZakladke As Action(Of Graphics, Integer, Rectangle, Boolean, Boolean)
 
         Public Sub New()
@@ -2450,6 +2475,12 @@ Partial Public Class Form1
         Private Function MiejsceZakladki(indeks As Integer) As Rectangle
             Dim r = GetTabRect(indeks)
             r.Offset(-GetTabRect(0).Left, 0)
+            ' Rysowanie, podświetlenie i kliknięcie korzystają z tej samej granicy.
+            If indeks = 1 Then r.Width += PoszerzenieKomunikatow
+            If indeks = 2 Then
+                r.X += PoszerzenieKomunikatow
+                r.Width -= PoszerzenieKomunikatow
+            End If
             Return r
         End Function
 

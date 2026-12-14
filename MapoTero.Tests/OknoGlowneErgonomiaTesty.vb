@@ -598,6 +598,37 @@ Public Class OknoGlowneErgonomiaTesty
     End Sub
 
     <Fact>
+    Public Sub WaskiPanel_MiesciTytulyZakladekILiczbeWarstw()
+        WWatkuSta(
+            Sub(f)
+                f.NowaSesja(pytaj:=False)
+                f.Panel2.Width = f.LogicalToDeviceUnits(218)
+                Application.DoEvents()
+                Dim lupa = Kontrolka(Of Label)(f, "btnWyczyscSzukajWarstwy")
+                Assert.True(f.txtSzukajWarstwy.Right <= lupa.Left)
+                Assert.True(lupa.Right <= lupa.Parent.ClientSize.Width)
+                Assert.Equal("Katalog", f.TytulKartyWarstw(f.grpDaneZrodlowe, f.LogicalToDeviceUnits(70)))
+                Assert.Equal("Katalog warstw", f.TytulKartyWarstw(f.grpDaneZrodlowe, f.LogicalToDeviceUnits(180)))
+                f.WybranyZestaw().Dodaj("Próbka")
+                GetType(MapoTero.Form1).GetMethod("PokazWarstwy", Prywatne).Invoke(f, Nothing)
+                Assert.Equal("Wybrane (1)", f.TytulKartyWarstw(f.grpWybraneWarstwy, f.LogicalToDeviceUnits(80)))
+
+                Dim karty = Kontrolka(Of TabControl)(f, "zakladkiPracy")
+                Dim miejsce = karty.GetType().GetMethod("MiejsceZakladki", Prywatne)
+                Dim lewa = 0
+                Using pogrubiona As New System.Drawing.Font(karty.Font, System.Drawing.FontStyle.Bold)
+                    For i = 0 To karty.TabCount - 1
+                        Dim pole = DirectCast(miejsce.Invoke(karty, New Object() {i}), System.Drawing.Rectangle)
+                        Assert.Equal(lewa, pole.Left)
+                        Assert.True(TextRenderer.MeasureText(karty.TabPages(i).Text, pogrubiona).Width <= pole.Width, karty.TabPages(i).Text)
+                        lewa = pole.Right
+                    Next
+                End Using
+                Assert.True(lewa <= karty.ClientSize.Width)
+            End Sub)
+    End Sub
+
+    <Fact>
     Public Sub KatalogWarstw_PustyStanDodanieIUsuniecieWarstwy()
         WWatkuSta(
             Sub(f)

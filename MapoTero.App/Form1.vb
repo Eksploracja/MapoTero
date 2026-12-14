@@ -2016,7 +2016,10 @@ Public Class Form1
         Dim s = BiezacaSiatka()
         Dim bazowyPiksel As Double = If(s.Poprawna, If(s.RozmiarPiksela > 0, s.RozmiarPiksela, 1.0), PikselPodgladuBezSiatki())
         Dim zoom = PowiekszeniePodgladu()
-        lblPodgladSkala.Text = $"Podgląd {CInt(Math.Round(zoom * 100))}%"
+        Dim procent = $"{CInt(Math.Round(zoom * 100))}%"
+        Dim opis = "Podgląd " & procent
+        lblPodgladSkala.Text = If(TextRenderer.MeasureText(opis, lblPodgladSkala.Font).Width <= lblPodgladSkala.ClientSize.Width,
+                                  opis, procent)
         ToolTip1.SetToolTip(lblPodgladSkala, "Powiększenie próbki na ekranie. Rozdzielczość pobierania: " &
                             Liczba(bazowyPiksel) & If(Ustawienia.Uklad.Geograficzny, " °/px", " m/px") & ".")
     End Sub
