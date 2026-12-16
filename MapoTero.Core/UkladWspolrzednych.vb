@@ -131,10 +131,29 @@ Public NotInheritable Class UkladWspolrzednych
 
     ''' <summary>Układ o podanym kodzie EPSG; gdy kod nieznany - PL-1992.</summary>
     Public Shared Function ZKodu(epsg As Integer) As UkladWspolrzednych
+        Dim u = SprobujZKodu(epsg)
+        Return If(u, PL1992)
+    End Function
+
+    ''' <summary>
+    ''' Układ o podanym kodzie EPSG (PL-1992, PL-2000, WGS84, ETRS89 geograficzny, strefy UTM 1–60 N/S);
+    ''' zwraca Nothing dla nieznanych lub nieobsługiwanych kodów (np. EPSG:3857 obsługiwany osobno).
+    ''' </summary>
+    Public Shared Function SprobujZKodu(epsg As Integer) As UkladWspolrzednych
         For Each u In Wszystkie
             If u.Epsg = epsg Then Return u
         Next
-        Return PL1992
+        If epsg = 4258 Then
+            Return New UkladWspolrzednych(4258, "ETRS89 - współrzędne geograficzne (EPSG:4258)", True, 0, 1, 0, 0, True)
+        End If
+        If (epsg >= 32601 AndAlso epsg <= 32660) OrElse (epsg >= 32701 AndAlso epsg <= 32760) Then
+            Dim poludnie = epsg >= 32701
+            Dim strefa = epsg - If(poludnie, 32700, 32600)
+            Dim sufiks = If(poludnie, "S", "N")
+            Return New UkladWspolrzednych(epsg, $"UTM strefa {strefa}{sufiks} (EPSG:{epsg})", False, 6 * strefa - 183, 0.9996,
+                                         500000, If(poludnie, 10000000, 0), False)
+        End If
+        Return Nothing
     End Function
 
     ''' <summary>Standardowa strefa UTM dla punktu reprezentującego cały atlas.</summary>

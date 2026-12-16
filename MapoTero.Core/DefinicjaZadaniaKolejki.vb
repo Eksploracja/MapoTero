@@ -1,0 +1,283 @@
+'Copyright (C) <2026>  pajakt, Kazimierz Niecikowski
+'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Option Strict On
+Option Explicit On
+Option Infer On
+
+Imports System.Collections.Generic
+Imports System.Text.Json
+Imports System.Text.Json.Serialization
+
+''' <summary>Rodzaj operacji wykonywanej przez pojedynczy wpis kolejki.</summary>
+Public Enum RodzajOperacjiKolejki
+    PobierzSegmenty = 0
+    EksportujSesje = 1
+    PobierzIEksportuj = 2
+    EksportujCad = 3
+    EksportujAtlasPdf = 4
+End Enum
+
+''' <summary>Ścieżka wykonania eksportu w Silniku (standardowa lub wieloskalowa).</summary>
+Public Enum RodzajWykonaniaEksportu
+    Standardowy = 0
+    WieloskalowyZeZrodelPoziomow = 1
+    KompilacjaMbtiles = 2
+End Enum
+
+''' <summary>Trwała definicja pojedynczej warstwy w zadaniu kolejki (niezależna od bieżącego drzewa warstw).</summary>
+Public NotInheritable Class WarstwaZadaniaKolejki
+    Public Property Zbior As String = ""
+    Public Property Nazwa As String = ""
+    Public Property Adres As String = ""
+    Public Property Krycie As Integer = 100
+    Public Property TrybMieszania As String = ""
+    Public Property FormatObrazu As String = ""
+    Public Property OdciskKonfiguracji As String = ""
+    Public Property TypUslugi As TypUslugiMapowej = TypUslugiMapowej.Nieznana
+    Public Property Subdomeny As String = ""
+    Public Property ZMin As Integer = 0
+    Public Property ZMax As Integer = 0
+    Public Property RozmiarKafla As Integer = 0
+    Public Property Nakladka As Boolean
+    Public Property OdstepMs As Integer = 0
+    Public Property MaksWatkow As Integer = 0
+    Public Property Referer As String = ""
+    Public Property Atrybucja As String = ""
+    Public Property MaksRozmiarSegmentu As Integer = 0
+    Public Property IgnorujSsl As Boolean
+
+    Public Function Kopia() As WarstwaZadaniaKolejki
+        Return New WarstwaZadaniaKolejki With {
+            .Zbior = Zbior,
+            .Nazwa = Nazwa,
+            .Adres = Adres,
+            .Krycie = Krycie,
+            .TrybMieszania = TrybMieszania,
+            .FormatObrazu = FormatObrazu,
+            .OdciskKonfiguracji = OdciskKonfiguracji,
+            .TypUslugi = TypUslugi,
+            .Subdomeny = Subdomeny,
+            .ZMin = ZMin,
+            .ZMax = ZMax,
+            .RozmiarKafla = RozmiarKafla,
+            .Nakladka = Nakladka,
+            .OdstepMs = OdstepMs,
+            .MaksWatkow = MaksWatkow,
+            .Referer = Referer,
+            .Atrybucja = Atrybucja,
+            .MaksRozmiarSegmentu = MaksRozmiarSegmentu,
+            .IgnorujSsl = IgnorujSsl
+        }
+    End Function
+End Class
+
+''' <summary>Trwały opis obszaru i siatki segmentów zapisany w zadaniu kolejki.</summary>
+Public NotInheritable Class ParametryObszaruKolejki
+    Public Property KodEpsg As Integer = 2180
+    Public Property XDol As Double
+    Public Property XGora As Double
+    Public Property YLewy As Double
+    Public Property YPrawy As Double
+    Public Property PikselMetry As Double = 0.5
+    Public Property BokSegmentuPiksele As Integer = 2000
+    Public Property NumeracjaTekst As String = "y_x"
+    Public Property IdentyfikatorPlanu As String = ""
+    Public Property GeometriaObszaru As String = ""
+
+    Public Function Kopia() As ParametryObszaruKolejki
+        Return New ParametryObszaruKolejki With {
+            .KodEpsg = KodEpsg,
+            .XDol = XDol,
+            .XGora = XGora,
+            .YLewy = YLewy,
+            .YPrawy = YPrawy,
+            .PikselMetry = PikselMetry,
+            .BokSegmentuPiksele = BokSegmentuPiksele,
+            .NumeracjaTekst = NumeracjaTekst,
+            .IdentyfikatorPlanu = IdentyfikatorPlanu,
+            .GeometriaObszaru = GeometriaObszaru
+        }
+    End Function
+End Class
+
+''' <summary>Trwała kopia parametrów pobierania segmentów w chwili dodania zadania do kolejki.</summary>
+Public NotInheritable Class ParametryPobieraniaKolejki
+    Public Property FormatObrazu As String = "jpeg"
+    Public Property Prefiks As String = "_"
+    Public Property LiczbaWatkow As Integer = 4
+    Public Property LimitCzasuSekundy As Integer = 60
+    Public Property IloscProb As Integer = 3
+    Public Property PrzerwaSekundy As Integer = 5
+    Public Property Przezroczystosc As Boolean
+    Public Property PonawiajBialeSegmenty As Boolean = True
+    Public Property ZachowajKafleWmts As Boolean
+    Public Property JakoscJpegWmts As Integer = 90
+    Public Property IgnorujSsl As Boolean
+    Public Property Odswiez As Boolean
+
+    Public Function Kopia() As ParametryPobieraniaKolejki
+        Return New ParametryPobieraniaKolejki With {
+            .FormatObrazu = FormatObrazu,
+            .Prefiks = Prefiks,
+            .LiczbaWatkow = LiczbaWatkow,
+            .LimitCzasuSekundy = LimitCzasuSekundy,
+            .IloscProb = IloscProb,
+            .PrzerwaSekundy = PrzerwaSekundy,
+            .Przezroczystosc = Przezroczystosc,
+            .PonawiajBialeSegmenty = PonawiajBialeSegmenty,
+            .ZachowajKafleWmts = ZachowajKafleWmts,
+            .JakoscJpegWmts = JakoscJpegWmts,
+            .IgnorujSsl = IgnorujSsl,
+            .Odswiez = Odswiez
+        }
+    End Function
+End Class
+
+''' <summary>Trwała kopia parametrów eksportu mapy w chwili dodania zadania do kolejki.</summary>
+Public NotInheritable Class ParametryEksportuKolejki
+    Public Property Rodzaj As RodzajEksportu = RodzajEksportu.MBTiles
+    Public Property TrybWykonania As RodzajWykonaniaEksportu = RodzajWykonaniaEksportu.Standardowy
+    Public Property NazwaMapy As String = ""
+    Public Property PlikDocelowy As String = ""
+    Public Property PoziomMin As Integer = 10
+    Public Property PoziomMax As Integer = 16
+    Public Property KaflePng As Boolean
+    Public Property Nakladka As Boolean
+    Public Property JakoscJpeg As Integer = 85
+    Public Property PolitykaZapisu As PolitykaZapisuWyniku = PolitykaZapisuWyniku.TylkoNowePliki
+    Public Property Korekcja As New OpcjeKorekcjiMip()
+
+    Public Function Kopia() As ParametryEksportuKolejki
+        Return New ParametryEksportuKolejki With {
+            .Rodzaj = Rodzaj,
+            .TrybWykonania = TrybWykonania,
+            .NazwaMapy = NazwaMapy,
+            .PlikDocelowy = PlikDocelowy,
+            .PoziomMin = PoziomMin,
+            .PoziomMax = PoziomMax,
+            .KaflePng = KaflePng,
+            .Nakladka = Nakladka,
+            .JakoscJpeg = JakoscJpeg,
+            .PolitykaZapisu = PolitykaZapisu,
+            .Korekcja = If(Korekcja IsNot Nothing, Korekcja.Kopia(), New OpcjeKorekcjiMip())
+        }
+    End Function
+End Class
+
+''' <summary>Pojedynczy stopień skali w wieloskalowym zadaniu kolejki (4E.1).</summary>
+Public NotInheritable Class StopienSkaliKolejki
+    Public Property NazwaStopnia As String = ""
+    Public Property FolderSesji As String = ""
+    Public Property PikselMetry As Double = 1.0
+    Public Property PoziomMin As Integer = 10
+    Public Property PoziomMax As Integer = 14
+    Public Property Warstwy As New List(Of WarstwaZadaniaKolejki)
+
+    Public Function Kopia() As StopienSkaliKolejki
+        Dim k As New StopienSkaliKolejki With {
+            .NazwaStopnia = NazwaStopnia,
+            .FolderSesji = FolderSesji,
+            .PikselMetry = PikselMetry,
+            .PoziomMin = PoziomMin,
+            .PoziomMax = PoziomMax
+        }
+        If Warstwy IsNot Nothing Then
+            For Each w In Warstwy
+                If w IsNot Nothing Then k.Warstwy.Add(w.Kopia())
+            Next
+        End If
+        Return k
+    End Function
+End Class
+
+''' <summary>
+''' Niezależny, wersjonowany model zadania kolejki (bez odwołań do kontrolek UI, delegatów ani klientów HTTP).
+''' </summary>
+Public NotInheritable Class DefinicjaZadaniaKolejki
+
+    Public Const AktualnaWersjaSchematu As Integer = 1
+
+    Public Property WersjaSchematu As Integer = AktualnaWersjaSchematu
+    Public Property Id As String = Guid.NewGuid().ToString("N")
+    Public Property Nazwa As String = ""
+    Public Property Kolejnosc As Integer
+    Public Property UtworzonoUtc As DateTime = DateTime.UtcNow
+    Public Property RodzajOperacji As RodzajOperacjiKolejki = RodzajOperacjiKolejki.PobierzIEksportuj
+    Public Property FolderSesji As String = ""
+    Public Property IdWoluminuSesji As String = ""
+    Public Property IdWoluminuWyniku As String = ""
+    Public Property Stan As StanZadaniaKolejki = StanZadaniaKolejki.Oczekuje
+    Public Property KomunikatStanu As String = ""
+    Public Property IdZadaniaNadrzednego As String = ""
+
+    Public Property Obszar As New ParametryObszaruKolejki()
+    Public Property Warstwy As New List(Of WarstwaZadaniaKolejki)
+    Public Property Pobieranie As New ParametryPobieraniaKolejki()
+    Public Property Eksport As New ParametryEksportuKolejki()
+    Public Property StopnieSkali As New List(Of StopienSkaliKolejki)
+
+    Private Shared ReadOnly _opcjeJson As New JsonSerializerOptions With {
+        .WriteIndented = True,
+        .PropertyNameCaseInsensitive = True
+    }
+
+    Shared Sub New()
+        _opcjeJson.Converters.Add(New JsonStringEnumConverter())
+    End Sub
+
+    ''' <summary>Tworzy głęboką kopię definicji zadania, izolowaną od dalszych zmian w formularzu lub innych zadaniach.</summary>
+    Public Function Kopia() As DefinicjaZadaniaKolejki
+        Dim wynik As New DefinicjaZadaniaKolejki With {
+            .WersjaSchematu = WersjaSchematu,
+            .Id = Id,
+            .Nazwa = Nazwa,
+            .Kolejnosc = Kolejnosc,
+            .UtworzonoUtc = UtworzonoUtc,
+            .RodzajOperacji = RodzajOperacji,
+            .FolderSesji = FolderSesji,
+            .IdWoluminuSesji = IdWoluminuSesji,
+            .IdWoluminuWyniku = IdWoluminuWyniku,
+            .Stan = Stan,
+            .KomunikatStanu = KomunikatStanu,
+            .IdZadaniaNadrzednego = IdZadaniaNadrzednego,
+            .Obszar = If(Obszar IsNot Nothing, Obszar.Kopia(), New ParametryObszaruKolejki()),
+            .Pobieranie = If(Pobieranie IsNot Nothing, Pobieranie.Kopia(), New ParametryPobieraniaKolejki()),
+            .Eksport = If(Eksport IsNot Nothing, Eksport.Kopia(), New ParametryEksportuKolejki())
+        }
+        If Warstwy IsNot Nothing Then
+            For Each w In Warstwy
+                If w IsNot Nothing Then wynik.Warstwy.Add(w.Kopia())
+            Next
+        End If
+        If StopnieSkali IsNot Nothing Then
+            For Each s In StopnieSkali
+                If s IsNot Nothing Then wynik.StopnieSkali.Add(s.Kopia())
+            Next
+        End If
+        Return wynik
+    End Function
+
+    Public Function DoJson() As String
+        Return JsonSerializer.Serialize(Me, _opcjeJson)
+    End Function
+
+    Public Shared Function ZJson(json As String) As DefinicjaZadaniaKolejki
+        If String.IsNullOrWhiteSpace(json) Then
+            Throw New ArgumentException("Pusty zapis definicji zadania kolejki.", NameOf(json))
+        End If
+        Dim odczyt = JsonSerializer.Deserialize(Of DefinicjaZadaniaKolejki)(json, _opcjeJson)
+        If odczyt Is Nothing Then
+            Throw New InvalidOperationException("Nie udało się odczytać definicji zadania kolejki.")
+        End If
+        If odczyt.Obszar Is Nothing Then odczyt.Obszar = New ParametryObszaruKolejki()
+        If odczyt.Warstwy Is Nothing Then odczyt.Warstwy = New List(Of WarstwaZadaniaKolejki)
+        If odczyt.Pobieranie Is Nothing Then odczyt.Pobieranie = New ParametryPobieraniaKolejki()
+        If odczyt.Eksport Is Nothing Then odczyt.Eksport = New ParametryEksportuKolejki()
+        If odczyt.Eksport.Korekcja Is Nothing Then odczyt.Eksport.Korekcja = New OpcjeKorekcjiMip()
+        If odczyt.StopnieSkali Is Nothing Then odczyt.StopnieSkali = New List(Of StopienSkaliKolejki)
+        Return odczyt
+    End Function
+
+End Class

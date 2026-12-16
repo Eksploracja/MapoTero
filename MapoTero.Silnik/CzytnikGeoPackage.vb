@@ -3,6 +3,7 @@
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
 Imports System.Data.SQLite
+Imports System.Globalization
 Imports MapoTero.Core
 
 ''' <summary>Warstwa wektorowa pliku GeoPackage (tabela z kolumną geometrii).</summary>
@@ -19,6 +20,13 @@ Public NotInheritable Class WarstwaGeoPackage
     Public ReadOnly Property MozePoligony As Boolean
         Get
             Return Not TypGeometrii.Contains("CURVE") AndAlso (TypGeometrii.Contains("POLYGON") OrElse TypGeometrii.Contains("GEOMETRY"))
+        End Get
+    End Property
+
+    ''' <summary>Czy warstwa może zawierać punkty (typ ogólny GEOMETRY też).</summary>
+    Public ReadOnly Property MozePunkty As Boolean
+        Get
+            Return TypGeometrii.Contains("POINT") OrElse TypGeometrii.Contains("GEOMETRY")
         End Get
     End Property
 
@@ -102,6 +110,94 @@ Public NotInheritable Class CzytnikGeoPackage
             End While
         End Using
         Return wynik
+    End Function
+
+    ''' <summary>Nazwy kolumn atrybutów tabeli (bez kolumny geometrii i kolumn BLOB), w kolejności tabeli.</summary>
+    Public Shared Function KolumnyAtrybutow(plik As String, tabela As String) As List(Of String)
+        Dim wynik As New List(Of String)
+        Using p = Polacz(plik)
+            Dim kolumnaGeometrii As String = Nothing
+            If TabelaIstnieje(p, "gpkg_geometry_columns") Then
+                Using k As New SQLiteCommand("SELECT column_name FROM gpkg_geometry_columns WHERE table_name = @t", p)
+                    k.Parameters.AddWithValue("@t", tabela)
+                    Dim o = k.ExecuteScalar()
+                    If o IsNot Nothing AndAlso o IsNot DBNull.Value Then kolumnaGeometrii = Convert.ToString(o)
+                End Using
+            End If
+            Using k As New SQLiteCommand($"PRAGMA table_info({Cytuj(tabela)})", p)
+                Using r = k.ExecuteReader()
+                    While r.Read()
+                        Dim nazwa = Convert.ToString(r.GetValue(1))
+                        Dim typ = If(r.IsDBNull(2), "", Convert.ToString(r.GetValue(2))).Trim().ToUpperInvariant()
+                        If kolumnaGeometrii IsNot Nothing AndAlso nazwa.Equals(kolumnaGeometrii, StringComparison.OrdinalIgnoreCase) Then Continue While
+                        ' kolumna geometrii ma w GeoPackage typ geometrii (np. MULTIPOLYGON), a nie BLOB
+                        If typ.Contains("BLOB") OrElse typ.Contains("POINT") OrElse typ.Contains("LINESTRING") OrElse typ.Contains("POLYGON") OrElse
+                           typ.Contains("GEOMETRY") OrElse typ.Contains("CURVE") OrElse typ.Contains("SURFACE") Then Continue While
+                        wynik.Add(nazwa)
+                    End While
+                End Using
+            End Using
+        End Using
+        Return wynik
+    End Function
+
+    Private Const MaksKolumnAtrybutow As Integer = 20
+
+    ''' <summary>
+    ''' Obiekty warstwy (punkty, linie, poligony) przeliczone na WGS84 z atrybutami tekstowymi jako nakładka wektorowa.
+    ''' Kolumna etykiet dobierana automatycznie (np. nr_dzialki, numer, nazwa).
+    ''' </summary>
+    Public Shared Function WczytajJakoNakladke(plik As String, warstwa As WarstwaGeoPackage) As WarstwaWektorowa
+        If Not GeometriaWektorowa.ObslugiwanyUklad(warstwa.Epsg) Then
+            Throw New NotSupportedException(GeometriaWektorowa.OpisNieobslugiwanegoUkladu(warstwa.Epsg))
+        End If
+        Dim wszystkie = KolumnyAtrybutow(plik, warstwa.Tabela)
+        Dim etykieta = WarstwaWektorowa.DomyslnaKolumnaEtykiety(wszystkie)
+        Dim kolumny = wszystkie.Take(MaksKolumnAtrybutow).ToList()
+        If etykieta <> "" AndAlso Not kolumny.Contains(etykieta) Then kolumny(kolumny.Count - 1) = etykieta
+
+        Dim wynik As New WarstwaWektorowa With {.Nazwa = warstwa.Nazwa, .SciezkaPliku = plik, .NazwaWarstwyGpkg = warstwa.Tabela}
+        Dim sql = "SELECT " & Cytuj(warstwa.Kolumna) & String.Concat(kolumny.Select(Function(c) ", " & Cytuj(c))) & $" FROM {Cytuj(warstwa.Tabela)}"
+        Using p = Polacz(plik), k As New SQLiteCommand(sql, p), r = k.ExecuteReader()
+            While r.Read()
+                If r.IsDBNull(0) Then Continue While
+                Dim blob = TryCast(r.GetValue(0), Byte())
+                If blob Is Nothing Then Continue While
+                Dim atrybuty As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+                For i = 0 To kolumny.Count - 1
+                    If r.IsDBNull(i + 1) Then Continue For
+                    Dim v = r.GetValue(i + 1)
+                    If TypeOf v Is Byte() Then Continue For
+                    atrybuty(kolumny(i)) = Convert.ToString(v, CultureInfo.InvariantCulture)
+                Next
+                Dim tekst As String = ""
+                If etykieta <> "" Then atrybuty.TryGetValue(etykieta, tekst)
+                Dim g = CzytnikGeometriiGpkg.ZBlobu(blob)
+                For Each pt In g.Punkty
+                    wynik.Punkty.Add(New PunktWektorowy(DoGeo(warstwa.Epsg, pt), tekst, "", Nothing, Nothing, atrybuty))
+                Next
+                For Each l In g.Linie
+                    If l.Count >= 2 Then wynik.Linie.Add(New LiniaWektorowa(l.Select(Function(x) DoGeo(warstwa.Epsg, x)).ToList(), tekst, Nothing, atrybuty))
+                Next
+                For Each pg In g.Poligony
+                    If pg.Count = 0 OrElse pg(0).Count < 3 Then Continue For
+                    Dim otwory As New List(Of IEnumerable(Of PunktGeo))
+                    For i = 1 To pg.Count - 1
+                        If pg(i).Count >= 3 Then otwory.Add(pg(i).Select(Function(x) DoGeo(warstwa.Epsg, x)).ToList())
+                    Next
+                    wynik.Poligony.Add(New PoligonWektorowy(pg(0).Select(Function(x) DoGeo(warstwa.Epsg, x)).ToList(), otwory, tekst, Nothing, atrybuty))
+                Next
+            End While
+        End Using
+        wynik.DostepneKolumny.AddRange(kolumny)
+        wynik.Styl.KolumnaEtykiety = etykieta
+        wynik.PrzeliczAabb()
+        Return wynik
+    End Function
+
+    Private Shared Function DoGeo(epsg As Integer, p As Punkt2D) As PunktGeo
+        Dim g = GeometriaWektorowa.DoWgs84(epsg, p)
+        Return New PunktGeo(g.Polnoc, g.Wschod)
     End Function
 
     Private Shared Function TabelaIstnieje(p As SQLiteConnection, nazwa As String) As Boolean

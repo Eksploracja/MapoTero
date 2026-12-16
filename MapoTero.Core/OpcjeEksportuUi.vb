@@ -180,7 +180,9 @@ Public Module OpcjeEksportuUi
                                  kaflePng As Boolean, nakladka As Boolean) As Boolean
         Select Case rodzaj
             Case RodzajEksportu.GeoTiff
-                Return formatArkusza = FormatArkusza.GeoTiffJpeg OrElse formatArkusza = FormatArkusza.Jpeg
+                Return formatArkusza = FormatArkusza.GeoTiffJpeg OrElse
+                       formatArkusza = FormatArkusza.Jpeg OrElse
+                       formatArkusza = FormatArkusza.GeoPdf
             Case RodzajEksportu.TrekBuddy, RodzajEksportu.Jnx
                 Return True
             Case RodzajEksportu.KmzGarmin, RodzajEksportu.Kmz

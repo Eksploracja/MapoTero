@@ -96,6 +96,10 @@ Public Class WarstwaWielowarstwowa
             Zrodlo = ZrodloSegmentow.ZSesji(Folder.TrimEnd(Path.DirectorySeparatorChar) & Path.DirectorySeparatorChar,
                                             c, styl, Siatka)
             Zrodlo.BialePrzezroczyste = BialePrzezroczyste
+            Dim obszarSesji = GeometriaSesji.WczytajZFolderu(Folder)
+            If obszarSesji IsNot Nothing AndAlso obszarSesji.Rodzaj <> RodzajObszaruPobierania.Prostokat Then
+                Zrodlo.OgraniczDoPlanu(PlanSegmentowObszaru.Utworz(obszarSesji, Siatka, Uklad))
+            End If
 
             Dim kat = KatalogWarstw.Instancja
             If String.IsNullOrWhiteSpace(Tytul) Then

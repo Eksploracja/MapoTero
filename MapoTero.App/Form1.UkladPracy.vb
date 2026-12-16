@@ -56,6 +56,10 @@ Partial Public Class Form1
     Private _poleSzukaniaMiejsca As PoleWyszukiwaniaMiejsca
     Private _kartaStanu As Control
     Private _btnAtlasSesji As Button
+    Private _btnWidokKatalogu As Button
+    Private _ukladFiltraKatalogu As TableLayoutPanel
+    Private _podpowiedzSzukajWarstwy As Label
+    Private _pustyKatalogEtykieta As Label
     Private _stUklad As ToolStripStatusLabel
     Private _stSkala As ToolStripStatusLabel
     Private _stSesja As ToolStripStatusLabel
@@ -506,17 +510,26 @@ Partial Public Class Form1
                 Dim bok = Px(16)
                 Dim x = WciecieSekcji + bok + Px(8)
                 Dim prawa = If(akcja IsNot Nothing AndAlso akcja.Visible, akcja.Left - Px(6), sekcja.Width - WciecieSekcji)
-                Dim tytul = TytulKartyWarstw(sekcja, prawa - x)
-                Dim szer = TextRenderer.MeasureText(g, tytul, _czcionkaNaglowka, Size.Empty, TextFormatFlags.NoPrefix).Width
-                If szer <= prawa - x Then
-                    RysujIkone(g, ikona, New RectangleF(WciecieSekcji + 1, (WysokoscNaglowka - bok) / 2.0F, bok, bok), KolorAkcjiOkna)
-                Else
-                    ' Liczba wybranych warstw ma pierwszeństwo przed ikoną.
-                    x = WciecieSekcji
-                End If
+                Dim szer As Integer = 0
                 Dim wysokosc = WysokoscNaglowka
-                TextRenderer.DrawText(g, tytul, _czcionkaNaglowka, New Rectangle(x, 0, Math.Max(0, prawa - x), wysokosc), If(wskazKatalog, KolorAkcjiOkna, Atrament),
-                                      TextFormatFlags.NoPrefix Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
+                If sekcja Is grpDaneZrodlowe AndAlso _btnWidokKatalogu IsNot Nothing Then
+                    RysujIkone(g, ikona, New RectangleF(WciecieSekcji + 1, (WysokoscNaglowka - bok) / 2.0F, bok, bok), KolorAkcjiOkna)
+                    Dim tloPaska = If(wskazKatalog, StylOkien.InfoTlo, TloNaglowka)
+                    Dim kolorTekstu = If(wskazKatalog, KolorAkcjiOkna, Atrament)
+                    If _btnWidokKatalogu.BackColor <> tloPaska Then _btnWidokKatalogu.BackColor = tloPaska
+                    If _btnWidokKatalogu.ForeColor <> kolorTekstu Then _btnWidokKatalogu.ForeColor = kolorTekstu
+                Else
+                    Dim tytul = TytulKartyWarstw(sekcja, prawa - x)
+                    szer = TextRenderer.MeasureText(g, tytul, _czcionkaNaglowka, Size.Empty, TextFormatFlags.NoPrefix).Width
+                    If szer <= prawa - x Then
+                        RysujIkone(g, ikona, New RectangleF(WciecieSekcji + 1, (WysokoscNaglowka - bok) / 2.0F, bok, bok), KolorAkcjiOkna)
+                    Else
+                        ' Liczba wybranych warstw ma pierwszeństwo przed ikoną.
+                        x = WciecieSekcji
+                    End If
+                    TextRenderer.DrawText(g, tytul, _czcionkaNaglowka, New Rectangle(x, 0, Math.Max(0, prawa - x), wysokosc), If(wskazKatalog, KolorAkcjiOkna, Atrament),
+                                          TextFormatFlags.NoPrefix Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
+                End If
                 Dim tekst = dopisek?.Invoke()
                 If Not String.IsNullOrEmpty(tekst) Then
                     Dim xd = x + szer + Px(4)
@@ -698,6 +711,8 @@ Partial Public Class Form1
         pnlSzukaj.Controls.Add(txtSzukajWarstwy)
         pnlSzukaj.Controls.Add(ikonaSzukaj)
         Dim podpowiedzSzukaj = PoleWyszukiwaniaMiejsca.DodajPodpowiedzPola(txtSzukajWarstwy, "Szukaj warstwy…")
+        _podpowiedzSzukajWarstwy = podpowiedzSzukaj
+        _ukladFiltraKatalogu = filtr
         If podpowiedzSzukaj IsNot Nothing Then
             ToolTip1.SetToolTip(podpowiedzSzukaj, ToolTip1.GetToolTip(txtSzukajWarstwy))
         End If
@@ -737,8 +752,8 @@ Partial Public Class Form1
                 Dim lewa = pnlSzukaj.Padding.Left
                 ' Layout poprzedza dokowanie lupy. Jej Left może jeszcze pochodzić z szerszego panelu.
                 Dim prawa = pnlSzukaj.ClientSize.Width - pnlSzukaj.Padding.Right - ikonaSzukaj.Width
-                Dim opis = If(prawa - lewa - 2 >= TextRenderer.MeasureText("Szukaj warstwy…", txtSzukajWarstwy.Font).Width,
-                              "Szukaj warstwy…", "Szukaj…")
+                Dim opis = If(prawa - lewa - 2 >= TextRenderer.MeasureText(TekstPodpowiedziSzukaniaKatalogu(), txtSzukajWarstwy.Font).Width,
+                              TekstPodpowiedziSzukaniaKatalogu(), "Szukaj…")
                 If podpowiedzSzukaj IsNot Nothing Then
                     podpowiedzSzukaj.Text = opis
                 ElseIf txtSzukajWarstwy.PlaceholderText <> opis Then
@@ -783,6 +798,50 @@ Partial Public Class Form1
         grpDaneZrodlowe.BackColor = Color.White
         grpDaneZrodlowe.Controls.Add(uklad)
         uklad.BringToFront()
+
+        _btnWidokKatalogu = New Button With {
+            .Name = "btnWidokKatalogu",
+            .Text = "Katalog warstw ▾",
+            .Font = _czcionkaNaglowka,
+            .FlatStyle = FlatStyle.Flat,
+            .AutoEllipsis = True,
+            .TextAlign = ContentAlignment.MiddleLeft,
+            .Padding = New Padding(Px(2), 0, Px(2), 0),
+            .Margin = Padding.Empty,
+            .Cursor = Cursors.Hand,
+            .TabStop = True,
+            .UseMnemonic = False,
+            .BackColor = TloNaglowka,
+            .ForeColor = Atrament
+        }
+        _btnWidokKatalogu.FlatAppearance.BorderSize = 0
+        _btnWidokKatalogu.FlatAppearance.MouseOverBackColor = Color.FromArgb(232, 238, 246)
+        _btnWidokKatalogu.FlatAppearance.MouseDownBackColor = Color.FromArgb(218, 228, 240)
+        ToolTip1.SetToolTip(_btnWidokKatalogu, "Przełącz widok katalogu (Wszystkie / Ulubione / Ostatnie)")
+        grpDaneZrodlowe.Controls.Add(_btnWidokKatalogu)
+        _btnWidokKatalogu.BringToFront()
+        Dim dopasujPrzyciskWidoku As Action =
+            Sub()
+                Dim lewa = WciecieSekcji + Px(16) + Px(6)
+                Dim prawa = If(btnDodajSerwer IsNot Nothing AndAlso btnDodajSerwer.Visible, btnDodajSerwer.Left - Px(4), grpDaneZrodlowe.Width - WciecieSekcji)
+                Dim wys = Math.Max(Px(22), WysokoscNaglowka - Px(4))
+                _btnWidokKatalogu.Location = New Point(lewa, (WysokoscNaglowka - wys) \ 2)
+                _btnWidokKatalogu.Size = New Size(Math.Max(Px(40), prawa - lewa), wys)
+            End Sub
+        AddHandler grpDaneZrodlowe.Resize, Sub() dopasujPrzyciskWidoku()
+        If btnDodajSerwer IsNot Nothing Then AddHandler btnDodajSerwer.SizeChanged, Sub() dopasujPrzyciskWidoku()
+        dopasujPrzyciskWidoku()
+
+        _pustyKatalogEtykieta = New Label With {
+            .Visible = False,
+            .Dock = DockStyle.Fill,
+            .TextAlign = ContentAlignment.MiddleCenter,
+            .Font = _czcionkaRobocza,
+            .ForeColor = KolorPomocniczy,
+            .BackColor = Color.White,
+            .Padding = New Padding(Px(12))
+        }
+        InicjalizujKatalogWarstwUklad()
     End Sub
 
     Private Sub UlozWybraneWarstwy()
@@ -1060,17 +1119,49 @@ Partial Public Class Form1
         Dim trasa As New ToolStripMenuItem("Obszar wzdłuż trasy (GPX, KML, KMZ, GPKG)…", Nothing,
                                            Sub() KorytarzToolStripMenuItem_Click(KorytarzToolStripMenuItem, EventArgs.Empty))
         Dim poligon As New ToolStripMenuItem("Obszar z poligonu (KML, GeoJSON, GPKG)…", Nothing, Sub() WybierzPlikPoligonu())
+        Dim rysujWielobok As New ToolStripMenuItem("Rysuj wielobok…", Nothing, Sub() RozpocznijRysowanieObszaru(TypSzkicuObszaru.Wielobok))
+        Dim rysujKorytarz As New ToolStripMenuItem("Rysuj korytarz…", Nothing, Sub() RozpocznijRysowanieObszaru(TypSzkicuObszaru.Korytarz))
+        Dim rysujKolo As New ToolStripMenuItem("Rysuj koło…", Nothing, Sub() RozpocznijRysowanieObszaru(TypSzkicuObszaru.Kolo))
+        Dim rysujPunkty As New ToolStripMenuItem("Rysuj punkty (bufory)…", Nothing, Sub() RozpocznijRysowanieObszaru(TypSzkicuObszaru.Punkty))
+        Dim punktyGpx As New ToolStripMenuItem("Punkty GPX jako bufory…", Nothing, Sub() ImportujPunktyGpxJakoBufory())
+        Dim edytujObrys As New ToolStripMenuItem("Edytuj bieżący obrys…", Nothing,
+                                                 Sub()
+                                                     Dim biezacy = BiezacyObszarPobierania()
+                                                     If biezacy IsNot Nothing Then RozpocznijRysowanieObszaru(TypSzkicuObszaru.Wielobok, biezacy)
+                                                 End Sub)
         Dim bezTrasy As New ToolStripMenuItem("Usuń obszar wzdłuż trasy", Nothing,
                                               Sub() UsunKorytarzToolStripMenuItem_Click(UsunKorytarzToolStripMenuItem, EventArgs.Empty))
+        Dim znajdzMapy As New ToolStripMenuItem("Znajdź moje mapy w tym obszarze…", Nothing,
+                                                Sub()
+                                                    Dim s = BiezacaSiatka()
+                                                    Dim filtr As ProstokatGeo? = Nothing
+                                                    If s IsNot Nothing AndAlso s.Poprawna Then
+                                                        Dim u = Ustawienia.Uklad
+                                                        Dim z = s.Obszar
+                                                        Dim narozniki = {u.DoWgs84(z.LewyGorny), u.DoWgs84(New PunktXY(z.XGora, z.YPrawy)),
+                                                                         u.DoWgs84(New PunktXY(z.XDol, z.YLewy)), u.DoWgs84(z.PrawyDolny)}
+                                                        filtr = New ProstokatGeo(
+                                                            narozniki.Max(Function(p) p.Szerokosc),
+                                                            narozniki.Min(Function(p) p.Szerokosc),
+                                                            narozniki.Max(Function(p) p.Dlugosc),
+                                                            narozniki.Min(Function(p) p.Dlugosc))
+                                                    End If
+                                                    Using f As New FormBibliotekaMap(Me, 0, filtr)
+                                                        f.ShowDialog(Me)
+                                                    End Using
+                                                End Sub)
         Dim moje = UtworzMenuMoichObszarow()
-        menu.Items.AddRange({pokaz, New ToolStripSeparator(), zaznacz, wspolrzedne, New ToolStripSeparator(), trasa, poligon, bezTrasy, New ToolStripSeparator(), moje})
+        menu.Items.AddRange({pokaz, New ToolStripSeparator(), zaznacz, rysujWielobok, rysujKorytarz, rysujKolo, rysujPunkty, edytujObrys, wspolrzedne, New ToolStripSeparator(), trasa, poligon, punktyGpx, bezTrasy, New ToolStripSeparator(), znajdzMapy, moje})
         AddHandler menu.Opening,
             Sub()
                 Dim pobieranie = _przerwanie IsNot Nothing
                 pokaz.Enabled = BiezacaSiatka().Poprawna
-                For Each poz In {zaznacz, wspolrzedne, trasa, poligon, bezTrasy, moje}
+                For Each poz In {zaznacz, rysujWielobok, rysujKorytarz, rysujKolo, rysujPunkty, wspolrzedne, trasa, poligon, punktyGpx, bezTrasy, moje}
                     poz.Enabled = Not pobieranie
                 Next
+                Dim biezacy = BiezacyObszarPobierania()
+                edytujObrys.Visible = (biezacy IsNot Nothing AndAlso biezacy.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso SzkicObszaru.ZObszaru(biezacy) IsNot Nothing)
+                edytujObrys.Enabled = Not pobieranie
                 trasa.Enabled = trasa.Enabled AndAlso KorytarzToolStripMenuItem.Enabled
                 bezTrasy.Visible = _korytarz IsNot Nothing
                 zaznacz.Text = If(_trybZaznaczania, "Anuluj zaznaczanie", "Zaznacz na mapie")

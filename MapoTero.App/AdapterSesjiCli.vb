@@ -107,6 +107,10 @@ Friend NotInheritable Class AdapterSesjiCli
 
         Dim folder = WyznaczFolderSesji(opcje.SciezkaSesji)
         Dim sesja = WczytajSesje(folder)
+        Dim weryfikacja = GeometriaSesji.WeryfikujSesje(folder, sesja.Conf, sesja.Siatka, sesja.Uklad)
+        If Not weryfikacja.Poprawny Then
+            Throw New InvalidOperationException(weryfikacja.Komunikat)
+        End If
         Dim zrodla = PrzygotujZrodloMap(sesja.Conf)
         Dim zestaw = ZestawDoPobrania(sesja.Conf, zrodla)
 
@@ -121,6 +125,7 @@ Friend NotInheritable Class AdapterSesjiCli
             .TrybyMieszania = sesja.Conf.TrybyMieszaniaWarstw,
             .Przezroczystosc = sesja.Conf.Przezroczystosc,
             .Korytarz = Korytarz.ZFolderu(folder),
+            .PlanObszaru = weryfikacja.Plan,
             .ZrodlaMap = zrodla,
             .AdresSerwera = sesja.Conf.AdresSerwera,
             .Format = sesja.Conf.Format,
@@ -203,6 +208,7 @@ Friend NotInheritable Class AdapterSesjiCli
 
         Dim przytnij As Boolean = False
         Dim maska As Func(Of Double, Double, Boolean) = Nothing
+        Dim planObszaru As PlanSegmentowObszaru = Nothing
         If Not String.IsNullOrWhiteSpace(opcje.SciezkaPoligonu) Then
             Dim poli = ParserPoligonu.WczytajZPliku(opcje.SciezkaPoligonu)
             Dim poliWUkladzie = poli.PrzeliczWspolrzedne(
@@ -213,23 +219,46 @@ Friend NotInheritable Class AdapterSesjiCli
                 End Function)
             przytnij = True
             maska = Function(x, y) poliWUkladzie.ZawieraPunkt(New Punkt2D(y, x))
+            Dim obszarPoli = ObszarPobierania.ZPoligonu(poli.PrzeliczWspolrzedne(Function(p) ObszarPobierania.GeoDoPunktu2D(ObszarPobierania.Punkt2DDoGeo(ZestawPoligonow.PunktDoWgs84(poli.WykrytyUklad, p)))))
+            planObszaru = PlanSegmentowObszaru.Utworz(obszarPoli, sesja.Siatka, sesja.Uklad)
         Else
-            Dim korytarzSesji = Korytarz.ZFolderu(folder)
-            If korytarzSesji IsNot Nothing Then
+            Dim weryfikacja = GeometriaSesji.WeryfikujSesje(folder, sesja.Conf, sesja.Siatka, sesja.Uklad)
+            If Not weryfikacja.Poprawny Then
+                Throw New InvalidOperationException(weryfikacja.Komunikat)
+            End If
+            planObszaru = weryfikacja.Plan
+            If weryfikacja.Obszar.Rodzaj = RodzajObszaruPobierania.Korytarz AndAlso weryfikacja.Obszar.Korytarz IsNot Nothing Then
                 przytnij = True
-                maska = korytarzSesji.UtworzMaske(sesja.Siatka.ZasiegSiatki, sesja.Uklad)
+                maska = weryfikacja.Obszar.Korytarz.UtworzMaske(sesja.Siatka.ZasiegSiatki, sesja.Uklad)
+            ElseIf weryfikacja.Obszar.Rodzaj = RodzajObszaruPobierania.Poligon AndAlso weryfikacja.Obszar.Poligon IsNot Nothing Then
+                Dim ukladPoli = weryfikacja.Obszar.Poligon.WykrytyUklad
+                Dim poliWUkladzie = weryfikacja.Obszar.Poligon.PrzeliczWspolrzedne(
+                    Function(p)
+                        Dim wgs = ZestawPoligonow.PunktDoWgs84(ukladPoli, p)
+                        Dim xy = sesja.Uklad.ZWgs84(wgs.Polnoc, wgs.Wschod)
+                        Return New Punkt2D(xy.Y, xy.X)
+                    End Function)
+                przytnij = True
+                maska = Function(x, y) poliWUkladzie.ZawieraPunkt(New Punkt2D(y, x))
             End If
         End If
 
-        Dim zrodlo = ZrodloSegmentow.ZSesji(folder, sesja.Conf,
-                                          Siatka.StylZTekstu(If(String.IsNullOrEmpty(sesja.Conf.Numeracja), "y_x", sesja.Conf.Numeracja)),
-                                          sesja.Siatka, przytnij, maska)
+        Dim numeracja = Siatka.StylZTekstu(If(String.IsNullOrEmpty(sesja.Conf.Numeracja), "y_x", sesja.Conf.Numeracja))
+        Dim raportKompletnosci = KontrolaKompletnosciSesji.Sprawdz(folder, sesja.Siatka, sesja.Uklad, sesja.Conf.Format,
+                                                                   sesja.Conf.Prefiks, numeracja, sesja.Conf.TrekBuddy, planObszaru)
+        If raportKompletnosci.Brakujace > 0 Then
+            Throw New IOException($"Brakuje {raportKompletnosci.Brakujace} segmentów w planie sesji.")
+        End If
+
+        Dim zrodlo = ZrodloSegmentow.ZSesji(folder, sesja.Conf, numeracja, sesja.Siatka, przytnij, maska)
+        zrodlo.OgraniczDoPlanu(planObszaru)
 
         Dim zadanie As New ZadanieEksportu With {
             .Rodzaj = rodzaj,
             .Zrodlo = zrodlo,
             .Uklad = sesja.Uklad,
             .Plik = plikWyjsciowy,
+            .PlanObszaru = planObszaru,
             .JakoscJpeg = 75,
             .FormatArkusza = FormatArkusza.GeoTiff,
             .PiramidyGeoTiff = True,
@@ -271,6 +300,7 @@ Friend NotInheritable Class AdapterSesjiCli
             End Sub)
 
         Await Task.Run(Function() EksportMapy.EksportujBezpiecznie(zadanie, postepEksportu, ct), ct).ConfigureAwait(False)
+        RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(plikWyjsciowy, rodzaj.ToString(), folder)
         Return plikWyjsciowy
     End Function
 

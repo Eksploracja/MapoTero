@@ -50,13 +50,49 @@ Friend Module WyborWarstwyGeoPackage
         End Try
     End Function
 
+    ''' <summary>
+    ''' Nakładka wektorowa (punkty, linie lub poligony z atrybutami) wczytana z wybranej warstwy pliku GeoPackage.
+    ''' </summary>
+    Friend Function WczytajNakladke(rodzic As IWin32Window, plik As String) As WarstwaWektorowa
+        Const tytul = "Nakładka z GeoPackage"
+        Dim warstwy As List(Of WarstwaGeoPackage)
+        Try
+            warstwy = CzytnikGeoPackage.Warstwy(plik).Where(Function(w) w.MozePoligony OrElse w.MozeLinie OrElse w.MozePunkty).ToList()
+        Catch ex As Exception
+            MessageBox.Show(rodzic, "Nie udało się otworzyć pliku GeoPackage: " & OpisBledu.Z(ex), tytul, MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Return Nothing
+        End Try
+        If warstwy.Count = 0 Then
+            MessageBox.Show(rodzic, "Plik " & IO.Path.GetFileName(plik) & " nie zawiera warstw wektorowych " &
+                            "(może to być GeoPackage z kafelkami mapy).", tytul, MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
+            Return Nothing
+        End If
+        Dim warstwa = If(warstwy.Count = 1, warstwy(0), WybierzWarstwe(rodzic, plik, warstwy, tytul, celWyboru:="nakładkę wektorową:"))
+        If warstwa Is Nothing Then Return Nothing
+        If Not GeometriaWektorowa.ObslugiwanyUklad(warstwa.Epsg) Then
+            MessageBox.Show(rodzic, GeometriaWektorowa.OpisNieobslugiwanegoUkladu(warstwa.Epsg), tytul, MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
+            Return Nothing
+        End If
+        Try
+            Dim nakladka = CzytnikGeoPackage.WczytajJakoNakladke(plik, warstwa)
+            If nakladka.LiczbaObiektow = 0 Then
+                MessageBox.Show(rodzic, "Warstwa " & warstwa.Nazwa & " nie zawiera obiektów wektorowych.", tytul, MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
+                Return Nothing
+            End If
+            Return nakladka
+        Catch ex As Exception
+            MessageBox.Show(rodzic, "Nie udało się odczytać warstwy " & warstwa.Nazwa & ": " & OpisBledu.Z(ex), tytul, MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Return Nothing
+        End Try
+    End Function
+
     Private Function WybierzWarstwe(rodzic As IWin32Window, plik As String, warstwy As List(Of WarstwaGeoPackage), tytul As String,
-                                    Optional linie As Boolean = False) As WarstwaGeoPackage
+                                    Optional linie As Boolean = False, Optional celWyboru As String = Nothing) As WarstwaGeoPackage
         Using okno As New Form With {.Text = tytul, .FormBorderStyle = FormBorderStyle.FixedDialog, .MaximizeBox = False, .MinimizeBox = False,
                                      .ShowInTaskbar = False, .StartPosition = FormStartPosition.CenterParent, .ClientSize = New Size(460, 260),
                                      .Font = New Font("Segoe UI", 9.0F), .AutoScaleMode = AutoScaleMode.Font, .KeyPreview = True}
-            Dim opis As New Label With {.Text = "Plik " & IO.Path.GetFileName(plik) & " ma kilka warstw. Wybierz warstwę, która wyznaczy " &
-                                                If(linie, "trasę:", "obszar pobierania:"),
+            Dim cel = If(String.IsNullOrEmpty(celWyboru), If(linie, "trasę:", "obszar pobierania:"), celWyboru)
+            Dim opis As New Label With {.Text = "Plik " & IO.Path.GetFileName(plik) & " ma kilka warstw. Wybierz warstwę, która wyznaczy " & cel,
                                         .Location = New Point(12, 10), .Size = New Size(436, 36)}
             Dim lista As New ListBox With {.Location = New Point(12, 50), .Size = New Size(436, 160), .IntegralHeight = False, .Name = "lstWarstwyGpkg"}
             lista.Items.AddRange(warstwy.Cast(Of Object)().ToArray())

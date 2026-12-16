@@ -79,6 +79,48 @@ Public Module Program
         End Get
     End Property
 
+    ''' <summary>Podkatalog na wewnętrzne pliki stanu programu (kolejka, biblioteka, obszary, ulubione, historia, własne style).</summary>
+    Public ReadOnly Property FolderStanu As String
+        Get
+            Dim baza = Path.TrimEndingDirectorySeparator(If(String.IsNullOrWhiteSpace(FolderDanych), AppContext.BaseDirectory, FolderDanych))
+            Return Path.Combine(baza, "dane")
+        End Get
+    End Property
+
+    ''' <summary>Zwraca ścieżkę pliku stanu w <see cref="FolderStanu"/>; przy pierwszym użyciu przenosi stary plik z głównego katalogu danych.</summary>
+    Public Function SciezkaPlikuStanu(nazwaPliku As String) As String
+        Dim baza = Path.TrimEndingDirectorySeparator(If(String.IsNullOrWhiteSpace(FolderDanych), AppContext.BaseDirectory, FolderDanych))
+        Dim nowyFolder = Path.Combine(baza, "dane")
+        Dim docelowy = Path.Combine(nowyFolder, nazwaPliku)
+        Dim stary = Path.Combine(baza, nazwaPliku)
+        If Not File.Exists(docelowy) AndAlso File.Exists(stary) Then
+            Try
+                Directory.CreateDirectory(nowyFolder)
+                File.Move(stary, docelowy)
+            Catch
+                'Gdy przeniesienie nie powiedzie się (np. blokada pliku), nie blokuj działania programu.
+            End Try
+        End If
+        Return docelowy
+    End Function
+
+    ''' <summary>Zwraca ścieżkę podkatalogu stanu w <see cref="FolderStanu"/>; przy pierwszym użyciu przenosi stary podkatalog z głównego katalogu danych.</summary>
+    Public Function PodkatalogStanu(nazwaFolderu As String) As String
+        Dim baza = Path.TrimEndingDirectorySeparator(If(String.IsNullOrWhiteSpace(FolderDanych), AppContext.BaseDirectory, FolderDanych))
+        Dim nowyFolder = Path.Combine(baza, "dane")
+        Dim docelowy = Path.Combine(nowyFolder, nazwaFolderu)
+        Dim stary = Path.Combine(baza, nazwaFolderu)
+        If Not Directory.Exists(docelowy) AndAlso Directory.Exists(stary) Then
+            Try
+                Directory.CreateDirectory(nowyFolder)
+                Directory.Move(stary, docelowy)
+            Catch
+                'Gdy przeniesienie nie powiedzie się (np. zablokowany plik w podkatalogu), nie blokuj startu.
+            End Try
+        End If
+        Return docelowy
+    End Function
+
     ''' <summary>Katalog ze zbiorami map w folderze programu.</summary>
     Public ReadOnly Property FolderWarstwProgramu As String
         Get
@@ -346,6 +388,33 @@ Public Module Program
             End If
             Return _magazynGalerii
         End SyncLock
+    End Function
+
+    ''' <summary>Trwały folder konfiguracji biblioteki map (profil, lokalizacje, powiązania).</summary>
+    Public Function FolderKonfiguracjiBiblioteki() As String
+        Return PodkatalogStanu("biblioteka")
+    End Function
+
+    ''' <summary>Tworzy lub zwraca wspólny indeks biblioteki (konfiguracja przenośna + indeks SQLite w cache lokalnym).</summary>
+    Public Function UtworzIndeksBiblioteki() As IndeksBiblioteki
+        Dim folderKonf = FolderKonfiguracjiBiblioteki()
+        Dim tymczasowy = New IndeksBiblioteki(folderKonf, Path.Combine(FolderCacheGalerii(), "biblioteka", "tymczasowy"))
+        Dim profil = tymczasowy.WczytajLubUtworzProfil()
+        Dim folderIndeksu = Path.Combine(FolderCacheGalerii(), "biblioteka", profil.IdProfilu)
+        Return New IndeksBiblioteki(folderKonf, folderIndeksu)
+    End Function
+
+    ''' <summary>Zwraca folder miniaturek dla bieżącego profilu biblioteki.</summary>
+    Public Function FolderMiniaturBiblioteki() As String
+        Dim folderKonf = FolderKonfiguracjiBiblioteki()
+        Dim tymczasowy = New IndeksBiblioteki(folderKonf, Path.Combine(FolderCacheGalerii(), "biblioteka", "tymczasowy"))
+        Dim profil = tymczasowy.WczytajLubUtworzProfil()
+        Return Path.Combine(FolderCacheGalerii(), "biblioteka", profil.IdProfilu, "miniatury")
+    End Function
+
+    ''' <summary>Zwraca trwały rejestr powiązań eksportów z sesjami.</summary>
+    Public Function UtworzRejestrPowiazan() As RejestrPowiazanEksportow
+        Return New RejestrPowiazanEksportow(FolderKonfiguracjiBiblioteki())
     End Function
 
 End Module

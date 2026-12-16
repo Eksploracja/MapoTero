@@ -131,9 +131,15 @@ Public Class FormEksportCad
         End If
         Dim istniejace As Integer = _konfiguracja.LiczbaPlikowSegmentow(_folder)
         _maTrase = Korytarz.ZFolderu(_folder) IsNot Nothing
+        Dim stylCad = Siatka.StylZTekstu(If(_konfiguracja.Numeracja = "", Ustawienia.Numeracja, _konfiguracja.Numeracja))
+        Dim raportKompl = KontrolaKompletnosciSesji.Sprawdz(_folder, _konfiguracja, stylCad)
+        Dim uwagaKompl As String = ""
+        If raportKompl IsNot Nothing AndAlso raportKompl.Brakujace > 0 Then
+            uwagaKompl = vbCrLf & $"Brakuje {raportKompl.Brakujace} z {raportKompl.Wymagane} segmentów z planu obszaru."
+        End If
         lblInfo.Text = "Segmenty: " & s.LiczbaKolumn & " x " & s.LiczbaWierszy & " po " & s.BokSegmentuPx & " px (pliki w folderze: " & istniejace &
                        "), piksel " & _konfiguracja.RozmiarPiksela & If(uklad.Geograficzny, "°", " m") & ", układ " & uklad.Nazwa & vbCrLf &
-                       "Mapa: " & OpisMapy() & If(_maTrase, vbCrLf & "Segmenty pobrane wzdłuż trasy (korytarz).", "")
+                       "Mapa: " & OpisMapy() & If(_maTrase, vbCrLf & "Segmenty pobrane wzdłuż trasy (korytarz).", "") & uwagaKompl
 
         If uklad.Geograficzny Then
             Komunikat("Sesja pobrana w układzie WGS84 - współrzędne rysunku będą w stopniach. Do programu CAD lepiej pobrać mapę " &
@@ -357,6 +363,9 @@ Public Class FormEksportCad
                 sb.Append(vbCrLf).Append(u)
             Next
             Komunikat(sb.ToString(), StylOkien.SukcesTekst)
+            If dxf Then RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(plikDxf, "CAD DXF", folder)
+            If scr Then RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(plikScr, "CAD SCR", folder)
+            If lsp Then RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(plikLsp, "CAD LISP", folder)
             _folderWyniku = Path.GetDirectoryName(plikDxf)
             btnOtworzFolder.Enabled = True
         Catch ex As Exception

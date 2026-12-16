@@ -50,6 +50,14 @@ Namespace My
 
             AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf AwariaWatkuTla
             Global.MapoTero.OknaNaEkranie.Zarejestruj()
+            ' 3E.4: Jednorazowe czyszczenie prywatnego bufora GMap.NET przed utworzeniem Form1 i GMapControl.
+            Try
+                Global.MapoTero.UstalFolderyProgramu()
+                Global.MapoTero.CzyszczenieBuforow.WykonajZlecenieGMapPrzyStarcie(
+                    Global.MapoTero.FolderKonfiguracjiBiblioteki(),
+                    Global.MapoTero.FolderBuforuKafli())
+            Catch
+            End Try
         End Sub
 
         ''' <summary>

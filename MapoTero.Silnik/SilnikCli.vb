@@ -6,6 +6,7 @@ Imports System.Linq
 Imports System.Runtime.InteropServices
 Imports System.Threading
 Imports System.Threading.Tasks
+Imports MapoTero.Core
 
 ''' <summary>
 ''' Standardowe kody wyjścia zwracane przez MapoTero.exe w trybie wiersza poleceń (CLI).
@@ -25,6 +26,7 @@ End Enum
 ''' </summary>
 Public NotInheritable Class OpcjeCli
     Public Property SciezkaSesji As String = String.Empty
+    Public Property SciezkaSerii As String = String.Empty
     Public Property FormatEksportu As String = String.Empty ' np. kmz, jnx, mbtiles, sqlitedb, orux, geotiff, gpkg
     Public Property SciezkaWyjsciowa As String = String.Empty
     Public Property SciezkaPoligonu As String = String.Empty
@@ -143,7 +145,7 @@ Public NotInheritable Class SilnikCli
         If argumenty Is Nothing Then Return False
         For Each arg As String In argumenty
             Dim a As String = arg.Trim().ToLowerInvariant()
-            If a = "--sesja" OrElse a = "-s" OrElse a = "--pomoc" OrElse a = "--help" OrElse a = "-h" Then
+            If a = "--sesja" OrElse a = "-s" OrElse a = "--seria" OrElse a = "--pomoc" OrElse a = "--help" OrElse a = "-h" Then
                 Return True
             End If
         Next
@@ -187,7 +189,12 @@ Public NotInheritable Class SilnikCli
                 Return KodWyjsciaCli.Sukces
             End If
 
-            If Not File.Exists(opcje.SciezkaSesji) AndAlso Not Directory.Exists(opcje.SciezkaSesji) Then
+            If Not String.IsNullOrWhiteSpace(opcje.SciezkaSerii) Then
+                If Not File.Exists(opcje.SciezkaSerii) Then
+                    Console.Error.WriteLine($"Nie znaleziono pliku zapisanej serii: {opcje.SciezkaSerii}")
+                    Return KodWyjsciaCli.BrakPlikuSesji
+                End If
+            ElseIf Not File.Exists(opcje.SciezkaSesji) AndAlso Not Directory.Exists(opcje.SciezkaSesji) Then
                 Console.Error.WriteLine($"Nie znaleziono pliku ani folderu sesji: {opcje.SciezkaSesji}")
                 Return KodWyjsciaCli.BrakPlikuSesji
             End If
@@ -210,6 +217,9 @@ Public NotInheritable Class SilnikCli
 
                 AddHandler Console.CancelKeyPress, handlerAnulowania
                 Try
+                    If Not String.IsNullOrWhiteSpace(opcje.SciezkaSerii) Then
+                        Return WykonajSerieCliAsync(opcje, cts.Token).GetAwaiter().GetResult()
+                    End If
                     Return WykonajZadanieAsync(opcje, wykonawca, cts.Token).GetAwaiter().GetResult()
                 Finally
                     Threading.Volatile.Write(zakonczono, 1)
@@ -276,6 +286,86 @@ Public NotInheritable Class SilnikCli
         Return KodWyjsciaCli.Sukces
     End Function
 
+    ''' <summary>Wykonuje zapisaną serię (.mapotero-seria.json) na wspólnym WykonawcaKolejki bez okien modalnych (4E.3).</summary>
+    Private Shared Async Function WykonajSerieCliAsync(opcje As OpcjeCli, ct As CancellationToken) As Task(Of KodWyjsciaCli)
+        Dim seria = ZapisanaSeriaMap.WczytajZPliku(opcje.SciezkaSerii)
+        Dim folderBaza = If(Not String.IsNullOrWhiteSpace(opcje.SciezkaWyjsciowa),
+                            Path.GetFullPath(opcje.SciezkaWyjsciowa),
+                            Path.GetDirectoryName(Path.GetFullPath(opcje.SciezkaSerii)))
+        Directory.CreateDirectory(folderBaza)
+
+        Dim obszar As New ParametryObszaruKolejki()
+        Dim folderSesjiRef = ""
+        Dim confRef As KonfiguracjaSesji = Nothing
+        If Not String.IsNullOrWhiteSpace(opcje.SciezkaSesji) Then
+            folderSesjiRef = If(File.Exists(opcje.SciezkaSesji), Path.GetDirectoryName(Path.GetFullPath(opcje.SciezkaSesji)), Path.GetFullPath(opcje.SciezkaSesji))
+            Dim scConf = Path.Combine(folderSesjiRef, "conf.txt")
+            If File.Exists(scConf) Then
+                confRef = KonfiguracjaSesji.Wczytaj(scConf, NarzedziaTekstu.KodowanieSystemowe())
+                Dim s = confRef.SiatkaSesji()
+                obszar.KodEpsg = confRef.UkladEpsg
+                obszar.XDol = s.Obszar.XDol : obszar.XGora = s.Obszar.XGora
+                obszar.YLewy = s.Obszar.YLewy : obszar.YPrawy = s.Obszar.YPrawy
+                obszar.PikselMetry = s.RozmiarPiksela
+                obszar.BokSegmentuPiksele = s.BokSegmentuPx
+                obszar.NumeracjaTekst = If(String.IsNullOrWhiteSpace(confRef.Numeracja), "y_x", confRef.Numeracja)
+            End If
+        End If
+
+        Dim pozObszaru As New PozycjaObszaruSerii With {
+            .Nazwa = If(String.IsNullOrWhiteSpace(seria.Nazwa), Path.GetFileNameWithoutExtension(opcje.SciezkaSerii), seria.Nazwa),
+            .Obszar = obszar
+        }
+        Dim zadania As List(Of DefinicjaZadaniaKolejki)
+        If String.Equals(seria.TrybSerii, "JednoPobranieWieleFormatow", StringComparison.OrdinalIgnoreCase) AndAlso
+           seria.Style.Count > 0 AndAlso seria.Formaty.Count > 0 Then
+            zadania = PlanSeriiMap.BudujJednoPobranieWieleFormatow(pozObszaru, seria.Style(0), seria.Formaty, folderBaza, folderBaza)
+        Else
+            zadania = PlanSeriiMap.BudujWieleStylowDlaObszaru(pozObszaru, seria.Style, folderBaza, folderBaza)
+        End If
+        If zadania.Count = 0 Then
+            Console.Error.WriteLine("Zapisana seria nie zawiera żadnych zadań do wykonania.")
+            Return KodWyjsciaCli.BledneArgumenty
+        End If
+
+        Dim tymczBaza = Path.Combine(Path.GetTempPath(), $"mapotero_cli_seria_{Guid.NewGuid():N}.sqlite")
+        Try
+            Dim magazyn As New MagazynKolejki(tymczBaza)
+            For Each z In zadania
+                If opcje.TylkoEksport Then
+                    z.RodzajOperacji = RodzajOperacjiKolejki.EksportujSesje
+                    If Not String.IsNullOrWhiteSpace(folderSesjiRef) Then z.FolderSesji = folderSesjiRef
+                    If confRef IsNot Nothing Then
+                        z.Pobieranie.FormatObrazu = confRef.Format
+                        z.Pobieranie.Prefiks = confRef.Prefiks
+                        z.Obszar.NumeracjaTekst = If(String.IsNullOrWhiteSpace(confRef.Numeracja), "y_x", confRef.Numeracja)
+                    End If
+                    z.IdZadaniaNadrzednego = ""
+                End If
+                z.Eksport.PolitykaZapisu = If(opcje.NadpiszIstniejacy, PolitykaZapisuWyniku.ZastapIstniejace, PolitykaZapisuWyniku.TylkoNowePliki)
+                magazyn.Dodaj(z)
+            Next
+            Dim wykonawca As New WykonawcaKolejki(magazyn)
+            If Not opcje.TrybCichy Then
+                AddHandler wykonawca.PostepZmieniony, Sub(s, ev) Console.WriteLine($"[{ev.Stan}] {ev.ProcentZadania}% {ev.Komunikat}")
+            End If
+            Using rejestracja = ct.Register(Sub() wykonawca.Wstrzymaj(TrybZatrzymaniaKolejki.PrzerwijIWstrzymaj))
+                Dim podsumowanie = Await wykonawca.UruchomAsync().ConfigureAwait(False)
+                If ct.IsCancellationRequested Then Return KodWyjsciaCli.AnulowanoPrzezUzytkownika
+                If podsumowanie.Bledy > 0 OrElse podsumowanie.WymagajaDecyzji > 0 Then
+                    Console.Error.WriteLine($"Seria zakończona częściowo: gotowe={podsumowanie.Gotowe}, błędy={podsumowanie.Bledy}, wymaga decyzji={podsumowanie.WymagajaDecyzji}.")
+                    Return KodWyjsciaCli.BladEksportu
+                End If
+                Return KodWyjsciaCli.Sukces
+            End Using
+        Finally
+            Try
+                If File.Exists(tymczBaza) Then File.Delete(tymczBaza)
+            Catch
+            End Try
+        End Try
+    End Function
+
     ''' <summary>
     ''' Parsuje flagi wiersza poleceń.
     ''' </summary>
@@ -303,6 +393,14 @@ Public NotInheritable Class SilnikCli
                     End If
                     i += 1
                     wynik.SciezkaSesji = args(i)
+
+                Case "--seria"
+                    If i + 1 >= args.Length Then
+                        blad = "Opcja --seria wymaga podania ścieżki do pliku zapisanej serii (.mapotero-seria.json)."
+                        Return False
+                    End If
+                    i += 1
+                    wynik.SciezkaSerii = args(i)
 
                 Case "--eksport", "-e"
                     If i + 1 >= args.Length Then
@@ -355,8 +453,8 @@ Public NotInheritable Class SilnikCli
             i += 1
         End While
 
-        If String.IsNullOrWhiteSpace(wynik.SciezkaSesji) Then
-            blad = "Wymagany jest parametr --sesja <ścieżka>."
+        If String.IsNullOrWhiteSpace(wynik.SciezkaSesji) AndAlso String.IsNullOrWhiteSpace(wynik.SciezkaSerii) Then
+            blad = "Wymagany jest parametr --sesja <ścieżka> lub --seria <plik>."
             Return False
         End If
 
@@ -369,7 +467,8 @@ Public NotInheritable Class SilnikCli
         Console.WriteLine("  MapoTero.exe --sesja <ścieżka_conf_lub_folder> [opcje]")
         Console.WriteLine()
         Console.WriteLine("Opcje:")
-        Console.WriteLine("  --sesja, -s <ścieżka>       Ścieżka do pliku conf.txt lub folderu sesji (wymagane)")
+        Console.WriteLine("  --sesja, -s <ścieżka>       Ścieżka do pliku conf.txt lub folderu sesji")
+        Console.WriteLine("  --seria <plik>              Ścieżka do zapisanej serii (.mapotero-seria.json)")
         Console.WriteLine("  --eksport, -e <format>      Format eksportu: kmz, jnx, mbtiles, sqlitedb, orux, geotiff, gpkg")
         Console.WriteLine("  --wyjscie, -o <plik>        Docelowa ścieżka pliku wynikowego")
         Console.WriteLine("  --poligon, -p <plik>        Opcjonalny plik poligonu KML / GeoJSON")

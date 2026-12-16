@@ -127,6 +127,23 @@ Public Class ZrodloSegmentow
         End Get
     End Property
 
+    ''' <summary>Wyklucza ze źródła segmenty nienależące do podanego planu obszaru (brak cichego użycia pól spoza obrysu).</summary>
+    Public Sub OgraniczDoPlanu(plan As PlanSegmentowObszaru)
+        If plan Is Nothing Then Exit Sub
+        SyncLock _blokada
+            Dim zmieniono = False
+            For w = 1 To _siatka.LiczbaWierszy
+                For k = 1 To _siatka.LiczbaKolumn
+                    If _istnieje(w - 1, k - 1) AndAlso Not plan.CzyNalezyDoObszaru(w, k) Then
+                        _istnieje(w - 1, k - 1) = False
+                        zmieniono = True
+                    End If
+                Next
+            Next
+            If zmieniono Then WyczyscPamiec()
+        End SyncLock
+    End Sub
+
     ''' <summary>
     ''' Białe piksele (np. tło warstw WMS, które nie obsługują TRANSPARENT=TRUE, albo segmentów JPEG) stają się przezroczyste -
     ''' tak jak w dawnym narzędziu nakładania map png. Zmiana opróżnia pamięć podręczną segmentów.
@@ -487,6 +504,8 @@ Public Class ZadanieEksportu
     Public Property Georeferencja As New OpcjeGeoreferencji With {.WorldFile = True}
     ''' <summary>Arkusz: segmenty mapy podstawowej, których brakowało w folderze (w arkuszu białe pola) - wypełniane eksportem.</summary>
     Public ReadOnly Property BrakujaceSegmenty As New List(Of String)
+    ''' <summary>Opcjonalny plan segmentów obszaru: segmenty spoza planu są pomijane i nie trafiają do BrakujaceSegmenty.</summary>
+    Public Property PlanObszaru As PlanSegmentowObszaru
     ''' <summary>Arkusz: opcje wektorowej siatki kilometrowej PUWG-92 / UTM nanoszonej na arkusz.</summary>
     Public Property SiatkaKilometrowa As ParametrySiatkiKilometrowej
     Public Property SiatkaHeksagonalna As NakladkaHeksagonalna
@@ -496,6 +515,8 @@ Public Class ZadanieEksportu
     Public Property StylSladuWydruku As New StylSladuWydruku()
     ''' <summary>Opcje korekcji obrazu pod ekrany transflektywne (Garmin MIP / pełne słońce).</summary>
     Public Property KorekcjaMip As New OpcjeKorekcjiMip()
+    ''' <summary>Własne nakładki wektorowe (GPX/KML/GeoJSON/GeoPackage, notatki) wypalane na eksportowanej mapie; Nothing - brak.</summary>
+    Public Property NakladkiWektorowe As ZestawNakladekWektorowych
     ''' <summary>Warstwy nakładane na mapę podstawową (od dołu do góry).</summary>
     Public ReadOnly Property Nakladki As New List(Of WarstwaEksportu)
     ''' <summary>Opis mapy: źródła danych, data pobrania, warstwy.</summary>
@@ -650,8 +671,10 @@ Public NotInheritable Class EksportMapy
 
     ''' <summary>Eksport kreatora zapisuje całą mapę i kalibrację przed podmianą dotychczasowego wyniku.</summary>
     Public Shared Function EksportujBezpiecznie(z As ZadanieEksportu, postep As IProgress(Of Integer),
-                                                 token As CancellationToken) As String()
-        Return EksportujIPodmienPakiet(z, postep, token, Nothing)
+                                                 token As CancellationToken,
+                                                 Optional politykaZapisu As PolitykaZapisuWyniku = PolitykaZapisuWyniku.ZastapIstniejace) As String()
+        If z?.PlanObszaru IsNot Nothing Then z.Zrodlo?.OgraniczDoPlanu(z.PlanObszaru)
+        Return EksportujIPodmienPakiet(z, postep, token, Nothing, politykaZapisu:=politykaZapisu)
     End Function
 
     ''' <summary>Raster, kalibracja oraz skrypty powstają w jednym katalogu roboczym i są podmieniane razem.</summary>
@@ -684,9 +707,13 @@ Public NotInheritable Class EksportMapy
     End Function
 
     Private Shared Function EksportujIPodmienPakiet(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken,
-                                                    dopiszPliki As Action(Of String), Optional eksport As Action = Nothing) As String()
+                                                    dopiszPliki As Action(Of String), Optional eksport As Action = Nothing,
+                                                    Optional politykaZapisu As PolitykaZapisuWyniku = PolitykaZapisuWyniku.ZastapIstniejace) As String()
         Dim docelowy = z.Plik
         Dim pelnyCel = Path.TrimEndingDirectorySeparator(Path.GetFullPath(docelowy))
+        If politykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki AndAlso (File.Exists(pelnyCel) OrElse Directory.Exists(pelnyCel)) Then
+            Throw New WyjatekKonfliktuWyniku(pelnyCel)
+        End If
         Dim folder = Path.GetDirectoryName(pelnyCel)
         Dim roboczy = Path.Combine(folder, ".mapotero-" & Guid.NewGuid().ToString("N"))
         Directory.CreateDirectory(roboczy)
@@ -712,12 +739,19 @@ Public NotInheritable Class EksportMapy
                 End If
                 SQLiteConnection.ClearAllPools()
                 If Directory.Exists(pelnyCel) Then
+                    If politykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki Then
+                        Throw New WyjatekKonfliktuWyniku(pelnyCel)
+                    End If
                     ' Folder użytkownika może zawierać dodatkowe pliki. Podmieniamy mapę i jej kalibrację.
                     Dim bazaDocelowa = Path.Combine(pelnyCel, MapaOruxMaps.NazwaBazy)
                     Dim dzienniki = {bazaDocelowa & "-wal", bazaDocelowa & "-shm", bazaDocelowa & "-journal"}.Where(AddressOf File.Exists)
-                    WymianaPlikowMapy.Zatwierdz({baza, kalibracja}, pelnyCel, kopie, dzienniki)
+                    WymianaPlikowMapy.Zatwierdz({baza, kalibracja}, pelnyCel, kopie, dzienniki, politykaZapisu)
                 Else
-                    Directory.Move(z.Plik, pelnyCel)
+                    Try
+                        Directory.Move(z.Plik, pelnyCel)
+                    Catch ex As IOException When politykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki AndAlso (Directory.Exists(pelnyCel) OrElse File.Exists(pelnyCel))
+                        Throw New WyjatekKonfliktuWyniku(pelnyCel)
+                    End Try
                 End If
                 Return {docelowy}
             End If
@@ -732,7 +766,7 @@ Public NotInheritable Class EksportMapy
                 stare.AddRange(IstniejaceTomyKmz(docelowy))
                 If File.Exists(docelowy) Then stare.Add(docelowy)
             End If
-            WymianaPlikowMapy.Zatwierdz(pliki, folder, kopie, stare.Except(mapy, StringComparer.OrdinalIgnoreCase))
+            WymianaPlikowMapy.Zatwierdz(pliki, folder, kopie, stare.Except(mapy, StringComparer.OrdinalIgnoreCase), politykaZapisu)
             Return mapy
         Catch ex As AggregateException When Directory.Exists(kopie)
             zachowajKopie = True
@@ -750,6 +784,7 @@ Public NotInheritable Class EksportMapy
     End Function
 
     Public Shared Sub Eksportuj(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken)
+        If z?.PlanObszaru IsNot Nothing Then z.Zrodlo?.OgraniczDoPlanu(z.PlanObszaru)
         If z.Rodzaj = RodzajEksportu.TrekBuddy OrElse (z.Rodzaj = RodzajEksportu.Jnx AndAlso z.Zrodlo.PrzytnijDoObszaru) Then
             'Kafle i plik roboczy tworzymy w osobnym folderze także przy bezpośrednim eksporcie.
             EksportujBezpiecznie(z, postep, token)
@@ -1132,19 +1167,21 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Return wynik
     End Function
 
-    Private Shared Sub NalozSiatkiNaKafelKmz(bmp As Bitmap, plan As PlanKmz, px As Tuple(Of Integer, Integer, Integer, Integer), siatki As SiatkiKmz)
-        If bmp Is Nothing OrElse siatki Is Nothing Then Return
+    Private Shared Sub NalozSiatkiNaKafelKmz(bmp As Bitmap, plan As PlanKmz, px As Tuple(Of Integer, Integer, Integer, Integer), siatki As SiatkiKmz,
+                                             Optional wektory As ZestawNakladekWektorowych = Nothing)
+        Dim maWektory = wektory IsNot Nothing AndAlso wektory.MaAktywne
+        If bmp Is Nothing OrElse (siatki Is Nothing AndAlso Not maWektory) Then Return
         Dim x0 As Integer = px.Item1, y0 As Integer = px.Item2, szerPx As Integer = px.Item3, wysPx As Integer = px.Item4
         Dim lat0 = plan.Obszar.Polnoc - y0 * plan.PikselSzerokosc
         Dim lon0 = plan.Obszar.Zachod + x0 * plan.PikselDlugosc
-        If siatki.Heksy IsNot Nothing Then
+        If siatki IsNot Nothing AndAlso siatki.Heksy IsNot Nothing Then
             siatki.Heksy.Naloz(bmp, UkladWspolrzednych.Wgs84,
                                 Function(p) New PointF(CSng((p.Y - lon0) / plan.PikselDlugosc),
                                                        CSng((lat0 - p.X) / plan.PikselSzerokosc)),
                                 Function(x, y) New PunktXY(lat0 - y * plan.PikselSzerokosc,
                                                            lon0 + x * plan.PikselDlugosc))
         End If
-        If siatki.SiatkaKm IsNot Nothing Then
+        If siatki IsNot Nothing AndAlso siatki.SiatkaKm IsNot Nothing Then
             Dim kafelZakres As New ZakresArkusza With {
                 .SzerokoscPx = szerPx, .WysokoscPx = wysPx,
                 .LewyEastingM = lon0, .GornyNorthingM = lat0,
@@ -1153,6 +1190,33 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                                           siatki.Geometria.Przelicz, siatki.Geometria.Zakres,
                                                           rysujOpisy:=False)
         End If
+        ' własne nakładki wektorowe: bez kontroli kolizji etykiet, żeby sąsiednie kafle podejmowały te same decyzje
+        If maWektory Then NalozWektoryNaProstokat(bmp, wektory, lat0, lon0, plan.PikselDlugosc, plan.PikselSzerokosc, 0)
+    End Sub
+
+    ''' <summary>
+    ''' Rysuje nakładki wektorowe na kaflu o lewym górnym rogu (lat0, lon0) i stałym rozmiarze piksela w stopniach (kafle KMZ i JNX).
+    ''' </summary>
+    Friend Shared Sub NalozWektoryNaProstokat(bmp As Bitmap, wektory As ZestawNakladekWektorowych, lat0 As Double, lon0 As Double,
+                                              pikselDlugosc As Double, pikselSzerokosc As Double, poziomZoom As Integer)
+        If bmp Is Nothing OrElse wektory Is Nothing OrElse Not wektory.MaAktywne Then Return
+        If pikselDlugosc <= 0 OrElse pikselSzerokosc <= 0 Then Return
+        Dim zakres As New ZakresAABB(lon0, lat0 - bmp.Height * pikselSzerokosc, lon0 + bmp.Width * pikselDlugosc, lat0)
+        RendererNakladekWektorowych.Naloz(bmp, wektory, zakres,
+                                          Function(p) New PointF(CSng((p.Dlugosc - lon0) / pikselDlugosc), CSng((lat0 - p.Szerokosc) / pikselSzerokosc)),
+                                          1.0F, 0, poziomZoom, False)
+    End Sub
+
+    ''' <summary>Rysuje nakładki wektorowe na kaflu Web Mercator (X, Y, poziom) - piksele globalne poziomu minus początek kafla.</summary>
+    Friend Shared Sub NalozWektoryNaKafelWebMercator(bmp As Bitmap, wektory As ZestawNakladekWektorowych, kx As Integer, ky As Integer, poziom As Integer)
+        If bmp Is Nothing OrElse wektory Is Nothing OrElse Not wektory.MaAktywne Then Return
+        Dim x0 = kx * 256.0, y0 = ky * 256.0
+        Dim lat1 = WebMercator.Szerokosc(y0, poziom), lat2 = WebMercator.Szerokosc(y0 + bmp.Height, poziom)
+        Dim lon1 = WebMercator.Dlugosc(x0, poziom), lon2 = WebMercator.Dlugosc(x0 + bmp.Width, poziom)
+        Dim zakres As New ZakresAABB(Math.Min(lon1, lon2), Math.Min(lat1, lat2), Math.Max(lon1, lon2), Math.Max(lat1, lat2))
+        RendererNakladekWektorowych.Naloz(bmp, wektory, zakres,
+                                          Function(p) New PointF(CSng(WebMercator.PikselX(p.Dlugosc, poziom) - x0), CSng(WebMercator.PikselY(p.Szerokosc, poziom) - y0)),
+                                          1.0F, 0, poziom, False)
     End Sub
 
     Private Shared Sub EksportKmz(z As ZadanieEksportu, postep As IProgress(Of Integer), token As CancellationToken)
@@ -1198,7 +1262,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                                                                 plan.Obszar.Zachod + (x0 + x) * plan.PikselDlugosc)
                         Using bmp = RenderujKafelZKorekta(warstwy, px.Item3, px.Item4, nadprobkowanie, f, z.KorekcjaMip)
                             If bmp IsNot Nothing Then
-                                NalozSiatkiNaKafelKmz(bmp, plan, px, siatkiKmz)
+                                NalozSiatkiNaKafelKmz(bmp, plan, px, siatkiKmz, z.NakladkiWektorowe)
                                 kmz.DodajKafel("kafel_" & (w + 1).ToString("D2") & "_" & (k + 1).ToString("D2") & If(png, ".png", ".jpg"),
                                                Koduj(bmp, png, z.JakoscJpeg), plan.ZasiegKafla(w, k))
                                 zapisane += 1
@@ -1225,7 +1289,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                                                             plan.Obszar.Zachod + (x0 + x) * plan.PikselDlugosc)
                     Using bmp = RenderujKafelZKorekta(warstwy, px.Item3, px.Item4, nadprobkowanie, f, z.KorekcjaMip)
                         If bmp IsNot Nothing Then
-                            NalozSiatkiNaKafelKmz(bmp, plan, px, siatkiKmz)
+                            NalozSiatkiNaKafelKmz(bmp, plan, px, siatkiKmz, z.NakladkiWektorowe)
                             kmz.DodajKafel("kafel_" & (w + 1).ToString("D2") & "_" & (k + 1).ToString("D2") & If(png, ".png", ".jpg"),
                                            Koduj(bmp, png, z.JakoscJpeg), plan.ZasiegKafla(w, k))
                             zapisane += 1
@@ -1410,14 +1474,27 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
         Dim dpiOpisow = RendererNakladekWydruku.DpiOpisowArkusza(szer, wys)
         Dim skalaNumerowHeks = Math.Max(1.0F, CSng(dpiOpisow / 150.0))
 
+        ' własne nakładki wektorowe (zasięg WGS84 arkusza do odsiewania obiektów liczony raz z czterech narożników)
+        Dim maWektory = z.NakladkiWektorowe IsNot Nothing AndAlso z.NakladkiWektorowe.MaAktywne
+        Dim zakresWektorowWgs84 As ZakresAABB
+        If maWektory Then
+            Dim naroznikiGeo = {z.Uklad.DoWgs84(New PunktXY(zasieg.XGora, zasieg.YLewy)), z.Uklad.DoWgs84(New PunktXY(zasieg.XGora, zasieg.YPrawy)),
+                                z.Uklad.DoWgs84(New PunktXY(zasieg.XDol, zasieg.YLewy)), z.Uklad.DoWgs84(New PunktXY(zasieg.XDol, zasieg.YPrawy))}
+            zakresWektorowWgs84 = New ZakresAABB(naroznikiGeo.Min(Function(p) p.Dlugosc), naroznikiGeo.Min(Function(p) p.Szerokosc),
+                                                 naroznikiGeo.Max(Function(p) p.Dlugosc), naroznikiGeo.Max(Function(p) p.Szerokosc))
+        End If
+
         Dim plikTymczasowy As String = z.Plik & ".tmp"
         Dim folderTb As String = If(trekBuddy, z.Plik & ".robocze", "")
         Dim nazwaTb As String = ZapisKafliTrekBuddy.NazwaWArchiwum(Path.GetFileNameWithoutExtension(z.Plik))
         Dim zapisTb As ZapisRastra = Nothing
         Dim saPiksele = False
         Using zapis As ZapisRastra = If(trekBuddy, New ZapisKafliTrekBuddy(folderTb, nazwaTb, szer, wys, z.JakoscJpeg),
-                                        ZapisRastra.Utworz(format, plikTymczasowy, szerZapisu, wysZapisu, z.JakoscJpeg, z.Uklad,
-                                                           zasiegZapisu, kanaly = 4, z.PiramidyGeoTiff, If(ramka Is Nothing, 0, RamkaArkusza.DpiZapisu)))
+                                        If(format = FormatArkusza.GeoPdf AndAlso ramka IsNot Nothing,
+                                           New ZapisGeoPdf(plikTymczasowy, szerZapisu, wysZapisu, z.JakoscJpeg, z.Uklad, zasieg,
+                                                           RamkaArkusza.DpiZapisu, (margines, margines, margines + szer, margines + wys)),
+                                           ZapisRastra.Utworz(format, plikTymczasowy, szerZapisu, wysZapisu, z.JakoscJpeg, z.Uklad,
+                                                              zasiegZapisu, kanaly = 4, z.PiramidyGeoTiff, If(ramka Is Nothing, 0, RamkaArkusza.DpiZapisu))))
             zapisTb = zapis
 
         Dim nalozGrafike As Action(Of Bitmap, Integer) =
@@ -1440,9 +1517,18 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                         RendererNakladekWydruku.RysujSladNaArkuszu(g, segmentySladu, przelicz, If(z.StylSladuWydruku, New StylSladuWydruku()), offsetY)
                     End Using
                 End If
+                If maWektory Then
+                    ' rysowanie pasami: współrzędne obrazu całego arkusza + offsetY, bez kontroli kolizji etykiet (te same decyzje w każdym pasie)
+                    RendererNakladekWektorowych.Naloz(bmp, z.NakladkiWektorowe, zakresWektorowWgs84,
+                        Function(p)
+                            Dim xy = z.Uklad.ZWgs84(p)
+                            Return arkuszZakres.MetryNaPiksel(xy.Y, xy.X)
+                        End Function,
+                        Math.Max(1.0F, CSng(dpiOpisow / 150.0)), offsetY, 0, False)
+                End If
             End Sub
             Dim maLinieSiatki = siatkaKm IsNot Nothing AndAlso Not siatkaKm.TylkoRamka
-            Dim maNakladkiWydruku = maLinieSiatki OrElse segmentySladu IsNot Nothing OrElse aktywneHeksy IsNot Nothing
+            Dim maNakladkiWydruku = maLinieSiatki OrElse segmentySladu IsNot Nothing OrElse aktywneHeksy IsNot Nothing OrElse maWektory
             Dim wierszDoNalozenia As Integer = 0
             zapiszPas = Sub(b, k)
                             If korekta IsNot Nothing AndAlso maNakladkiWydruku AndAlso k > 0 Then
@@ -1522,6 +1608,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
 
                     If taSamaSiatka(iw) Then
                         For k = 1 To kolumny
+                            If z.PlanObszaru IsNot Nothing AndAlso Not z.PlanObszaru.CzyNalezyDoObszaru(w, k) Then Continue For
                             Dim dane = zr.Segment(w, k)
                             If dane Is Nothing Then
                                 If iw = 0 AndAlso y0 = 0 Then z.BrakujaceSegmenty.Add(zr.NazwaPliku(w, k))
@@ -1698,7 +1785,10 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                 ' Przycięte mapy renderujemy w każdym zoomie, bo pomniejszanie kafli rozmywa granicę maski. Mapa wieloskalowa
                 ' (ZrodlaPoziomow) też - pomniejszony kafel szczegółowej skali nie jest mapą skali przeglądowej.
                 Dim zmax As Integer = z.PoziomMax
-                Dim minBezposredni = If(z.Zrodlo.PrzytnijDoObszaru OrElse z.ZrodlaPoziomow.Count > 0, z.PoziomMin, zmax)
+                Dim wektory = z.NakladkiWektorowe
+                Dim maWektory = wektory IsNot Nothing AndAlso wektory.MaAktywne
+                ' nakładki wektorowe: każdy poziom renderowany z oryginałów, żeby etykiety i ikony nie rozmywały się przy pomniejszaniu kafli
+                Dim minBezposredni = If(z.Zrodlo.PrzytnijDoObszaru OrElse z.ZrodlaPoziomow.Count > 0 OrElse maWektory, z.PoziomMin, zmax)
 
                 For poziom = zmax To z.PoziomMin Step -1
                     Dim rp = WebMercator.ZakresKafli(obszar, poziom)
@@ -1730,6 +1820,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                 Sub(i)
                                     Dim k = kaflePoziomu(biezacyOffset + i)
                                     Using bmp = RenderujKafelZKorekta(lokalneWarstwy, 256, 256, lokalneNadpr, PrzeliczenieKafla(k.X * 256.0, k.Y * 256.0, lokalnyPoziom), lokalnaKorekta)
+                                        If bmp IsNot Nothing AndAlso maWektory Then NalozWektoryNaKafelWebMercator(bmp, wektory, k.X, k.Y, lokalnyPoziom)
                                         If bmp IsNot Nothing Then daneKafli(i) = Koduj(bmp, czyPng, jakosc)
                                     End Using
                                 End Sub)
@@ -1830,6 +1921,7 @@ Public Shared Function NazwaPlikuTomu(sciezkaBazowa As String, numerTomu As Inte
                                                                                      zasieg.Zachod + x * plan.PikselDlugosc)
                         Using bmp = RenderujKafelZKorekta(warstwy, px.Item3, px.Item4, probki, przelicz, z.KorekcjaMip)
                             If bmp IsNot Nothing Then
+                                NalozWektoryNaProstokat(bmp, z.NakladkiWektorowe, zasieg.Polnoc, zasieg.Zachod, plan.PikselDlugosc, plan.PikselSzerokosc, zoom)
                                 bufor.Dodaj(zoom, zasieg, Koduj(bmp, False, z.JakoscJpeg), CShort(bmp.Width), CShort(bmp.Height))
                             End If
                         End Using

@@ -168,6 +168,7 @@ Public Class FormKreatorMapy
     Private btnNowaMapa As Button
     Private btnOtworzMape As Button
     Private btnWyslijNaTelefon As Button
+    Private btnDodajDoKolejki As Button
     Private lblSukcesWskazowka As Label
     Private lblSukcesUwaga As Label
     Private _poprzednieBrakujaceSegmenty As Integer? = Nothing
@@ -276,6 +277,17 @@ Public Class FormKreatorMapy
             cboProfilKorekty.Items.Add(OpcjeKorekcjiMip.NazwaProfilu(p))
         Next
         cboProfilKorekty.SelectedIndex = 1
+
+        btnDodajDoKolejki = New Button With {
+            .Name = "btnDodajDoKolejki",
+            .Text = "Dodaj do kolejki…",
+            .Size = New Size(135, btnGeneruj.Height),
+            .Location = New Point(Math.Max(12, btnGeneruj.Left - 143), btnGeneruj.Top),
+            .Anchor = btnGeneruj.Anchor,
+            .Visible = False
+        }
+        AddHandler btnDodajDoKolejki.Click, AddressOf btnDodajDoKolejki_Click
+        btnGeneruj.Parent?.Controls.Add(btnDodajDoKolejki)
 
         ' Warianty: stała szerokość z wielokropkiem zamiast wychodzenia tekstu poza ramkę
         For Each rb In {rbWariantPojedynczy, rbWariantWielopoziomowy}
@@ -770,6 +782,7 @@ Public Class FormKreatorMapy
                     btnWstecz.Enabled = False
                     btnDalej.Visible = True
                     btnGeneruj.Visible = False
+                    If btnDodajDoKolejki IsNot Nothing Then btnDodajDoKolejki.Visible = False
                     btnAnuluj.Text = "Anuluj"
                     btnAnuluj.Enabled = True
                     AcceptButton = btnDalej
@@ -782,6 +795,7 @@ Public Class FormKreatorMapy
                     btnWstecz.Enabled = True
                     btnDalej.Visible = True
                     btnGeneruj.Visible = False
+                    If btnDodajDoKolejki IsNot Nothing Then btnDodajDoKolejki.Visible = False
                     btnAnuluj.Text = "Anuluj"
                     btnAnuluj.Enabled = True
                     ' Enter w polu wyszukiwania uruchamia szukanie, a nie przejście dalej
@@ -795,6 +809,7 @@ Public Class FormKreatorMapy
                     btnWstecz.Enabled = True
                     btnDalej.Visible = True
                     btnGeneruj.Visible = False
+                    If btnDodajDoKolejki IsNot Nothing Then btnDodajDoKolejki.Visible = False
                     btnAnuluj.Text = "Anuluj"
                     btnAnuluj.Enabled = True
                     AcceptButton = btnDalej
@@ -819,6 +834,7 @@ Public Class FormKreatorMapy
                     btnWstecz.Enabled = True
                     btnDalej.Visible = False
                     btnGeneruj.Visible = True
+                    If btnDodajDoKolejki IsNot Nothing Then btnDodajDoKolejki.Visible = Not CzyTrybAtlasu() AndAlso _wybranyCel <> CelMapy.ProjektCad
                     btnAnuluj.Text = "Anuluj"
                     btnAnuluj.Enabled = True
                     AcceptButton = btnGeneruj
@@ -830,6 +846,7 @@ Public Class FormKreatorMapy
                     btnWstecz.Enabled = False
                     btnDalej.Visible = False
                     btnGeneruj.Visible = False
+                    If btnDodajDoKolejki IsNot Nothing Then btnDodajDoKolejki.Visible = False
                     btnAnuluj.Text = "Zamknij"
                     btnAnuluj.Enabled = False
                     AcceptButton = Nothing
@@ -1016,6 +1033,10 @@ Public Class FormKreatorMapy
         End If
         btnGeneruj.Enabled = siatka.Poprawna AndAlso zestaw.Liczba > 0
         btnGeneruj.Text = If(trybAtlasu, "Konfiguruj Atlas…", "Generuj mapę")
+        If btnDodajDoKolejki IsNot Nothing AndAlso _biezacyKrok = 4 Then
+            btnDodajDoKolejki.Visible = Not trybAtlasu AndAlso _wybranyCel <> CelMapy.ProjektCad
+            btnDodajDoKolejki.Enabled = btnGeneruj.Enabled
+        End If
 
         ' Etykiety wariantów zgodne z formatem, który faktycznie powstanie
         Select Case _wybranyCel
@@ -2414,7 +2435,7 @@ Public Class FormKreatorMapy
 
     Private Shared ReadOnly Property PlikStylowWlasnych As String
         Get
-            Return Path.Combine(If(String.IsNullOrEmpty(FolderDanych), AppDomain.CurrentDomain.BaseDirectory, FolderDanych), SzablonyWlasne.NazwaPliku)
+            Return Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)
         End Get
     End Property
 
@@ -2904,10 +2925,125 @@ Public Class FormKreatorMapy
             .TrybyMieszaniaWarstw = zadanie.TrybyMieszania, .Prefiks = zadanie.Prefiks, .Format = zadanie.Format,
             .Numeracja = Siatka.TekstStylu(zadanie.Numeracja), .Przezroczystosc = zadanie.Przezroczystosc,
             .DataPobrania = DateTime.Today.ToString("yyyy-MM-dd", kultura)}
+        Dim obszarZMapy = If(korytarz Is Nothing AndAlso _form1 IsNot Nothing, _form1.BiezacyObszarPobierania(), Nothing)
+        Dim obszar As ObszarPobierania
+        If korytarz IsNot Nothing AndAlso korytarz.Poprawny Then
+            obszar = ObszarPobierania.ZKorytarza(korytarz)
+        ElseIf obszarZMapy IsNot Nothing AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Korytarz AndAlso
+               Math.Abs(siatka.Obszar.XDol - _wybranyZasiegZMapy.XDol) < 1.0 AndAlso Math.Abs(siatka.Obszar.YLewy - _wybranyZasiegZMapy.YLewy) < 1.0 Then
+            obszar = obszarZMapy
+        Else
+            obszar = ObszarPobierania.ZProstokata(siatka.Obszar, zadanie.Uklad)
+        End If
+        Dim plan = PlanSegmentowObszaru.Utworz(obszar, siatka, zadanie.Uklad)
+        zadanie.PlanObszaru = plan
+        sesja.IdentyfikatorPlanu = plan.IdentyfikatorPlanu
+        If obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszar.Rodzaj <> RodzajObszaruPobierania.Korytarz Then
+            sesja.WymaganaGeometria = GeometriaSesji.NazwaPlikuObszaru
+        End If
         zadanie.Warstwy.CopyTo(sesja.Warstwy)
-        sesja.Zapisz(Path.Combine(folder, "conf.txt"), KodowanieSystemowe())
+        GeometriaSesji.ZapiszPareSesjiAtomowo(folder, sesja, KodowanieSystemowe(), obszar)
         Return zadanie
     End Function
+
+    Private Sub btnDodajDoKolejki_Click(sender As Object, e As EventArgs)
+        If _trwaPraca Then Exit Sub
+        If CzyTrybAtlasu() OrElse _wybranyCel = CelMapy.ProjektCad Then Exit Sub
+        Dim plikDocelowy = txtSciezkaDocelowa.Text.Trim()
+        If String.IsNullOrWhiteSpace(plikDocelowy) Then
+            MessageBox.Show(Me, "Wskaż ścieżkę pliku docelowego.", "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Exit Sub
+        End If
+        If Not Path.IsPathRooted(plikDocelowy) Then
+            plikDocelowy = Path.Combine(If(Not String.IsNullOrEmpty(FolderDownload), FolderDownload,
+                                           Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)), plikDocelowy)
+        End If
+        Dim piksel = CDbl(numRozmiarPiksela.Value)
+        Dim korytarz = PobierzEfektywnyKorytarz()
+        Dim zestaw = _styl.UtworzZestaw(piksel)
+        If zestaw.Liczba = 0 Then Exit Sub
+        Dim ukladDocelowy = PobierzWybranyUklad()
+        Dim siatka = PodsumowanieKreatora.SiatkaKreatora(_wybranyZasieg, piksel)
+        If Not siatka.Poprawna Then Exit Sub
+        Dim wieloskalowa = CzyWieloskalowaAktywna()
+        Dim plan = If(wieloskalowa, PlanBiezacy(), Nothing)
+        Dim folderSesji = FolderSesjiKreatora(plikDocelowy)
+        Dim obszarZMapy = If(korytarz Is Nothing AndAlso _form1 IsNot Nothing, _form1.BiezacyObszarPobierania(), Nothing)
+        Dim obszar = If(korytarz IsNot Nothing AndAlso korytarz.Poprawny, ObszarPobierania.ZKorytarza(korytarz),
+                     If(obszarZMapy IsNot Nothing AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Korytarz,
+                        obszarZMapy, ObszarPobierania.ZProstokata(siatka.Obszar, ukladDocelowy)))
+
+        Dim def As New DefinicjaZadaniaKolejki With {
+            .Nazwa = Path.GetFileNameWithoutExtension(plikDocelowy),
+            .RodzajOperacji = RodzajOperacjiKolejki.PobierzIEksportuj,
+            .FolderSesji = folderSesji,
+            .Obszar = New ParametryObszaruKolejki With {
+                .KodEpsg = ukladDocelowy.Epsg,
+                .XDol = siatka.Obszar.XDol, .YLewy = siatka.Obszar.YLewy, .XGora = siatka.Obszar.XGora, .YPrawy = siatka.Obszar.YPrawy,
+                .PikselMetry = siatka.RozmiarPiksela,
+                .BokSegmentuPiksele = siatka.BokSegmentuPx,
+                .NumeracjaTekst = Siatka.TekstStylu(Siatka.StylZTekstu(Ustawienia.Numeracja)),
+                .IdentyfikatorPlanu = PlanSegmentowObszaru.Utworz(obszar, siatka, ukladDocelowy).IdentyfikatorPlanu,
+                .GeometriaObszaru = If(obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat, GeometriaSesji.DoJson(obszar), "")
+            },
+            .Pobieranie = New ParametryPobieraniaKolejki With {
+                .FormatObrazu = "png",
+                .Prefiks = "mapa",
+                .LiczbaWatkow = Math.Max(1, Math.Min(4, Ustawienia.LiczbaWatkow)),
+                .IloscProb = Math.Max(2, Ustawienia.IloscProbPobrania),
+                .PrzerwaSekundy = Math.Max(3, Ustawienia.PrzerwaMiedzyProbami),
+                .LimitCzasuSekundy = Math.Max(30, Math.Min(120, Ustawienia.LimitCzasuSekundy))
+            },
+            .Eksport = New ParametryEksportuKolejki With {
+                .Rodzaj = _formatDocelowy,
+                .PlikDocelowy = plikDocelowy,
+                .NazwaMapy = Path.GetFileNameWithoutExtension(plikDocelowy),
+                .PoziomMin = CInt(numZoomMin.Value),
+                .PoziomMax = CInt(numZoomMax.Value),
+                .JakoscJpeg = 85,
+                .KaflePng = (_formatDocelowy = RodzajEksportu.MBTiles OrElse _formatDocelowy = RodzajEksportu.SQLiteDB),
+                .PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
+            }
+        }
+        For Each w In zestaw.Warstwy
+            def.Warstwy.Add(New WarstwaZadaniaKolejki With {
+                .Zbior = w.Zbior, .Nazwa = w.Nazwa, .Adres = w.Adres,
+                .Krycie = w.Krycie, .TrybMieszania = w.TrybMieszania.ToString()
+            })
+        Next
+        If wieloskalowa AndAlso plan IsNot Nothing AndAlso plan.Count > 1 Then
+            def.Eksport.TrybWykonania = If(_formatDocelowy = RodzajEksportu.MBTiles OrElse _formatDocelowy = RodzajEksportu.GeoPackage,
+                                           RodzajWykonaniaEksportu.KompilacjaMbtiles,
+                                           RodzajWykonaniaEksportu.WieloskalowyZeZrodelPoziomow)
+            For i = 0 To plan.Count - 1
+                Dim st = plan(i)
+                Dim zsSt = _styl.UtworzZestaw(st.Stopien.Piksel, st.Stopien)
+                Dim fSt = PodsumowanieKreatora.FolderStopnia(folderSesji, i)
+                Dim dSt As New StopienSkaliKolejki With {
+                    .NazwaStopnia = st.Stopien.Opis,
+                    .FolderSesji = fSt,
+                    .PikselMetry = st.Stopien.Piksel,
+                    .PoziomMin = st.PoziomMin,
+                    .PoziomMax = st.PoziomMax
+                }
+                For Each w In zsSt.Warstwy
+                    dSt.Warstwy.Add(New WarstwaZadaniaKolejki With {
+                        .Zbior = w.Zbior, .Nazwa = w.Nazwa, .Adres = w.Adres,
+                        .Krycie = w.Krycie, .TrybMieszania = w.TrybMieszania.ToString()
+                    })
+                Next
+                def.StopnieSkali.Add(dSt)
+            Next
+        End If
+        Dim wal = WalidacjaZadaniaKolejki.Waliduj(def, tylkoWydaniePierwsze:=False)
+        If Not wal.CzyPoprawne Then
+            MessageBox.Show(Me, "Nie można dodać zadania do kolejki:" & vbCrLf & String.Join(vbCrLf, wal.Bledy),
+                            "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Exit Sub
+        End If
+        KolejkaSesjiService.Instancja.DodajZadanie(def)
+        MessageBox.Show(Me, $"Dodano zadanie '{def.Nazwa}' do kolejki zadań.", "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Information)
+    End Sub
 
     Private Async Sub btnGeneruj_Click(sender As Object, e As EventArgs) Handles btnGeneruj.Click
         _poprzednieBrakujaceSegmenty = Nothing
@@ -2997,12 +3133,32 @@ Public Class FormKreatorMapy
             If odp <> DialogResult.Yes Then Exit Sub
         End If
 
-        ' Wolne miejsce: segmenty sesji i plik wynikowy zajmują razem ok. 2 razy szacowany rozmiar pliku
+        ' Wielowoluminowa prognoza miejsca (osobno wolumin sesji i wolumin pliku wynikowego)
         Try
-            Dim dysk As New DriveInfo(Path.GetPathRoot(plikDocelowy))
             Dim potrzebneB = PodsumowanieKreatora.PotrzebneMiejsceBajty(szacunek)
-            If dysk.IsReady AndAlso dysk.AvailableFreeSpace < potrzebneB Then
-                If MessageBox.Show($"Na dysku {dysk.Name} jest {dysk.AvailableFreeSpace / 1024.0 / 1024 / 1024:0.0} GB wolnego miejsca, a mapa może potrzebować ok. {potrzebneB / 1024.0 / 1024 / 1024:0.0} GB." & vbCrLf & vbCrLf &
+            Dim zadanieMiejsca As New ZadanieZapotrzebowaniaMiejsca With {
+                .FolderSesji = FolderSesjiKreatora(plikDocelowy),
+                .SciezkaPlikuWynikowego = plikDocelowy,
+                .NoweSegmentyBajty = potrzebneB \ 2,
+                .PlikWynikowyBajty = potrzebneB \ 2,
+                .PlikiRoboczeBajty = potrzebneB \ 4,
+                .CzyPodmianaIstniejacego = File.Exists(plikDocelowy),
+                .KopiaPodmianyBajty = If(File.Exists(plikDocelowy), New FileInfo(plikDocelowy).Length, 0L)
+            }
+            Dim wynikiMiejsca = PrognozaMiejsca.Oblicz(zadanieMiejsca,
+                Function(korzen)
+                    Try
+                        Dim di As New DriveInfo(korzen)
+                        Return If(di.IsReady, CType(di.AvailableFreeSpace, Long?), Nothing)
+                    Catch
+                        Return Nothing
+                    End Try
+                End Function)
+            Dim niedobory = wynikiMiejsca.Where(Function(w) w.CzyNiedobor).ToList()
+            If niedobory.Count > 0 Then
+                Dim szczegoly = String.Join(vbCrLf, niedobory.Select(
+                    Function(n) $"• Dysk {n.KorzenWoluminu}: wolne {n.WolneMiejsceBajty.GetValueOrDefault() / 1024.0 / 1024 / 1024:0.0} GB, potrzebne ok. {n.SzczytDodatkowegoZapotrzebowaniaBajty / 1024.0 / 1024 / 1024:0.0} GB"))
+                If MessageBox.Show("Przewidywany niedobór miejsca na dysku:" & vbCrLf & szczegoly & vbCrLf & vbCrLf &
                                    "Czy mimo to kontynuować?", "Mało miejsca na dysku", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then Exit Sub
             End If
         Catch ex As Exception
@@ -3560,6 +3716,11 @@ Public Class FormKreatorMapy
             End If
             _sciezkaWygenerowanegoPliku = plikDocelowy
             FormEksport.OstatnieWyniki.Zapamietaj(plikiWyniku, dopuszczajKmzGarmin:=(_formatDocelowy = RodzajEksportu.KmzGarmin))
+            Dim folderySesjiKreatora = _zadaniaPobierania.Select(Function(z) z.Folder).Where(Function(f) Not String.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+            Dim nazwaFormatuKreatora = If(czyCad, "CAD DXF", _formatDocelowy.ToString())
+            For Each pWyn In plikiWyniku
+                RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(pWyn, nazwaFormatuKreatora, folderySesjiKreatora)
+            Next
 
             pbPostep.Style = ProgressBarStyle.Blocks
             pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)

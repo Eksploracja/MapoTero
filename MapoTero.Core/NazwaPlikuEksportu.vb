@@ -67,7 +67,7 @@ Public NotInheritable Class NazwaPlikuEksportu
     Public Shared Function PodstawaZeSciezki(sciezka As String) As String
         Dim nazwa = Path.GetFileName(sciezka)
         For Each koncowka In {"_garmin.kmz", "_trekbuddy.tar", "_oruxmaps", ".mbtiles", ".gpkg", ".sqlitedb", ".jnx", ".kmz",
-                              ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".tar"}
+                              ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".pdf", ".tar"}
             If nazwa.EndsWith(koncowka, StringComparison.OrdinalIgnoreCase) AndAlso nazwa.Length > koncowka.Length Then
                 Return nazwa.Substring(0, nazwa.Length - koncowka.Length)
             End If

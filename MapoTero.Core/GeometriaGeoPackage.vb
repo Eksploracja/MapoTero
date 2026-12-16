@@ -16,12 +16,15 @@ Imports System.Linq
 Public NotInheritable Class GeometriaWektorowa
     Public ReadOnly Property Poligony As New List(Of List(Of List(Of Punkt2D)))
     Public ReadOnly Property Linie As New List(Of List(Of Punkt2D))
+    ''' <summary>Punkty (Point i elementy MultiPoint) we współrzędnych pliku.</summary>
+    Public ReadOnly Property Punkty As New List(Of Punkt2D)
     ''' <summary>Kod EPSG układu warstwy (0 - nieznany).</summary>
     Public Property Epsg As Integer
 
     Public Sub Dolacz(inna As GeometriaWektorowa)
         Poligony.AddRange(inna.Poligony)
         Linie.AddRange(inna.Linie)
+        Punkty.AddRange(inna.Punkty)
     End Sub
 
     ''' <summary>Czy program umie przeliczyć układ warstwy (WGS84, Web Mercator, PL-1992, PL-2000, UTM).</summary>
@@ -116,7 +119,7 @@ End Class
 ''' <summary>
 ''' Odczyt geometrii GeoPackage (GeoPackageBinary: nagłówek „GP”, koperta, WKB). Obsługuje Point, LineString,
 ''' Polygon, Multi* i GeometryCollection, także z wysokością Z lub miarą M (ISO: typ + 1000/2000/3000,
-''' EWKB: flagi 0x80000000/0x40000000); punkty pomija, bo nie wyznaczają obszaru.
+''' EWKB: flagi 0x80000000/0x40000000); punkty zbiera osobno (Punkty), poza obszarem pobierania.
 ''' </summary>
 Public Module CzytnikGeometriiGpkg
 
@@ -176,7 +179,9 @@ Public Module CzytnikGeometriiGpkg
         Dim wymiary = 2 + If(maZ, 1, 0) + If(maM, 1, 0)
         Select Case typ Mod 1000
             Case 1 'Point
-                CzytajPunkt(r, malyEndian, wymiary)
+                Dim pkt = CzytajPunkt(r, malyEndian, wymiary)
+                ' pusty punkt (NaN) pomijamy; MultiPoint trafia tu przez rekurencję
+                If Double.IsFinite(pkt.Wschod) AndAlso Double.IsFinite(pkt.Polnoc) Then wynik.Punkty.Add(pkt)
             Case 2 'LineString
                 wynik.Linie.Add(CzytajCiag(r, malyEndian, wymiary))
             Case 3 'Polygon

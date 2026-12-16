@@ -66,6 +66,8 @@ Public Class ZadaniePobierania
     Public Property Korytarz As Korytarz
     ''' <summary>Opcjonalny filtr pomijający wybrane segmenty siatki (wiersz, kolumna od 1).</summary>
     Public Property PominSegment As Func(Of Integer, Integer, Boolean)
+    ''' <summary>Wspólny plan segmentów obszaru (omija iterację po polach poza obrysem i pilnuje zgodności sesji).</summary>
+    Public Property PlanObszaru As PlanSegmentowObszaru
     ''' <summary>
     ''' Odświeżenie mapy: wszystkie segmenty pobierane są ponownie (istniejący plik zastępowany jest dopiero po
     ''' udanym pobraniu nowego), a kafle WMTS zachowane w folderze sesji - usuwane przed pobieraniem.
@@ -236,10 +238,17 @@ Public NotInheritable Class PobieranieSegmentow
     End Function
 
     Private Shared Function ZbudujSegmentyZadania(z As ZadaniePobierania) As List(Of OpisSegmentu)
+        Dim segmenty As New List(Of OpisSegmentu)
+        If z.PlanObszaru IsNot Nothing Then
+            For Each poz In z.PlanObszaru.WymienSegmentyDoPobrania()
+                If z.PominSegment IsNot Nothing AndAlso z.PominSegment(poz.Wiersz, poz.Kolumna) Then Continue For
+                segmenty.Add(New OpisSegmentu With {.Indeks = segmenty.Count, .Wiersz = poz.Wiersz, .Kolumna = poz.Kolumna})
+            Next
+            Return segmenty
+        End If
         Dim s As Siatka = z.Siatka
         Dim wKorytarzu As HashSet(Of Integer) = Nothing
         If z.Korytarz IsNot Nothing AndAlso z.Korytarz.Poprawny Then wKorytarzu = z.Korytarz.Segmenty(s, z.Uklad)
-        Dim segmenty As New List(Of OpisSegmentu)
         For w = 1 To s.LiczbaWierszy
             For k = 1 To s.LiczbaKolumn
                 If wKorytarzu IsNot Nothing AndAlso Not wKorytarzu.Contains(s.NumerKolejny(w, k) - 1) Then Continue For
@@ -315,6 +324,7 @@ Public NotInheritable Class PobieranieSegmentow
             .Przezroczystosc = z.Przezroczystosc,
             .PonawiajBialeSegmenty = z.PonawiajBialeSegmenty,
             .Korytarz = z.Korytarz,
+            .PlanObszaru = z.PlanObszaru,
             .PominSegment = If(pominSegment, z.PominSegment),
             .Odswiez = False,
             .IgnorujSsl = z.IgnorujSsl,
@@ -340,8 +350,9 @@ Public NotInheritable Class PobieranieSegmentow
         Dim ext As String = z.Rozszerzenie
         Dim wynik As New WynikPobierania()
         Dim plikStanu = Path.Combine(z.Folder, StanSegmentowSesji.NazwaPliku)
+        Dim idPlanu = If(z.PlanObszaru IsNot Nothing, z.PlanObszaru.IdentyfikatorPlanu, "")
         'segmenty z pustą warstwą z poprzedniego pobrania - składane od nowa (stan sesji jest zaraz usuwany)
-        Dim poprzedniePuste = StanSegmentowSesji.WczytajPusteWarstwy(z.Folder, s)
+        Dim poprzedniePuste = StanSegmentowSesji.WczytajPusteWarstwy(z.Folder, s, idPlanu)
         If File.Exists(plikStanu) Then
             Try
                 File.Delete(plikStanu)
@@ -664,9 +675,9 @@ Public NotInheritable Class PobieranieSegmentow
             'komplet segmentów - pobrane kafle WMTS nie są już potrzebne
             If uslugiWmts.Count > 0 AndAlso Not wynik.Przerwano AndAlso Not z.ZachowajKafleWmts Then uslugiWmts.Values.First().UsunKafle()
             'komplet plików, ale z pustymi warstwami - stan sesji bez wykazu błędów zapamiętuje je dla wznowienia i scalania
-            If pozostalePuste.Count > 0 Then zapiszStan(New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie, .PusteWarstwy = pozostalePuste})
+            If pozostalePuste.Count > 0 Then zapiszStan(New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie, .IdentyfikatorPlanu = idPlanu, .PusteWarstwy = pozostalePuste})
         Else
-            Dim stan = If(z.ZapisujStanSegmentow, New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie}, Nothing)
+            Dim stan = If(z.ZapisujStanSegmentow, New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie, .IdentyfikatorPlanu = idPlanu}, Nothing)
             Using plik As New StreamWriter(plikBledow, False, KodowanieSystemowe())
                 For Each sg In brakujace
                     plik.WriteLine(nazwa(sg))
@@ -707,7 +718,7 @@ Public NotInheritable Class PobieranieSegmentow
                 wynik.StanSegmentow = stan
                 zapiszStan(stan)
             ElseIf pozostalePuste.Count > 0 Then
-                zapiszStan(New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie, .PusteWarstwy = pozostalePuste})
+                zapiszStan(New StanSegmentowSesji With {.Wszystkie = wynik.Wszystkie, .IdentyfikatorPlanu = idPlanu, .PusteWarstwy = pozostalePuste})
             End If
         End If
 

@@ -129,6 +129,11 @@ Public NotInheritable Class EksportCad
                 If linia.Count >= 2 Then z.Trasa.Add(linia)
             Next
         Else
+            Dim obszarSesji = GeometriaSesji.WczytajZFolderu(folder)
+            If obszarSesji IsNot Nothing AndAlso obszarSesji.Rodzaj <> RodzajObszaruPobierania.Prostokat Then
+                Dim plan = PlanSegmentowObszaru.Utworz(obszarSesji, siatka, z.Uklad)
+                z.SegmentyKorytarza = New HashSet(Of Integer)(plan.WymienSegmentyDoPobrania().Select(Function(nr) nr.IndeksZero))
+            End If
             'zaznaczenie z mapy: siatka rośnie w górę i w prawo do pełnych segmentów - dokładny zasięg zaznaczenia osobno
             Dim zs = siatka.ZasiegSiatki
             Dim tolerancja As Double = siatka.RozmiarPiksela / 2

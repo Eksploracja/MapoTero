@@ -222,6 +222,10 @@ Public Class KonfiguracjaSesji
     ''' brak w starszych plikach - tryb wyłączony.
     ''' </summary>
     Public Property TrekBuddy As Boolean
+    ''' <summary>Opcjonalna nazwa wymaganego pliku geometrii obok conf.txt (np. obszar.json); puste = zwykły prostokąt lub starsza sesja.</summary>
+    Public Property WymaganaGeometria As String = ""
+    ''' <summary>Opcjonalny identyfikator planu segmentów (SHA-256) wykrywający zmianę maski przy identycznym XY.</summary>
+    Public Property IdentyfikatorPlanu As String = ""
 
     Public Sub New()
         For i = 0 To 11
@@ -264,6 +268,8 @@ Public Class KonfiguracjaSesji
         If Not r.KoniecPliku Then c.ZbioryWarstw = r.Nastepne()
         If Not r.KoniecPliku Then c.TrybyMieszaniaWarstw = r.Nastepne()
         If Not r.KoniecPliku Then c.TrekBuddy = r.NastepnyLogiczny()
+        If Not r.KoniecPliku Then c.WymaganaGeometria = r.Nastepne()
+        If Not r.KoniecPliku Then c.IdentyfikatorPlanu = r.Nastepne()
         Return c
     End Function
 
@@ -297,6 +303,10 @@ Public Class KonfiguracjaSesji
         w.Tekst(ZbioryWarstw)
         w.Tekst(TrybyMieszaniaWarstw)
         w.Logiczny(TrekBuddy)
+        If Not String.IsNullOrEmpty(WymaganaGeometria) OrElse Not String.IsNullOrEmpty(IdentyfikatorPlanu) Then
+            w.Tekst(WymaganaGeometria)
+            w.Tekst(IdentyfikatorPlanu)
+        End If
         Return w.ToString()
     End Function
 
@@ -349,6 +359,10 @@ Public Class KonfiguracjaSesji
         For i = 0 To Math.Min(a1.Count, a2.Count) - 1
             If a1(i) <> "" AndAlso a2(i) <> "" AndAlso Not String.Equals(a1(i), a2(i), StringComparison.OrdinalIgnoreCase) Then Return False
         Next
+        If Not String.Equals(WymaganaGeometria, inna.WymaganaGeometria, StringComparison.OrdinalIgnoreCase) Then Return False
+        'starszy conf.txt nie ma IdentyfikatorPlanu - porównujemy tylko gdy oba pliki go zapisują (zgodność wsteczna)
+        If IdentyfikatorPlanu <> "" AndAlso inna.IdentyfikatorPlanu <> "" AndAlso
+           Not String.Equals(IdentyfikatorPlanu, inna.IdentyfikatorPlanu, StringComparison.OrdinalIgnoreCase) Then Return False
         Return True
     End Function
 
@@ -523,7 +537,7 @@ Public Class KonfiguracjaSesji
 
     ''' <summary>Pliki, które program zapisuje w folderze sesji obok segmentów.</summary>
     Private Shared ReadOnly PlikiPomocniczeSesji As String() =
-        {"conf.txt", "korytarz.txt", "error.txt", "siatka_heksagonalna.txt", "siatka_kilometrowa.txt"}
+        {"conf.txt", "obszar.json", "stan_segmentow.json", "korytarz.txt", "error.txt", "siatka_heksagonalna.txt", "siatka_kilometrowa.txt"}
 
     ''' <summary>
     ''' Wybiera z listy plików folderu te, które utworzyło pobieranie sesji: segmenty (przedrostek + numer według

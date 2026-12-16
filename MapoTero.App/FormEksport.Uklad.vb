@@ -48,6 +48,8 @@ Partial Public Class FormEksport
     Private _pnlTrescNakladek As Panel
     Private _btnNakladkaGora As Button
     Private _btnNakladkaDol As Button
+    Private _btnNakladkiWektorowe As Button
+    Private _lblNakladkiWektorowe As Label
 
     Private _grpWynik As GroupBox
     Private _btnZamknij As Button
@@ -447,8 +449,8 @@ Partial Public Class FormEksport
             .Location = New Point(132, 1),
             .Size = New Size(178, 21)
         }
-        cmbFormatArkusza.Items.AddRange(New Object() {"GeoTIFF (bezstratny)", "GeoTIFF (kompresja JPEG)", "JPEG", "PNG"})
-        ToolTip1.SetToolTip(cmbFormatArkusza, "Format arkusza: GeoTIFF ma georeferencję w samym pliku; JPEG i PNG potrzebują pliku georeferencji obok (np. world file).")
+        cmbFormatArkusza.Items.AddRange(New Object() {"GeoTIFF (bezstratny)", "GeoTIFF (kompresja JPEG)", "JPEG", "PNG", "GeoPDF — georeferencyjny PDF (Avenza Maps, QGIS)"})
+        ToolTip1.SetToolTip(cmbFormatArkusza, "Format arkusza: GeoTIFF i GeoPDF mają georeferencję w samym pliku; JPEG i PNG potrzebują pliku georeferencji obok (np. world file).")
 
         chkGeoTiffPiramidy = New CheckBox With {
             .Name = "chkGeoTiffPiramidy",
@@ -666,10 +668,28 @@ Partial Public Class FormEksport
             nudKrycie, chkBialeNakladka
         })
 
+        _btnNakladkiWektorowe = New Button With {
+            .Name = "btnNakladkiWektorowe",
+            .Text = "Nakładki wektorowe…",
+            .Location = New Point(12, 118),
+            .Size = New Size(170, 24),
+            .UseVisualStyleBackColor = True
+        }
+        ToolTip1.SetToolTip(_btnNakladkiWektorowe, "Wypala własne pliki GPX, KML, KMZ, GeoJSON, GeoPackage oraz notatki bezpośrednio na eksportowanej mapie.")
+        AddHandler _btnNakladkiWektorowe.Click, AddressOf EdytujNakladkiWektorowe
+        _lblNakladkiWektorowe = New Label With {
+            .Name = "lblNakladkiWektorowe",
+            .AutoSize = True,
+            .ForeColor = SystemColors.ControlDarkDark,
+            .Text = "Brak",
+            .Location = New Point(190, 123)
+        }
+
         _grpWygladWarstwy.Controls.AddRange({
             chkKorekcjaMip, _lblProfilMip, btnPodgladMip,
             chkNakladka, chkBialePodstawa,
-            _btnRozwinNakladki, btnDodajNakladke, _pnlTrescNakladek
+            _btnRozwinNakladki, btnDodajNakladke, _pnlTrescNakladek,
+            _btnNakladkiWektorowe, _lblNakladkiWektorowe
         })
         Me.Controls.Add(_grpWygladWarstwy)
     End Sub
@@ -812,11 +832,19 @@ Partial Public Class FormEksport
             .Size = New Size(88, 28),
             .UseVisualStyleBackColor = True
         }
+        _btnDodajDoKolejki = New Button With {
+            .Name = "btnDodajDoKolejki",
+            .Text = "Do kolejki…",
+            .Location = New Point(450, 558),
+            .Size = New Size(96, 28),
+            .UseVisualStyleBackColor = True
+        }
+        AddHandler _btnDodajDoKolejki.Click, AddressOf DodajEksportDoKolejki
         AddHandler _btnZamknij.Click, AddressOf btnZamknij_Click
         Me.CancelButton = _btnZamknij
         StylOkien.StylDialogu(Me, btnEksportuj)
 
-        Me.Controls.AddRange({btnPokazPlik, btnWyslijNaTelefon, _btnPodgladMbtiles, btnEksportuj, btnPrzerwij, _btnZamknij})
+        Me.Controls.AddRange({btnPokazPlik, btnWyslijNaTelefon, _btnPodgladMbtiles, _btnDodajDoKolejki, btnEksportuj, btnPrzerwij, _btnZamknij})
     End Sub
 
     Private Sub UstawStylPrzyciskuEksportuj(aktywny As Boolean)
@@ -877,6 +905,10 @@ Partial Public Class FormEksport
                 _pnlTrescNakladek.Top = yW
                 yW += _pnlTrescNakladek.Height + Sy(4)
             End If
+            _btnNakladkiWektorowe.Top = yW
+            _lblNakladkiWektorowe.Top = yW + Sy(5)
+            _lblNakladkiWektorowe.Left = _btnNakladkiWektorowe.Right + Sx(8)
+            yW += Sy(28)
             _grpWygladWarstwy.Height = yW + Sy(6)
 
             '3. Plik wynikowy i podsumowanie (dociągnięte do dolnej krawędzi listy formatów)
@@ -925,7 +957,7 @@ Partial Public Class FormEksport
                 If Me.Bottom > ekran.Bottom Then Me.Top = Math.Max(ekran.Top, ekran.Bottom - Me.Height)
             End If
 
-            For Each b As Control In {btnPokazPlik, btnWyslijNaTelefon, _btnPodgladMbtiles, btnEksportuj, btnPrzerwij, _btnZamknij}
+            For Each b As Control In {btnPokazPlik, btnWyslijNaTelefon, _btnPodgladMbtiles, _btnDodajDoKolejki, btnEksportuj, btnPrzerwij, _btnZamknij}
                 b.Top = dolY
             Next
             Dim btnPomoc = TryCast(Me.Controls("btnPomoc"), Button)
@@ -937,6 +969,7 @@ Partial Public Class FormEksport
                 End If
             End If
             _btnPodgladMbtiles.Left = btnWyslijNaTelefon.Right + Sx(6)
+            _btnDodajDoKolejki.Left = btnEksportuj.Left - _btnDodajDoKolejki.Width - Sx(6)
         Finally
             Me.ResumeLayout(False)
         End Try

@@ -980,6 +980,8 @@ Public Class FormZaawansowanyMbtiles
             If Zamkniete Then Exit Sub
             _ostatniPlikWynikowy = plik
             FormEksport.OstatnieWyniki.Zapamietaj({plik})
+            RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(plik, opcje.Format.ToString(),
+                KopiaWarstw().Select(Function(w) w.Folder).Where(Function(s) Not String.IsNullOrWhiteSpace(s)).Distinct().ToArray())
             If _btnWyslij IsNot Nothing Then _btnWyslij.Enabled = File.Exists(plik)
             Loguj($"SUKCES: Utworzono plik {nazwaFormatu} w czasie: " & CzasTrwania(st.Elapsed), Color.DarkGreen)
             'plik docelowy otwarty w innym programie - wynik zapisany pod inną nazwą

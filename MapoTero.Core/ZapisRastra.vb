@@ -30,6 +30,8 @@ Public Enum FormatArkusza
     Jpeg
     ''' <summary>PNG (bezstratny).</summary>
     Png
+    ''' <summary>GeoPDF (ISO 32000) — georeferencyjny plik PDF dla Avenza Maps i QGIS.</summary>
+    GeoPdf
 End Enum
 
 ''' <summary>
@@ -79,6 +81,7 @@ Public MustInherit Class ZapisRastra
         Select Case format
             Case FormatArkusza.Jpeg : Return "jpg"
             Case FormatArkusza.Png : Return "png"
+            Case FormatArkusza.GeoPdf : Return "pdf"
             Case Else : Return "tif"
         End Select
     End Function
@@ -86,7 +89,7 @@ Public MustInherit Class ZapisRastra
     ''' <summary>Maksymalny rozmiar obrazu w danym formacie (w pikselach, w każdym wymiarze).</summary>
     Public Shared Function MaksymalnyBok(format As FormatArkusza) As Integer
         Select Case format
-            Case FormatArkusza.Jpeg : Return 65500
+            Case FormatArkusza.Jpeg, FormatArkusza.GeoPdf : Return 65500
             Case Else : Return Integer.MaxValue
         End Select
     End Function
@@ -103,6 +106,7 @@ Public MustInherit Class ZapisRastra
         Select Case format
             Case FormatArkusza.Jpeg : Return New ZapisJpeg(sciezka, szerokosc, wysokosc, jakoscJpeg, dpi)
             Case FormatArkusza.Png : Return New ZapisPng(sciezka, szerokosc, wysokosc, kanaly, dpi)
+            Case FormatArkusza.GeoPdf : Return New ZapisGeoPdf(sciezka, szerokosc, wysokosc, jakoscJpeg, uklad, zasieg, dpi)
             Case FormatArkusza.GeoTiffJpeg : Return New ZapisGeoTiff(sciezka, szerokosc, wysokosc, True, jakoscJpeg, uklad, zasieg, 3, piramidy, dpi)
             Case Else : Return New ZapisGeoTiff(sciezka, szerokosc, wysokosc, False, jakoscJpeg, uklad, zasieg, kanaly, piramidy, dpi)
         End Select
@@ -836,4 +840,160 @@ Public Class ZapisGeoTiff
         End Try
     End Sub
 
+End Class
+
+''' <summary>
+''' Strumieniowy zapis pojedynczego arkusza jako georeferencyjnego pliku PDF 1.7 (ISO 32000 GeoPDF).
+''' Wiersze są kompresowane pasami do tymczasowego pliku JPEG, a następnie kopiowane strumieniowo do PDF
+''' bez ładowania całego obrazu do pamięci RAM.
+''' </summary>
+Public Class ZapisGeoPdf
+    Inherits ZapisRastra
+
+    Private ReadOnly _sciezka As String
+    Private ReadOnly _plikJpegTmp As String
+    Private ReadOnly _zapisJpeg As ZapisJpeg
+    Private ReadOnly _uklad As UkladWspolrzednych
+    Private ReadOnly _zasiegMapy As Zasieg
+    Private ReadOnly _szerStronyPt As Double
+    Private ReadOnly _wysStronyPt As Double
+    Private ReadOnly _poleMapyPx As (Lewo As Integer, Gora As Integer, Prawo As Integer, Dol As Integer)?
+    Private _zakonczony As Boolean
+
+    Public ReadOnly Property SzerokoscStronyPt As Double
+        Get
+            Return _szerStronyPt
+        End Get
+    End Property
+
+    Public ReadOnly Property WysokoscStronyPt As Double
+        Get
+            Return _wysStronyPt
+        End Get
+    End Property
+
+    Public Sub New(sciezka As String, szerokosc As Integer, wysokosc As Integer, jakoscJpeg As Integer,
+                   uklad As UkladWspolrzednych, zasiegMapy As Zasieg, Optional dpi As Integer = 0,
+                   Optional poleMapyPx As (Lewo As Integer, Gora As Integer, Prawo As Integer, Dol As Integer)? = Nothing)
+        MyBase.New(szerokosc, wysokosc, 3)
+        If String.IsNullOrWhiteSpace(sciezka) Then Throw New ArgumentException("Nie podano ścieżki pliku PDF", NameOf(sciezka))
+        If uklad Is Nothing Then Throw New ArgumentNullException(NameOf(uklad))
+
+        _sciezka = sciezka
+        _uklad = uklad
+        _zasiegMapy = zasiegMapy
+        _poleMapyPx = poleMapyPx
+
+        Dim bazoweDpi = If(dpi > 0, CDbl(dpi), 150.0)
+        Dim sPt = szerokosc * GeoreferencjaPdf.PunktyNaCal / bazoweDpi
+        Dim wPt = wysokosc * GeoreferencjaPdf.PunktyNaCal / bazoweDpi
+        Dim maksPt = Math.Max(sPt, wPt)
+        If maksPt > GeoreferencjaPdf.MaksWymiarStronyPt Then
+            Dim skala = GeoreferencjaPdf.MaksWymiarStronyPt / maksPt
+            sPt *= skala
+            wPt *= skala
+        End If
+        _szerStronyPt = sPt
+        _wysStronyPt = wPt
+
+        _plikJpegTmp = sciezka & "." & Guid.NewGuid().ToString("N") & ".jpg.tmp"
+        _zapisJpeg = New ZapisJpeg(_plikJpegTmp, szerokosc, wysokosc, jakoscJpeg, dpi)
+    End Sub
+
+    Protected Overrides Sub ZapiszWierszeWewn(rgb() As Byte, liczbaWierszy As Integer)
+        _zapisJpeg.ZapiszWiersze(rgb, liczbaWierszy)
+    End Sub
+
+    Public Overrides Sub Zakoncz()
+        If _zakonczony Then Return
+        If Zapisane <> Wysokosc Then Throw New InvalidOperationException("Nie zapisano wszystkich wierszy obrazu")
+        Try
+            _zapisJpeg.Zakoncz()
+            _zapisJpeg.Dispose()
+
+            Dim obszar As ObszarGeoPdf
+            If _poleMapyPx.HasValue Then
+                Dim p = _poleMapyPx.Value
+                obszar = GeoreferencjaPdf.ZeZasiegu("Mapa", _szerStronyPt, _wysStronyPt, Szerokosc, Wysokosc,
+                                                    p.Lewo, p.Gora, p.Prawo, p.Dol, _zasiegMapy, _uklad)
+            Else
+                obszar = GeoreferencjaPdf.ZeZasiegu("Mapa", _szerStronyPt, _wysStronyPt, Szerokosc, Wysokosc,
+                                                    0, 0, Szerokosc, Wysokosc, _zasiegMapy, _uklad)
+            End If
+
+            ZapiszDokumentPdf(obszar)
+            _zakonczony = True
+        Finally
+            UsunPlikTymczasowy()
+        End Try
+    End Sub
+
+    Private Sub ZapiszDokumentPdf(obszar As ObszarGeoPdf)
+        Dim ci = Globalization.CultureInfo.InvariantCulture
+        Dim szerPtStr = _szerStronyPt.ToString("0.#####", ci)
+        Dim wysPtStr = _wysStronyPt.ToString("0.#####", ci)
+        Dim offsety(8) As Long
+
+        Using pdf As New FileStream(_sciezka, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16)
+            Pisz(pdf, "%PDF-1.7" & vbLf)
+
+            ' 1: Catalog
+            ZapiszObiekt(pdf, offsety, 1, "<< /Type /Catalog /Pages 2 0 R /Extensions << /ADBE << /BaseVersion /1.7 /ExtensionLevel 3 >> >> >>")
+            ' 2: Pages
+            ZapiszObiekt(pdf, offsety, 2, "<< /Type /Pages /Count 1 /Kids [3 0 R] >>")
+            ' 3: Page
+            ZapiszObiekt(pdf, offsety, 3, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {szerPtStr} {wysPtStr}] /VP [6 0 R] /Resources << /XObject << /Mapa 4 0 R >> >> /Contents 5 0 R >>")
+
+            ' 4: Image XObject (strumieniowo kopiowane bajty JPEG)
+            Dim dlugoscJpeg = New FileInfo(_plikJpegTmp).Length
+            offsety(4) = pdf.Position
+            Pisz(pdf, $"4 0 obj{vbLf}<< /Type /XObject /Subtype /Image /Width {Szerokosc} /Height {Wysokosc} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {dlugoscJpeg} >>{vbLf}stream{vbLf}")
+            Using src As New FileStream(_plikJpegTmp, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16)
+                src.CopyTo(pdf, 65536)
+            End Using
+            Pisz(pdf, vbLf & "endstream" & vbLf & "endobj" & vbLf)
+
+            ' 5: Contents
+            Dim contentsBytes = Encoding.ASCII.GetBytes($"q {szerPtStr} 0 0 {wysPtStr} 0 0 cm /Mapa Do Q")
+            offsety(5) = pdf.Position
+            Pisz(pdf, $"5 0 obj{vbLf}<< /Length {contentsBytes.Length} >>{vbLf}stream{vbLf}")
+            pdf.Write(contentsBytes, 0, contentsBytes.Length)
+            Pisz(pdf, vbLf & "endstream" & vbLf & "endobj" & vbLf)
+
+            ' 6..8: GeoPDF (/Viewport, /Measure, /GCS)
+            ZapiszObiekt(pdf, offsety, 6, GeoreferencjaPdf.SlownikViewport(obszar, 7))
+            ZapiszObiekt(pdf, offsety, 7, GeoreferencjaPdf.SlownikMeasure(obszar, 8))
+            ZapiszObiekt(pdf, offsety, 8, GeoreferencjaPdf.SlownikGcs(_uklad))
+
+            ' xref i trailer
+            Dim xref = pdf.Position
+            Pisz(pdf, $"xref{vbLf}0 9{vbLf}0000000000 65535 f {vbLf}")
+            For i = 1 To 8
+                Pisz(pdf, String.Format(ci, "{0:0000000000} 00000 n {1}", offsety(i), vbLf))
+            Next
+            Pisz(pdf, $"trailer{vbLf}<< /Size 9 /Root 1 0 R >>{vbLf}startxref{vbLf}{xref}{vbLf}%%EOF{vbLf}")
+        End Using
+    End Sub
+
+    Private Shared Sub ZapiszObiekt(pdf As FileStream, offsety() As Long, nr As Integer, tresc As String)
+        offsety(nr) = pdf.Position
+        Pisz(pdf, $"{nr} 0 obj{vbLf}{tresc}{vbLf}endobj{vbLf}")
+    End Sub
+
+    Private Shared Sub Pisz(pdf As FileStream, tekst As String)
+        Dim bajty = Encoding.ASCII.GetBytes(tekst)
+        pdf.Write(bajty, 0, bajty.Length)
+    End Sub
+
+    Private Sub UsunPlikTymczasowy()
+        Try
+            If File.Exists(_plikJpegTmp) Then File.Delete(_plikJpegTmp)
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+        End Try
+    End Sub
+
+    Public Overrides Sub Dispose()
+        _zapisJpeg?.Dispose()
+        UsunPlikTymczasowy()
+    End Sub
 End Class

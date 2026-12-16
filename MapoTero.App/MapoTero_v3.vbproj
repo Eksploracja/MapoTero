@@ -36,6 +36,8 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <SelfContained>false</SelfContained>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
     <!-- folder programu w folderze głównym repozytorium (projekt jest w podfolderze MapoTero.App) -->
     <PublishDir>$(MSBuildProjectDirectory)\..\MapoTero_SingleFile\</PublishDir>
     <!-- zasoby formularzy (obrazy) w formacie wymaganym przez MSBuild .NET -->
@@ -95,9 +97,9 @@
            Text="MapoTero publikowany jest wyłącznie jako jeden plik MapoTero.exe (PublishSingleFile i IncludeNativeLibrariesForSelfExtract muszą mieć wartość true)." />
   </Target>
 
-  <!-- Usunięcie nieużywanych bibliotek MSSQL oraz zbędnych plików (.pdb, .config) przed pakowaniem single-file;
-       cel musi działać BeforeTargets="PrepareForBundle", inaczej zbieranie paczki bierze pliki przed usunięciem. -->
-  <Target Name="UsunZbedneDll" BeforeTargets="PrepareForBundle">
+  <!-- Usunięcie nieużywanych bibliotek MSSQL oraz zbędnych plików (.pdb, .config) zaraz po ComputeFilesToPublish,
+       zanim zostaną skopiowane do folderu publikacji lub spakowane do single-file. -->
+  <Target Name="UsunZbedneDll" AfterTargets="ComputeFilesToPublish">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
         Condition="'%(Filename)' == 'System.Data.SqlClient' or '%(Filename)' == 'sni' or '%(Extension)' == '.pdb' or '%(Extension)' == '.config'" />

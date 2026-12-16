@@ -346,7 +346,7 @@ Public Class PlanAtlasuTesty
             Dim wynik = Path.Combine(folder, "atlas.pdf")
             AtlasPdf.Zapisz(wynik, zadanie, plan, uklad, Nothing, Nothing, CancellationToken.None)
             Dim pdf = Encoding.ASCII.GetString(File.ReadAllBytes(wynik))
-            Assert.StartsWith("%PDF-1.4", pdf)
+            Assert.StartsWith("%PDF-1.7", pdf)
             Assert.Contains("/Count 1", pdf)
             Assert.Contains("/MediaBox [0 0 595.27559 841.88976]", pdf)
             Dim probka = Environment.GetEnvironmentVariable("MAPOTERO_TEST_PDF")
@@ -672,4 +672,86 @@ Public Class PlanAtlasuTesty
             Directory.Delete(folder, True)
         End Try
     End Sub
+
+    <Fact>
+    Public Sub AtlasPdf_Zapisz_TworzyPoprawnyGeoPdfZPoprawnaTabelaXref()
+        Dim folder = Directory.CreateTempSubdirectory("mapotero-atlas-geopdf-").FullName
+        Try
+            Dim z As New Zasieg(400000, 500000, 405000, 505000)
+            Dim siatka As New Siatka(New Zasieg(395000, 495000, 410000, 510000), 150, 100)
+            Using mapa As New Bitmap(100, 100), g = Graphics.FromImage(mapa)
+                g.Clear(Color.White)
+                mapa.Save(Path.Combine(folder, "_01_01.png"), ImageFormat.Png)
+            End Using
+
+            Dim uklad = UkladWspolrzednych.PL1992
+            Dim zadanie As New ZadanieEksportu With {
+                .Zrodlo = New ZrodloSegmentow(folder & Path.DirectorySeparatorChar, "_", StylNumeracji.WierszKolumna, "png", siatka),
+                .Uklad = uklad
+            }
+
+            ' 1. Pojedynczy arkusz
+            Dim plan1 As New PlanAtlasu(210, 297, 25000, New Zasieg(400000, 500000, 402000, 502000))
+            Dim pdf1 = Path.Combine(folder, "atlas1.pdf")
+            AtlasPdf.Zapisz(pdf1, zadanie, plan1, uklad, Nothing, Nothing, CancellationToken.None, zeSkorowidzem:=False, dpi:=72)
+            Dim tekst1 = SprawdzPoprawnoscGeoPdf(pdf1, oczekiwaneStrony:=1, epsg:=2180)
+            Assert.Contains("/Name (Arkusz 1)", tekst1)
+
+            ' 2. Wiele arkuszy + skorowidz + trasa skośna (arkusze obrócone)
+            Dim trasa As New List(Of List(Of PunktXY)) From {
+                New List(Of PunktXY) From {New PunktXY(400500, 500500), New PunktXY(404500, 504500)}
+            }
+            Dim planWiele As New PlanAtlasu(100, 100, 25000, z, trasa)
+            Assert.True(planWiele.Arkusze.Count >= 2)
+            Dim pdfWiele = Path.Combine(folder, "atlas_wiele.pdf")
+            AtlasPdf.Zapisz(pdfWiele, zadanie, planWiele, uklad, trasa, Nothing, CancellationToken.None, zeSkorowidzem:=True, dpi:=72)
+            Dim tekstWiele = SprawdzPoprawnoscGeoPdf(pdfWiele, oczekiwaneStrony:=planWiele.Arkusze.Count + 1, epsg:=2180)
+            Assert.Contains("/Name (Skorowidz)", tekstWiele)
+            Assert.Contains("/Name (Arkusz 1)", tekstWiele)
+            Assert.Contains("/Name (Arkusz 2)", tekstWiele)
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    Friend Shared Function SprawdzPoprawnoscGeoPdf(sciezkaPdf As String, oczekiwaneStrony As Integer, epsg As Integer) As String
+        Dim bajty = File.ReadAllBytes(sciezkaPdf)
+        Dim tekst = Encoding.Latin1.GetString(bajty)
+        Assert.StartsWith("%PDF-1.7", tekst)
+        Assert.Contains("/Extensions << /ADBE << /BaseVersion /1.7 /ExtensionLevel 3 >> >>", tekst)
+        Assert.Contains($"/Type /Pages /Count {oczekiwaneStrony}", tekst)
+        Assert.Contains("/VP [", tekst)
+        Assert.Contains("/Type /Viewport", tekst)
+        Assert.Contains("/Type /Measure", tekst)
+        Assert.Contains("/Subtype /GEO", tekst)
+        Assert.Contains("/LPTS [0 0 0 1 1 1 1 0]", tekst)
+        Assert.Contains("/GPTS [", tekst)
+        Assert.Contains("/GCS ", tekst)
+        Assert.Contains($"/EPSG {epsg}", tekst)
+
+        ' Walidacja startxref i offsetów w tabeli xref
+        Dim mStart = System.Text.RegularExpressions.Regex.Match(tekst, "startxref\r?\n(\d+)\r?\n%%EOF")
+        Assert.True(mStart.Success, "Brak sekcji startxref w PDF.")
+        Dim startXref = Integer.Parse(mStart.Groups(1).Value, Globalization.CultureInfo.InvariantCulture)
+        Assert.True(startXref > 0 AndAlso startXref < bajty.Length)
+
+        Dim sekcjaXref = tekst.Substring(startXref)
+        Assert.StartsWith("xref", sekcjaXref)
+        Dim linie = sekcjaXref.Split({vbCrLf, vbLf}, StringSplitOptions.RemoveEmptyEntries)
+        Dim naglowek = linie(1).Split(" "c)
+        Dim liczbaObiektow = Integer.Parse(naglowek(1), Globalization.CultureInfo.InvariantCulture)
+        Assert.True(liczbaObiektow > 3)
+
+        For i = 1 To liczbaObiektow - 1
+            Dim wpis = linie(2 + i)
+            Dim czesci = wpis.Split(" "c, StringSplitOptions.RemoveEmptyEntries)
+            Assert.Equal("n", czesci(2))
+            Dim offset = Integer.Parse(czesci(0), Globalization.CultureInfo.InvariantCulture)
+            Dim oczekiwanyPoczatek = $"{i} 0 obj"
+            Dim faktyczny = Encoding.ASCII.GetString(bajty, offset, oczekiwanyPoczatek.Length)
+            Assert.Equal(oczekiwanyPoczatek, faktyczny)
+        Next
+
+        Return tekst
+    End Function
 End Class

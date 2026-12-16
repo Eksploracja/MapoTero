@@ -905,6 +905,7 @@ Public Class FormKonwerterMapy
             _ostatniWynik = sciezkaWyjscia
             Dim cel = RozwiazCelWyniku()
             FormEksport.OstatnieWyniki.Zapamietaj({cel})
+            RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(cel, $"Konwerter ({rodzaj})")
             _prgPostep.Value = 100
             _lblStatus.ForeColor = StylOkien.SukcesTekst
             _lblStatus.Text = "Konwersja zakończona pomyślnie."
@@ -980,6 +981,7 @@ Public Class FormKonwerterMapy
             If wynik.WygenerowanePliki.Count = 1 AndAlso File.Exists(wynik.WygenerowanePliki(0)) Then
                 FormEksport.OstatnieWyniki.Zapamietaj(wynik.WygenerowanePliki)
             End If
+            RejestrPowiazanEksportow.ZarejestrujOperacjeGlobalnie(wynik.WygenerowanePliki, $"Konwerter ({formatOzi})", Guid.NewGuid().ToString("N"))
             _prgPostep.Value = 100
             _lblStatus.ForeColor = If(wynik.Bledy.Count = 0, StylOkien.SukcesTekst, StylOkien.OstrzezenieTekst)
             _lblStatus.Text = $"Zakończono: pomyślnie {wynik.Sukcesy} z {wynik.LaczniePlikow} map."
@@ -1064,6 +1066,7 @@ Public Class FormKonwerterMapy
             _ostatniWynik = sciezkaWyjscia
             Dim cel = RozwiazCelWyniku()
             FormEksport.OstatnieWyniki.Zapamietaj({cel})
+            RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(cel, $"Konwerter GeoTIFF ({rodzaj})")
             _prgPostep.Value = 100
             _lblStatus.ForeColor = StylOkien.SukcesTekst
             _lblStatus.Text = "Konwersja zakończona pomyślnie."

@@ -163,6 +163,10 @@ Public Class Form1
     Private ReadOnly _pioroDzialki As New Pen(Color.FromArgb(200, Color.DarkRed), 2)
     Private ReadOnly _pedzelFensa As New SolidBrush(Color.Transparent)
     Private ReadOnly _pioroFensa As New Pen(Color.FromArgb(220, Color.Black), 1) With {.DashStyle = Drawing2D.DashStyle.Dash}
+    Private ReadOnly _pedzelObszaru As New SolidBrush(Color.FromArgb(25, Color.RoyalBlue))
+    Private ReadOnly _pioroObszaru As New Pen(Color.FromArgb(220, Color.RoyalBlue), 2.5F)
+    Private ReadOnly _pedzelOtworuObszaru As New SolidBrush(Color.FromArgb(30, Color.Firebrick))
+    Private ReadOnly _pioroOtworuObszaru As New Pen(Color.FromArgb(200, Color.Firebrick), 1.5F) With {.DashStyle = Drawing2D.DashStyle.Dash}
     Private _obszarFensaWgs84 As RectLatLng?
     Private _zachowajObszarFensa As Boolean
     Private _wstrzymajPolaZasiegu As Boolean
@@ -426,6 +430,7 @@ Public Class Form1
         InicjalizujPrzyciskiMapy()
         UstawNazwyDostepnosci()
         InicjalizujNowaSesje()
+        InicjalizujKolejke()
         InicjalizujKreator()
         InicjalizujOrtoArchiwalne()
         InicjalizujKokpit()
@@ -466,6 +471,30 @@ Public Class Form1
         HelpToolStripMenuItem.DropDownItems.Insert(If(indeks >= 0, indeks + 1, HelpToolStripMenuItem.DropDownItems.Count), pozycja)
     End Sub
 
+    Private Sub DodajMenuBiblioteki()
+        Dim mojeMapy As New ToolStripMenuItem("Moje mapy…") With {
+            .Name = "MojeMapyToolStripMenuItem",
+            .ToolTipText = "Biblioteka pobranych map, sesji i mapa zasięgów"}
+        AddHandler mojeMapy.Click, Sub()
+                                       Using f As New FormBibliotekaMap(Me, 0)
+                                           f.ShowDialog(Me)
+                                       End Using
+                                   End Sub
+
+        Dim miejsceDysk As New ToolStripMenuItem("Miejsce na dysku…") With {
+            .Name = "MiejsceNaDyskuToolStripMenuItem",
+            .ToolTipText = "Analiza zajętości dysku przez mapy, sesje i bufory programu"}
+        AddHandler miejsceDysk.Click, Sub()
+                                          Using f As New FormBibliotekaMap(Me, 2)
+                                              f.ShowDialog(Me)
+                                          End Using
+                                      End Sub
+
+        NarzedziaToolStripMenuItem.DropDownItems.Insert(0, New ToolStripSeparator())
+        NarzedziaToolStripMenuItem.DropDownItems.Insert(0, miejsceDysk)
+        NarzedziaToolStripMenuItem.DropDownItems.Insert(0, mojeMapy)
+    End Sub
+
 #End Region
 
     Private Sub Form1_Load(sender As Object, e As EventArgs) Handles MyBase.Load
@@ -482,6 +511,8 @@ Public Class Form1
 
         UstalFolderyProgramu()
         Directory.CreateDirectory(FolderDownload)
+        RejestrPowiazanEksportow.DomyslnyRejestr = Program.UtworzRejestrPowiazan()
+        DodajMenuBiblioteki()
         'bufor kafli podkładu w folderze MapoTero zamiast wspólnego %LocalAppData%\GMap.NET - przed pierwszym użyciem mapy
         mapa.CacheLocation = Program.FolderBuforuKafli()
 
@@ -568,6 +599,9 @@ Public Class Form1
                 If w Is Nothing OrElse w.Zbior Is Nothing Then Return ("", "")
                 Return (w.Zbior.Nazwa, w.Warstwa)
             End Function)
+        AddHandler _ikonyPodgladuDrzewa.KliknietoProbke, AddressOf ObsluzKlikniecieProbkiWHistorii
+        _ikonyPodgladuDrzewa.CzyUlubiona = AddressOf CzyWezelUlubiony
+        AddHandler _ikonyPodgladuDrzewa.KliknietoGwiazdke, AddressOf ObsluzKlikniecieGwiazdki
         If _zestaw.Liczba > 0 Then
             Komunikat("Wczytano sesję pobierania z pliku conf.txt, warstwy: " & OpisWarstw() & ".", Color.Green)
         End If
@@ -594,7 +628,46 @@ Public Class Form1
         _zaladowany = True
     End Sub
 
+    Private _zamknijPoZatrzymaniuKolejki As Boolean
+
     Private Sub Form1_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
+        If KolejkaSesjiService.CzyPracujeJesliUtworzona Then
+            If _zamknijPoZatrzymaniuKolejki Then
+                e.Cancel = True
+                Return
+            End If
+            Dim odp = MessageBox.Show(Me, "Kolejka zadań nadal pracuje. Wstrzymać po bieżącym zadaniu i zamknąć program?" & vbCrLf & vbCrLf &
+                                      "Kliknij Nie, aby wrócić do programu.", "Kolejka zadań",
+                                      MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+            e.Cancel = True
+            If odp <> DialogResult.Yes Then
+                Return
+            End If
+            _zamknijPoZatrzymaniuKolejki = True
+            Komunikat("Wstrzymywanie kolejki po bieżącym zadaniu — program zamknie się automatycznie po jego ukończeniu.", Color.DarkOrange)
+            Dim handler As EventHandler(Of RaportZbiorczyKolejki) = Nothing
+            handler = Sub(s, r)
+                          RemoveHandler KolejkaSesjiService.Instancja.PrzebiegZakonczony, handler
+                          If Not Me.IsDisposed AndAlso Me.IsHandleCreated Then
+                              Try
+                                  Me.BeginInvoke(New Action(Sub()
+                                                                _zamknijPoZatrzymaniuKolejki = False
+                                                                If Not Me.IsDisposed Then Me.Close()
+                                                            End Sub))
+                              Catch
+                              End Try
+                          End If
+                      End Sub
+            AddHandler KolejkaSesjiService.Instancja.PrzebiegZakonczony, handler
+            KolejkaSesjiService.Instancja.Wstrzymaj(TrybZatrzymaniaKolejki.PoZadaniu)
+            If Not KolejkaSesjiService.CzyPracujeJesliUtworzona Then
+                RemoveHandler KolejkaSesjiService.Instancja.PrzebiegZakonczony, handler
+                _zamknijPoZatrzymaniuKolejki = False
+                e.Cancel = False
+            Else
+                Return
+            End If
+        End If
         _timerPodgladu.Stop()
         _timerPodgladu.Dispose()
         _przerwanie?.Cancel()
@@ -618,6 +691,10 @@ Public Class Form1
         _pioroDzialki.Dispose()
         _pedzelFensa.Dispose()
         _pioroFensa.Dispose()
+        _pedzelObszaru.Dispose()
+        _pioroObszaru.Dispose()
+        _pedzelOtworuObszaru.Dispose()
+        _pioroOtworuObszaru.Dispose()
         ZapamietajPolozenieMapy()
         Try
             Ustawienia.Zapisz(PlikLastsettings)
@@ -906,16 +983,34 @@ Public Class Form1
         mapa.Position = New PointLatLng(Wartosc(lblSrodekSzer.Text, 52.3), Wartosc(lblSrodekDlug.Text, 19.2))
         ZapamietajPolozenieMapy()
 
-        'obszar wzdłuż trasy zapisany w folderze sesji
+        'obszar wzdłuż trasy lub obszar geometryczny zapisany w folderze sesji
         _dzialkaKatastralna = Nothing
         _korytarz = Korytarz.ZFolderu(folder)
+        _poligonObszaru = Nothing
+        _zasiegPoligonu = New Zasieg()
+        _aktywnyObszarGeometryczny = Nothing
+        _zasiegObszaruGeometrycznego = New Zasieg()
         UsunKorytarzToolStripMenuItem.Enabled = _korytarz IsNot Nothing
         WyczyscZnaczniki()
         If _korytarz IsNot Nothing Then
             PokazKorytarz()
-        ElseIf Ustawienia.SiatkaSegmentowNaMapie Then
-            Dim s = BiezacaSiatka()
-            If s.Poprawna Then PokazZnaczniki(centruj:=False)
+        Else
+            Dim sSesji = c.SiatkaSesji()
+            Dim weryfikacja = GeometriaSesji.WeryfikujSesje(folder, c, sSesji, Ustawienia.Uklad)
+            If Not weryfikacja.Poprawny Then
+                Komunikat("Ostrzeżenie geometrii sesji: " & weryfikacja.Komunikat, Color.DarkRed)
+            ElseIf weryfikacja.Obszar IsNot Nothing AndAlso weryfikacja.Obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat Then
+                _aktywnyObszarGeometryczny = weryfikacja.Obszar
+                _zasiegObszaruGeometrycznego = sSesji.Obszar
+                If weryfikacja.Obszar.Rodzaj = RodzajObszaruPobierania.Poligon AndAlso weryfikacja.Obszar.Poligon IsNot Nothing Then
+                    _poligonObszaru = weryfikacja.Obszar.Poligon
+                    _zasiegPoligonu = sSesji.Obszar
+                End If
+            End If
+            If Ustawienia.SiatkaSegmentowNaMapie Then
+                Dim s = BiezacaSiatka()
+                If s.Poprawna Then PokazObszarNaMapie()
+            End If
         End If
 
         Komunikat("Wczytano ustawienia sesji z pliku conf.txt. Format graficzny pobieranych segmentów to " & Ustawienia.Format &
@@ -938,9 +1033,10 @@ Public Class Form1
         End If
 
         Dim c = BiezacaKonfiguracja()
+        Dim obszar = BiezacyObszarPobierania()
         Try
             Directory.CreateDirectory(FolderSesji)
-            c.Zapisz(FolderSesji & "conf.txt", KodowanieSystemowe())
+            GeometriaSesji.ZapiszPareSesjiAtomowo(FolderSesji, c, KodowanieSystemowe(), obszar)
             _cacheConfSciezka = ""
             _cacheConfObiekt = Nothing
             'obszar wzdłuż trasy - plik korytarz.txt obok conf.txt (bez korytarza - usunięcie nieaktualnego pliku)
@@ -981,7 +1077,35 @@ Public Class Form1
         For i = 0 To _zestaw.Liczba - 1
             c.Warstwy(i) = _zestaw(i).Nazwa
         Next
+        Dim obszar = BiezacyObszarPobierania()
+        Dim siatka = BiezacaSiatka()
+        If obszar IsNot Nothing AndAlso siatka IsNot Nothing AndAlso siatka.Poprawna Then
+            Dim plan = PlanSegmentowObszaru.Utworz(obszar, siatka, Ustawienia.Uklad)
+            c.IdentyfikatorPlanu = plan.IdentyfikatorPlanu
+            If obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszar.Rodzaj <> RodzajObszaruPobierania.Korytarz Then
+                c.WymaganaGeometria = GeometriaSesji.NazwaPlikuObszaru
+            End If
+        End If
         Return c
+    End Function
+
+    Friend Function BiezacyObszarPobierania() As ObszarPobierania
+        Dim siatka = BiezacaSiatka()
+        If _korytarz IsNot Nothing AndAlso _korytarz.Poprawny Then
+            Return ObszarPobierania.ZKorytarza(_korytarz)
+        End If
+        If _aktywnyObszarGeometryczny IsNot Nothing AndAlso
+           (_aktywnyObszarGeometryczny.Rodzaj = RodzajObszaruPobierania.Kolo OrElse _aktywnyObszarGeometryczny.Rodzaj = RodzajObszaruPobierania.Punkty) AndAlso
+           siatka IsNot Nothing AndAlso TenSamZasieg(siatka.Obszar, _zasiegObszaruGeometrycznego) Then
+            Return _aktywnyObszarGeometryczny
+        End If
+        If _poligonObszaru IsNot Nothing AndAlso siatka IsNot Nothing AndAlso TenSamZasieg(siatka.Obszar, _zasiegPoligonu) Then
+            Return ObszarPobierania.ZPoligonu(_poligonObszaru)
+        End If
+        If siatka IsNot Nothing AndAlso siatka.Poprawna Then
+            Return ObszarPobierania.ZProstokata(siatka.Obszar, Ustawienia.Uklad)
+        End If
+        Return Nothing
     End Function
 
     ''' <summary>
@@ -1156,6 +1280,8 @@ Public Class Form1
         End If
         If pokazZbior <> "" AndAlso ZnajdzZbior(pokazZbior) IsNot Nothing Then _biezacyZbior = pokazZbior
 
+        WczytajUlubioneIHistorieJesliTrzeba()
+        OdbudujIndeksWarstw()
         BudujDrzewo()
         RozwinZbioryWybranych(_biezacyZbior)
         PokazWarstwy()
@@ -1307,16 +1433,20 @@ Public Class Form1
         tvWarstwy.BeginUpdate()
         Try
             tvWarstwy.Nodes.Clear()
-            For Each g In _katalog.Grupy
-                Dim wezel = WezelGrupy(g, "", "", fraza, szukanie)
-                If wezel IsNot Nothing Then tvWarstwy.Nodes.Add(wezel)
-            Next
-            Dim dodane = WezelDodanychSerwerow(fraza, szukanie)
-            If dodane IsNot Nothing Then tvWarstwy.Nodes.Add(dodane)
+            If _widokKatalogu = WidokKatalogu.Wszystkie Then
+                For Each g In _katalog.Grupy
+                    Dim wezel = WezelGrupy(g, "", "", fraza, szukanie)
+                    If wezel IsNot Nothing Then tvWarstwy.Nodes.Add(wezel)
+                Next
+                Dim dodane = WezelDodanychSerwerow(fraza, szukanie)
+                If dodane IsNot Nothing Then tvWarstwy.Nodes.Add(dodane)
 
-            For Each wezel In tvWarstwy.WszystkieWezly().Where(Function(w) DrzewoWarstw.CzyGrupa(w)).ToList()
-                If szukanie OrElse _rozwinieteZbiory.Contains(wezel.Name) Then wezel.Expand()
-            Next
+                For Each wezel In tvWarstwy.WszystkieWezly().Where(Function(w) DrzewoWarstw.CzyGrupa(w)).ToList()
+                    If szukanie OrElse _rozwinieteZbiory.Contains(wezel.Name) Then wezel.Expand()
+                Next
+            Else
+                BudujWidokPlaski(fraza, szukanie)
+            End If
 
             'zaznaczenie sprzed przebudowy (np. po wpisaniu kolejnej litery w polu wyszukiwania)
             If kluczZaznaczonego <> "" Then
@@ -1330,6 +1460,8 @@ Public Class Form1
         tvWarstwy.UkryjPolaGrup()
         OdswiezZaznaczeniaDrzewa()
         OdswiezPrzyciskZwijania()
+        OdswiezNaglowekWidokuKatalogu()
+        OdswiezPustyStanKatalogu(szukanie)
         ' Przy wyszukiwaniu rozwijanie wszystkich grup przesuwało pasek przewijania na sam dół (do warstw zagranicznych).
         If szukanie AndAlso tvWarstwy.Nodes.Count > 0 AndAlso tvWarstwy.IsHandleCreated Then
             tvWarstwy.TopNode = tvWarstwy.Nodes(0)
@@ -1449,6 +1581,7 @@ Public Class Form1
             If wezel.ForeColor <> docelowyKolor Then wezel.ForeColor = docelowyKolor
             Dim docelowyOpis = TekstPodpowiedziWezla(w, info)
             If docelowyOpis <> "" AndAlso wezel.ToolTipText <> docelowyOpis Then wezel.ToolTipText = docelowyOpis
+            ZastosujOznaczenieUlubionejNaWezle(wezel, w)
             Return If(wybrana, 1, 0)
         End If
         Dim suma As Integer = 0
@@ -1530,6 +1663,7 @@ Public Class Form1
     Private Sub tvWarstwy_NodeMouseClick(sender As Object, e As TreeNodeMouseClickEventArgs) Handles tvWarstwy.NodeMouseClick
         If _ikonyPodgladuDrzewa IsNot Nothing AndAlso _ikonyPodgladuDrzewa.CzyPunktNaIkonie(e.Location) Then Exit Sub
         If e.Button <> MouseButtons.Left OrElse tvWarstwy.HitTest(e.Location).Location <> TreeViewHitTestLocations.Label Then Exit Sub
+        If TypeOf e.Node.Tag Is NiedostepnaWarstwaWDrzewie Then Exit Sub
         If DrzewoWarstw.CzyGrupa(e.Node) Then
             e.Node.Toggle()
         Else
@@ -1744,6 +1878,7 @@ Public Class Form1
         Dim indeksNowej As Integer = Enumerable.Range(0, _zestaw.Liczba).FirstOrDefault(
             Function(ix) _zestaw(ix).TaSama(zbior.Plik.Adres, w.Warstwa), _zestaw.Liczba - 1)
         PoZmianieWarstw(indeksNowej)
+        ZarejestrujUzycieWarstwyWHistorii(w)
 
         'rozmiar piksela wg najdokładniejszej warstwy kanapki (dawniej - wg ostatnio klikniętej)
         'dawne komunikaty o limicie 256 px serwera hgis.cartomatic.pl usunięte - serwer nie działa, a jego następca
@@ -3088,6 +3223,7 @@ Public Class Form1
 
     Private Async Sub RozpocznijPobieranie(odswiez As Boolean)
         If _przerwanie IsNot Nothing Then Exit Sub
+        If CzyKolejkaBlokujeRecznePobieranie() Then Exit Sub
         If PasekKreatoraOtwarty("Pobieranie segmentów") Then Exit Sub
         ZakonczWyborNaroznikow()
         'kontrola parametrów
@@ -3197,11 +3333,43 @@ Public Class Form1
             Exit Sub
         End If
         If Not PrzygotujFolderSesji() Then Exit Sub
+        ' Wielowoluminowa prognoza miejsca na dysku przed pobraniem segmentów (etap 3E.1)
+        If Not TrybTestowyBezSieci Then
+            Try
+                Dim szacSegBajty As Long = CLng(siatka.BokSegmentuPx) * CLng(siatka.BokSegmentuPx) \ 3
+                Dim prognoza = PrognozaMiejsca.Oblicz(
+                    New ZadanieZapotrzebowaniaMiejsca With {
+                        .FolderSesji = FolderSesji,
+                        .NoweSegmentyBajty = Math.Max(0L, liczbaSegmentow) * Math.Max(65536L, szacSegBajty)
+                    },
+                    Function(korzen)
+                        Try
+                            Dim di As New DriveInfo(korzen)
+                            Return If(di.IsReady, CType(di.AvailableFreeSpace, Long?), Nothing)
+                        Catch
+                            Return Nothing
+                        End Try
+                    End Function)
+                Dim niedobor = prognoza.FirstOrDefault(Function(w) w.CzyNiedobor)
+                If niedobor IsNot Nothing Then
+                    Dim odpM = MessageBox.Show(Me,
+                        $"Na dysku {niedobor.KorzenWoluminu} może zabraknąć miejsca: wolne {niedobor.WolneMiejsceBajty.GetValueOrDefault() / 1024.0 / 1024 / 1024:0.0} GB, " &
+                        $"szacowane zapotrzebowanie ok. {niedobor.SzczytDodatkowegoZapotrzebowaniaBajty / 1024.0 / 1024 / 1024:0.0} GB." & vbCrLf & vbCrLf &
+                        "Czy mimo to rozpocząć pobieranie?",
+                        "Mało miejsca na dysku", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+                    If odpM <> DialogResult.Yes Then Exit Sub
+                End If
+            Catch
+            End Try
+        End If
         _dataPobrania = MetadaneMapy.TekstDaty(Date.Today)
         ' bez conf.txt sesji nie da się wczytać ani wyeksportować - dawniej pobieranie szło dalej, a komunikat o błędzie
         ' zapisu kasowało późniejsze WyczyscBladSesji (MT-068)
         If Not ZapiszConf(False) Then Exit Sub
+        ZarejestrujZestawWHistorii(_zestaw.Warstwy)
 
+        Dim obszar = BiezacyObszarPobierania()
+        Dim planObszaru = If(obszar IsNot Nothing, PlanSegmentowObszaru.Utworz(obszar, siatka, Ustawienia.Uklad), Nothing)
         Dim zadanie As New ZadaniePobierania With {
             .AdresSerwera = _zestaw(0).Adres, .Warstwy = _zestaw.Nazwy(), .Krycia = _zestaw.Krycia(), .Adresy = _zestaw.Adresy(),
             .TrybyMieszania = _zestaw.TekstTrybowMieszania(),
@@ -3213,12 +3381,25 @@ Public Class Form1
             .LiczbaWatkow = Ustawienia.LiczbaWatkow, .LimitCzasuSekundy = Ustawienia.LimitCzasuSekundy,
             .ZachowajKafleWmts = Ustawienia.ZachowajKafleWmts, .JakoscJpegWmts = Ustawienia.JakoscJpegWmts,
             .Georeferencja = Ustawienia.OpcjeGeoreferencji(), .TrekBuddy = Ustawienia.TrekBuddy, .NazwaTrekBuddy = Ustawienia.NazwaTrekBuddy,
-            .Przezroczystosc = EfektywnaPrzezroczystosc(), .Korytarz = _korytarz, .Odswiez = odswiez, .ZapisujStanSegmentow = True}
-        ' obszar z poligonu: tylko segmenty przecinające poligon, dopóki zasięg siatki jest tym z poligonu (ręczne testy G7)
-        If _korytarz Is Nothing AndAlso _poligonObszaru IsNot Nothing AndAlso TenSamZasieg(siatka.Obszar, _zasiegPoligonu) Then
-            zadanie.PominSegment = _poligonObszaru.FiltrPominieciaSegmentow(siatka, Ustawienia.Uklad)
+            .Przezroczystosc = EfektywnaPrzezroczystosc(), .Korytarz = _korytarz, .PlanObszaru = planObszaru,
+            .Odswiez = odswiez, .ZapisujStanSegmentow = True}
+        If planObszaru IsNot Nothing AndAlso obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszar.Rodzaj <> RodzajObszaruPobierania.Korytarz Then
+            zadanie.PominSegment = planObszaru.FiltrPominieciaSegmentow()
         End If
         WyczyscStanSegmentow()
+
+        Dim blokadaSesji As WynikBlokadyZasobu = Nothing
+        If Directory.Exists(zadanie.Folder) Then
+            blokadaSesji = BlokadyZasobow.SprobujUzyskacSzczegolowo(zadanie.Folder, TrybBlokadyZasobu.Wylaczny)
+            If Not blokadaSesji.CzySukces Then
+                Dim komunikatBlokady = If(blokadaSesji.Stan = StanUzyskaniaBlokady.ZasobZajety,
+                                          "Folder sesji jest używany przez inną operację (np. kolejkę zadań lub czyszczenie buforów).",
+                                          "Nie można uzyskać blokady folderu sesji: " & blokadaSesji.Opis)
+                blokadaSesji.Dispose()
+                PokazBladSesji(komunikatBlokady)
+                Exit Sub
+            End If
+        End If
 
         btnPobierz.Enabled = False
         btnPrzerwij.Enabled = True
@@ -3252,6 +3433,7 @@ Public Class Form1
                 PokazBladSesji("Błąd pobierania: " & MetadaneMapy.MaskujSekrety(OpisBledu.Z(ex)))
             End If
         Finally
+            blokadaSesji?.Dispose()
             _cacheConfSciezka = ""
             _cacheConfObiekt = Nothing
             If _przerwanie Is przerwanie Then _przerwanie = Nothing
@@ -3446,6 +3628,7 @@ Public Class Form1
     End Sub
 
     Private Sub mapa_MouseMove(sender As Object, e As MouseEventArgs) Handles mapa.MouseMove
+        If ObsluzMyszSzkicuMove(e) Then Exit Sub
         Dim u = Ustawienia.Uklad
 
         'zmiana zasięgu siatki uchwytem; brak wciśniętego przycisku - mysz puszczona poza oknem programu
@@ -3453,8 +3636,8 @@ Public Class Form1
             If e.Button = MouseButtons.Left Then PrzeciagnijUchwyt(e) Else ZakonczPrzeciaganie(anuluj:=False)
         End If
 
-        'współrzędne zasięgu podczas przeciągania zaznaczenia (nie w trakcie pobierania - zmieniałoby zasięg pobieranej sesji)
-        If Ustawienia.EdycjaXY = False AndAlso _przerwanie Is Nothing AndAlso mapa.SelectedArea.IsEmpty = False Then
+        'współrzędne zasięgu podczas przeciągania zaznaczenia (nie w trakcie pobierania ani szkicu - zmieniałoby zasięg sesji)
+        If Not CzyTrybSzkicuObszaru AndAlso Ustawienia.EdycjaXY = False AndAlso _przerwanie Is Nothing AndAlso mapa.SelectedArea.IsEmpty = False Then
             'nowe zaznaczenie prostokąta zastępuje obszar wzdłuż trasy
             If _korytarz IsNot Nothing Then UsunKorytarz(False)
             If _siatkaWidoczna Then WyczyscZnaczniki()
@@ -3498,6 +3681,7 @@ Public Class Form1
     End Sub
 
     Private Sub mapa_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles mapa.MouseDoubleClick
+        If ObsluzMyszSzkicuDoubleClick(e) Then Exit Sub
         If _trybZaznaczania Then Exit Sub
         If e.Button = MouseButtons.Right Then
             mapa.Zoom -= 1
@@ -3522,13 +3706,14 @@ Public Class Form1
             Next
             overlay.Routes.Clear()
             For Each wielokat In overlay.Polygons
-                If wielokat.Fill Is _pedzelZewnetrzny OrElse wielokat.Fill Is _pedzelSiatki OrElse wielokat.Fill Is _pedzelDzialki OrElse wielokat.Fill Is _pedzelFensa Then wielokat.Fill = Nothing
-                If wielokat.Stroke Is _pioroZewnetrzne OrElse wielokat.Stroke Is _pioroSiatki OrElse wielokat.Stroke Is _pioroDzialki OrElse wielokat.Stroke Is _pioroFensa Then wielokat.Stroke = Nothing
+                If wielokat.Fill Is _pedzelZewnetrzny OrElse wielokat.Fill Is _pedzelSiatki OrElse wielokat.Fill Is _pedzelDzialki OrElse wielokat.Fill Is _pedzelFensa OrElse wielokat.Fill Is _pedzelObszaru OrElse wielokat.Fill Is _pedzelOtworuObszaru Then wielokat.Fill = Nothing
+                If wielokat.Stroke Is _pioroZewnetrzne OrElse wielokat.Stroke Is _pioroSiatki OrElse wielokat.Stroke Is _pioroDzialki OrElse wielokat.Stroke Is _pioroFensa OrElse wielokat.Stroke Is _pioroObszaru OrElse wielokat.Stroke Is _pioroOtworuObszaru Then wielokat.Stroke = Nothing
                 wielokat.Dispose()
             Next
             overlay.Polygons.Clear()
         Next
         mapa.Overlays.Clear()
+        _szkicOverlay = Nothing
     End Sub
 
     'znaczniki rzeczywistego zasięgu pobieranej mapy
@@ -3538,6 +3723,7 @@ Public Class Form1
     End Sub
 
     Private Sub mapa_MouseDown(sender As Object, e As MouseEventArgs) Handles mapa.MouseDown
+        If ObsluzMyszSzkicuDown(e) Then Exit Sub
         _poczatekKliknieciaProblemu = If(_pokazProblemy AndAlso Not _trybZaznaczania AndAlso e.Button = MouseButtons.Left AndAlso
                                        _uchwytPodKursorem Is Nothing, CType(e.Location, Point?), Nothing)
         _poleSzukaniaMiejsca?.ZamknijListe()
@@ -3566,7 +3752,7 @@ Public Class Form1
     End Function
 
     Private Sub mapa_OnSelectionChange(Selection As RectLatLng, ZoomToFit As Boolean) Handles mapa.OnSelectionChange
-        If _przerwanie IsNot Nothing OrElse Ustawienia.EdycjaXY Then
+        If _przerwanie IsNot Nothing OrElse Ustawienia.EdycjaXY OrElse CzyTrybSzkicuObszaru Then
             'zaznaczenie bez skutku - pozostawione na mapie nadpisywało potem pola XY przy każdym ruchu myszy
             If Not Selection.IsEmpty Then mapa.SelectedArea = RectLatLng.Empty
             Exit Sub
@@ -3576,6 +3762,10 @@ Public Class Form1
         If _podpowiedzZaznaczenia IsNot Nothing Then _podpowiedzZaznaczenia.Text = ""
         If _korytarz IsNot Nothing Then UsunKorytarz(False)
         _dzialkaKatastralna = Nothing
+        _aktywnyObszarGeometryczny = Nothing
+        _zasiegObszaruGeometrycznego = New Zasieg()
+        _poligonObszaru = Nothing
+        _zasiegPoligonu = New Zasieg()
         UstawObszarZZaznaczenia(Selection)
         _obszarFensaWgs84 = Selection
         _zasiegZaznaczonyMysza = ZasiegPolXY()
@@ -3591,7 +3781,9 @@ Public Class Form1
 
     ''' <summary>Czy zasięg siatki można zmieniać uchwytami: prostokątny obszar zaznaczany myszą, bez trwającego pobierania.</summary>
     Private Function UchwytyAktywne() As Boolean
-        Return _korytarz Is Nothing AndAlso Not Ustawienia.EdycjaXY AndAlso _przerwanie Is Nothing AndAlso Not _trybZaznaczania
+        Dim maGeometrie = _aktywnyObszarGeometryczny IsNot Nothing AndAlso
+                          (_aktywnyObszarGeometryczny.Rodzaj = RodzajObszaruPobierania.Kolo OrElse _aktywnyObszarGeometryczny.Rodzaj = RodzajObszaruPobierania.Punkty)
+        Return _korytarz Is Nothing AndAlso Not maGeometrie AndAlso _poligonObszaru Is Nothing AndAlso Not CzyTrybSzkicuObszaru AndAlso Not Ustawienia.EdycjaXY AndAlso _przerwanie Is Nothing AndAlso Not _trybZaznaczania
     End Function
 
     Private Sub mapa_OnMarkerEnter(item As GMapMarker) Handles mapa.OnMarkerEnter
@@ -3604,6 +3796,7 @@ Public Class Form1
     End Sub
 
     Private Sub mapa_MouseUp(sender As Object, e As MouseEventArgs) Handles mapa.MouseUp
+        If ObsluzMyszSzkicuUp(e) Then Return
         If _trybZaznaczania AndAlso e.Button = MouseButtons.Left Then
             PrzyjmijNaroznik(mapa.FromLocalToLatLng(e.X, e.Y))
             Return
@@ -3617,6 +3810,10 @@ Public Class Form1
 
     ''' <summary>Skróty klawiaturowe okna głównego (Esc dla uchwytu, Ctrl+F wyszukiwanie, Ctrl+D działki).</summary>
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If keyData = Keys.Escape AndAlso CzyTrybSzkicuObszaru Then
+            ZakonczSzkicObszaru(zastosuj:=False)
+            Return True
+        End If
         If keyData = Keys.Escape AndAlso _trybZaznaczania Then
             ZakonczWyborNaroznikow()
             Return True
@@ -3803,11 +4000,13 @@ Public Class Form1
         'przycisk zostaje aktywny - po przesunięciu mapy wraca do siatki (dawniej był wyłączany do następnej zmiany zasięgu)
 
         'rysowanie siatki segmentów lub korytarza pod pinezkami
+        Dim aktywnyObszar = BiezacyObszarPobierania()
         If _korytarz IsNot Nothing Then
             PokazKorytarz()
         ElseIf Ustawienia.SiatkaSegmentowNaMapie Then
             PokazSiatkeSegmentow()
         End If
+        PokazObrysObszaru(aktywnyObszar)
         If _dzialkaKatastralna IsNot Nothing Then
             PokazDzialke()
         End If
@@ -3820,6 +4019,8 @@ Public Class Form1
         Dim narozniki = {Tuple.Create(z.LewyGorny, "Lewy górny narożnik", 1, -1), Tuple.Create(z.PrawyGorny, "Prawy górny narożnik", 1, 1),
                          Tuple.Create(z.PrawyDolny, "Prawy dolny narożnik", -1, 1), Tuple.Create(z.LewyDolny, "Lewy dolny narożnik", -1, -1)}
         Dim edycja As Boolean = UchwytyAktywne()
+        Dim pokazNaroznikiProstokata As Boolean = edycja OrElse Ustawienia.EdycjaXY OrElse
+            aktywnyObszar Is Nothing OrElse aktywnyObszar.Rodzaj = RodzajObszaruPobierania.Prostokat OrElse aktywnyObszar.Rodzaj = RodzajObszaruPobierania.Korytarz
         If edycja Then
             'uchwyt środka dodawany pierwszy - przy małej siatce na ekranie uchwyty narożników i boków leżą nad nim
             Dim g = u.DoWgs84(z.Srodek)
@@ -3828,18 +4029,20 @@ Public Class Form1
             srodek.ToolTipText = "Środek siatki" & vbCrLf & "przeciągnij, aby przesunąć" & vbCrLf & "całą siatkę"
             warstwa.Markers.Add(srodek)
         End If
-        For Each n In narozniki
-            Dim g = u.DoWgs84(n.Item1)
-            Dim polozenie As New PointLatLng(g.Szerokosc, g.Dlugosc)
-            'prostokątny obszar można poszerzać i zawężać kwadratowymi uchwytami; obszar wzdłuż trasy - tylko pinezki
-            Dim znacznik As GMapMarker = If(edycja, DirectCast(New UchwytSiatki(polozenie, n.Item3, n.Item4), GMapMarker),
-                                                     New GMarkerGoogle(polozenie, GMarkerGoogleType.red_small))
-            znacznik.ToolTip = New GMapRoundedToolTip(znacznik)
-            znacznik.ToolTipText = n.Item2 & vbCrLf & "po uwzględnieniu" & vbCrLf & "rozmiaru segmentów " & vbCrLf &
-                                   "X: " & Liczba(n.Item1.X) & ", Y: " & Liczba(n.Item1.Y) &
-                                   If(edycja, vbCrLf & "przeciągnij, aby zmienić zasięg", "")
-            warstwa.Markers.Add(znacznik)
-        Next
+        If pokazNaroznikiProstokata Then
+            For Each n In narozniki
+                Dim g = u.DoWgs84(n.Item1)
+                Dim polozenie As New PointLatLng(g.Szerokosc, g.Dlugosc)
+                'prostokątny obszar można poszerzać i zawężać kwadratowymi uchwytami; obszar wzdłuż trasy - tylko pinezki
+                Dim znacznik As GMapMarker = If(edycja, DirectCast(New UchwytSiatki(polozenie, n.Item3, n.Item4), GMapMarker),
+                                                         New GMarkerGoogle(polozenie, GMarkerGoogleType.red_small))
+                znacznik.ToolTip = New GMapRoundedToolTip(znacznik)
+                znacznik.ToolTipText = n.Item2 & vbCrLf & "po uwzględnieniu" & vbCrLf & "rozmiaru segmentów " & vbCrLf &
+                                       "X: " & Liczba(n.Item1.X) & ", Y: " & Liczba(n.Item1.Y) &
+                                       If(edycja, vbCrLf & "przeciągnij, aby zmienić zasięg", "")
+                warstwa.Markers.Add(znacznik)
+            Next
+        End If
         If edycja Then
             Dim xSr As Double = (z.XDol + z.XGora) / 2, ySr As Double = (z.YLewy + z.YPrawy) / 2
             Dim boki = {Tuple.Create(New PunktXY(z.XGora, ySr), "Górna krawędź", 1, 0), Tuple.Create(New PunktXY(z.XDol, ySr), "Dolna krawędź", -1, 0),
@@ -3906,6 +4109,38 @@ Public Class Form1
         Dim warstwa As New GMapOverlay("siatka")
         mapa.Overlays.Add(warstwa)
 
+        Dim obszar = BiezacyObszarPobierania()
+        Dim jestObszarGeometryczny = obszar IsNot Nothing AndAlso
+                                     obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso
+                                     obszar.Rodzaj <> RodzajObszaruPobierania.Korytarz
+
+        If jestObszarGeometryczny Then
+            If s.ZbytDuza OrElse s.LiczbaSegmentow > MaksSegmentowKorytarzaNaBiezaco Then
+                Komunikat("Liczba segmentów w zasięgu przekracza " & MaksSegmentowKorytarzaNaBiezaco.ToString("N0") & " — na mapie pokazano obrys obszaru.", Color.DarkOrange)
+                Exit Sub
+            End If
+            Dim plan = PlanSegmentowObszaru.Utworz(obszar, s, u)
+            If plan.LiczbaWybranychSegmentow > MaksSegmentowNaMapie Then
+                Komunikat("Liczba segmentów w obszarze (" & plan.LiczbaWybranychSegmentow & ") przekracza limit wyświetlania siatki na mapie (" & MaksSegmentowNaMapie & "). Pokazano obrys obszaru.", Color.DarkOrange)
+                Exit Sub
+            End If
+            If txtKomunikaty.Text.StartsWith("Liczba segmentów", StringComparison.Ordinal) AndAlso txtKomunikaty.Text.Contains("przekracza") Then
+                Komunikat("Pokazano wybrane segmenty obszaru (" & plan.LiczbaWybranychSegmentow & " " & Odmiana(CInt(plan.LiczbaWybranychSegmentow), "segment", "segmenty", "segmentów") & ").", Color.Green)
+            End If
+            For Each poz In plan.WymienSegmentyDoPobrania()
+                Dim z = s.Segment(poz.Wiersz, poz.Kolumna)
+                Dim punkty As New List(Of PointLatLng)(4)
+                For Each n In {z.LewyGorny, z.PrawyGorny, z.PrawyDolny, z.LewyDolny}
+                    Dim g = u.DoWgs84(n)
+                    punkty.Add(New PointLatLng(g.Szerokosc, g.Dlugosc))
+                Next
+                warstwa.Polygons.Add(New GMapPolygon(punkty, "segment") With {
+                    .Fill = _pedzelSiatki,
+                    .Stroke = _pioroSiatki})
+            Next
+            Exit Sub
+        End If
+
         If s.LiczbaSegmentow > MaksSegmentowNaMapie Then
             Komunikat("Liczba segmentów (" & s.LiczbaSegmentow & ") przekracza limit wyświetlania siatki na mapie (" & MaksSegmentowNaMapie & "). Pokazano zewnętrzny zasięg.", Color.DarkOrange)
             Dim punktyZew As New List(Of PointLatLng)(4)
@@ -3936,6 +4171,70 @@ Public Class Form1
                     .Stroke = _pioroSiatki})
             Next
         Next
+    End Sub
+
+    ''' <summary>Rysuje na mapie obrys aktywnego obszaru nieprostokątnego (poligon, koło, bufory punktów).</summary>
+    Private Sub PokazObrysObszaru(obszar As ObszarPobierania)
+        If obszar Is Nothing OrElse Not obszar.Poprawny Then Exit Sub
+        If obszar.Rodzaj = RodzajObszaruPobierania.Prostokat OrElse obszar.Rodzaj = RodzajObszaruPobierania.Korytarz Then Exit Sub
+
+        Dim warstwa As New GMapOverlay("obszar_geometria")
+        mapa.Overlays.Add(warstwa)
+
+        Select Case obszar.Rodzaj
+            Case RodzajObszaruPobierania.Poligon
+                If obszar.Poligon Is Nothing Then Exit Sub
+                Dim rodzina = obszar.Poligon.WykrytyUklad
+                For Each wlk In obszar.Poligon.Wielokaty
+                    Dim zew = wlk.ObrysZewnetrzny.Wierzcholki.Select(
+                        Function(p)
+                            Dim g = ZestawPoligonow.PunktDoWgs84(rodzina, p)
+                            Return New PointLatLng(g.Polnoc, g.Wschod)
+                        End Function).ToList()
+                    If zew.Count >= 3 Then
+                        warstwa.Polygons.Add(New GMapPolygon(zew, "obrys_poligonu") With {
+                            .Fill = _pedzelObszaru,
+                            .Stroke = _pioroObszaru})
+                    End If
+                    For Each otwor In wlk.Dziury
+                        Dim pts = otwor.Wierzcholki.Select(
+                            Function(p)
+                                Dim g = ZestawPoligonow.PunktDoWgs84(rodzina, p)
+                                Return New PointLatLng(g.Polnoc, g.Wschod)
+                            End Function).ToList()
+                        If pts.Count >= 3 Then
+                            warstwa.Polygons.Add(New GMapPolygon(pts, "otwor_poligonu") With {
+                                .Fill = _pedzelOtworuObszaru,
+                                .Stroke = _pioroOtworuObszaru})
+                        End If
+                    Next
+                Next
+
+            Case RodzajObszaruPobierania.Kolo
+                If obszar.SrodekKola.HasValue AndAlso obszar.PromienMetry > 0 Then
+                    DodajOkragDoWarstwy(warstwa, obszar.SrodekKola.Value, obszar.PromienMetry, "obrys_kola")
+                End If
+
+            Case RodzajObszaruPobierania.Punkty
+                If obszar.PromienMetry > 0 Then
+                    For Each pt In obszar.PunktyWgs84
+                        DodajOkragDoWarstwy(warstwa, pt, obszar.PromienMetry, "obrys_punktu")
+                    Next
+                End If
+        End Select
+    End Sub
+
+    Private Sub DodajOkragDoWarstwy(warstwa As GMapOverlay, srodek As PunktGeo, promienMetry As Double, nazwa As String)
+        Dim obwod As New List(Of PointLatLng)(36)
+        Dim dLat = (promienMetry / 6371000.0) * (180.0 / Math.PI)
+        Dim dLon = dLat / Math.Max(0.05, Math.Cos(srodek.Szerokosc * Math.PI / 180.0))
+        For kat = 0 To 35
+            Dim rad = kat * 10.0 * Math.PI / 180.0
+            obwod.Add(New PointLatLng(srodek.Szerokosc + dLat * Math.Sin(rad), srodek.Dlugosc + dLon * Math.Cos(rad)))
+        Next
+        warstwa.Polygons.Add(New GMapPolygon(obwod, nazwa) With {
+            .Fill = _pedzelObszaru,
+            .Stroke = _pioroObszaru})
     End Sub
 
     ''' <summary>
@@ -4028,13 +4327,14 @@ Public Class Form1
         If zestaw Is Nothing OrElse zestaw.Wielokaty.Count = 0 Then Return
         _korytarz = Nothing
         _dzialkaKatastralna = Nothing
+        _aktywnyObszarGeometryczny = Nothing
+        _zasiegObszaruGeometrycznego = New Zasieg()
         UsunKorytarzToolStripMenuItem.Enabled = False
         Dim z = ZaokraglonyZasieg(zestaw.ZasiegWUkladzie(Ustawienia.Uklad))
         WpiszPolaZasiegu(Liczba(z.XDol), Liczba(z.YLewy), Liczba(z.XGora), Liczba(z.YPrawy))
         _poligonObszaru = zestaw
         _zasiegPoligonu = z
-        WyczyscZnaczniki()
-        PokazZnaczniki(centruj:=True)
+        PokazObszarNaMapie()
         Komunikat("Wczytano obszar poligonu: " & Path.GetFileName(plik) & " (" & zestaw.Wielokaty.Count &
                   " obiektów). Program pobierze tylko segmenty przecinające poligon.", Color.Green)
     End Sub
@@ -4042,6 +4342,7 @@ Public Class Form1
     ' poligon ostatnio wczytanego obszaru i zasięg, który z niego wyznaczono - filtr segmentów działa tylko przy tym zasięgu
     Private _poligonObszaru As ZestawPoligonow
     Private _zasiegPoligonu As Zasieg
+    Private _zasiegObszaruGeometrycznego As Zasieg
 
     Private Shared Function TenSamZasieg(a As Zasieg, b As Zasieg) As Boolean
         Const tolerancja As Double = 0.000001
@@ -4595,6 +4896,7 @@ Public Class Form1
             Dim bylaPusta As Boolean = _zestaw.Liczba = 0
             _zestaw = wynikBudowy.Zestaw
             PoZmianieWarstw(Math.Max(0, _zestaw.Liczba - 1))
+            ZarejestrujZestawWHistorii(_zestaw.Warstwy)
             opisPiksela = DobierzRozmiarPiksela(bylaPusta)
             DobierzBokSegmentu(bylaPusta)
         End If
@@ -4659,7 +4961,7 @@ Public Class Form1
 
     Private Sub ZapiszGotowyStylDoPliku(styl As SzablonMapy)
         If styl Is Nothing Then Exit Sub
-        Dim sciezka = Path.Combine(If(String.IsNullOrEmpty(FolderDanych), AppDomain.CurrentDomain.BaseDirectory, FolderDanych), SzablonyWlasne.NazwaPliku)
+        Dim sciezka = Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)
         Dim lista As List(Of SzablonMapy)
         Try
             lista = SzablonyWlasne.Wczytaj(sciezka)

@@ -31,16 +31,18 @@ Public NotInheritable Class AtlasPdf
                 Dim zapisane = 0
                 If zeSkorowidzem Then
                     token.ThrowIfCancellationRequested()
-                    Using strona = RysujStrone(plan, Nothing, uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi)
-                        pdf.DodajStrone(EksportMapy.Koduj(strona, False, jakosc), strona.Width, strona.Height)
+                    Using strona = RysujStrone(plan, Nothing, uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, wektory:=zadanie.NakladkiWektorowe)
+                        Dim geo = GeoreferencjaStrony(plan, Nothing, uklad, strona.Width, strona.Height, doceloweDpi)
+                        pdf.DodajStrone(EksportMapy.Koduj(strona, False, jakosc), strona.Width, strona.Height, geo)
                     End Using
                     zapisane += 1
                     postep?.Report(zapisane)
                 End If
                 For Each nr In numery
                     token.ThrowIfCancellationRequested()
-                    Using strona = RysujStrone(plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, heksy:=zadanie.SiatkaHeksagonalna, siatkaKm:=zadanie.SiatkaKilometrowa)
-                        pdf.DodajStrone(EksportMapy.Koduj(strona, False, jakosc), strona.Width, strona.Height)
+                    Using strona = RysujStrone(plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, heksy:=zadanie.SiatkaHeksagonalna, siatkaKm:=zadanie.SiatkaKilometrowa, wektory:=zadanie.NakladkiWektorowe)
+                        Dim geo = GeoreferencjaStrony(plan, plan.Arkusze(nr - 1), uklad, strona.Width, strona.Height, doceloweDpi)
+                        pdf.DodajStrone(EksportMapy.Koduj(strona, False, jakosc), strona.Width, strona.Height, geo)
                     End Using
                     zapisane += 1
                     postep?.Report(zapisane)
@@ -82,7 +84,7 @@ Public NotInheritable Class AtlasPdf
         If zeSkorowidzem Then
             token.ThrowIfCancellationRequested()
             Dim sciezka = Path.Combine(folder, $"{baza}_00_skorowidz{ext}")
-            ZapiszObrazStrony(sciezka, plan, Nothing, uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, czyPng, jakosc)
+            ZapiszObrazStrony(sciezka, plan, Nothing, uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, czyPng, jakosc, wektory:=zadanie.NakladkiWektorowe)
             pliki.Add(sciezka)
             zapisane += 1
             postep?.Report(zapisane)
@@ -90,7 +92,7 @@ Public NotInheritable Class AtlasPdf
         For Each nr In numery
             token.ThrowIfCancellationRequested()
             Dim sciezka = Path.Combine(folder, $"{baza}_{nr.ToString("D" & cyfry, CultureInfo.InvariantCulture)}{ext}")
-            ZapiszObrazStrony(sciezka, plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, czyPng, jakosc, zadanie.SiatkaHeksagonalna, zadanie.SiatkaKilometrowa)
+            ZapiszObrazStrony(sciezka, plan, plan.Arkusze(nr - 1), uklad, warstwy, trasa, zrodla, zadanie.KorekcjaMip, doceloweDpi, czyPng, jakosc, zadanie.SiatkaHeksagonalna, zadanie.SiatkaKilometrowa, zadanie.NakladkiWektorowe)
             pliki.Add(sciezka)
             zapisane += 1
             postep?.Report(zapisane)
@@ -102,10 +104,11 @@ Public NotInheritable Class AtlasPdf
                                          warstwy As List(Of WarstwaEksportu), trasa As IReadOnlyList(Of List(Of PunktXY)),
                                          zrodla As String, korekta As OpcjeKorekcjiMip, dpi As Double, czyPng As Boolean, jakosc As Integer,
                                          Optional heksy As NakladkaHeksagonalna = Nothing,
-                                         Optional siatkaKm As ParametrySiatkiKilometrowej = Nothing)
+                                         Optional siatkaKm As ParametrySiatkiKilometrowej = Nothing,
+                                         Optional wektory As ZestawNakladekWektorowych = Nothing)
         Dim tmp = sciezka & "." & Guid.NewGuid().ToString("N") & ".tmp"
         Try
-            Using strona = RysujStrone(plan, arkusz, uklad, warstwy, trasa, zrodla, korekta, dpi, heksy:=heksy, siatkaKm:=siatkaKm)
+            Using strona = RysujStrone(plan, arkusz, uklad, warstwy, trasa, zrodla, korekta, dpi, heksy:=heksy, siatkaKm:=siatkaKm, wektory:=wektory)
                 File.WriteAllBytes(tmp, EksportMapy.Koduj(strona, czyPng, jakosc, Color.White, CSng(dpi)))
             End Using
             File.Move(tmp, sciezka, overwrite:=True)
@@ -131,7 +134,7 @@ Public NotInheritable Class AtlasPdf
         Dim efektywneDpi = Math.Min(Math.Clamp(dpiPodgladu, 60, 200), Math.Max(25.0, maksDpi))
         Return RysujStrone(plan, arkusz, uklad, zadanie.WarstwyRenderowania(), trasa,
                            String.Join(", ", zadanie.Metadane.Zrodla), zadanie.KorekcjaMip, efektywneDpi, podkladPodgladu, zadanie.SiatkaHeksagonalna,
-                           zadanie.SiatkaKilometrowa)
+                           zadanie.SiatkaKilometrowa, zadanie.NakladkiWektorowe)
     End Function
 
     Public Shared Function CzyArkuszPokryty(arkusz As ArkuszAtlasu, ukladAtlasu As UkladWspolrzednych,
@@ -299,6 +302,32 @@ Public NotInheritable Class AtlasPdf
         Return (geom.Mapa, obrysy)
     End Function
 
+    Private Shared Function GeoreferencjaStrony(plan As PlanAtlasu, arkusz As ArkuszAtlasu, uklad As UkladWspolrzednych,
+                                               szerPx As Integer, wysPx As Integer, dpiStrony As Double) As ObszarGeoPdf
+        Dim szerPt = GeoreferencjaPdf.MmNaPunkty(plan.SzerokoscMm)
+        Dim wysPt = GeoreferencjaPdf.MmNaPunkty(plan.WysokoscMm)
+        If arkusz Is Nothing Then
+            Dim geom = GeometriaSkorowidza(plan, szerPx, wysPx)
+            If geom.Obrot IsNot Nothing Then
+                Return GeoreferencjaPdf.ZArkusza("Skorowidz", szerPt, wysPt, szerPx, wysPx,
+                                                 geom.Pole.Left, geom.Pole.Top, geom.Pole.Right, geom.Pole.Bottom,
+                                                 geom.Obrot, uklad)
+            End If
+            Return GeoreferencjaPdf.ZeZasiegu("Skorowidz", szerPt, wysPt, szerPx, wysPx,
+                                              geom.Pole.Left, geom.Pole.Top, geom.Pole.Right, geom.Pole.Bottom,
+                                              geom.Zasieg, uklad)
+        End If
+
+        Dim px As Func(Of Double, Integer) = Function(mm) CInt(Math.Round(mm * dpiStrony / 25.4))
+        Dim lewyPx = px(plan.LewyMarginesMm)
+        Dim goraPx = px(plan.MarginesStronyMm)
+        Dim prawoPx = px(plan.SzerokoscMm - plan.MarginesStronyMm)
+        Dim dolPx = px(plan.WysokoscMm - plan.StopkaMm)
+        Return GeoreferencjaPdf.ZArkusza($"Arkusz {arkusz.Numer}", szerPt, wysPt, szerPx, wysPx,
+                                         lewyPx, goraPx, prawoPx, dolPx,
+                                         arkusz, uklad)
+    End Function
+
     Private Shared Function GeometriaSkorowidza(plan As PlanAtlasu, szerPx As Integer, wysPx As Integer) As (Mapa As Rectangle, Zasieg As Zasieg, Pole As RectangleF, Obrot As ArkuszAtlasu)
         Dim margines = CInt(Math.Round(PlanAtlasu.MarginesMm * szerPx / plan.SzerokoscMm))
         Dim gora = CInt(Math.Round(23.0 * wysPx / plan.WysokoscMm))
@@ -331,7 +360,8 @@ Public NotInheritable Class AtlasPdf
                                        zrodla As String, korekta As OpcjeKorekcjiMip, dpiStrony As Double,
                                        Optional podkladPodgladu As (Obraz As Bitmap, Zasieg As Zasieg, Uklad As UkladWspolrzednych)? = Nothing,
                                        Optional heksy As NakladkaHeksagonalna = Nothing,
-                                       Optional siatkaKm As ParametrySiatkiKilometrowej = Nothing) As Bitmap
+                                       Optional siatkaKm As ParametrySiatkiKilometrowej = Nothing,
+                                        Optional wektory As ZestawNakladekWektorowych = Nothing) As Bitmap
         Dim trybKm = If(siatkaKm IsNot Nothing, siatkaKm.TrybMieszania, TrybMieszania.Zwykly)
         Dim px As Func(Of Double, Integer) = Function(mm) CInt(Math.Round(mm * dpiStrony / 25.4))
         Dim pxF As Func(Of Double, Single) = Function(mm) Math.Max(1.0F, CSng(mm * dpiStrony / 25.4))
@@ -446,6 +476,21 @@ Public NotInheritable Class AtlasPdf
                     For Each pts In linieStrony
                         g.DrawLines(slad, pts)
                     Next
+                End If
+                If wektory IsNot Nothing AndAlso wektory.MaAktywne Then
+                    ' własne nakładki wektorowe: arkusze (także obrócone wzdłuż trasy) i skorowidz, wewnątrz obcięcia do pola mapy
+                    Dim doMapy As Func(Of PunktXY, PunktXY) =
+                        Function(p) If(arkusz IsNot Nothing, arkusz.DoMapy(p), If(obrotSkorowidza IsNot Nothing, obrotSkorowidza.DoMapy(p), p))
+                    Dim naroznikiGeo = {uklad.DoWgs84(doMapy(New PunktXY(z.XGora, z.YLewy))), uklad.DoWgs84(doMapy(New PunktXY(z.XGora, z.YPrawy))),
+                                        uklad.DoWgs84(doMapy(New PunktXY(z.XDol, z.YLewy))), uklad.DoWgs84(doMapy(New PunktXY(z.XDol, z.YPrawy)))}
+                    Dim zakresGeo As New ZakresAABB(naroznikiGeo.Min(Function(n) n.Dlugosc), naroznikiGeo.Min(Function(n) n.Szerokosc),
+                                                    naroznikiGeo.Max(Function(n) n.Dlugosc), naroznikiGeo.Max(Function(n) n.Szerokosc))
+                    RendererNakladekWektorowych.RysujNaGraphics(g, wektory, zakresGeo,
+                        Function(geo)
+                            Dim xy = uklad.ZWgs84(geo)
+                            Return doStrony(If(arkusz Is Nothing, przeksztalcNaSkorowidz(xy), arkusz.NaArkusz(xy)))
+                        End Function,
+                        strona.Width, strona.Height, CSng(dpiStrony / 150.0), 0, 0, True)
                 End If
                 If arkusz Is Nothing Then
                     For Each a In plan.Arkusze
@@ -701,17 +746,23 @@ Public NotInheritable Class AtlasPdf
         Public Sub New(plik As Stream, plan As PlanAtlasu)
             _plik = plik
             _rozmiar = FormattableString.Invariant($"{plan.SzerokoscMm * 72 / 25.4:0.#####} {plan.WysokoscMm * 72 / 25.4:0.#####}")
-            Pisz("%PDF-1.4" & vbLf)
-            Obiekt(1, "<< /Type /Catalog /Pages 2 0 R >>")
+            Pisz("%PDF-1.7" & vbLf)
+            Obiekt(1, "<< /Type /Catalog /Pages 2 0 R /Extensions << /ADBE << /BaseVersion /1.7 /ExtensionLevel 3 >> >> >>")
         End Sub
 
-        Public Sub DodajStrone(jpeg As Byte(), szer As Integer, wys As Integer)
+        Public Sub DodajStrone(jpeg As Byte(), szer As Integer, wys As Integer, Optional geo As ObszarGeoPdf = Nothing)
             Dim nr = _offsety.Count
             _strony.Add(nr)
-            Obiekt(nr, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_rozmiar}] /Resources << /XObject << /Mapa {nr + 1} 0 R >> >> /Contents {nr + 2} 0 R >>")
+            Dim vpWpis = If(geo IsNot Nothing, $" /VP [{nr + 3} 0 R]", "")
+            Obiekt(nr, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_rozmiar}]{vpWpis} /Resources << /XObject << /Mapa {nr + 1} 0 R >> >> /Contents {nr + 2} 0 R >>")
             ZapiszStrumien(nr + 1, $"/Type /XObject /Subtype /Image /Width {szer} /Height {wys} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode", jpeg)
             Dim wymiar = _rozmiar.Split(" "c)
             ZapiszStrumien(nr + 2, "", Encoding.ASCII.GetBytes($"q {wymiar(0)} 0 0 {wymiar(1)} 0 0 cm /Mapa Do Q"))
+            If geo IsNot Nothing Then
+                Obiekt(nr + 3, GeoreferencjaPdf.SlownikViewport(geo, nr + 4))
+                Obiekt(nr + 4, GeoreferencjaPdf.SlownikMeasure(geo, nr + 5))
+                Obiekt(nr + 5, GeoreferencjaPdf.SlownikGcs(geo.Uklad))
+            End If
         End Sub
 
         Public Sub Zakoncz()
@@ -738,7 +789,9 @@ Public NotInheritable Class AtlasPdf
         End Sub
 
         Private Sub PoczatekObiektu(nr As Integer)
-            If nr = _offsety.Count Then _offsety.Add(0)
+            While _offsety.Count <= nr
+                _offsety.Add(0)
+            End While
             _offsety(nr) = _plik.Position
             Pisz($"{nr} 0 obj{vbLf}")
         End Sub

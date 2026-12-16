@@ -831,4 +831,74 @@ Public Class EksportTesty
         End Try
     End Sub
 
+    <Fact>
+    Public Sub EksportArkuszGeoPdf_BezRamkiIZRamka_TworzyPoprawnyGeoPdf()
+        Dim folder = NowyFolder()
+        Try
+            UtworzSegmenty(folder, "png", Sub(g, w, k) g.Clear(Color.FromArgb(255, 40 * w, 50 * k, 180)))
+
+            ' 1. Bez ramki
+            Dim plikPdf = folder & "arkusz.pdf"
+            Dim z = Zadanie(RodzajEksportu.GeoTiff, Zrodlo(folder, "png"), plikPdf)
+            z.FormatArkusza = FormatArkusza.GeoPdf
+            EksportMapy.Eksportuj(z, Nothing, CancellationToken.None)
+
+            Assert.True(File.Exists(plikPdf))
+            Dim tekst1 = PlanAtlasuTesty.SprawdzPoprawnoscGeoPdf(plikPdf, oczekiwaneStrony:=1, epsg:=2180)
+            Assert.Contains("/Filter /DCTDecode", tekst1)
+            Assert.Contains("/Name (Mapa)", tekst1)
+
+            ' Sprawdź, że GPTS odpowiada zasięgowi siatki
+            Dim mGpts1 = System.Text.RegularExpressions.Regex.Match(tekst1, "/GPTS \[([^\]]+)\]")
+            Assert.True(mGpts1.Success)
+            Dim gpts1 = mGpts1.Groups(1).Value.Split(" "c, StringSplitOptions.RemoveEmptyEntries).
+                Select(Function(s) Double.Parse(s, Globalization.CultureInfo.InvariantCulture)).ToArray()
+            Dim ldOczek = z.Uklad.DoWgs84(z.Zrodlo.ZasiegMapy.LewyDolny)
+            Assert.True(Math.Abs(ldOczek.Szerokosc - gpts1(0)) < 0.000001)
+            Assert.True(Math.Abs(ldOczek.Dlugosc - gpts1(1)) < 0.000001)
+
+            ' 2. Z ramką arkusza (BBox wewnątrz marginesów, GPTS nadal dla zasięgu samej mapy)
+            Dim plikRamka = folder & "arkusz_ramka.pdf"
+            Dim zRamka = Zadanie(RodzajEksportu.GeoTiff, Zrodlo(folder, "png"), plikRamka)
+            zRamka.FormatArkusza = FormatArkusza.GeoPdf
+            zRamka.SiatkaKilometrowa = New ParametrySiatkiKilometrowej With {.TylkoRamka = True, .BialyMarginesMm = 10}
+            EksportMapy.Eksportuj(zRamka, Nothing, CancellationToken.None)
+
+            Assert.True(File.Exists(plikRamka))
+            Dim tekst2 = PlanAtlasuTesty.SprawdzPoprawnoscGeoPdf(plikRamka, oczekiwaneStrony:=1, epsg:=2180)
+            Assert.Contains("/Filter /DCTDecode", tekst2)
+
+            Dim mBbox = System.Text.RegularExpressions.Regex.Match(tekst2, "/BBox \[([^\]]+)\]")
+            Assert.True(mBbox.Success)
+            Dim bbox = mBbox.Groups(1).Value.Split(" "c, StringSplitOptions.RemoveEmptyEntries).
+                Select(Function(s) Double.Parse(s, Globalization.CultureInfo.InvariantCulture)).ToArray()
+            Assert.True(bbox(0) > 0 AndAlso bbox(1) > 0, "Ramka powinna odsunąć /BBox od krawędzi strony.")
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub ZapisGeoPdf_BardzoDuzyWymiar_SkalujeMediaBoxDoLimitu14400Pt()
+        Dim folder = NowyFolder()
+        Try
+            Dim plikPdf = folder & "duzy.pdf"
+            ' 40 000 px przy 150 DPI daje 19 200 pt (> 14 400 pt)
+            Using zapis As New ZapisGeoPdf(plikPdf, 40000, 100, 70, UkladWspolrzednych.PL1992, Siatka2x2().ZasiegSiatki, dpi:=150)
+                Assert.Equal(14400.0, zapis.SzerokoscStronyPt, 3)
+                Assert.True(zapis.WysokoscStronyPt < 100.0)
+                Dim wiersz(40000 * 3 - 1) As Byte
+                For y = 0 To 99
+                    zapis.ZapiszWiersze(wiersz, 1)
+                Next
+                zapis.Zakoncz()
+            End Using
+
+            Dim tekst = PlanAtlasuTesty.SprawdzPoprawnoscGeoPdf(plikPdf, oczekiwaneStrony:=1, epsg:=2180)
+            Assert.Contains("/MediaBox [0 0 14400 ", tekst)
+        Finally
+            Usun(folder)
+        End Try
+    End Sub
+
 End Class

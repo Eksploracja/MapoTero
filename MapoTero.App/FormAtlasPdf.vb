@@ -44,7 +44,15 @@ Friend NotInheritable Class FormAtlasPdf
     Private ReadOnly _obszarBtn As New Button With {.Text = "Obszar sesji", .AutoSize = True, .Enabled = False}
     Private ReadOnly _trasaSesjiBtn As New Button With {.Text = "Trasa z sesji", .AutoSize = True, .Enabled = False}
     Private ReadOnly _warstwy As New Button With {.Text = "Warstwy i korekta…", .Width = 304, .Height = 28, .Enabled = False}
+    Private ReadOnly _wektoryBtn As New Button With {.Text = "Nakładki wektorowe…", .Width = 304, .Height = 28}
     Private _kompozycja As New List(Of WarstwaAtlasu)
+    Private _nakladkiWektorowe As New ZestawNakladekWektorowych()
+
+    Friend ReadOnly Property NakladkiWektorowe As ZestawNakladekWektorowych
+        Get
+            Return _nakladkiWektorowe
+        End Get
+    End Property
     Private ReadOnly _skorowidz As New CheckBox With {.Text = "Skorowidz jako pierwsza strona", .AutoSize = True}
     Private ReadOnly _autoobrotSkorowidza As New CheckBox With {.Text = "Autoobrót skorowidza o 90°", .AutoSize = True}
     Private ReadOnly _ramka As New CheckBox With {.Text = "Cienka ramka wokół mapy", .AutoSize = True}
@@ -127,13 +135,15 @@ Friend NotInheritable Class FormAtlasPdf
 
     Public Sub New(folder As String, Optional wstepneWarstwy As List(Of WarstwaAtlasu) = Nothing, Optional plikTrasy As String = "",
                    Optional oczekujaceZadanie As ZadaniePobierania = Nothing, Optional wstepneHeksy As NakladkaHeksagonalna = Nothing,
-                   Optional wstepnaSiatkaKm As ParametrySiatkiKilometrowej = Nothing)
+                   Optional wstepnaSiatkaKm As ParametrySiatkiKilometrowej = Nothing,
+                   Optional wstepneWektory As ZestawNakladekWektorowych = Nothing)
         _folderStartowy = folder
         _wstepneWarstwy = wstepneWarstwy
         _poczatkowyPlikTrasy = If(plikTrasy, "")
         _oczekujaceZadanie = oczekujaceZadanie
         _wstepneHeksy = wstepneHeksy
         _wstepnaSiatkaKm = wstepnaSiatkaKm
+        If wstepneWektory IsNot Nothing Then _nakladkiWektorowe = wstepneWektory
         Text = "Atlas PDF"
         KeyPreview = True
         StartPosition = FormStartPosition.CenterParent
@@ -158,9 +168,11 @@ Friend NotInheritable Class FormAtlasPdf
         przyciskiZrodla.Controls.Add(_obszarBtn, 0, 1)
         przyciskiZrodla.Controls.Add(_trasaSesjiBtn, 1, 1)
         _warstwy.Margin = New Padding(0, 2, 0, 2)
+        _wektoryBtn.Margin = New Padding(0, 2, 0, 2)
+        AktualizujPrzyciskWektorow()
 
         Naglowek("Źródło mapy", pierwszy:=True)
-        _opcje.Controls.AddRange({przyciskiZrodla, _zrodlo, _warstwy})
+        _opcje.Controls.AddRange({przyciskiZrodla, _zrodlo, _warstwy, _wektoryBtn})
 
         Naglowek("Papier, skala i jakość")
         _format.DropDownWidth = 210
@@ -440,6 +452,7 @@ Friend NotInheritable Class FormAtlasPdf
                                                       If Not _aktualizujeKontrolki Then Zaplanuj()
                                                   End Sub
         AddHandler _warstwy.Click, AddressOf EdytujWarstwy
+        AddHandler _wektoryBtn.Click, AddressOf EdytujNakladkiWektorowe
         AddHandler _ramka.CheckedChanged, Sub()
                                               If Not _aktualizujeKontrolki Then Zaplanuj()
                                           End Sub
@@ -947,6 +960,26 @@ Friend NotInheritable Class FormAtlasPdf
         End Using
     End Sub
 
+    Private Sub EdytujNakladkiWektorowe(sender As Object, e As EventArgs)
+        Using okno As New FormNakladkiWektorowe(_nakladkiWektorowe)
+            If okno.ShowDialog(Me) <> DialogResult.OK Then Return
+            _nakladkiWektorowe = okno.Zestaw
+            AktualizujPrzyciskWektorow()
+            If _zadanie IsNot Nothing Then _zadanie.NakladkiWektorowe = _nakladkiWektorowe
+            KolejkujPodglad()
+        End Using
+    End Sub
+
+    Private Sub AktualizujPrzyciskWektorow()
+        Dim aktywne = _nakladkiWektorowe.Warstwy.Where(Function(w) w.Widoczna AndAlso w.LiczbaObiektow > 0).ToList()
+        If aktywne.Count = 0 Then
+            _wektoryBtn.Text = "Nakładki wektorowe…"
+        Else
+            Dim suma = aktywne.Sum(Function(w) w.LiczbaObiektow)
+            _wektoryBtn.Text = $"Nakładki wektorowe ({aktywne.Count}, {suma} ob.)…"
+        End If
+    End Sub
+
     Private Sub PokazZrodlo()
         Dim nazwa = If(_sesja IsNot Nothing, "Sesja: " & Path.GetFileName(Path.TrimEndingDirectorySeparator(_sesja.Folder)),
                        If(_oczekujaceZadanie IsNot Nothing, "Źródło: mapa z kreatora", "Wybierz pobraną sesję."))
@@ -1213,7 +1246,8 @@ Friend NotInheritable Class FormAtlasPdf
             AktualizujBrakiUzupelnienia()
             _zadanie = New ZadanieEksportu With {.Zrodlo = _kompozycja(0).Sesja.Zrodlo, .Uklad = ukladSesji,
                                                .KorekcjaMip = _kompozycja(0).Korekta.Kopia(), .SiatkaHeksagonalna = _heksy.Aktywna,
-                                               .SiatkaKilometrowa = If(siatkaWlaczona, ZbudujParametrySiatkiKm(krokReczny, krokSekReczny), Nothing)}
+                                               .SiatkaKilometrowa = If(siatkaWlaczona, ZbudujParametrySiatkiKm(krokReczny, krokSekReczny), Nothing),
+                                               .NakladkiWektorowe = _nakladkiWektorowe}
             For i = 0 To _kompozycja.Count - 1
                 Dim warstwa = _kompozycja(i)
                 Dim sesja = warstwa.Sesja
@@ -1398,6 +1432,17 @@ Friend NotInheritable Class FormAtlasPdf
             Dim statusPrzedZapisem = Await UzupelnijBrakujaceAsync(If(_skorowidz.Checked, Nothing, wybrane), True, przedZapisem:=True)
             If Not statusPrzedZapisem Then Return
         End If
+        If _oczekujaceZadanie Is Nothing AndAlso _sesja IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(_sesja.Folder) AndAlso _sesja.Konfiguracja IsNot Nothing Then
+            Dim stylAtl = Siatka.StylZTekstu(If(_sesja.Konfiguracja.Numeracja = "", Ustawienia.Numeracja, _sesja.Konfiguracja.Numeracja))
+            Dim kompl = KontrolaKompletnosciSesji.Sprawdz(_sesja.Folder, _sesja.Konfiguracja, stylAtl)
+            If kompl IsNot Nothing AndAlso kompl.Brakujace > 0 AndAlso Not Form1.TrybTestowyBezSieci Then
+                Dim odpBraki = MessageBox.Show(Me,
+                    $"W sesji bazowej brakuje {kompl.Brakujace} z {kompl.Wymagane} segmentów z planu obszaru." & vbCrLf &
+                    "Brakujące fragmenty zostaną pozostawione puste na arkuszach atlasu. Czy kontynuować zapis?",
+                    "Niekompletna sesja", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+                If odpBraki <> DialogResult.Yes Then Return
+            End If
+        End If
         Dim plan = _plan, zadanie = _zadanie, uklad = _uklad, trasa = _trasa
         Dim skorowidz = _skorowidz.Checked
         Dim dpi = WybraneDpi()
@@ -1413,14 +1458,19 @@ Friend NotInheritable Class FormAtlasPdf
                                                    End Sub)
             Dim token = _cts.Token
             _stan.ForeColor = SystemColors.ControlText
+            Dim folderySesji = _kompozycja.Select(Function(w) w.Sesja?.Folder).Where(Function(f) Not String.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
             If formatZapisu = FormatZapisuAtlasu.Pdf Then
                 Await Task.Run(Sub() AtlasPdf.Zapisz(celOtwarcia, zadanie, plan, uklad, trasa, postep, token, skorowidz, dpi, wybrane), token)
                 _stan.Text = "Zapisano " & Path.GetFileName(celOtwarcia)
+                RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(celOtwarcia, "Atlas GeoPDF", folderySesji)
             Else
                 Dim baza = Path.GetFileNameWithoutExtension(nazwaDomyslna)
                 Dim pliki = Await Task.Run(Function() AtlasPdf.ZapiszObrazy(folderObrazow, baza, formatZapisu, zadanie, plan, uklad, trasa,
                                                                             postep, token, skorowidz, dpi, wybrane), token)
                 _stan.Text = $"Zapisano {pliki.Count} plików w {Path.GetFileName(Path.TrimEndingDirectorySeparator(folderObrazow))}"
+                For Each p In pliki
+                    RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(p, "Atlas obraz", folderySesji)
+                Next
                 celOtwarcia = If(pliki.Count > 0, pliki(0), "")
             End If
             If _otworzPoZapisie.Checked AndAlso celOtwarcia <> "" Then
@@ -1770,6 +1820,9 @@ Friend NotInheritable Class FormAtlasPdf
 
                                                        Dim doPobrania = pozycja.DoPobrania
                                                        Dim docelowaSiatka = pozycja.Siatka
+                                                       Dim obszarSesji = GeometriaSesji.WczytajZFolderu(sesja.Folder)
+                                                       Dim planObszaru = If(obszarSesji IsNot Nothing, PlanSegmentowObszaru.Utworz(obszarSesji, docelowaSiatka, sesja.Uklad), Nothing)
+                                                       Dim filtrAtlasu As Func(Of Integer, Integer, Boolean) = Function(w, k) Not doPobrania.Contains(docelowaSiatka.NumerKolejny(w, k) - 1)
                                                        Dim zadaniePob As New ZadaniePobierania With {
                                                            .Folder = folderDop,
                                                            .Uklad = sesja.Uklad,
@@ -1785,7 +1838,8 @@ Friend NotInheritable Class FormAtlasPdf
                                                            .Format = kopiaConf.Format,
                                                            .Prefiks = kopiaConf.Prefiks,
                                                            .Numeracja = StylNumeracji.WierszKolumna,
-                                                           .PominSegment = Function(w, k) Not doPobrania.Contains(docelowaSiatka.NumerKolejny(w, k) - 1),
+                                                           .PlanObszaru = planObszaru,
+                                                           .PominSegment = If(planObszaru IsNot Nothing, planObszaru.PolaczFiltry(filtrAtlasu), filtrAtlasu),
                                                            .LiczbaWatkow = watkiLimit,
                                                            .LimitCzasuSekundy = limitCzasu,
                                                            .IloscProb = iloscProb,

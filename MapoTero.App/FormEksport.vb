@@ -40,6 +40,7 @@ Public Class FormEksport
 
     Private _folder As String = ""
     Private _sesja As SesjaEksportu
+    Private _btnDodajDoKolejki As Button
     ''' <summary>Folder sesji, dla której użytkownik wybrał „Scal mimo to” przy pustych warstwach (pytanie raz na sesję).</summary>
     Private _pusteZaakceptowane As String = ""
     Private _folderPonowieniaPustych As String = ""
@@ -63,6 +64,7 @@ Public Class FormEksport
     Private _ustawieniaSiatkiKm As ParametrySiatkiKilometrowej
     Private _folderSesjiWczytanych As String = ""
     Private ReadOnly _heksy As New PanelSiatkiHeksagonalnej()
+    Private _nakladkiWektorowe As New ZestawNakladekWektorowych()
 
     ''' <summary>Ostatnie wyniki zapisu sugerowane przez polecenia transferu w oknie głównym.</summary>
     Friend Shared ReadOnly OstatnieWyniki As New WynikiTransferu()
@@ -500,6 +502,8 @@ Public Class FormEksport
             z.PlikSladuWydruku = _plikSladuArkusza
         End If
         z.Nazwa = z.Metadane.Nazwa
+        z.PlanObszaru = UtworzPlanSesji()
+        z.NakladkiWektorowe = _nakladkiWektorowe
         For Each p In lstNakladki.Items.Cast(Of PozycjaNakladki)()
             z.Nakladki.Add(p.Warstwa)
         Next
@@ -616,6 +620,8 @@ Public Class FormEksport
         nudKrycie.Enabled = wolny AndAlso zaznaczona IsNot Nothing
         chkBialeNakladka.Enabled = wolny AndAlso zaznaczona IsNot Nothing
         AktualizujNaglowekNakladek()
+        If _btnNakladkiWektorowe IsNot Nothing Then _btnNakladkiWektorowe.Enabled = wolny
+        AktualizujOpisNakladekWektorowych()
 
         'Panel formatów i główne akcje
         If _grpFormat IsNot Nothing Then _grpFormat.Enabled = wolny
@@ -624,6 +630,7 @@ Public Class FormEksport
         btnOszacuj.Enabled = wolny AndAlso _sesja IsNot Nothing
         btnPlikWyniku.Enabled = wolny AndAlso _sesja IsNot Nothing
         btnEksportuj.Enabled = wolny AndAlso _sesja IsNot Nothing
+        If _btnDodajDoKolejki IsNot Nothing Then _btnDodajDoKolejki.Enabled = wolny AndAlso _sesja IsNot Nothing
         UstawStylPrzyciskuEksportuj(btnEksportuj.Enabled)
         btnPrzerwij.Visible = Not wolny
         btnPrzerwij.Enabled = Not wolny
@@ -971,10 +978,91 @@ Public Class FormEksport
 
 #End Region
 
+    Private Sub DodajEksportDoKolejki(sender As Object, e As EventArgs)
+        If _sesja Is Nothing Then Exit Sub
+        Dim z = UtworzZadanie()
+        Dim conf As KonfiguracjaSesji
+        Try
+            conf = KonfiguracjaSesji.Wczytaj(Path.Combine(_sesja.Folder, "conf.txt"), KodowanieSystemowe())
+        Catch ex As Exception
+            MessageBox.Show(Me, "Nie udało się odczytać pliku conf.txt sesji: " & OpisBledu.Z(ex),
+                            "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Exit Sub
+        End Try
+        Dim def As New DefinicjaZadaniaKolejki With {
+            .Nazwa = If(String.IsNullOrWhiteSpace(z.Nazwa), Path.GetFileNameWithoutExtension(z.Plik), z.Nazwa),
+            .RodzajOperacji = RodzajOperacjiKolejki.EksportujSesje,
+            .FolderSesji = _sesja.Folder,
+            .Obszar = New ParametryObszaruKolejki With {
+                .KodEpsg = _sesja.Uklad.Epsg,
+                .XDol = _sesja.Siatka.Obszar.XDol,
+                .XGora = _sesja.Siatka.Obszar.XGora,
+                .YLewy = _sesja.Siatka.Obszar.YLewy,
+                .YPrawy = _sesja.Siatka.Obszar.YPrawy,
+                .PikselMetry = _sesja.Siatka.RozmiarPiksela,
+                .BokSegmentuPiksele = _sesja.Siatka.BokSegmentuPx,
+                .NumeracjaTekst = conf.Numeracja,
+                .IdentyfikatorPlanu = If(UtworzPlanSesji()?.IdentyfikatorPlanu, conf.IdentyfikatorPlanu)
+            },
+            .Pobieranie = New ParametryPobieraniaKolejki With {
+                .FormatObrazu = If(String.IsNullOrWhiteSpace(conf.Format), "jpeg", conf.Format),
+                .Prefiks = If(conf.Prefiks, "_")
+            },
+            .Eksport = New ParametryEksportuKolejki With {
+                .Rodzaj = z.Rodzaj,
+                .PlikDocelowy = z.Plik,
+                .NazwaMapy = z.Nazwa,
+                .PoziomMin = z.PoziomMin,
+                .PoziomMax = z.PoziomMax,
+                .KaflePng = z.KaflePng,
+                .Nakladka = z.Nakladka,
+                .JakoscJpeg = z.JakoscJpeg,
+                .Korekcja = If(z.KorekcjaMip IsNot Nothing, z.KorekcjaMip.Kopia(), New OpcjeKorekcjiMip()),
+                .PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
+            }
+        }
+        Using dlg As New FormDodajZadanie(def, trybEdycjiNazwy:=False)
+            If dlg.ShowDialog(Me) = DialogResult.OK Then
+                KolejkaSesjiService.Instancja.DodajZadanie(dlg.Zadanie)
+                Komunikat("Dodano eksport do kolejki zadań: " & dlg.Zadanie.Nazwa, Color.DarkGreen)
+            End If
+        End Using
+    End Sub
+
     Private Async Sub btnEksportuj_Click(sender As Object, e As EventArgs) Handles btnEksportuj.Click
         If _sesja Is Nothing OrElse _przerwanie IsNot Nothing Then Exit Sub
-        'segmenty z pustym podkładem lub cieniowaniem: ponowienie w oknie głównym albo scalenie mimo to
-        Dim puste = StanSegmentowSesji.WczytajPusteWarstwy(_sesja.Folder, _sesja.Siatka)
+        If KolejkaSesjiService.CzyPracujeJesliUtworzona Then
+            MessageBox.Show(Me, "Trwa wykonywanie kolejki zadań. W pierwszym wydaniu nie można uruchomić równoległego eksportu.",
+                            "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Exit Sub
+        End If
+        'segmenty z pustym podkładem lub cieniowaniem w ramach aktywnego planu: ponowienie w oknie głównym albo eksport mimo to
+        Dim planSesji = UtworzPlanSesji()
+        If planSesji IsNot Nothing Then
+            Dim confSesji As KonfiguracjaSesji = Nothing
+            Try
+                confSesji = KonfiguracjaSesji.Wczytaj(Path.Combine(_sesja.Folder, "conf.txt"), KodowanieSystemowe())
+            Catch ex As Exception
+                MessageBox.Show(Me, "Nie udało się odczytać pliku conf.txt sesji: " & OpisBledu.Z(ex),
+                                "Eksport mapy", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                Exit Sub
+            End Try
+            Dim raportKompletnosci = KontrolaKompletnosciSesji.Sprawdz(_sesja.Folder, _sesja.Siatka, _sesja.Uklad,
+                                                                       confSesji.Format, confSesji.Prefiks,
+                                                                       Siatka.StylZTekstu(confSesji.Numeracja), confSesji.TrekBuddy, planSesji)
+            If raportKompletnosci.Brakujace > 0 Then
+                If MessageBox.Show(Me,
+                                   $"W sesji brakuje {raportKompletnosci.Brakujace} z {raportKompletnosci.Wymagane} segmentów planu (m.in. {String.Join(", ", raportKompletnosci.NazwyBrakujacych.Take(5))})." &
+                                   vbCrLf & vbCrLf & "Kontynuować eksport mimo braków?",
+                                   "Niekompletna sesja", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then
+                    Exit Sub
+                End If
+            End If
+        End If
+        Dim puste = StanSegmentowSesji.WczytajPusteWarstwy(_sesja.Folder, _sesja.Siatka, planSesji?.IdentyfikatorPlanu)
+        If planSesji IsNot Nothing Then
+            puste = puste.Where(Function(p) planSesji.CzyNalezyDoObszaru(p.Wiersz, p.Kolumna)).ToList()
+        End If
         If puste.Count > 0 AndAlso Not String.Equals(_pusteZaakceptowane, _sesja.Folder, StringComparison.OrdinalIgnoreCase) Then
             If OknoPustychWarstw.CzyPonowic(Me, puste) Then
                 _folderPonowieniaPustych = _sesja.Folder
@@ -999,6 +1087,47 @@ Public Class FormEksport
                                MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Exit Sub
         End If
 
+        Dim szacunekWynikuBajty = CLng(Math.Max(1, _sesja.Siatka.LiczbaSegmentow)) * 256L * 1024L
+        Dim prognoza = PrognozaMiejsca.Oblicz(New ZadanieZapotrzebowaniaMiejsca With {
+            .FolderSesji = _sesja.Folder,
+            .SciezkaPlikuWynikowego = z.Plik,
+            .PlikWynikowyBajty = szacunekWynikuBajty,
+            .PlikiRoboczeBajty = szacunekWynikuBajty,
+            .CzyPodmianaIstniejacego = WynikIstnieje(z.Plik),
+            .KopiaPodmianyBajty = If(WynikIstnieje(z.Plik) AndAlso File.Exists(z.Plik), New FileInfo(z.Plik).Length, 0L)
+        }, Function(korzen)
+               Try
+                   Return New DriveInfo(korzen).AvailableFreeSpace
+               Catch
+                   Return Nothing
+               End Try
+           End Function)
+        Dim niedobory = prognoza.Where(Function(p) p.CzyNiedobor).ToList()
+        If niedobory.Count > 0 Then
+            Dim opisNiedoboru = String.Join(vbCrLf, niedobory.Select(Function(n) n.Opis))
+            If MessageBox.Show(Me, "Na dysku może zabraknąć miejsca na eksport:" & vbCrLf & vbCrLf & opisNiedoboru & vbCrLf & vbCrLf & "Kontynuować mimo to?",
+                               "Mało miejsca na dysku", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then
+                Exit Sub
+            End If
+        End If
+
+        Dim folderWyniku = Path.GetDirectoryName(Path.GetFullPath(z.Plik))
+        Dim wymaganiaBlokad As New List(Of (Folder As String, Tryb As TrybBlokadyZasobu)) From {
+            (_sesja.Folder, TrybBlokadyZasobu.Wspoldzielony)
+        }
+        If Not String.IsNullOrWhiteSpace(folderWyniku) AndAlso Directory.Exists(folderWyniku) Then
+            wymaganiaBlokad.Add((folderWyniku, TrybBlokadyZasobu.Wylaczny))
+        End If
+        Dim blokady = BlokadyZasobow.SprobujUzyskacWiele(wymaganiaBlokad)
+        If Not blokady.CzySukces Then
+            Dim komunikatBlokady = If(blokady.Stan = StanUzyskaniaBlokady.ZasobZajety,
+                                      "Folder sesji lub folder wynikowy jest używany przez inną operację.",
+                                      "Nie można uzyskać blokady zasobu: " & blokady.Opis)
+            blokady.Dispose()
+            MessageBox.Show(Me, komunikatBlokady, "Blokada zasobu", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Exit Sub
+        End If
+
         Dim token = RozpocznijPrace()
         _trwaEksport = True
         prgEksport.Value = 0
@@ -1019,6 +1148,9 @@ Public Class FormEksport
                     Return {z.Plik}
                 End Function)
             OstatnieWyniki.Zapamietaj(zapisane, dopuszczajKmzGarmin:=(z.Rodzaj = RodzajEksportu.KmzGarmin))
+            For Each plikWynik In zapisane
+                RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(plikWynik, z.Rodzaj.ToString(), z.Zrodlo?.Folder)
+            Next
             If Not Me.IsDisposed AndAlso Not Me.Disposing Then
                 prgEksport.Value = 100
                 _wyeksportowanyPlikSesji = z.Plik
@@ -1080,23 +1212,47 @@ Public Class FormEksport
                 Komunikat("Błąd eksportu: " & OpisBledu.Z(ex), Color.Red)
             End If
         Finally
+            blokady.Dispose()
             _trwaEksport = False
             ZakonczPrace()
         End Try
     End Sub
 
+    Private Function UtworzPlanSesji() As PlanSegmentowObszaru
+        If _sesja Is Nothing OrElse _sesja.Siatka Is Nothing OrElse Not _sesja.Siatka.Poprawna Then Return Nothing
+        Try
+            Dim obszar = GeometriaSesji.WczytajZFolderu(_sesja.Folder)
+            If obszar Is Nothing Then
+                obszar = ObszarPobierania.ZProstokata(_sesja.Siatka.Obszar, _sesja.Uklad)
+            End If
+            Return PlanSegmentowObszaru.Utworz(obszar, _sesja.Siatka, _sesja.Uklad)
+        Catch ex As Exception
+            Return Nothing
+        End Try
+    End Function
+
     ''' <summary>
-    ''' Brakujące segmenty arkusza bez tych spoza korytarza trasy - przy pobieraniu wzdłuż trasy brak segmentów poza pasem
-    ''' jest zamierzony (jak dawniej w oknie scalania).
+    ''' Brakujące segmenty arkusza bez tych spoza planu obszaru (korytarza lub poligonu) - przy pobieraniu
+    ''' wybiórczym brak segmentów poza obszarem jest zamierzony (jak dawniej w oknie scalania).
     ''' </summary>
     Private Function BrakujaceSegmentyPozaKorytarzem(z As ZadanieEksportu) As List(Of String)
         Dim lista = z.BrakujaceSegmenty.ToList()
+        If lista.Count = 0 Then Return lista
+        If z.PlanObszaru IsNot Nothing AndAlso z.PlanObszaru.Obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat Then
+            Dim s = _sesja.Siatka
+            Dim wPlanie As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            For Each poz In z.PlanObszaru.WymienSegmentyDoPobrania()
+                wPlanie.Add(z.Zrodlo.NazwaPliku(poz.Wiersz, poz.Kolumna))
+            Next
+            lista.RemoveAll(Function(n) Not wPlanie.Contains(n))
+            Return lista
+        End If
         Dim korytarz = Core.Korytarz.ZFolderu(_folder)
-        If korytarz Is Nothing OrElse lista.Count = 0 Then Return lista
-        Dim s = _sesja.Siatka
+        If korytarz Is Nothing Then Return lista
+        Dim siatka = _sesja.Siatka
         Dim wKorytarzu As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        For Each klucz In korytarz.Segmenty(s, _sesja.Uklad)
-            wKorytarzu.Add(z.Zrodlo.NazwaPliku(klucz \ s.LiczbaKolumn + 1, klucz Mod s.LiczbaKolumn + 1))
+        For Each klucz In korytarz.Segmenty(siatka, _sesja.Uklad)
+            wKorytarzu.Add(z.Zrodlo.NazwaPliku(klucz \ siatka.LiczbaKolumn + 1, klucz Mod siatka.LiczbaKolumn + 1))
         Next
         lista.RemoveAll(Function(n) Not wKorytarzu.Contains(n))
         Return lista
@@ -1294,15 +1450,39 @@ Public Class FormEksport
             })
         Next
         Dim wstepnaKm = If(chkSiatkaKilometrowa.Checked, If(_ustawieniaSiatkiKm, FormSiatkaKilometrowa.Domyslna(_sesja.Uklad)), Nothing)
-        Using atlas As New FormAtlasPdf(_folder, warstwy, _plikSladuArkusza, wstepneHeksy:=_heksy.Aktywna, wstepnaSiatkaKm:=wstepnaKm)
+        Using atlas As New FormAtlasPdf(_folder, warstwy, _plikSladuArkusza, wstepneHeksy:=_heksy.Aktywna,
+                                         wstepnaSiatkaKm:=wstepnaKm, wstepneWektory:=_nakladkiWektorowe)
             atlas.ShowDialog(Me)
             _heksy.Przejmij(atlas.UstawieniaHeksow(_sesja.Folder), _heksy.Aktywna IsNot Nothing)
             Dim zAtlasuKm = atlas.UstawieniaSiatkiKm(_sesja.Folder)
             If zAtlasuKm IsNot Nothing Then
                 _ustawieniaSiatkiKm = zAtlasuKm
-                UstawWidok()
             End If
+            If atlas.NakladkiWektorowe IsNot Nothing Then
+                _nakladkiWektorowe = atlas.NakladkiWektorowe
+            End If
+            UstawWidok()
         End Using
+    End Sub
+
+    Private Sub EdytujNakladkiWektorowe(sender As Object, e As EventArgs)
+        Using okno As New FormNakladkiWektorowe(_nakladkiWektorowe)
+            If okno.ShowDialog(Me) <> DialogResult.OK Then Return
+            _nakladkiWektorowe = okno.Zestaw
+            AktualizujOpisNakladekWektorowych()
+        End Using
+    End Sub
+
+    Private Sub AktualizujOpisNakladekWektorowych()
+        If _lblNakladkiWektorowe Is Nothing Then Return
+        Dim aktywne = _nakladkiWektorowe.Warstwy.Where(Function(w) w.Widoczna AndAlso w.LiczbaObiektow > 0).ToList()
+        If aktywne.Count = 0 Then
+            Dim wszystkie = _nakladkiWektorowe.Warstwy.Count
+            _lblNakladkiWektorowe.Text = If(wszystkie = 0, "Brak", $"Wyłączone ({wszystkie})")
+        Else
+            Dim suma = aktywne.Sum(Function(w) w.LiczbaObiektow)
+            _lblNakladkiWektorowe.Text = $"{aktywne.Count} {Odmiana(aktywne.Count, "warstwa", "warstwy", "warstw")} ({suma} {Odmiana(suma, "obiekt", "obiekty", "obiektów")})"
+        End If
     End Sub
 
     Private Sub OtworzCadZArkusza(sender As Object, e As EventArgs)

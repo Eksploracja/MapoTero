@@ -39,6 +39,15 @@ Public NotInheritable Class GeoreferencjaGeoTiff
     End Function
 End Class
 
+''' <summary>Lekkie metadane rastra TIFF/GeoTIFF bez inicjalizacji bufora bloków ani dekodowania pikseli.</summary>
+Public NotInheritable Class MetadaneGeoTiff
+    Public Property Szerokosc As Integer
+    Public Property Wysokosc As Integer
+    Public Property CzyWysokosciowyNmt As Boolean
+    Public Property MaGeoreferencje As Boolean
+    Public Property Georeferencja As GeoreferencjaGeoTiff
+End Class
+
 ''' <summary>
 ''' Strumieniowy czytnik zewnętrznych plików GeoTIFF oparty na BitMiracle.LibTiff.NET (.NET 10).
 ''' Wykorzystuje ReadRGBAStrip / ReadRGBATile z buforem LRU, poprawnie obsługuje dolną krawędź pasów/kafli
@@ -100,31 +109,66 @@ Public NotInheritable Class CzytnikGeoTiff
         Try
             WalidujZeToObrazRastrowy()
 
-            Szerokosc = PobierzIntTag(TiffTag.IMAGEWIDTH, 0)
-            Wysokosc = PobierzIntTag(TiffTag.IMAGELENGTH, 0)
+            Szerokosc = PobierzIntTag(_tiff, TiffTag.IMAGEWIDTH, 0)
+            Wysokosc = PobierzIntTag(_tiff, TiffTag.IMAGELENGTH, 0)
             If Szerokosc <= 0 OrElse Wysokosc <= 0 Then
                 Throw New InvalidDataException("Plik GeoTIFF ma nieprawidłowe wymiary obrazu.")
             End If
 
             CzyKafelkowany = _tiff.IsTiled()
             If CzyKafelkowany Then
-                SzerokoscKafla = PobierzIntTag(TiffTag.TILEWIDTH, 256)
-                WysokoscKafla = PobierzIntTag(TiffTag.TILELENGTH, 256)
+                SzerokoscKafla = PobierzIntTag(_tiff, TiffTag.TILEWIDTH, 256)
+                WysokoscKafla = PobierzIntTag(_tiff, TiffTag.TILELENGTH, 256)
                 If SzerokoscKafla <= 0 OrElse WysokoscKafla <= 0 Then
                     Throw New InvalidDataException("Plik GeoTIFF ma nieprawidłowe wymiary kafli.")
                 End If
             Else
-                WierszyWPasie = PobierzIntTag(TiffTag.ROWSPERSTRIP, Wysokosc)
+                WierszyWPasie = PobierzIntTag(_tiff, TiffTag.ROWSPERSTRIP, Wysokosc)
                 WierszyWPasie = Math.Min(Wysokosc, If(WierszyWPasie <= 0, Wysokosc, WierszyWPasie))
             End If
 
-            Georeferencja = OdczytajGeoreferencje(sciezkaPliku)
+            Georeferencja = OdczytajGeoreferencje(_tiff, sciezkaPliku)
         Catch
             _tiff.Dispose()
             _tiff = Nothing
             Throw
         End Try
     End Sub
+
+    ''' <summary>
+    ''' Odczytuje wymiary, informację o rastrze NMT oraz georeferencję bez tworzenia bufora kafli i bez wyjątku przy braku georeferencji.
+    ''' </summary>
+    Public Shared Function OdczytajMetadane(sciezkaPliku As String) As MetadaneGeoTiff
+        If Not File.Exists(sciezkaPliku) Then
+            Throw New FileNotFoundException("Nie znaleziono pliku GeoTIFF.", sciezkaPliku)
+        End If
+
+        ZarejestrujTagiGeoTiff()
+        Using tiff = BitMiracle.LibTiff.Classic.Tiff.Open(sciezkaPliku, "r")
+            If tiff Is Nothing Then
+                Throw New InvalidDataException(String.Format("Nie można otworzyć pliku jako prawidłowego TIFF/GeoTIFF: {0}", sciezkaPliku))
+            End If
+
+            Dim wynik As New MetadaneGeoTiff With {
+                .Szerokosc = PobierzIntTag(tiff, TiffTag.IMAGEWIDTH, 0),
+                .Wysokosc = PobierzIntTag(tiff, TiffTag.IMAGELENGTH, 0),
+                .CzyWysokosciowyNmt = CzyRasterWysokosciowy(tiff)
+            }
+            If wynik.Szerokosc <= 0 OrElse wynik.Wysokosc <= 0 Then
+                Throw New InvalidDataException("Plik TIFF ma nieprawidłowe wymiary obrazu.")
+            End If
+
+            Dim geo As GeoreferencjaGeoTiff = Nothing
+            If SprobujOdczytacGeoreferencje(tiff, sciezkaPliku, geo) Then
+                wynik.MaGeoreferencje = True
+                wynik.Georeferencja = geo
+            Else
+                wynik.MaGeoreferencje = False
+                wynik.Georeferencja = geo
+            End If
+            Return wynik
+        End Using
+    End Function
 
     Private Shared Sub ZarejestrujTagiGeoTiff()
         SyncLock _lockExtender
@@ -148,9 +192,9 @@ Public NotInheritable Class CzytnikGeoTiff
     End Sub
 
     Private Sub WalidujZeToObrazRastrowy()
-        Dim sampleFormat As Integer = PobierzIntTag(TiffTag.SAMPLEFORMAT, CInt(BitMiracle.LibTiff.Classic.SampleFormat.UINT))
-        Dim bitsPerSample As Integer = PobierzIntTag(TiffTag.BITSPERSAMPLE, 8)
-        Dim samplesPerPixel As Integer = PobierzIntTag(TiffTag.SAMPLESPERPIXEL, 1)
+        Dim sampleFormat As Integer = PobierzIntTag(_tiff, TiffTag.SAMPLEFORMAT, CInt(BitMiracle.LibTiff.Classic.SampleFormat.UINT))
+        Dim bitsPerSample As Integer = PobierzIntTag(_tiff, TiffTag.BITSPERSAMPLE, 8)
+        Dim samplesPerPixel As Integer = PobierzIntTag(_tiff, TiffTag.SAMPLESPERPIXEL, 1)
 
         If sampleFormat = CInt(BitMiracle.LibTiff.Classic.SampleFormat.IEEEFP) Then
             Throw New GeoTiffWysokosciowyException(
@@ -162,6 +206,14 @@ Public NotInheritable Class CzytnikGeoTiff
                 "Wskazany plik GeoTIFF zawiera 16-bitową siatkę wysokościową (signed INT DEM/NMT), a nie obraz mapy.")
         End If
     End Sub
+
+    Private Shared Function CzyRasterWysokosciowy(tiff As Tiff) As Boolean
+        Dim sampleFormat As Integer = PobierzIntTag(tiff, TiffTag.SAMPLEFORMAT, CInt(BitMiracle.LibTiff.Classic.SampleFormat.UINT))
+        Dim bitsPerSample As Integer = PobierzIntTag(tiff, TiffTag.BITSPERSAMPLE, 8)
+        Dim samplesPerPixel As Integer = PobierzIntTag(tiff, TiffTag.SAMPLESPERPIXEL, 1)
+        If sampleFormat = CInt(BitMiracle.LibTiff.Classic.SampleFormat.IEEEFP) Then Return True
+        Return sampleFormat = CInt(BitMiracle.LibTiff.Classic.SampleFormat.INT) AndAlso samplesPerPixel = 1 AndAlso bitsPerSample >= 16
+    End Function
 
     Public Function WytnijFragmentBgra(x As Integer, y As Integer, szer As Integer, wys As Integer) As Byte()
         If _disposed Then Throw New ObjectDisposedException(NameOf(CzytnikGeoTiff))
@@ -339,10 +391,20 @@ Public NotInheritable Class CzytnikGeoTiff
         Return wpis
     End Function
 
-    Private Function OdczytajGeoreferencje(sciezkaTiff As String) As GeoreferencjaGeoTiff
-        Dim geo As New GeoreferencjaGeoTiff()
+    Private Shared Function OdczytajGeoreferencje(tiff As Tiff, sciezkaTiff As String) As GeoreferencjaGeoTiff
+        Dim geo As GeoreferencjaGeoTiff = Nothing
+        If Not SprobujOdczytacGeoreferencje(tiff, sciezkaTiff, geo) Then
+            Throw New InvalidDataException(
+                "Plik TIFF nie posiada tagów georeferencji GeoTIFF ani pliku towarzyszącego (.tfw / .tifw / .wld).")
+        End If
+        Return geo
+    End Function
 
-        Dim trans As Double() = PobierzDoubleArrayTag(TagModelTransformation)
+    Private Shared Function SprobujOdczytacGeoreferencje(tiff As Tiff, sciezkaTiff As String, ByRef geo As GeoreferencjaGeoTiff) As Boolean
+        geo = New GeoreferencjaGeoTiff()
+        Dim maTransformacje As Boolean = False
+
+        Dim trans As Double() = PobierzDoubleArrayTag(tiff, TagModelTransformation)
         If trans IsNot Nothing AndAlso trans.Length >= 16 Then
             geo.A = trans(0)
             geo.B = trans(1)
@@ -351,14 +413,15 @@ Public NotInheritable Class CzytnikGeoTiff
             geo.E = trans(5)
             geo.F = trans(7)
             ' PixelIsPoint umieszcza (0,0) w środku piksela; przy obrocie oba wektory przesuwają narożnik.
-            If OdczytajGeoKeyWartosc(KeyRasterType).GetValueOrDefault() = RasterPixelIsPoint Then
+            If OdczytajGeoKeyWartosc(tiff, KeyRasterType).GetValueOrDefault() = RasterPixelIsPoint Then
                 geo.C -= 0.5 * (geo.A + geo.B)
                 geo.F -= 0.5 * (geo.D + geo.E)
             End If
             geo.ZrodloGeoreferencji = "GeoTIFF (ModelTransformationTag)"
+            maTransformacje = True
         Else
-            Dim skala As Double() = PobierzDoubleArrayTag(TagModelPixelScale)
-            Dim punkty As Double() = PobierzDoubleArrayTag(TagModelTiepoint)
+            Dim skala As Double() = PobierzDoubleArrayTag(tiff, TagModelPixelScale)
+            Dim punkty As Double() = PobierzDoubleArrayTag(tiff, TagModelTiepoint)
             If skala IsNot Nothing AndAlso skala.Length >= 2 AndAlso punkty IsNot Nothing AndAlso punkty.Length >= 6 AndAlso
                skala(0) <> 0 AndAlso skala(1) <> 0 Then
                 Dim iPx As Double = punkty(0)
@@ -371,18 +434,19 @@ Public NotInheritable Class CzytnikGeoTiff
                 geo.D = 0.0
                 geo.E = -Math.Abs(skala(1))
                 geo.F = yMap + (jPy * Math.Abs(skala(1)))
-                Dim rasterType As Integer? = OdczytajGeoKeyWartosc(KeyRasterType)
+                Dim rasterType As Integer? = OdczytajGeoKeyWartosc(tiff, KeyRasterType)
                 If rasterType.HasValue AndAlso rasterType.Value = RasterPixelIsPoint Then
                     geo.C -= 0.5 * geo.A
                     geo.F -= 0.5 * geo.E
                 End If
                 geo.ZrodloGeoreferencji = "GeoTIFF (ModelPixelScale + ModelTiepoint)"
+                maTransformacje = True
             Else
-                WczytajWorldFile(sciezkaTiff, geo)
+                maTransformacje = SprobujWczytacWorldFile(sciezkaTiff, geo)
             End If
         End If
 
-        Dim epsgTag As Integer? = OdczytajEpsgZGeoKeys()
+        Dim epsgTag As Integer? = OdczytajEpsgZGeoKeys(tiff)
         If epsgTag.HasValue Then
             geo.KodEpsg = epsgTag
             geo.ZrodloCrs = String.Format("GeoTIFF GeoKey (EPSG:{0})", epsgTag.Value)
@@ -397,11 +461,11 @@ Public NotInheritable Class CzytnikGeoTiff
             End If
         End If
 
-        Return geo
+        Return maTransformacje
     End Function
 
-    Private Function OdczytajGeoKeyWartosc(szukanyKeyId As Integer) As Integer?
-        Dim pole As FieldValue() = _tiff.GetField(TagGeoKeyDirectory)
+    Private Shared Function OdczytajGeoKeyWartosc(tiff As Tiff, szukanyKeyId As Integer) As Integer?
+        Dim pole As FieldValue() = tiff.GetField(TagGeoKeyDirectory)
         If pole Is Nothing OrElse pole.Length < 2 Then Return Nothing
 
         Dim klucze As Short() = pole(1).ToShortArray()
@@ -419,8 +483,8 @@ Public NotInheritable Class CzytnikGeoTiff
         Return Nothing
     End Function
 
-    Private Function OdczytajEpsgZGeoKeys() As Integer?
-        Dim pole As FieldValue() = _tiff.GetField(TagGeoKeyDirectory)
+    Private Shared Function OdczytajEpsgZGeoKeys(tiff As Tiff) As Integer?
+        Dim pole As FieldValue() = tiff.GetField(TagGeoKeyDirectory)
         If pole Is Nothing OrElse pole.Length < 2 Then Return Nothing
 
         Dim klucze As Short() = pole(1).ToShortArray()
@@ -456,7 +520,7 @@ Public NotInheritable Class CzytnikGeoTiff
         Return If(epsgProj, epsgGeog)
     End Function
 
-    Private Shared Sub WczytajWorldFile(sciezkaTiff As String, geo As GeoreferencjaGeoTiff)
+    Private Shared Function SprobujWczytacWorldFile(sciezkaTiff As String, geo As GeoreferencjaGeoTiff) As Boolean
         Dim katalog As String = If(Path.GetDirectoryName(sciezkaTiff), String.Empty)
         Dim baza As String = Path.Combine(katalog, Path.GetFileNameWithoutExtension(sciezkaTiff))
         ' .wld na końcu: MapoTero zapisuje w nim współrzędne WGS84 (dla .points), a nie układu rastra (MT-015)
@@ -487,12 +551,11 @@ Public NotInheritable Class CzytnikGeoTiff
             geo.C = v(4) - (0.5 * v(0)) - (0.5 * v(2))
             geo.F = v(5) - (0.5 * v(1)) - (0.5 * v(3))
             geo.ZrodloGeoreferencji = String.Format("World file ({0})", Path.GetFileName(plik))
-            Return
+            Return True
         Next
 
-        Throw New InvalidDataException(
-            "Plik TIFF nie posiada tagów georeferencji GeoTIFF ani pliku towarzyszącego (.tfw / .tifw / .wld).")
-    End Sub
+        Return False
+    End Function
 
     ''' <summary>
     ''' Czy plik .wld ma współrzędne w stopniach (jak .wld zapisywany przez MapoTero), choć .prj obok rastra opisuje
@@ -564,14 +627,14 @@ Public NotInheritable Class CzytnikGeoTiff
         Return Nothing
     End Function
 
-    Private Function PobierzIntTag(tag As TiffTag, domyslna As Integer) As Integer
-        Dim pole As FieldValue() = _tiff.GetField(tag)
+    Private Shared Function PobierzIntTag(tiff As Tiff, tag As TiffTag, domyslna As Integer) As Integer
+        Dim pole As FieldValue() = tiff.GetField(tag)
         If pole Is Nothing OrElse pole.Length = 0 Then Return domyslna
         Return pole(0).ToInt()
     End Function
 
-    Private Function PobierzDoubleArrayTag(tag As TiffTag) As Double()
-        Dim pole As FieldValue() = _tiff.GetField(tag)
+    Private Shared Function PobierzDoubleArrayTag(tiff As Tiff, tag As TiffTag) As Double()
+        Dim pole As FieldValue() = tiff.GetField(tag)
         If pole Is Nothing OrElse pole.Length < 2 Then Return Nothing
         Return pole(1).ToDoubleArray()
     End Function

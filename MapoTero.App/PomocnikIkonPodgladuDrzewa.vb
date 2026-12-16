@@ -57,14 +57,30 @@ Public Class PomocnikIkonPodgladuDrzewa
     Private ReadOnly _timerPokazu As New System.Windows.Forms.Timer() With {.Interval = 260}
     Private ReadOnly _timerUkrycia As New System.Windows.Forms.Timer() With {.Interval = 180}
 
+    Private Enum TypIkonyWiersza
+        Brak = 0
+        Probka = 1
+        Zasieg = 2
+        Gwiazdka = 3
+    End Enum
+
     Private _oknoPodgladu As FormPodgladWarstwy
     Private _wezelPodKursorem As TreeNode
-    Private _ikonaPodKursorem As TrybPodgladuWarstwy?
+    Private _ikonaPodKursorem As TypIkonyWiersza
     Private _aktywnaIkona As TrybPodgladuWarstwy?
     Private _aktywnyWezel As TreeNode
     Private _anulowaniePobierania As CancellationTokenSource
     Private _zadanieId As Integer
     Private _poprzedniKursor As Cursor
+
+    ''' <summary>Opcjonalna funkcja sprawdzająca, czy węzeł jest ulubioną warstwą (gdy ustawiona, rysuje klikalną gwiazdkę).</summary>
+    Public Property CzyUlubiona As Func(Of TreeNode, Boolean)
+
+    ''' <summary>Wywoływane wyłącznie po kliknięciu ikony próbki i wyświetleniu obrazu (nie po samym najechaniu).</summary>
+    Public Event KliknietoProbke(wezel As TreeNode)
+
+    ''' <summary>Wywoływane po kliknięciu ikony gwiazdki po prawej stronie wiersza.</summary>
+    Public Event KliknietoGwiazdke(wezel As TreeNode)
 
     Public Sub New(drzewo As TreeView,
                    magazyn As MagazynPodgladuGalerii,
@@ -126,8 +142,25 @@ Public Class PomocnikIkonPodgladuDrzewa
         Return _magazyn.ZnajdzWarstwe(klucz.Item1, klucz.Item2)
     End Function
 
-    ''' <summary>Zwraca prostokąty dwóch ikonek dla zadanego wiersza (współrzędne klienta TreeView).</summary>
-    Private Function ProstokatyIkon(wezel As TreeNode, ByRef rectProbka As Rectangle, ByRef rectZasieg As Rectangle) As Boolean
+    Private Function CzyMaKluczWarstwy(wezel As TreeNode) As Boolean
+        If wezel Is Nothing OrElse _pobierzKlucz Is Nothing Then Return False
+        Dim klucz = _pobierzKlucz(wezel)
+        Return Not String.IsNullOrWhiteSpace(klucz.Item1) AndAlso Not String.IsNullOrWhiteSpace(klucz.Item2)
+    End Function
+
+    ''' <summary>Zwraca prostokąty ikonek dostępnych dla zadanego wiersza (współrzędne klienta TreeView).</summary>
+    Private Function ProstokatyIkon(wezel As TreeNode,
+                                    ByRef rectGwiazdka As Rectangle,
+                                    ByRef rectProbka As Rectangle,
+                                    ByRef rectZasieg As Rectangle,
+                                    ByRef maGwiazdke As Boolean,
+                                    ByRef maPodglad As Boolean) As Boolean
+        rectGwiazdka = Rectangle.Empty
+        rectProbka = Rectangle.Empty
+        rectZasieg = Rectangle.Empty
+        maGwiazdke = (CzyUlubiona IsNot Nothing) AndAlso CzyMaKluczWarstwy(wezel)
+        maPodglad = (PozycjaGaleriiWezla(wezel) IsNot Nothing)
+        If Not maGwiazdke AndAlso Not maPodglad Then Return False
         If wezel Is Nothing OrElse wezel.TreeView IsNot _drzewo OrElse Not wezel.IsVisible Then Return False
         Dim b = wezel.Bounds
         If b.Height <= 0 Then Return False
@@ -137,31 +170,43 @@ Public Class PomocnikIkonPodgladuDrzewa
         Dim marginesPrawy = Skaluj(4)
         Dim prawa = _drzewo.ClientSize.Width - marginesPrawy
         Dim y = b.Top + Math.Max(0, (b.Height - rozm) \ 2)
+        Dim lewySkraj = prawa
 
-        rectZasieg = New Rectangle(prawa - rozm, y, rozm, rozm)
-        rectProbka = New Rectangle(rectZasieg.Left - odstep - rozm, y, rozm, rozm)
-        Return rectProbka.Left > b.Left + Skaluj(12)
+        If maPodglad Then
+            rectZasieg = New Rectangle(prawa - rozm, y, rozm, rozm)
+            rectProbka = New Rectangle(rectZasieg.Left - odstep - rozm, y, rozm, rozm)
+            lewySkraj = rectProbka.Left
+        End If
+        If maGwiazdke Then
+            Dim prawaGwiazdki = If(maPodglad, rectProbka.Left - odstep, prawa)
+            rectGwiazdka = New Rectangle(prawaGwiazdki - rozm, y, rozm, rozm)
+            lewySkraj = rectGwiazdka.Left
+        End If
+
+        Return lewySkraj > b.Left + Skaluj(12)
     End Function
 
-    ''' <summary>Czy podany punkt myszy (we współrzędnych drzewa) trafia w jedną z dwóch ikonek podglądu.</summary>
+    ''' <summary>Czy podany punkt myszy (we współrzędnych drzewa) trafia w jedną z ikonek wiersza.</summary>
     Public Function CzyPunktNaIkonie(punkt As Point) As Boolean
-        Return IkonaWPunkcie(punkt).HasValue
+        Return IkonaWPunkcie(punkt) <> TypIkonyWiersza.Brak
     End Function
 
-    Private Function IkonaWPunkcie(punkt As Point) As TrybPodgladuWarstwy?
+    Private Function IkonaWPunkcie(punkt As Point) As TypIkonyWiersza
         Dim hit = _drzewo.HitTest(punkt)
         Dim wezel = hit.Node
-        If wezel Is Nothing Then Return Nothing
-        If punkt.Y < wezel.Bounds.Top OrElse punkt.Y >= wezel.Bounds.Bottom Then Return Nothing
-        If PozycjaGaleriiWezla(wezel) Is Nothing Then Return Nothing
+        If wezel Is Nothing Then Return TypIkonyWiersza.Brak
+        If punkt.Y < wezel.Bounds.Top OrElse punkt.Y >= wezel.Bounds.Bottom Then Return TypIkonyWiersza.Brak
 
-        Dim rProbka As Rectangle, rZasieg As Rectangle
-        If Not ProstokatyIkon(wezel, rProbka, rZasieg) Then Return Nothing
-        Dim rProbkaHit = Rectangle.Inflate(rProbka, 2, 2)
-        Dim rZasiegHit = Rectangle.Inflate(rZasieg, 2, 2)
-        If rProbkaHit.Contains(punkt) Then Return TrybPodgladuWarstwy.Probka
-        If rZasiegHit.Contains(punkt) Then Return TrybPodgladuWarstwy.Zasieg
-        Return Nothing
+        Dim rGwiazdka As Rectangle, rProbka As Rectangle, rZasieg As Rectangle
+        Dim maGwiazdke As Boolean, maPodglad As Boolean
+        If Not ProstokatyIkon(wezel, rGwiazdka, rProbka, rZasieg, maGwiazdke, maPodglad) Then Return TypIkonyWiersza.Brak
+
+        If maGwiazdke AndAlso Rectangle.Inflate(rGwiazdka, 2, 2).Contains(punkt) Then Return TypIkonyWiersza.Gwiazdka
+        If maPodglad Then
+            If Rectangle.Inflate(rProbka, 2, 2).Contains(punkt) Then Return TypIkonyWiersza.Probka
+            If Rectangle.Inflate(rZasieg, 2, 2).Contains(punkt) Then Return TypIkonyWiersza.Zasieg
+        End If
+        Return TypIkonyWiersza.Brak
     End Function
 
     Private Sub InwalidujStrefeIkon(wezel As TreeNode)
@@ -169,26 +214,29 @@ Public Class PomocnikIkonPodgladuDrzewa
         If Not wezel.IsVisible Then Exit Sub
         Dim b = wezel.Bounds
         If b.Height <= 0 Then Exit Sub
-        Dim szer = Math.Min(_drzewo.ClientSize.Width, Skaluj(54))
+        Dim szer = Math.Min(_drzewo.ClientSize.Width, Skaluj(76))
         _drzewo.Invalidate(New Rectangle(Math.Max(0, _drzewo.ClientSize.Width - szer), b.Top, szer, b.Height))
     End Sub
 
     Private Sub RysujIkonkiPoMalowaniu(hdcParam As IntPtr)
         If _drzewo.IsDisposed OrElse Not _drzewo.IsHandleCreated Then Exit Sub
         If _wezelPodKursorem Is Nothing OrElse _wezelPodKursorem.TreeView IsNot _drzewo OrElse Not _wezelPodKursorem.IsVisible Then Exit Sub
-        If PozycjaGaleriiWezla(_wezelPodKursorem) Is Nothing Then Exit Sub
 
-        Dim rProbka As Rectangle, rZasieg As Rectangle
-        If Not ProstokatyIkon(_wezelPodKursorem, rProbka, rZasieg) Then Exit Sub
+        Dim rGwiazdka As Rectangle, rProbka As Rectangle, rZasieg As Rectangle
+        Dim maGwiazdke As Boolean, maPodglad As Boolean
+        If Not ProstokatyIkon(_wezelPodKursorem, rGwiazdka, rProbka, rZasieg, maGwiazdke, maPodglad) Then Exit Sub
 
+        Dim najbardzieLewy = If(maGwiazdke, rGwiazdka.Left, rProbka.Left)
         Dim zanik = Skaluj(8)
-        Dim lewaStrefy = Math.Max(0, rProbka.Left - zanik)
+        Dim lewaStrefy = Math.Max(0, najbardzieLewy - zanik)
         Dim szerStrefy = _drzewo.ClientSize.Width - lewaStrefy
         Dim wysStrefy = _wezelPodKursorem.Bounds.Height
         Dim goraStrefy = _wezelPodKursorem.Bounds.Top
         If szerStrefy <= 0 OrElse wysStrefy <= 0 Then Exit Sub
 
-        Dim tlo = If(_drzewo.BackColor.IsEmpty, SystemColors.Window, _drzewo.BackColor)
+        Dim tlo = If(_wezelPodKursorem.IsSelected AndAlso _drzewo.Focused,
+                     SystemColors.Highlight,
+                     If(_drzewo.BackColor.IsEmpty, SystemColors.Window, _drzewo.BackColor))
         Using bmp As New Bitmap(szerStrefy, wysStrefy, Imaging.PixelFormat.Format32bppArgb)
             Using g = Graphics.FromImage(bmp)
                 g.SmoothingMode = SmoothingMode.AntiAlias
@@ -206,10 +254,16 @@ Public Class PomocnikIkonPodgladuDrzewa
                     End Using
                 End If
 
-                Dim rP As New Rectangle(rProbka.X - lewaStrefy, rProbka.Y - goraStrefy, rProbka.Width, rProbka.Height)
-                Dim rZ As New Rectangle(rZasieg.X - lewaStrefy, rZasieg.Y - goraStrefy, rZasieg.Width, rZasieg.Height)
-                RysujIkoneProbki(g, rP, _ikonaPodKursorem.HasValue AndAlso _ikonaPodKursorem.Value = TrybPodgladuWarstwy.Probka)
-                RysujIkoneZasiegu(g, rZ, _ikonaPodKursorem.HasValue AndAlso _ikonaPodKursorem.Value = TrybPodgladuWarstwy.Zasieg)
+                If maGwiazdke Then
+                    Dim rG As New Rectangle(rGwiazdka.X - lewaStrefy, rGwiazdka.Y - goraStrefy, rGwiazdka.Width, rGwiazdka.Height)
+                    RysujIkoneGwiazdki(g, rG, CzyUlubiona(_wezelPodKursorem), _ikonaPodKursorem = TypIkonyWiersza.Gwiazdka)
+                End If
+                If maPodglad Then
+                    Dim rP As New Rectangle(rProbka.X - lewaStrefy, rProbka.Y - goraStrefy, rProbka.Width, rProbka.Height)
+                    Dim rZ As New Rectangle(rZasieg.X - lewaStrefy, rZasieg.Y - goraStrefy, rZasieg.Width, rZasieg.Height)
+                    RysujIkoneProbki(g, rP, _ikonaPodKursorem = TypIkonyWiersza.Probka)
+                    RysujIkoneZasiegu(g, rZ, _ikonaPodKursorem = TypIkonyWiersza.Zasieg)
+                End If
             End Using
 
             If hdcParam <> IntPtr.Zero Then
@@ -232,9 +286,45 @@ Public Class PomocnikIkonPodgladuDrzewa
         ElseIf _wezelPodKursorem IsNot Nothing Then
             Dim stary = _wezelPodKursorem
             _wezelPodKursorem = Nothing
-            _ikonaPodKursorem = Nothing
+            _ikonaPodKursorem = TypIkonyWiersza.Brak
             InwalidujStrefeIkon(stary)
             UkryjPodglad()
+        End If
+    End Sub
+
+    Private Shared Sub RysujIkoneGwiazdki(g As Graphics, r As Rectangle, ulubiona As Boolean, aktywna As Boolean)
+        Dim kolorTla = If(aktywna, Color.FromArgb(254, 243, 199), Color.FromArgb(241, 245, 249))
+        Dim kolorRamki = If(aktywna, Color.FromArgb(217, 119, 6), Color.FromArgb(148, 163, 184))
+        Dim kolorGwiazdy = If(ulubiona, Color.FromArgb(217, 119, 6), Color.FromArgb(100, 116, 139))
+
+        Using pTlo As New SolidBrush(kolorTla)
+            Using pRamka As New Pen(kolorRamki, 1.0F)
+                g.FillRectangle(pTlo, r)
+                g.DrawRectangle(pRamka, r.X, r.Y, r.Width - 1, r.Height - 1)
+            End Using
+        End Using
+
+        Dim cx = r.X + r.Width / 2.0F
+        Dim cy = r.Y + r.Height / 2.0F + 0.3F
+        Dim rZew = Math.Max(3.5F, r.Width * 0.34F)
+        Dim rWew = rZew * 0.44F
+        Dim punkty(9) As PointF
+        For i As Integer = 0 To 9
+            Dim kat = -Math.PI / 2.0 + i * Math.PI / 5.0
+            Dim promien = If(i Mod 2 = 0, rZew, rWew)
+            punkty(i) = New PointF(CSng(cx + Math.Cos(kat) * promien), CSng(cy + Math.Sin(kat) * promien))
+        Next
+        If ulubiona Then
+            Using pWyp As New SolidBrush(Color.FromArgb(245, 158, 11))
+                Using pObrys As New Pen(kolorGwiazdy, 1.0F)
+                    g.FillPolygon(pWyp, punkty)
+                    g.DrawPolygon(pObrys, punkty)
+                End Using
+            End Using
+        Else
+            Using pObrys As New Pen(kolorGwiazdy, 1.1F)
+                g.DrawPolygon(pObrys, punkty)
+            End Using
         End If
     End Sub
 
@@ -310,13 +400,13 @@ Public Class PomocnikIkonPodgladuDrzewa
         Dim hit = _drzewo.HitTest(punkt)
         Dim nowyWezel = If(hit.Node IsNot Nothing AndAlso punkt.Y >= hit.Node.Bounds.Top AndAlso punkt.Y < hit.Node.Bounds.Bottom, hit.Node, Nothing)
         Dim maPodglad = nowyWezel IsNot Nothing AndAlso PozycjaGaleriiWezla(nowyWezel) IsNot Nothing
-        If Not maPodglad Then nowyWezel = Nothing
+        Dim maGwiazdke = nowyWezel IsNot Nothing AndAlso CzyUlubiona IsNot Nothing AndAlso CzyMaKluczWarstwy(nowyWezel)
+        If Not maPodglad AndAlso Not maGwiazdke Then nowyWezel = Nothing
 
-        Dim nowaIkona = If(nowyWezel IsNot Nothing, IkonaWPunkcie(punkt), Nothing)
+        Dim nowaIkona = If(nowyWezel IsNot Nothing, IkonaWPunkcie(punkt), TypIkonyWiersza.Brak)
 
         Dim zmienilSieWezel = Not Object.ReferenceEquals(nowyWezel, _wezelPodKursorem)
-        Dim zmienilaSieIkona = (nowaIkona.HasValue <> _ikonaPodKursorem.HasValue) OrElse
-                               (nowaIkona.HasValue AndAlso _ikonaPodKursorem.HasValue AndAlso nowaIkona.Value <> _ikonaPodKursorem.Value)
+        Dim zmienilaSieIkona = (nowaIkona <> _ikonaPodKursorem)
 
         If zmienilSieWezel OrElse zmienilaSieIkona Then
             Dim stary = _wezelPodKursorem
@@ -325,7 +415,7 @@ Public Class PomocnikIkonPodgladuDrzewa
             If stary IsNot Nothing AndAlso Not Object.ReferenceEquals(stary, nowyWezel) Then InwalidujStrefeIkon(stary)
             If nowyWezel IsNot Nothing Then InwalidujStrefeIkon(nowyWezel)
 
-            If _ikonaPodKursorem.HasValue Then
+            If _ikonaPodKursorem <> TypIkonyWiersza.Brak Then
                 If _poprzedniKursor Is Nothing Then _poprzedniKursor = _drzewo.Cursor
                 _drzewo.Cursor = Cursors.Hand
                 SchowajSystemowyDymek()
@@ -334,12 +424,14 @@ Public Class PomocnikIkonPodgladuDrzewa
             End If
         End If
 
-        If _wezelPodKursorem IsNot Nothing AndAlso _ikonaPodKursorem.HasValue Then
+        Dim jestIkonaPodgladu = (_ikonaPodKursorem = TypIkonyWiersza.Probka OrElse _ikonaPodKursorem = TypIkonyWiersza.Zasieg)
+        If _wezelPodKursorem IsNot Nothing AndAlso jestIkonaPodgladu Then
+            Dim tryb = If(_ikonaPodKursorem = TypIkonyWiersza.Probka, TrybPodgladuWarstwy.Probka, TrybPodgladuWarstwy.Zasieg)
             _timerUkrycia.Stop()
             If _oknoPodgladu IsNot Nothing AndAlso _oknoPodgladu.Visible Then
                 If Not Object.ReferenceEquals(_wezelPodKursorem, _aktywnyWezel) OrElse
-                   Not _aktywnaIkona.HasValue OrElse _aktywnaIkona.Value <> _ikonaPodKursorem.Value Then
-                    PokazPodgladNatychmiast(_wezelPodKursorem, _ikonaPodKursorem.Value)
+                   Not _aktywnaIkona.HasValue OrElse _aktywnaIkona.Value <> tryb Then
+                    PokazPodgladNatychmiast(_wezelPodKursorem, tryb)
                 End If
             Else
                 _timerPokazu.Stop()
@@ -357,7 +449,7 @@ Public Class PomocnikIkonPodgladuDrzewa
     Private Sub Drzewo_MouseDown(sender As Object, e As MouseEventArgs)
         If e.Button <> MouseButtons.Left Then Exit Sub
         Dim ikona = IkonaWPunkcie(e.Location)
-        If Not ikona.HasValue Then Exit Sub
+        If ikona = TypIkonyWiersza.Brak Then Exit Sub
         Dim hit = _drzewo.HitTest(e.Location)
         If hit.Node Is Nothing Then Exit Sub
 
@@ -365,7 +457,13 @@ Public Class PomocnikIkonPodgladuDrzewa
         _timerUkrycia.Stop()
         _wezelPodKursorem = hit.Node
         _ikonaPodKursorem = ikona
-        PokazPodgladNatychmiast(hit.Node, ikona.Value)
+        If ikona = TypIkonyWiersza.Gwiazdka Then
+            RaiseEvent KliknietoGwiazdke(hit.Node)
+            InwalidujStrefeIkon(hit.Node)
+            Exit Sub
+        End If
+        Dim tryb = If(ikona = TypIkonyWiersza.Probka, TrybPodgladuWarstwy.Probka, TrybPodgladuWarstwy.Zasieg)
+        PokazPodgladNatychmiast(hit.Node, tryb, zKlikniecia:=True)
     End Sub
 
     Private Sub Drzewo_MouseLeave(sender As Object, e As EventArgs)
@@ -374,7 +472,7 @@ Public Class PomocnikIkonPodgladuDrzewa
         If _wezelPodKursorem IsNot Nothing Then
             Dim stary = _wezelPodKursorem
             _wezelPodKursorem = Nothing
-            _ikonaPodKursorem = Nothing
+            _ikonaPodKursorem = TypIkonyWiersza.Brak
             InwalidujStrefeIkon(stary)
         End If
         If _oknoPodgladu IsNot Nothing AndAlso _oknoPodgladu.Visible Then
@@ -393,8 +491,9 @@ Public Class PomocnikIkonPodgladuDrzewa
 
     Private Sub TimerPokazu_Tick(sender As Object, e As EventArgs)
         _timerPokazu.Stop()
-        If _wezelPodKursorem IsNot Nothing AndAlso _ikonaPodKursorem.HasValue Then
-            PokazPodgladNatychmiast(_wezelPodKursorem, _ikonaPodKursorem.Value)
+        If _wezelPodKursorem IsNot Nothing AndAlso (_ikonaPodKursorem = TypIkonyWiersza.Probka OrElse _ikonaPodKursorem = TypIkonyWiersza.Zasieg) Then
+            Dim tryb = If(_ikonaPodKursorem = TypIkonyWiersza.Probka, TrybPodgladuWarstwy.Probka, TrybPodgladuWarstwy.Zasieg)
+            PokazPodgladNatychmiast(_wezelPodKursorem, tryb)
         End If
     End Sub
 
@@ -429,7 +528,7 @@ Public Class PomocnikIkonPodgladuDrzewa
         End If
     End Sub
 
-    Private Sub PokazPodgladNatychmiast(wezel As TreeNode, tryb As TrybPodgladuWarstwy)
+    Private Sub PokazPodgladNatychmiast(wezel As TreeNode, tryb As TrybPodgladuWarstwy, Optional zKlikniecia As Boolean = False)
         If wezel Is Nothing OrElse wezel.TreeView IsNot _drzewo OrElse _drzewo.IsDisposed Then Exit Sub
         Dim klucz = _pobierzKlucz(wezel)
         Dim pozycja = _magazyn.ZnajdzWarstwe(klucz.Item1, klucz.Item2)
@@ -483,6 +582,9 @@ Public Class PomocnikIkonPodgladuDrzewa
                             End If
                             If t.Status = TaskStatus.RanToCompletion Then
                                 _oknoPodgladu.PokazWynik(pozycja, wezel.Text, TrybPodgladuWarstwy.Probka, t.Result)
+                                If zKlikniecia AndAlso t.Result?.Obraz IsNot Nothing Then
+                                    RaiseEvent KliknietoProbke(wezel)
+                                End If
                             Else
                                 _oknoPodgladu.PokazWynik(pozycja, wezel.Text, TrybPodgladuWarstwy.Probka,
                                                          New WynikPodgladuWarstwy With {.Komunikat = "Nie udało się pobrać próbki podglądu."})

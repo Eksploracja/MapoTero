@@ -1,0 +1,219 @@
+'Copyright (C) <2026>  pajakt, Kazimierz Niecikowski
+'This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Option Strict On
+Option Explicit On
+Option Infer On
+
+Imports System.Collections.Generic
+Imports System.Drawing
+Imports System.Globalization
+Imports System.IO
+Imports System.Linq
+Imports System.Threading
+Imports System.Threading.Tasks
+Imports System.Windows.Forms
+Imports MapoTero.Core
+
+''' <summary>Okno podglądu planu czyszczenia i kontrolowanego usuwania odtwarzalnych buforów.</summary>
+Friend NotInheritable Class FormCzyszczenieBuforow
+    Inherits Form
+
+    Private ReadOnly _raport As RaportSkanowaniaMap
+    Private ReadOnly _folderMiniatur As String
+    Private ReadOnly _folderGalerii As String
+    Private ReadOnly _folderKonfBiblioteki As String
+    Private ReadOnly _folderBuforaGMap As String
+    Private ReadOnly _aktywnaSesja As String
+
+    Private ReadOnly _chkMiniatury As New CheckBox() With {.AutoSize = True, .Checked = True}
+    Private ReadOnly _chkGaleria As New CheckBox() With {.AutoSize = True, .Checked = True}
+    Private ReadOnly _chkWmts As New CheckBox() With {.AutoSize = True, .Checked = False}
+    Private ReadOnly _chkTymczasowe As New CheckBox() With {.AutoSize = True, .Checked = False}
+    Private ReadOnly _lblPodsumowanie As New Label() With {.AutoSize = True}
+    Private ReadOnly _lstPliki As New ListView() With {
+        .View = View.Details,
+        .FullRowSelect = True,
+        .GridLines = True,
+        .Dock = DockStyle.Fill
+    }
+    Private ReadOnly _btnWyczysc As New Button() With {.Text = "Wyczyść wybrane", .AutoSize = True}
+    Private ReadOnly _btnGMapPrzyStarcie As New Button() With {.Text = "Wyczyść GMap.NET przy następnym starcie", .AutoSize = True}
+    Private ReadOnly _btnZamknij As New Button() With {.Text = "Zamknij", .AutoSize = True}
+
+    Private _biezacyPlan As List(Of KandydatDoCzyszczenia) = New List(Of KandydatDoCzyszczenia)()
+    Private _cts As CancellationTokenSource
+
+    Friend Sub New(raport As RaportSkanowaniaMap,
+                   folderMiniatur As String,
+                   folderGalerii As String,
+                   folderKonfBiblioteki As String,
+                   folderBuforaGMap As String,
+                   aktywnaSesja As String)
+        _raport = raport
+        _folderMiniatur = folderMiniatur
+        _folderGalerii = folderGalerii
+        _folderKonfBiblioteki = folderKonfBiblioteki
+        _folderBuforaGMap = folderBuforaGMap
+        _aktywnaSesja = aktywnaSesja
+
+        Me.Text = "Czyszczenie pamięci podręcznej"
+        Me.StartPosition = FormStartPosition.CenterParent
+        Me.Size = New Size(760, 520)
+        Me.MinimumSize = New Size(560, 400)
+        Me.AutoScaleMode = AutoScaleMode.Font
+
+        ZbudujUklad()
+        OdswiezPlan()
+    End Sub
+
+    Private Sub ZbudujUklad()
+        Dim gora As New FlowLayoutPanel() With {
+            .Dock = DockStyle.Top,
+            .FlowDirection = FlowDirection.TopDown,
+            .WrapContents = False,
+            .AutoSize = True,
+            .Padding = New Padding(10)
+        }
+        _chkMiniatury.Text = "Miniatury biblioteki (odtwarzalne)"
+        _chkGaleria.Text = "Obrazy podglądu galerii (galeria_cache, bez warstwy.json)"
+        _chkWmts.Text = "Kafle WMTS zakończonych i nieaktywnych sesji (_kafle_wmts)"
+        _chkTymczasowe.Text = "Rozpoznane pliki tymczasowe (.mapotero.tmp)"
+
+        Dim lblOchrona As New Label() With {
+            .AutoSize = True,
+            .ForeColor = Color.DarkGreen,
+            .Text = "Gotowe mapy, segmenty sesji, georeferencja i pliki użytkownika pozostaną nietknięte."
+        }
+
+        gora.Controls.AddRange({_chkMiniatury, _chkGaleria, _chkWmts, _chkTymczasowe, _lblPodsumowanie, lblOchrona})
+
+        AddHandler _chkMiniatury.CheckedChanged, Sub() OdswiezPlan()
+        AddHandler _chkGaleria.CheckedChanged, Sub() OdswiezPlan()
+        AddHandler _chkWmts.CheckedChanged, Sub() OdswiezPlan()
+        AddHandler _chkTymczasowe.CheckedChanged, Sub() OdswiezPlan()
+
+        _lstPliki.Columns.Add("Kategoria", 160)
+        _lstPliki.Columns.Add("Rozmiar", 90, HorizontalAlignment.Right)
+        _lstPliki.Columns.Add("Ścieżka", 450)
+
+        Dim dol As New FlowLayoutPanel() With {
+            .Dock = DockStyle.Bottom,
+            .FlowDirection = FlowDirection.RightToLeft,
+            .AutoSize = True,
+            .Padding = New Padding(10)
+        }
+        AddHandler _btnZamknij.Click, Sub() Me.Close()
+        AddHandler _btnWyczysc.Click, Async Sub() Await WykonajCzyszczenieAsync()
+        AddHandler _btnGMapPrzyStarcie.Click, Sub() ZaplanujGMap()
+
+        dol.Controls.Add(_btnZamknij)
+        dol.Controls.Add(_btnWyczysc)
+        dol.Controls.Add(_btnGMapPrzyStarcie)
+
+        Me.Controls.Add(_lstPliki)
+        Me.Controls.Add(gora)
+        Me.Controls.Add(dol)
+    End Sub
+
+    Private Sub OdswiezPlan()
+        If _raport Is Nothing Then
+            _biezacyPlan = New List(Of KandydatDoCzyszczenia)()
+            _lblPodsumowanie.Text = "Najpierw wykonaj analizę miejsca na dysku."
+            _btnWyczysc.Enabled = False
+            Return
+        End If
+
+        _biezacyPlan = CzyszczenieBuforow.PrzygotujPlan(
+            _raport,
+            _folderMiniatur,
+            _folderGalerii,
+            _chkMiniatury.Checked,
+            _chkGaleria.Checked,
+            _chkWmts.Checked,
+            _chkTymczasowe.Checked)
+
+        Dim suma = _biezacyPlan.Sum(Function(p) p.RozmiarBajty)
+        _lblPodsumowanie.Text = $"Wybrano do usunięcia: {_biezacyPlan.Count} plików ({FormatujRozmiar(suma)})"
+        _btnWyczysc.Enabled = _biezacyPlan.Count > 0
+
+        _lstPliki.BeginUpdate()
+        _lstPliki.Items.Clear()
+        For Each p In _biezacyPlan.Take(500)
+            Dim item As New ListViewItem(p.Kategoria.ToString())
+            item.SubItems.Add(FormatujRozmiar(p.RozmiarBajty))
+            item.SubItems.Add(p.PelnaSciezka)
+            _lstPliki.Items.Add(item)
+        Next
+        _lstPliki.EndUpdate()
+    End Sub
+
+    Private Async Function WykonajCzyszczenieAsync() As Task
+        If _biezacyPlan.Count = 0 Then Return
+        Dim suma = _biezacyPlan.Sum(Function(p) p.RozmiarBajty)
+        Dim odp = MessageBox.Show(
+            Me,
+            $"Usunąć {_biezacyPlan.Count} rozpoznanych plików pomocniczych ({FormatujRozmiar(suma)})?{Environment.NewLine}" &
+            "Przed usunięciem każdego pliku program ponownie sprawdzi jego tożsamość i blokady.",
+            "Potwierdź czyszczenie",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question)
+        If odp <> DialogResult.Yes Then Return
+
+        _btnWyczysc.Enabled = False
+        _cts = New CancellationTokenSource()
+        Try
+            Dim aktywne As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            If Not String.IsNullOrWhiteSpace(_aktywnaSesja) Then
+                aktywne.Add(_aktywnaSesja)
+            End If
+
+            Dim planKopia = _biezacyPlan.ToList()
+            Dim wynik = Await Task.Run(Function() CzyszczenieBuforow.WykonajPlan(planKopia, aktywne, _cts.Token))
+            If Me.IsDisposed OrElse Me.Disposing Then Return
+
+            MessageBox.Show(
+                Me,
+                $"Usunięto: {wynik.UsunietePliki} ({FormatujRozmiar(wynik.UsunieteBajty)}){Environment.NewLine}" &
+                $"Pominięto: {wynik.PominietePliki}{Environment.NewLine}" &
+                $"Błędy: {wynik.BlednePliki}",
+                "Wynik czyszczenia",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information)
+            Me.DialogResult = DialogResult.OK
+            Me.Close()
+        Catch ex As Exception
+            If Not Me.IsDisposed AndAlso Not Me.Disposing Then
+                MessageBox.Show(Me, OpisBledu.Z(ex), "Błąd czyszczenia buforów", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                _btnWyczysc.Enabled = _biezacyPlan.Count > 0
+            End If
+        Finally
+            _cts?.Dispose()
+            _cts = Nothing
+        End Try
+    End Function
+
+    Private Sub ZaplanujGMap()
+        CzyszczenieBuforow.ZaplanujCzyszczenieGMapPrzyStarcie(_folderKonfBiblioteki, _folderBuforaGMap)
+        MessageBox.Show(
+            Me,
+            "Zapisano jednorazowe zlecenie wyczyszczenia bufora podkładu GMap.NET przy następnym uruchomieniu programu.",
+            "Bufor GMap.NET",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information)
+    End Sub
+
+    Private Shared Function FormatujRozmiar(bajty As Long) As String
+        If bajty < 1024L Then Return $"{bajty} B"
+        If bajty < 1024L * 1024L Then Return $"{(bajty / 1024.0).ToString("F1", CultureInfo.CurrentCulture)} KB"
+        If bajty < 1024L * 1024L * 1024L Then Return $"{(bajty / (1024.0 * 1024.0)).ToString("F1", CultureInfo.CurrentCulture)} MB"
+        Return $"{(bajty / (1024.0 * 1024.0 * 1024.0)).ToString("F2", CultureInfo.CurrentCulture)} GB"
+    End Function
+
+    Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
+        If _cts IsNot Nothing Then _cts.Cancel()
+        MyBase.OnFormClosed(e)
+    End Sub
+
+End Class

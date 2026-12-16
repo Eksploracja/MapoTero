@@ -15,6 +15,7 @@ Public NotInheritable Class CzytnikMbtiles
 
     Public ReadOnly Property Poziomy As IReadOnlyList(Of Integer)
     Public ReadOnly Property Obszar As ProstokatGeo
+    Public ReadOnly Property CzyZasiegZMetadanych As Boolean
 
     Public Sub New(plik As String)
         _plik = Path.GetFullPath(plik)
@@ -52,6 +53,7 @@ Public NotInheritable Class CzytnikMbtiles
             If znalezione.Count = 0 Then Throw New InvalidDataException("Plik nie zawiera kafli na obsługiwanych poziomach 0–22.")
             Poziomy = znalezione.AsReadOnly()
             Obszar = ZMetadanych(zakres)
+            CzyZasiegZMetadanych = Obszar.Poprawny
             If Not Obszar.Poprawny Then Obszar = ZKafli(p, Poziomy(0))
         End Using
     End Sub

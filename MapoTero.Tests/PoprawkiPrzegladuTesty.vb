@@ -263,4 +263,51 @@ Public Class PoprawkiPrzegladuTesty
         End Try
     End Sub
 
+    <Fact>
+    Public Sub SciezkaPlikuStanu_PrzenosiStaryPlikDoPodfolderuDane()
+        Dim folder = Path.Combine(Path.GetTempPath(), "MapoTero_stan_" & Guid.NewGuid().ToString("N"))
+        Dim poprzedni = MapoTero.Program.FolderDanych
+        Try
+            Directory.CreateDirectory(folder)
+            MapoTero.Program.FolderDanych = folder
+            Dim stary = Path.Combine(folder, "moje_obszary.json")
+            File.WriteAllText(stary, "[1]")
+
+            Dim docelowy = MapoTero.Program.SciezkaPlikuStanu("moje_obszary.json")
+
+            Assert.Equal(Path.Combine(folder, "dane", "moje_obszary.json"), docelowy)
+            Assert.False(File.Exists(stary))
+            Assert.Equal("[1]", File.ReadAllText(docelowy))
+        Finally
+            MapoTero.Program.FolderDanych = poprzedni
+            Try
+                Directory.Delete(folder, True)
+            Catch
+            End Try
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub PodkatalogStanu_PrzenosiStaryPodkatalogDoPodfolderuDane()
+        Dim folder = Path.Combine(Path.GetTempPath(), "MapoTero_stan_kat_" & Guid.NewGuid().ToString("N"))
+        Dim poprzedni = MapoTero.Program.FolderDanych
+        Try
+            Directory.CreateDirectory(Path.Combine(folder, "kolejka"))
+            File.WriteAllText(Path.Combine(folder, "kolejka", "znacznik.txt"), "ok")
+            MapoTero.Program.FolderDanych = folder
+
+            Dim docelowy = MapoTero.Program.PodkatalogStanu("kolejka")
+
+            Assert.Equal(Path.Combine(folder, "dane", "kolejka"), docelowy)
+            Assert.False(Directory.Exists(Path.Combine(folder, "kolejka")))
+            Assert.Equal("ok", File.ReadAllText(Path.Combine(docelowy, "znacznik.txt")))
+        Finally
+            MapoTero.Program.FolderDanych = poprzedni
+            Try
+                Directory.Delete(folder, True)
+            Catch
+            End Try
+        End Try
+    End Sub
+
 End Class
