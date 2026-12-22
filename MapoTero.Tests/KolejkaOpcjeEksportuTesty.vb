@@ -1,0 +1,493 @@
+Option Strict On
+Option Explicit On
+Option Infer On
+
+Imports System.Data.SQLite
+Imports System.Drawing
+Imports System.Drawing.Imaging
+Imports System.IO
+Imports System.IO.Compression
+Imports System.Linq
+Imports System.Reflection
+Imports System.Runtime.InteropServices
+Imports System.Text.Json
+Imports System.Threading
+Imports System.Threading.Tasks
+Imports MapoTero.Core
+Imports Xunit
+
+''' <summary>Opcje okna eksportu zapisane w zadaniu kolejki: zapis, kopia, wersje zapisu i zgodność wyniku z eksportem bez kolejki.</summary>
+Public Class KolejkaOpcjeEksportuTesty
+
+    Private Const Wierszy As Integer = 2
+    Private Const Kolumn As Integer = 6
+    Private Const Bok As Integer = 256
+
+#Region "Pomocnicze"
+
+    Private Shared Sub WFolderze(akcja As Action(Of String))
+        Dim folder = Path.Combine(Path.GetTempPath(), "MapoTero_KolejkaOpcje_" & Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(folder)
+        Try
+            akcja(folder)
+        Finally
+            SQLiteConnection.ClearAllPools()
+            Try
+                Directory.Delete(folder, True)
+            Catch ex As IOException
+            End Try
+        End Try
+    End Sub
+
+    ''' <summary>Ustawia każdą zapisywalną właściwość na wartość inną niż domyślna, także w obiektach zagnieżdżonych i listach.</summary>
+    Private Shared Function Wypelniony(typ As Type) As Object
+        Dim o = Activator.CreateInstance(typ)
+        For Each p In typ.GetProperties(BindingFlags.Public Or BindingFlags.Instance).Where(Function(x) x.CanRead AndAlso x.CanWrite)
+            Dim t = p.PropertyType, stara = p.GetValue(o)
+            Dim nowa As Object
+            If t Is GetType(String) Then
+                nowa = "wartosc_" & p.Name
+            ElseIf t Is GetType(Boolean) Then
+                nowa = Not CBool(stara)
+            ElseIf t Is GetType(Integer) Then
+                nowa = CInt(stara) + 1
+            ElseIf t Is GetType(Long) Then
+                nowa = CLng(stara) + 1L
+            ElseIf t Is GetType(Double) Then
+                nowa = CDbl(stara) + 0.25
+            ElseIf t Is GetType(DateTime) Then
+                nowa = New DateTime(2020, 2, 3, 4, 5, 6, DateTimeKind.Utc).AddTicks(7)
+            ElseIf t.IsEnum Then
+                nowa = [Enum].GetValues(t).Cast(Of Object)().First(Function(w) Not w.Equals(stara))
+            ElseIf t.IsGenericType AndAlso t.GetGenericTypeDefinition() Is GetType(List(Of )) Then
+                Dim lista = DirectCast(Activator.CreateInstance(t), System.Collections.IList)
+                lista.Add(Wypelniony(t.GetGenericArguments()(0)))
+                nowa = lista
+            ElseIf t.IsClass Then
+                nowa = Wypelniony(t)
+            Else
+                Throw New NotSupportedException($"Uzupełnij test o typ {t} (właściwość {typ.Name}.{p.Name}).")
+            End If
+            p.SetValue(o, nowa)
+        Next
+        Return o
+    End Function
+
+    Private Shared Function Json(o As Object) As String
+        Return JsonSerializer.Serialize(o, o.GetType())
+    End Function
+
+    ''' <summary>Segmenty PNG z niepowtarzalnym wzorem i białym pasem (do sprawdzenia białego tła).</summary>
+    Private Shared Sub UtworzSesje(folder As String)
+        Directory.CreateDirectory(folder)
+        For w = 1 To Wierszy
+            For k = 1 To Kolumn
+                Using bmp As New Bitmap(Bok, Bok, PixelFormat.Format24bppRgb)
+                    Using g = Graphics.FromImage(bmp)
+                        Using pedzel As New Drawing2D.LinearGradientBrush(New Rectangle(0, 0, Bok, Bok), Color.FromArgb(20, 40 * w, 30 * k),
+                                                                          Color.FromArgb(40 * k, 200, 90 * w), 35.0F)
+                            g.FillRectangle(pedzel, 0, 0, Bok, Bok)
+                        End Using
+                        g.FillRectangle(Brushes.White, 40, 60, 90, 50)
+                    End Using
+                    bmp.Save(Path.Combine(folder, $"_{w:D2}_{k:D2}.png"), ImageFormat.Png)
+                End Using
+            Next
+        Next
+    End Sub
+
+    Private Shared Function Obszar() As ParametryObszaruKolejki
+        Return New ParametryObszaruKolejki With {
+            .KodEpsg = 2180, .XDol = 487000, .XGora = 487000 + Wierszy * Bok, .YLewy = 637000, .YPrawy = 637000 + Kolumn * Bok,
+            .PikselMetry = 1.0, .BokSegmentuPiksele = Bok, .NumeracjaTekst = "y_x"}
+    End Function
+
+    ''' <summary>Zadanie takie, jakie tworzy okno eksportu.</summary>
+    Private Shared Function ZadanieOkna(sesja As String, plik As String, rodzaj As RodzajEksportu) As ZadanieEksportu
+        Dim siatka = PrzygotowanieZadania.UtworzSiatke(Obszar())
+        Return New ZadanieEksportu With {
+            .Rodzaj = rodzaj, .Uklad = UkladWspolrzednych.PL1992, .Plik = plik, .Nazwa = "Mapa testowa",
+            .Zrodlo = New ZrodloSegmentow(sesja & Path.DirectorySeparatorChar, "_", Siatka.StylZTekstu("y_x"), "png", siatka)}
+    End Function
+
+    Private Shared Function ZadanieKolejki(sesja As String, z As ZadanieEksportu) As DefinicjaZadaniaKolejki
+        Return New DefinicjaZadaniaKolejki With {
+            .Nazwa = "Zadanie", .RodzajOperacji = RodzajOperacjiKolejki.EksportujSesje, .FolderSesji = sesja, .Obszar = Obszar(),
+            .Pobieranie = New ParametryPobieraniaKolejki With {.FormatObrazu = "png", .Prefiks = "_"},
+            .Eksport = PrzygotowanieZadania.UtworzParametryEksportu(z)}
+    End Function
+
+    Private Shared Function WykonajWKolejce(folder As String, def As DefinicjaZadaniaKolejki,
+                                            Optional eksport As Func(Of DefinicjaZadaniaKolejki, IProgress(Of Integer), CancellationToken, String()) = Nothing,
+                                            Optional pobieranie As Func(Of DefinicjaZadaniaKolejki, IProgress(Of PostepPobierania), CancellationToken, Task(Of WynikPobierania)) = Nothing) As DefinicjaZadaniaKolejki
+        Dim magazyn As New MagazynKolejki(Path.Combine(folder, "kolejka_" & Guid.NewGuid().ToString("N") & ".sqlite"))
+        magazyn.Dodaj(def)
+        Dim wykonawca As New WykonawcaKolejki(magazyn, eksport, pobieranie)
+        wykonawca.UruchomAsync().GetAwaiter().GetResult()
+        Return magazyn.Pobierz(def.Id)
+    End Function
+
+    ''' <summary>Rozmiar i piksele obrazu z kanałem przezroczystości.</summary>
+    Private Shared Function Piksele(strumien As Stream) As Integer()
+        Using obraz As New Bitmap(strumien)
+            Dim dane = obraz.LockBits(New Rectangle(0, 0, obraz.Width, obraz.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
+            Try
+                Dim wynik(obraz.Width * obraz.Height + 1) As Integer
+                wynik(0) = obraz.Width : wynik(1) = obraz.Height
+                Marshal.Copy(dane.Scan0, wynik, 2, obraz.Width * obraz.Height)
+                Return wynik
+            Finally
+                obraz.UnlockBits(dane)
+            End Try
+        End Using
+    End Function
+
+    Private Shared Function PikselePliku(plik As String) As Integer()
+        Using s = File.OpenRead(plik)
+            Return Piksele(s)
+        End Using
+    End Function
+
+    Private Shared Function NazwyPlikow(folder As String) As String()
+        'kolejka zostawia w folderze wyniku plik blokady, który nie jest częścią mapy
+        Return Directory.GetFiles(folder).Select(Function(p) Path.GetFileName(p)).Where(Function(n) n <> ".mapotero.lock").OrderBy(Function(n) n, StringComparer.Ordinal).ToArray()
+    End Function
+
+    Private Shared Function UtworzSlad(folder As String) As String
+        Dim uklad = UkladWspolrzednych.PL1992
+        Dim a = uklad.DoWgs84(New PunktXY(487050, 637050)), b = uklad.DoWgs84(New PunktXY(487450, 638400))
+        Dim punkt = Function(p As PunktGeo) FormattableString.Invariant($"<trkpt lat=""{p.Szerokosc}"" lon=""{p.Dlugosc}""/>")
+        Dim plik = Path.Combine(folder, "slad.gpx")
+        File.WriteAllText(plik, "<gpx version=""1.1"" xmlns=""http://www.topografix.com/GPX/1/1""><trk><trkseg>" & punkt(a) & punkt(b) & "</trkseg></trk></gpx>")
+        Return plik
+    End Function
+
+    ''' <summary>Eksportuje to samo zadanie wprost i przez kolejkę do osobnych folderów; oba muszą dać te same nazwy plików.</summary>
+    Private Shared Sub EksportujObaSposoby(folder As String, sesja As String, nazwa As String, rodzaj As RodzajEksportu, ustaw As Action(Of ZadanieEksportu),
+                                           ByRef wprost As String, ByRef zKolejki As String)
+        wprost = Path.Combine(folder, "wprost") : zKolejki = Path.Combine(folder, "kolejka")
+        Directory.CreateDirectory(wprost) : Directory.CreateDirectory(zKolejki)
+        Dim z = ZadanieOkna(sesja, Path.Combine(wprost, nazwa), rodzaj)
+        ustaw(z)
+        EksportMapy.EksportujBezpiecznie(z, Nothing, CancellationToken.None)
+        z.Plik = Path.Combine(zKolejki, nazwa)
+        Dim wynik = WykonajWKolejce(folder, ZadanieKolejki(sesja, z))
+        Assert.True(wynik.Stan = StanZadaniaKolejki.Gotowe OrElse wynik.Stan = StanZadaniaKolejki.GotoweZOstrzezeniem, wynik.KomunikatStanu)
+        Assert.Equal(NazwyPlikow(wprost), NazwyPlikow(zKolejki))
+    End Sub
+
+#End Region
+
+#Region "Zapis zadania"
+
+    <Theory>
+    <InlineData(GetType(WarstwaZadaniaKolejki))>
+    <InlineData(GetType(ParametryObszaruKolejki))>
+    <InlineData(GetType(ParametryPobieraniaKolejki))>
+    <InlineData(GetType(ParametryEksportuKolejki))>
+    <InlineData(GetType(GeoreferencjaKolejki))>
+    <InlineData(GetType(OdwolanieDoPlikuKolejki))>
+    <InlineData(GetType(StopienSkaliKolejki))>
+    <InlineData(GetType(OpcjeKorekcjiMip))>
+    <InlineData(GetType(DefinicjaZadaniaKolejki))>
+    Public Sub Kopia_PrzenosiKazdaWlasciwosc(typ As Type)
+        Dim oryginal = Wypelniony(typ)
+        Dim kopia = typ.GetMethod("Kopia", Type.EmptyTypes).Invoke(oryginal, Nothing)
+        Assert.NotSame(oryginal, kopia)
+        Assert.Equal(Json(oryginal), Json(kopia))
+        For Each p In typ.GetProperties().Where(Function(x) x.PropertyType.IsClass AndAlso x.PropertyType IsNot GetType(String))
+            Assert.NotSame(p.GetValue(oryginal), p.GetValue(kopia))
+        Next
+    End Sub
+
+    <Fact>
+    Public Sub Json_ZachowujeKazdaOpcjeInnaNizDomyslna()
+        Dim def = DirectCast(Wypelniony(GetType(DefinicjaZadaniaKolejki)), DefinicjaZadaniaKolejki)
+        def.WersjaSchematu = DefinicjaZadaniaKolejki.AktualnaWersjaSchematu
+        Dim odczyt = DefinicjaZadaniaKolejki.ZJson(def.DoJson())
+        Assert.Equal(def.DoJson(), odczyt.DoJson())
+        Assert.Equal(def.Eksport.SladArkusza.ZmienionoUtc, odczyt.Eksport.SladArkusza.ZmienionoUtc)
+        Assert.Equal(DateTimeKind.Utc, odczyt.Eksport.SladArkusza.ZmienionoUtc.Kind)
+    End Sub
+
+    <Fact>
+    Public Sub Json_Wersji1_DajeDotychczasoweUstawienia()
+        Const wersja1 As String = "{ ""WersjaSchematu"": 1, ""Id"": ""a1"", ""Nazwa"": ""Stare"", ""RodzajOperacji"": ""EksportujSesje"", ""FolderSesji"": ""C:\\sesja"",
+            ""Eksport"": { ""Rodzaj"": ""GeoTiff"", ""TrybWykonania"": ""Standardowy"", ""NazwaMapy"": ""Stare"", ""PlikDocelowy"": ""C:\\mapy\\a.tif"",
+                           ""PoziomMin"": 11, ""PoziomMax"": 15, ""KaflePng"": true, ""Nakladka"": false, ""JakoscJpeg"": 70,
+                           ""PolitykaZapisu"": ""TylkoNowePliki"" } }"
+        Dim def = DefinicjaZadaniaKolejki.ZJson(wersja1)
+        Assert.Equal(DefinicjaZadaniaKolejki.AktualnaWersjaSchematu, def.WersjaSchematu)
+        Assert.Equal(70, def.Eksport.JakoscJpeg)
+        def.Obszar = Obszar()
+        Dim z = PrzygotowanieZadania.UtworzZadanieEksportu(def)
+        Dim domyslne As New ZadanieEksportu()
+        Assert.Equal(domyslne.MaksKafli, z.MaksKafli)
+        Assert.Equal(domyslne.PodzialNaTomy, z.PodzialNaTomy)
+        Assert.Equal(domyslne.KolejnoscRysowania, z.KolejnoscRysowania)
+        Assert.Equal(domyslne.FormatArkusza, z.FormatArkusza)
+        Assert.Equal(domyslne.PiramidyGeoTiff, z.PiramidyGeoTiff)
+        Assert.Equal(Json(domyslne.Georeferencja), Json(z.Georeferencja))
+        Assert.Equal("", z.PlikSladuWydruku)
+        Assert.False(z.Zrodlo.BialePrzezroczyste)
+    End Sub
+
+    <Fact>
+    Public Sub Json_NowszejWersji_JestOdrzucanyAWKolejceNieczytelny()
+        Dim def As New DefinicjaZadaniaKolejki With {.Nazwa = "Z przyszłości", .FolderSesji = "C:\sesja"}
+        Dim nowszy = def.DoJson().Replace("""WersjaSchematu"": 2", """WersjaSchematu"": 3")
+        Assert.Contains("""WersjaSchematu"": 3", nowszy)
+        Assert.Throws(Of InvalidOperationException)(Sub() DefinicjaZadaniaKolejki.ZJson(nowszy))
+        WFolderze(
+            Sub(folder)
+                Dim baza = Path.Combine(folder, "kolejka.sqlite")
+                Dim magazyn As New MagazynKolejki(baza)
+                magazyn.Dodaj(def)
+                Using pol As New SQLiteConnection("Data Source=" & baza)
+                    pol.Open()
+                    Using cmd = pol.CreateCommand()
+                        cmd.CommandText = "UPDATE Zadania SET konfiguracja_json = @j"
+                        cmd.Parameters.AddWithValue("@j", nowszy)
+                        Assert.Equal(1, cmd.ExecuteNonQuery())
+                    End Using
+                End Using
+                Assert.Equal("Nieczytelne zadanie", Assert.Single(magazyn.PobierzWszystkie()).Nazwa)
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub ZadanieEksportu_OdtwarzaKazdyParametr()
+        WFolderze(
+            Sub(folder)
+                Dim p = DirectCast(Wypelniony(GetType(ParametryEksportuKolejki)), ParametryEksportuKolejki)
+                p.PlikDocelowy = Path.Combine(folder, "mapa.sqlitedb")
+                p.SladArkusza = OdwolanieDoPlikuKolejki.ZPliku(UtworzSlad(folder))
+                'te dwa parametry określają sposób wykonania i nie są opcjami okna eksportu
+                p.TrybWykonania = RodzajWykonaniaEksportu.Standardowy
+                p.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
+                Dim def As New DefinicjaZadaniaKolejki With {.FolderSesji = folder, .Obszar = Obszar(), .Eksport = p}
+                Assert.Equal(Json(p), Json(PrzygotowanieZadania.UtworzParametryEksportu(PrzygotowanieZadania.UtworzZadanieEksportu(def))))
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub ZapisanaSeria_NieZawieraSciezkiSladu()
+        Dim seria As New ZapisanaSeriaMap()
+        seria.Formaty.Add(New ParametryEksportuKolejki With {.SladArkusza = New OdwolanieDoPlikuKolejki With {.Sciezka = "C:\prywatne\slad.gpx"}})
+        Assert.DoesNotContain("slad.gpx", seria.DoJson())
+    End Sub
+
+    <Theory>
+    <InlineData(RodzajEksportu.GeoTiff, FormatArkusza.GeoTiffJpeg, ".tif", "GeoTIFF")>
+    <InlineData(RodzajEksportu.GeoTiff, FormatArkusza.GeoTiff, ".tif", "GeoTIFF")>
+    <InlineData(RodzajEksportu.GeoTiff, FormatArkusza.Png, ".png", "PNG")>
+    <InlineData(RodzajEksportu.GeoTiff, FormatArkusza.Jpeg, ".jpg", "JPEG")>
+    <InlineData(RodzajEksportu.GeoTiff, FormatArkusza.GeoPdf, ".pdf", "GeoPDF")>
+    <InlineData(RodzajEksportu.MBTiles, FormatArkusza.Png, ".mbtiles", "MBTiles")>
+    Public Sub RozszerzenieINazwa_WynikajaZFormatuArkusza(rodzaj As RodzajEksportu, format As FormatArkusza, rozszerzenie As String, nazwa As String)
+        Dim p As New ParametryEksportuKolejki With {.Rodzaj = rodzaj, .FormatArkusza = format}
+        Assert.Equal(rozszerzenie, NazwyWynikowSerii.RozszerzenieDlaFormatu(p))
+        Assert.Equal(nazwa, NazwyWynikowSerii.NazwaFormatu(p))
+    End Sub
+
+#End Region
+
+#Region "Ten sam wynik co z okna eksportu"
+
+    <Fact>
+    Public Sub ArkuszPng_ZeSlademIGeoreferencja_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim slad = UtworzSlad(folder)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "arkusz.png", RodzajEksportu.GeoTiff,
+                    Sub(z)
+                        z.FormatArkusza = FormatArkusza.Png
+                        z.PlikSladuWydruku = slad
+                        z.Georeferencja = New OpcjeGeoreferencji With {.Map = True, .Tab = True, .Kml = True}
+                    End Sub, a, b)
+                Assert.Equal({"arkusz.kml", "arkusz.map", "arkusz.png", "arkusz.tab"}, NazwyPlikow(b))
+                Dim obraz = PikselePliku(Path.Combine(b, "arkusz.png"))
+                Assert.Equal(PikselePliku(Path.Combine(a, "arkusz.png")), obraz)
+                Assert.Equal(File.ReadAllText(Path.Combine(a, "arkusz.tab")), File.ReadAllText(Path.Combine(b, "arkusz.tab")))
+                Assert.Equal(File.ReadAllText(Path.Combine(a, "arkusz.kml")), File.ReadAllText(Path.Combine(b, "arkusz.kml")))
+
+                'ślad rzeczywiście jest na arkuszu
+                Dim bezSladu = ZadanieOkna(sesja, Path.Combine(folder, "bez_sladu.png"), RodzajEksportu.GeoTiff)
+                bezSladu.FormatArkusza = FormatArkusza.Png
+                EksportMapy.EksportujBezpiecznie(bezSladu, Nothing, CancellationToken.None)
+                Assert.NotEqual(PikselePliku(bezSladu.Plik), obraz)
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub GeoTiffBezstratny_ZPrzezroczystymTlem_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "arkusz.tif", RodzajEksportu.GeoTiff,
+                    Sub(z)
+                        z.FormatArkusza = FormatArkusza.GeoTiff
+                        z.PiramidyGeoTiff = False
+                        z.KaflePng = True
+                        z.Zrodlo.BialePrzezroczyste = True
+                    End Sub, a, b)
+                'bez piramid i z tą samą kompresją pliki mają tę samą długość; piramidy dodałyby kolejne obrazy
+                Assert.Equal(New FileInfo(Path.Combine(a, "arkusz.tif")).Length, New FileInfo(Path.Combine(b, "arkusz.tif")).Length)
+                Assert.Equal(File.ReadAllText(Path.Combine(a, "arkusz.tfw")), File.ReadAllText(Path.Combine(b, "arkusz.tfw")))
+                Dim obraz = PikselePliku(Path.Combine(b, "arkusz.tif"))
+                Assert.Equal(PikselePliku(Path.Combine(a, "arkusz.tif")), obraz)
+                Assert.Equal(0, (obraz(2 + 80 * Kolumn * Bok + 60) >> 24) And &HFF)
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub KmzZTomami_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "mapa.kmz", RodzajEksportu.KmzGarmin,
+                    Sub(z)
+                        z.PodzialNaTomy = True
+                        z.MaksKafli = 1
+                        z.KolejnoscRysowania = 75
+                    End Sub, a, b)
+                Dim tomy = NazwyPlikow(b)
+                Assert.True(tomy.Length > 1, String.Join(", ", tomy))
+                For Each tom In tomy
+                    Using za = ZipFile.OpenRead(Path.Combine(a, tom)), zb = ZipFile.OpenRead(Path.Combine(b, tom))
+                        Assert.Equal(za.Entries.Select(Function(e) e.FullName), zb.Entries.Select(Function(e) e.FullName))
+                        For Each wpis In za.Entries
+                            Using sa = wpis.Open(), sb = zb.GetEntry(wpis.FullName).Open(), ma As New MemoryStream(), mb As New MemoryStream()
+                                sa.CopyTo(ma) : sb.CopyTo(mb)
+                                ma.Position = 0 : mb.Position = 0
+                                If wpis.FullName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) Then
+                                    Assert.Equal(Piksele(ma), Piksele(mb))
+                                Else
+                                    'opis mapy (data i źródła danych) nie należy do porównywanych opcji
+                                    Dim ka = XDocument.Load(ma), kb = XDocument.Load(mb)
+                                    For Each znacznik In {"drawOrder", "north", "south", "east", "west"}
+                                        Dim lokalny = znacznik
+                                        Dim wartosci = Function(d As XDocument) d.Descendants().Where(Function(e) e.Name.LocalName = lokalny).Select(Function(e) e.Value).ToArray()
+                                        Assert.NotEmpty(wartosci(kb))
+                                        Assert.Equal(wartosci(ka), wartosci(kb))
+                                    Next
+                                    Assert.Contains(kb.Descendants(), Function(e) e.Name.LocalName = "drawOrder" AndAlso e.Value = "75")
+                                End If
+                            End Using
+                        Next
+                    End Using
+                Next
+            End Sub)
+    End Sub
+
+#End Region
+
+#Region "Zmienione pliki i kolizje"
+
+    <Theory>
+    <InlineData(True)>
+    <InlineData(False)>
+    Public Sub ZmienionyLubUsunietySlad_WymagaDecyzjiBezMapy(usuniety As Boolean)
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim z = ZadanieOkna(sesja, Path.Combine(folder, "wynik", "arkusz.png"), RodzajEksportu.GeoTiff)
+                z.FormatArkusza = FormatArkusza.Png
+                z.PlikSladuWydruku = UtworzSlad(folder)
+                Dim def = ZadanieKolejki(sesja, z)
+                If usuniety Then
+                    File.Delete(z.PlikSladuWydruku)
+                Else
+                    'sama data wystarczy: treść mogła się zmienić bez zmiany rozmiaru
+                    File.SetLastWriteTimeUtc(z.PlikSladuWydruku, def.Eksport.SladArkusza.ZmienionoUtc.AddMinutes(1))
+                End If
+                Dim wynik = WykonajWKolejce(folder, def)
+                Assert.Equal(StanZadaniaKolejki.WymagaDecyzji, wynik.Stan)
+                Assert.Contains("slad.gpx", wynik.KomunikatStanu)
+                Assert.False(File.Exists(z.Plik))
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub SladZmienionyPodczasPobierania_WymagaDecyzjiBezMapy()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                Dim z = ZadanieOkna(sesja, Path.Combine(folder, "wynik", "arkusz.png"), RodzajEksportu.GeoTiff)
+                z.FormatArkusza = FormatArkusza.Png
+                z.PlikSladuWydruku = UtworzSlad(folder)
+                Dim def = ZadanieKolejki(sesja, z)
+                def.RodzajOperacji = RodzajOperacjiKolejki.PobierzIEksportuj
+                def.Warstwy.Add(New WarstwaZadaniaKolejki With {.Zbior = "Orto", .Nazwa = "Orto", .Adres = "https://example.invalid/wms"})
+                Dim wynik = WykonajWKolejce(folder, def, pobieranie:=
+                    Function(d, postep, token)
+                        UtworzSesje(d.FolderSesji)
+                        File.AppendAllText(z.PlikSladuWydruku, " ")
+                        Return Task.FromResult(New WynikPobierania With {.Wszystkie = Wierszy * Kolumn})
+                    End Function)
+                Assert.Equal(StanZadaniaKolejki.WymagaDecyzji, wynik.Stan)
+                Assert.Contains("slad.gpx", wynik.KomunikatStanu)
+                Assert.False(File.Exists(z.Plik))
+            End Sub)
+    End Sub
+
+    <Theory>
+    <InlineData(RodzajEksportu.GeoTiff, "mapa.tif", "mapa.tfw")>
+    <InlineData(RodzajEksportu.GeoTiff, "mapa.tif", "mapa.prj")>
+    <InlineData(RodzajEksportu.GeoTiff, "mapa.tif", "mapa.kml")>
+    <InlineData(RodzajEksportu.KmzGarmin, "mapa.kmz", "mapa_tom01_z_03.kmz")>
+    Public Sub IstniejacyPlikObokMapy_ZatrzymujeZadaniePrzedEksportem(rodzaj As RodzajEksportu, nazwa As String, istniejacy As String)
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim z = ZadanieOkna(sesja, Path.Combine(folder, nazwa), rodzaj)
+                z.PodzialNaTomy = True
+                z.Georeferencja = New OpcjeGeoreferencji With {.WorldFile = True, .Kml = True}
+                File.WriteAllText(Path.Combine(folder, istniejacy), "plik użytkownika")
+                Dim eksportowano = False
+                Dim wynik = WykonajWKolejce(folder, ZadanieKolejki(sesja, z), eksport:=
+                    Function(d, postep, token)
+                        eksportowano = True
+                        Return Array.Empty(Of String)()
+                    End Function)
+                Assert.Equal(StanZadaniaKolejki.WymagaDecyzji, wynik.Stan)
+                Assert.Contains(istniejacy, wynik.KomunikatStanu)
+                Assert.False(eksportowano)
+                Assert.Equal("plik użytkownika", File.ReadAllText(Path.Combine(folder, istniejacy)))
+            End Sub)
+    End Sub
+
+    ''' <summary>Lista nazw sprawdzanych przed eksportem musi odpowiadać plikom, które eksport naprawdę tworzy.</summary>
+    <Theory>
+    <InlineData(FormatArkusza.GeoTiff)>
+    <InlineData(FormatArkusza.Jpeg)>
+    <InlineData(FormatArkusza.Png)>
+    <InlineData(FormatArkusza.GeoPdf)>
+    Public Sub NazwyPlikowGeoreferencji_OdpowiadajaPlikomZEksportu(format As FormatArkusza)
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja"), wynik = Path.Combine(folder, "wynik")
+                UtworzSesje(sesja)
+                Directory.CreateDirectory(wynik)
+                Dim rozszerzenie = ZapisRastra.Rozszerzenie(format)
+                Dim z = ZadanieOkna(sesja, Path.Combine(wynik, "a." & rozszerzenie), RodzajEksportu.GeoTiff)
+                z.FormatArkusza = format
+                z.Georeferencja = New OpcjeGeoreferencji With {.Map = True, .Gmi = True, .WldPoints = True, .WorldFile = True, .Kml = True, .Tab = True}
+                EksportMapy.EksportujBezpiecznie(z, Nothing, CancellationToken.None)
+                Dim oczekiwane = ZapisGeoreferencji.NazwyPlikow("a", rozszerzenie, z.Georeferencja).Append("a." & rozszerzenie)
+                Assert.Equal(oczekiwane.OrderBy(Function(n) n, StringComparer.Ordinal), NazwyPlikow(wynik))
+            End Sub)
+    End Sub
+
+#End Region
+
+End Class

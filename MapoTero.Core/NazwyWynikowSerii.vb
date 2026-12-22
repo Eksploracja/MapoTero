@@ -52,6 +52,26 @@ Public NotInheritable Class NazwyWynikowSerii
         End Select
     End Function
 
+    ''' <summary>Rozszerzenie pliku z parametrów eksportu: arkusz ma je według swojego formatu (PNG, JPEG, PDF), a nie zawsze .tif.</summary>
+    Public Shared Function RozszerzenieDlaFormatu(eksport As ParametryEksportuKolejki) As String
+        If eksport Is Nothing Then Throw New ArgumentNullException(NameOf(eksport))
+        If eksport.Rodzaj = RodzajEksportu.GeoTiff Then Return "." & ZapisRastra.Rozszerzenie(eksport.FormatArkusza)
+        Return RozszerzenieDlaFormatu(eksport.Rodzaj)
+    End Function
+
+    ''' <summary>Nazwa formatu wyniku dla użytkownika.</summary>
+    Public Shared Function NazwaFormatu(eksport As ParametryEksportuKolejki) As String
+        If eksport Is Nothing Then Throw New ArgumentNullException(NameOf(eksport))
+        If eksport.Rodzaj = RodzajEksportu.GeoTiff Then
+            Select Case eksport.FormatArkusza
+                Case FormatArkusza.Jpeg : Return "JPEG"
+                Case FormatArkusza.Png : Return "PNG"
+                Case FormatArkusza.GeoPdf : Return "GeoPDF"
+            End Select
+        End If
+        Return ZarzadcaSzablonow.NazwaFormatu(eksport.Rodzaj)
+    End Function
+
     Public Shared Function ProponujNazweWyniku(obszarNazwa As String, stylNazwa As String, Optional skalaOpis As String = "") As String
         Dim czlony As New List(Of String)
         If Not String.IsNullOrWhiteSpace(obszarNazwa) Then czlony.Add(BezpiecznaNazwa(obszarNazwa))

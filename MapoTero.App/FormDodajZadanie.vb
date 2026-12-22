@@ -25,9 +25,10 @@ Friend NotInheritable Class FormDodajZadanie
 
     Private ReadOnly _txtNazwa As New TextBox() With {.Dock = DockStyle.Fill}
     Private ReadOnly _rbPobierz As New RadioButton() With {.Text = "Pobierz segmenty", .AutoSize = True}
-    Private ReadOnly _rbPobierzIEksportuj As New RadioButton() With {.Text = "Pobierz segmenty i wyeksportuj mapę (MBTiles)", .AutoSize = True}
-    Private ReadOnly _rbEksportuj As New RadioButton() With {.Text = "Eksportuj istniejącą sesję (MBTiles)", .AutoSize = True}
+    Private ReadOnly _rbPobierzIEksportuj As New RadioButton() With {.AutoSize = True}
+    Private ReadOnly _rbEksportuj As New RadioButton() With {.AutoSize = True}
     Private ReadOnly _lblPodsumowanie As New Label() With {.AutoSize = True, .MaximumSize = New Size(480, 0)}
+    Private ReadOnly _lblPlikDocelowy As New Label() With {.AutoSize = True, .Margin = New Padding(0, 10, 0, 4)}
     Private ReadOnly _txtPlikDocelowy As New TextBox() With {.Dock = DockStyle.Fill}
     Private ReadOnly _btnPrzegladaj As New Button() With {.Text = "…", .Width = 34, .AutoSize = False}
     Private ReadOnly _btnZapisz As New Button() With {.Text = "Dodaj do kolejki", .AutoSize = True}
@@ -52,6 +53,11 @@ Friend NotInheritable Class FormDodajZadanie
         MinimizeBox = False
         AutoScaleMode = AutoScaleMode.Font
         ClientSize = New Size(540, 360)
+
+        Dim nazwaFormatu = NazwyWynikowSerii.NazwaFormatu(_zadanie.Eksport)
+        _rbPobierzIEksportuj.Text = $"Pobierz segmenty i wyeksportuj mapę: {nazwaFormatu}"
+        _rbEksportuj.Text = $"Eksportuj istniejącą sesję: {nazwaFormatu}"
+        _lblPlikDocelowy.Text = $"Plik docelowy: {nazwaFormatu}"
 
         ZbudujUklad()
         WypelnijPola()
@@ -79,7 +85,7 @@ Friend NotInheritable Class FormDodajZadanie
 
         uklad.Controls.Add(_lblPodsumowanie, 0, 3)
 
-        uklad.Controls.Add(New Label() With {.Text = "Plik docelowy MBTiles", .AutoSize = True, .Margin = New Padding(0, 10, 0, 4)}, 0, 4)
+        uklad.Controls.Add(_lblPlikDocelowy, 0, 4)
         Dim panelPlik As New TableLayoutPanel() With {.Dock = DockStyle.Top, .ColumnCount = 2, .Height = 28}
         panelPlik.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
         panelPlik.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 40.0F))
@@ -147,13 +153,15 @@ Friend NotInheritable Class FormDodajZadanie
     End Sub
 
     Private Sub WybierzPlikDocelowy(sender As Object, e As EventArgs)
-        Dim rozsz = NazwyWynikowSerii.RozszerzenieDlaFormatu(_zadanie.Eksport.Rodzaj).TrimStart("."c)
-        Dim nazwaFormatu = _zadanie.Eksport.Rodzaj.ToString()
+        Dim koncowka = NazwyWynikowSerii.RozszerzenieDlaFormatu(_zadanie.Eksport)
+        'mapa OruxMaps jest folderem z dopiskiem w nazwie, a nie plikiem z rozszerzeniem
+        Dim maRozszerzenie = koncowka.StartsWith("."c)
+        Dim nazwaFormatu = NazwyWynikowSerii.NazwaFormatu(_zadanie.Eksport)
         Using dlg As New SaveFileDialog() With {
             .Title = $"Plik wynikowy ({nazwaFormatu})",
-            .Filter = $"{nazwaFormatu} (*.{rozsz})|*.{rozsz}|Wszystkie pliki (*.*)|*.*",
-            .DefaultExt = rozsz,
-            .AddExtension = True,
+            .Filter = $"{nazwaFormatu} (*{koncowka})|*{koncowka}|Wszystkie pliki (*.*)|*.*",
+            .DefaultExt = If(maRozszerzenie, koncowka.TrimStart("."c), ""),
+            .AddExtension = maRozszerzenie,
             .OverwritePrompt = False
         }
             If Not String.IsNullOrWhiteSpace(_txtPlikDocelowy.Text) Then

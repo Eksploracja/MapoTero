@@ -80,6 +80,7 @@ Public NotInheritable Class ZapisanaSeriaMap
                 If s Is Nothing Then Continue For
                 Dim sk = s.Kopia()
                 sk.Eksport.PlikDocelowy = ""
+                sk.Eksport.SladArkusza = Nothing
                 sk.Eksport.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
                 k.Style.Add(sk)
             Next
@@ -89,6 +90,7 @@ Public NotInheritable Class ZapisanaSeriaMap
                 If f Is Nothing Then Continue For
                 Dim fk = f.Kopia()
                 fk.PlikDocelowy = ""
+                fk.SladArkusza = Nothing
                 fk.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
                 k.Formaty.Add(fk)
             Next

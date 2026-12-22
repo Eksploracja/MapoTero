@@ -1006,6 +1006,14 @@ Public Class FormEksport
             MessageBox.Show(Me, odmowa, "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Exit Sub
         End If
+        Dim eksport As ParametryEksportuKolejki
+        Try
+            eksport = PrzygotowanieZadania.UtworzParametryEksportu(z)
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+            MessageBox.Show(Me, "Nie udało się odczytać pliku śladu: " & OpisBledu.Z(ex),
+                            "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Exit Sub
+        End Try
         Dim pomijane = OpcjePozaKolejka.Pomijane(z)
         If pomijane.Count > 0 AndAlso
            MessageBox.Show(Me, "Kolejka nie zapamiętuje tych ustawień i zapisze mapę bez nich:" & vbCrLf & "• " & String.Join(vbCrLf & "• ", pomijane) &
@@ -1037,18 +1045,7 @@ Public Class FormEksport
                 .FormatObrazu = If(String.IsNullOrWhiteSpace(conf.Format), "jpeg", conf.Format),
                 .Prefiks = If(conf.Prefiks, "_")
             },
-            .Eksport = New ParametryEksportuKolejki With {
-                .Rodzaj = z.Rodzaj,
-                .PlikDocelowy = z.Plik,
-                .NazwaMapy = z.Nazwa,
-                .PoziomMin = z.PoziomMin,
-                .PoziomMax = z.PoziomMax,
-                .KaflePng = z.KaflePng,
-                .Nakladka = z.Nakladka,
-                .JakoscJpeg = z.JakoscJpeg,
-                .Korekcja = If(z.KorekcjaMip IsNot Nothing, z.KorekcjaMip.Kopia(), New OpcjeKorekcjiMip()),
-                .PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
-            }
+            .Eksport = eksport
         }
         Using dlg As New FormDodajZadanie(def, trybEdycjiNazwy:=False)
             If dlg.ShowDialog(Me) = DialogResult.OK Then

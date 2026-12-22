@@ -48,6 +48,29 @@ Public Module ZapisGeoreferencji
         If opcje.Tab Then Georeferencja.Zapisz(baza & ".tab", Georeferencja.Tab(obraz), kod)
     End Sub
 
+    ''' <summary>
+    ''' Nazwy plików, które arkusz dostaje obok obrazu (<see cref="ZapiszPliki"/> i .tfw dopisywany przez eksport arkusza).
+    ''' Kolejka sprawdza je przed eksportem, żeby konflikt nie wyszedł na jaw dopiero po długim zapisie.
+    ''' </summary>
+    Public Function NazwyPlikow(nazwa As String, rozszerzenie As String, opcje As OpcjeGeoreferencji) As List(Of String)
+        Dim lista As New List(Of String)
+        If opcje Is Nothing Then Return lista
+        If opcje.Map Then lista.Add(nazwa & ".map")
+        If opcje.Gmi Then lista.Add(nazwa & ".gmi")
+        If opcje.WldPoints Then
+            lista.Add(nazwa & ".wld")
+            lista.Add(nazwa & "." & rozszerzenie & ".points")
+        End If
+        If opcje.WorldFile Then
+            lista.Add(nazwa & "." & Georeferencja.RozszerzenieWorldFile(rozszerzenie))
+            If rozszerzenie = "tif" Then lista.Add(nazwa & ".tfw")
+            lista.Add(nazwa & ".prj")
+        End If
+        If opcje.Kml Then lista.Add(nazwa & ".kml")
+        If opcje.Tab Then lista.Add(nazwa & ".tab")
+        Return lista
+    End Function
+
     ''' <summary>Obraz georeferencyjny dla pliku w folderze.</summary>
     Public Function Obraz(uklad As UkladWspolrzednych, zasieg As Zasieg, szerokoscPx As Long, wysokoscPx As Long,
                           folder As String, nazwaPliku As String) As ObrazGeoreferencyjny

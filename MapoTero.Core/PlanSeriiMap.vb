@@ -174,7 +174,7 @@ Public NotInheritable Class PlanSeriiMap
         For Each fmt In listaFormatow
             Dim eksportOpcje = fmt.Kopia()
             eksportOpcje.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
-            Dim roz = NazwyWynikowSerii.RozszerzenieDlaFormatu(eksportOpcje.Rodzaj)
+            Dim roz = NazwyWynikowSerii.RozszerzenieDlaFormatu(eksportOpcje)
             If String.IsNullOrWhiteSpace(eksportOpcje.PlikDocelowy) Then
                 eksportOpcje.PlikDocelowy = NazwyWynikowSerii.UnikalnaSciezka(folderWyniku, bazaNazwy, roz, zajeteSciezki, zastepujIstniejace)
             Else
@@ -219,7 +219,7 @@ Public NotInheritable Class PlanSeriiMap
 
         Dim eksportOpcje = styl.Eksport.Kopia()
         eksportOpcje.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
-        Dim roz = NazwyWynikowSerii.RozszerzenieDlaFormatu(eksportOpcje.Rodzaj)
+        Dim roz = NazwyWynikowSerii.RozszerzenieDlaFormatu(eksportOpcje)
         eksportOpcje.PlikDocelowy = NazwyWynikowSerii.UnikalnaSciezka(folderWyniku, bazaNazwy, roz, zajeteSciezki, zastepujIstniejace)
         If String.IsNullOrWhiteSpace(eksportOpcje.NazwaMapy) Then
             eksportOpcje.NazwaMapy = $"{obszar.Nazwa} – {styl.Nazwa}"

@@ -7,6 +7,7 @@ Option Explicit On
 Option Infer On
 
 Imports System.Collections.Generic
+Imports System.IO
 Imports System.Text.Json
 Imports System.Text.Json.Serialization
 
@@ -167,7 +168,63 @@ Public NotInheritable Class ParametryPobieraniaKolejki
     End Function
 End Class
 
-''' <summary>Trwała kopia parametrów eksportu mapy w chwili dodania zadania do kolejki.</summary>
+''' <summary>
+''' Plik użytkownika, z którego korzysta zadanie (np. ślad na arkuszu). Rozmiar i data pozwalają rozpoznać, że plik zmieniono
+''' po dodaniu zadania: kolejka nie używa wtedy nowej treści, tylko prosi o decyzję.
+''' </summary>
+Public NotInheritable Class OdwolanieDoPlikuKolejki
+    Public Property Sciezka As String = ""
+    Public Property Rozmiar As Long
+    Public Property ZmienionoUtc As DateTime
+
+    ''' <summary>Odwołanie do istniejącego pliku w jego obecnym stanie.</summary>
+    Public Shared Function ZPliku(sciezka As String) As OdwolanieDoPlikuKolejki
+        Dim info As New FileInfo(Path.GetFullPath(sciezka))
+        If Not info.Exists Then Throw New FileNotFoundException($"Nie znaleziono pliku: {info.FullName}", info.FullName)
+        Return New OdwolanieDoPlikuKolejki With {.Sciezka = info.FullName, .Rozmiar = info.Length, .ZmienionoUtc = info.LastWriteTimeUtc}
+    End Function
+
+    ''' <summary>Opis różnicy względem chwili dodania zadania; pusty tekst - plik się nie zmienił.</summary>
+    ''' <param name="nazwaPliku">Czym jest plik, np. „Plik śladu”.</param>
+    Public Function OpisZmiany(nazwaPliku As String) As String
+        Dim info As New FileInfo(Sciezka)
+        If Not info.Exists Then Return $"{nazwaPliku} nie istnieje: {Sciezka}. Przywróć plik albo dodaj eksport ponownie."
+        If info.Length <> Rozmiar OrElse info.LastWriteTimeUtc <> ZmienionoUtc Then
+            Return $"{nazwaPliku} zmienił się po dodaniu zadania: {Sciezka}. Dodaj eksport ponownie, żeby użyć nowej treści."
+        End If
+        Return ""
+    End Function
+
+    Public Function Kopia() As OdwolanieDoPlikuKolejki
+        Return New OdwolanieDoPlikuKolejki With {.Sciezka = Sciezka, .Rozmiar = Rozmiar, .ZmienionoUtc = ZmienionoUtc}
+    End Function
+End Class
+
+''' <summary>Pliki georeferencji zapisywane obok arkusza (odpowiednik OpcjeGeoreferencji z Silnika).</summary>
+Public NotInheritable Class GeoreferencjaKolejki
+    Public Property WorldFile As Boolean = True
+    Public Property Map As Boolean
+    Public Property Tab As Boolean
+    Public Property Kml As Boolean
+    Public Property Gmi As Boolean
+    Public Property WldPoints As Boolean
+
+    Public Function Kopia() As GeoreferencjaKolejki
+        Return New GeoreferencjaKolejki With {
+            .WorldFile = WorldFile,
+            .Map = Map,
+            .Tab = Tab,
+            .Kml = Kml,
+            .Gmi = Gmi,
+            .WldPoints = WldPoints
+        }
+    End Function
+End Class
+
+''' <summary>
+''' Trwała kopia parametrów eksportu mapy w chwili dodania zadania do kolejki. Wartości domyślne muszą dawać wynik sprzed
+''' dodania pola, bo dostają je zadania zapisane starszą wersją, serie map i kreator. Nowe pole dopisz też w Kopia().
+''' </summary>
 Public NotInheritable Class ParametryEksportuKolejki
     Public Property Rodzaj As RodzajEksportu = RodzajEksportu.MBTiles
     Public Property TrybWykonania As RodzajWykonaniaEksportu = RodzajWykonaniaEksportu.Standardowy
@@ -180,6 +237,18 @@ Public NotInheritable Class ParametryEksportuKolejki
     Public Property JakoscJpeg As Integer = 85
     Public Property PolitykaZapisu As PolitykaZapisuWyniku = PolitykaZapisuWyniku.TylkoNowePliki
     Public Property Korekcja As New OpcjeKorekcjiMip()
+    ''' <summary>KMZ Garmin: limit kafli, podział na tomy; KMZ Garmin i JNX: kolejność rysowania w odbiorniku.</summary>
+    Public Property MaksKafli As Integer = 100
+    Public Property PodzialNaTomy As Boolean
+    Public Property KolejnoscRysowania As Integer = 50
+    ''' <summary>Arkusz (RodzajEksportu.GeoTiff): format pliku, piramidy i pliki georeferencji.</summary>
+    Public Property FormatArkusza As FormatArkusza = FormatArkusza.GeoTiffJpeg
+    Public Property PiramidyGeoTiff As Boolean = True
+    Public Property Georeferencja As New GeoreferencjaKolejki()
+    ''' <summary>Białe piksele mapy podstawowej stają się przezroczyste.</summary>
+    Public Property BialePrzezroczyste As Boolean
+    ''' <summary>Plik GPX/KML ze śladem rysowanym na arkuszu; Nothing - brak.</summary>
+    Public Property SladArkusza As OdwolanieDoPlikuKolejki
 
     Public Function Kopia() As ParametryEksportuKolejki
         Return New ParametryEksportuKolejki With {
@@ -193,7 +262,15 @@ Public NotInheritable Class ParametryEksportuKolejki
             .Nakladka = Nakladka,
             .JakoscJpeg = JakoscJpeg,
             .PolitykaZapisu = PolitykaZapisu,
-            .Korekcja = If(Korekcja IsNot Nothing, Korekcja.Kopia(), New OpcjeKorekcjiMip())
+            .Korekcja = If(Korekcja IsNot Nothing, Korekcja.Kopia(), New OpcjeKorekcjiMip()),
+            .MaksKafli = MaksKafli,
+            .PodzialNaTomy = PodzialNaTomy,
+            .KolejnoscRysowania = KolejnoscRysowania,
+            .FormatArkusza = FormatArkusza,
+            .PiramidyGeoTiff = PiramidyGeoTiff,
+            .Georeferencja = If(Georeferencja IsNot Nothing, Georeferencja.Kopia(), New GeoreferencjaKolejki()),
+            .BialePrzezroczyste = BialePrzezroczyste,
+            .SladArkusza = SladArkusza?.Kopia()
         }
     End Function
 End Class
@@ -229,7 +306,8 @@ End Class
 ''' </summary>
 Public NotInheritable Class DefinicjaZadaniaKolejki
 
-    Public Const AktualnaWersjaSchematu As Integer = 1
+    ''' <summary>2 - opcje KMZ, arkusza, georeferencji, białego tła i śladu w parametrach eksportu.</summary>
+    Public Const AktualnaWersjaSchematu As Integer = 2
 
     Public Property WersjaSchematu As Integer = AktualnaWersjaSchematu
     Public Property Id As String = Guid.NewGuid().ToString("N")
@@ -303,11 +381,18 @@ Public NotInheritable Class DefinicjaZadaniaKolejki
         If odczyt Is Nothing Then
             Throw New InvalidOperationException("Nie udało się odczytać definicji zadania kolejki.")
         End If
+        'nieznane pola zostałyby pominięte bez śladu i mapa powstałaby bez części ustawień
+        If odczyt.WersjaSchematu > AktualnaWersjaSchematu Then
+            Throw New InvalidOperationException($"Zadanie zapisano w nowszej wersji programu (wersja zapisu {odczyt.WersjaSchematu}).")
+        End If
+        'brakujące pola mają już wartości domyślne, a następny zapis zawiera wszystkie pola bieżącej wersji
+        odczyt.WersjaSchematu = AktualnaWersjaSchematu
         If odczyt.Obszar Is Nothing Then odczyt.Obszar = New ParametryObszaruKolejki()
         If odczyt.Warstwy Is Nothing Then odczyt.Warstwy = New List(Of WarstwaZadaniaKolejki)
         If odczyt.Pobieranie Is Nothing Then odczyt.Pobieranie = New ParametryPobieraniaKolejki()
         If odczyt.Eksport Is Nothing Then odczyt.Eksport = New ParametryEksportuKolejki()
         If odczyt.Eksport.Korekcja Is Nothing Then odczyt.Eksport.Korekcja = New OpcjeKorekcjiMip()
+        If odczyt.Eksport.Georeferencja Is Nothing Then odczyt.Eksport.Georeferencja = New GeoreferencjaKolejki()
         If odczyt.StopnieSkali Is Nothing Then odczyt.StopnieSkali = New List(Of StopienSkaliKolejki)
         Return odczyt
     End Function

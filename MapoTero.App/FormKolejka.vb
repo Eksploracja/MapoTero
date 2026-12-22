@@ -249,7 +249,8 @@ Friend NotInheritable Class FormKolejka
             For Each z In zadania
                 Dim item As New ListViewItem(z.Nazwa) With {.Tag = z.Id}
                 item.SubItems.Add(OpisOperacji(z.RodzajOperacji))
-                item.SubItems.Add(If(z.RodzajOperacji = RodzajOperacjiKolejki.PobierzSegmenty, "—", z.Eksport.Rodzaj.ToString()))
+                item.SubItems.Add(If(z.RodzajOperacji = RodzajOperacjiKolejki.PobierzSegmenty, "—",
+                                     If(z.Eksport.Rodzaj = RodzajEksportu.GeoTiff, NazwyWynikowSerii.NazwaFormatu(z.Eksport), z.Eksport.Rodzaj.ToString())))
                 item.SubItems.Add(RegulyStanuKolejki.OpisStanu(z.Stan))
                 item.SubItems.Add(If(z.Stan = StanZadaniaKolejki.Gotowe OrElse z.Stan = StanZadaniaKolejki.GotoweZOstrzezeniem, "100%", "0%"))
                 item.SubItems.Add(If(z.KomunikatStanu, ""))

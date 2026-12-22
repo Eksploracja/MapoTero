@@ -289,6 +289,76 @@ Public NotInheritable Class PrzygotowanieZadania
         Return KontrolaKompletnosciSesji.Sprawdz(zadanie.FolderSesji, siatka, uklad, rozszerzenie, prefiks, styl, False, planObszaru)
     End Function
 
+    ''' <summary>
+    ''' Parametry eksportu do zapisania w zadaniu kolejki. Odwrotność <see cref="UtworzZadanieEksportu"/>: opcję dodaną tutaj
+    ''' trzeba tam odtworzyć, a opcje, których brakuje, wymienia <see cref="OpcjePozaKolejka.Pomijane"/>.
+    ''' </summary>
+    Public Shared Function UtworzParametryEksportu(z As ZadanieEksportu) As ParametryEksportuKolejki
+        If z Is Nothing Then Throw New ArgumentNullException(NameOf(z))
+        Dim g = If(z.Georeferencja, New OpcjeGeoreferencji())
+        Return New ParametryEksportuKolejki With {
+            .Rodzaj = z.Rodzaj,
+            .PlikDocelowy = z.Plik,
+            .NazwaMapy = z.Nazwa,
+            .PoziomMin = z.PoziomMin,
+            .PoziomMax = z.PoziomMax,
+            .KaflePng = z.KaflePng,
+            .Nakladka = z.Nakladka,
+            .JakoscJpeg = z.JakoscJpeg,
+            .Korekcja = If(z.KorekcjaMip IsNot Nothing, z.KorekcjaMip.Kopia(), New OpcjeKorekcjiMip()),
+            .MaksKafli = z.MaksKafli,
+            .PodzialNaTomy = z.PodzialNaTomy,
+            .KolejnoscRysowania = z.KolejnoscRysowania,
+            .FormatArkusza = z.FormatArkusza,
+            .PiramidyGeoTiff = z.PiramidyGeoTiff,
+            .Georeferencja = New GeoreferencjaKolejki With {
+                .WorldFile = g.WorldFile, .Map = g.Map, .Tab = g.Tab, .Kml = g.Kml, .Gmi = g.Gmi, .WldPoints = g.WldPoints},
+            .BialePrzezroczyste = z.Zrodlo IsNot Nothing AndAlso z.Zrodlo.BialePrzezroczyste,
+            .SladArkusza = If(String.IsNullOrEmpty(z.PlikSladuWydruku), Nothing, OdwolanieDoPlikuKolejki.ZPliku(z.PlikSladuWydruku)),
+            .PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
+        }
+    End Function
+
+    Private Shared Function UtworzGeoreferencje(eksport As ParametryEksportuKolejki) As OpcjeGeoreferencji
+        Dim g = If(eksport.Georeferencja, New GeoreferencjaKolejki())
+        Return New OpcjeGeoreferencji With {
+            .WorldFile = g.WorldFile, .Map = g.Map, .Tab = g.Tab, .Kml = g.Kml, .Gmi = g.Gmi, .WldPoints = g.WldPoints}
+    End Function
+
+    ''' <summary>
+    ''' Opis pliku użytkownika, który zniknął albo zmienił się po dodaniu zadania; pusty tekst - można eksportować.
+    ''' Mapa nie może powstać bez śladu ani z inną jego treścią (decyzja autora 2026-12-22).
+    ''' </summary>
+    Public Shared Function ZmienionyPlik(zadanie As DefinicjaZadaniaKolejki) As String
+        If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
+        Return If(zadanie.Eksport?.SladArkusza?.OpisZmiany("Plik śladu"), "")
+    End Function
+
+    ''' <summary>
+    ''' Istniejący plik, którego zadanie bez prawa nadpisywania nie może zastąpić: mapa, plik georeferencji arkusza albo tom KMZ.
+    ''' Liczby tomów nie znamy przed eksportem, dlatego przeszkadza każdy tom o tej samej podstawie nazwy - tak samo jak
+    ''' przy zatwierdzaniu wyniku. Pusty tekst - brak kolizji.
+    ''' </summary>
+    Public Shared Function IstniejacyPlikWyniku(zadanie As DefinicjaZadaniaKolejki) As String
+        If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
+        Dim cel = Path.GetFullPath(zadanie.Eksport.PlikDocelowy)
+        If File.Exists(cel) OrElse Directory.Exists(cel) Then Return cel
+        If zadanie.RodzajOperacji = RodzajOperacjiKolejki.EksportujCad OrElse
+           zadanie.RodzajOperacji = RodzajOperacjiKolejki.EksportujAtlasPdf OrElse
+           zadanie.Eksport.TrybWykonania = RodzajWykonaniaEksportu.KompilacjaMbtiles Then Return ""
+        Select Case zadanie.Eksport.Rodzaj
+            Case RodzajEksportu.GeoTiff
+                Dim folder = Path.GetDirectoryName(cel)
+                Return If(ZapisGeoreferencji.NazwyPlikow(Path.GetFileNameWithoutExtension(cel), ZapisRastra.Rozszerzenie(zadanie.Eksport.FormatArkusza),
+                                                         UtworzGeoreferencje(zadanie.Eksport)).
+                    Select(Function(n) Path.Combine(folder, n)).
+                    FirstOrDefault(Function(p) File.Exists(p) OrElse Directory.Exists(p)), "")
+            Case RodzajEksportu.Kmz, RodzajEksportu.KmzGarmin
+                Return If(EksportMapy.IstniejaceTomyKmz(cel).FirstOrDefault(), "")
+        End Select
+        Return ""
+    End Function
+
     Public Shared Function UtworzZadanieEksportu(zadanie As DefinicjaZadaniaKolejki) As ZadanieEksportu
         If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
         If zadanie.Obszar Is Nothing Then Throw New InvalidOperationException("Zadanie nie ma parametrów obszaru.")
@@ -314,6 +384,7 @@ Public NotInheritable Class PrzygotowanieZadania
         If planObszaru IsNot Nothing Then
             zrodlo.OgraniczDoPlanu(planObszaru)
         End If
+        zrodlo.BialePrzezroczyste = zadanie.Eksport.BialePrzezroczyste
         Dim nazwaMapy = If(String.IsNullOrWhiteSpace(zadanie.Eksport.NazwaMapy),
                            Path.GetFileNameWithoutExtension(zadanie.Eksport.PlikDocelowy),
                            zadanie.Eksport.NazwaMapy)
@@ -342,6 +413,13 @@ Public NotInheritable Class PrzygotowanieZadania
             .Nakladka = zadanie.Eksport.Nakladka,
             .JakoscJpeg = zadanie.Eksport.JakoscJpeg,
             .KorekcjaMip = If(zadanie.Eksport.Korekcja IsNot Nothing, zadanie.Eksport.Korekcja.Kopia(), New OpcjeKorekcjiMip()),
+            .MaksKafli = zadanie.Eksport.MaksKafli,
+            .PodzialNaTomy = zadanie.Eksport.PodzialNaTomy,
+            .KolejnoscRysowania = zadanie.Eksport.KolejnoscRysowania,
+            .FormatArkusza = zadanie.Eksport.FormatArkusza,
+            .PiramidyGeoTiff = zadanie.Eksport.PiramidyGeoTiff,
+            .Georeferencja = UtworzGeoreferencje(zadanie.Eksport),
+            .PlikSladuWydruku = If(zadanie.Eksport.SladArkusza?.Sciezka, ""),
             .Metadane = meta
         }
 

@@ -429,11 +429,15 @@ Public NotInheritable Class WykonawcaKolejki
 
             If zawieraEksport Then
                 Dim plikDocelowy = Path.GetFullPath(zadanie.Eksport.PlikDocelowy)
-                If zadanie.Eksport.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki AndAlso
-                   (File.Exists(plikDocelowy) OrElse Directory.Exists(plikDocelowy)) Then
-                    Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji,
-                                        $"Plik docelowy już istnieje: {plikDocelowy}")
+                If zadanie.Eksport.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki Then
+                    Dim istniejacy = PrzygotowanieZadania.IstniejacyPlikWyniku(zadanie)
+                    If istniejacy <> "" Then
+                        Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji,
+                                            $"Plik docelowy już istnieje: {istniejacy}")
+                    End If
                 End If
+                Dim zmienionyPlik = PrzygotowanieZadania.ZmienionyPlik(zadanie)
+                If zmienionyPlik <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, zmienionyPlik)
 
                 Dim folderWyniku = Path.GetDirectoryName(plikDocelowy)
                 If String.IsNullOrWhiteSpace(folderWyniku) Then
@@ -550,6 +554,10 @@ Public NotInheritable Class WykonawcaKolejki
                         End If
                     Next
                 End If
+
+                'pobieranie segmentów mogło trwać godziny, więc plik śladu sprawdzamy jeszcze raz tuż przed użyciem
+                Dim plikPoPobraniu = PrzygotowanieZadania.ZmienionyPlik(zadanie)
+                If plikPoPobraniu <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, plikPoPobraniu)
 
                 UstawStan(zadanie.Id, StanZadaniaKolejki.Eksport, 0, "Trwa eksport mapy...")
                 Dim postep = New PostepBezposredni(Of Integer)(

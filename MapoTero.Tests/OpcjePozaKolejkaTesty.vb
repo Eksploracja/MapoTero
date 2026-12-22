@@ -19,28 +19,24 @@ Public Class OpcjePozaKolejkaTesty
     End Sub
 
     <Fact>
-    Public Sub WlaczoneOpcje_SaWymienione()
+    Public Sub Siatki_SaWymienioneJakoPomijane()
         Dim z As New ZadanieEksportu With {
-            .Rodzaj = RodzajEksportu.KmzGarmin, .PodzialNaTomy = True, .MaksKafli = 500, .KolejnoscRysowania = 75,
-            .SiatkaKilometrowa = New ParametrySiatkiKilometrowej()}
-        Dim lista = OpcjePozaKolejka.Pomijane(z)
-        Assert.Equal(4, lista.Count)
-        Assert.Contains("siatka kilometrowa", lista)
-        Assert.Contains("limit kafli (500)", lista)
-        'te same wartości nie mają znaczenia dla MBTiles
-        z.Rodzaj = RodzajEksportu.MBTiles
+            .Rodzaj = RodzajEksportu.KmzGarmin, .SiatkaKilometrowa = New ParametrySiatkiKilometrowej()}
         Assert.Equal({"siatka kilometrowa"}, OpcjePozaKolejka.Pomijane(z))
     End Sub
 
-    <Theory>
-    <InlineData(FormatArkusza.GeoTiff, False)>
-    <InlineData(FormatArkusza.GeoTiffJpeg, False)>
-    <InlineData(FormatArkusza.Jpeg, True)>
-    <InlineData(FormatArkusza.Png, True)>
-    <InlineData(FormatArkusza.GeoPdf, True)>
-    Public Sub ArkuszInnyNizGeoTiff_JestOdrzucany(format As FormatArkusza, odmowa As Boolean)
-        Dim z As New ZadanieEksportu With {.Rodzaj = RodzajEksportu.GeoTiff, .FormatArkusza = format}
-        Assert.Equal(odmowa, OpcjePozaKolejka.PowodOdmowy(z, sesjaTrekBuddy:=False) <> "")
+    <Fact>
+    Public Sub OpcjeZapisywaneWZadaniu_NieSaPomijaneAniOdrzucane()
+        For Each rodzaj In [Enum].GetValues(Of RodzajEksportu)()
+            For Each fa In [Enum].GetValues(Of FormatArkusza)()
+                Dim z As New ZadanieEksportu With {
+                    .Rodzaj = rodzaj, .FormatArkusza = fa, .PodzialNaTomy = True, .MaksKafli = 500, .KolejnoscRysowania = 75,
+                    .PiramidyGeoTiff = False, .PlikSladuWydruku = "slad.gpx",
+                    .Georeferencja = New OpcjeGeoreferencji With {.Map = True, .Kml = True}}
+                Assert.Empty(OpcjePozaKolejka.Pomijane(z))
+                Assert.Equal("", OpcjePozaKolejka.PowodOdmowy(z, sesjaTrekBuddy:=False))
+            Next
+        Next
     End Sub
 
     <Fact>
