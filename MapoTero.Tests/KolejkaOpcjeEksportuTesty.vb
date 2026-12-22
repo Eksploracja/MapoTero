@@ -204,6 +204,65 @@ Public Class KolejkaOpcjeEksportuTesty
         Return zestaw
     End Function
 
+    ''' <summary>Sesja z conf.txt i segmentami PNG: przezroczyste tło, biały pas i kolorowe koło w każdym segmencie.</summary>
+    Private Shared Sub UtworzSesjeNakladki(folder As String, uklad As UkladWspolrzednych, siatka As Siatka, prefiks As String, numeracja As String,
+                                           kolor As Color, zbior As String)
+        Directory.CreateDirectory(folder)
+        Dim ci = Globalization.CultureInfo.InvariantCulture
+        Dim conf As New KonfiguracjaSesji With {
+            .Folder = folder, .RodzajMapy = zbior, .AdresSerwera = "https://example.invalid/" & zbior, .UkladEpsg = uklad.Epsg,
+            .XDol = siatka.Obszar.XDol.ToString("R", ci), .YLewy = siatka.Obszar.YLewy.ToString("R", ci),
+            .XGora = siatka.Obszar.XGora.ToString("R", ci), .YPrawy = siatka.Obszar.YPrawy.ToString("R", ci),
+            .RozmiarPiksela = siatka.RozmiarPiksela.ToString("R", ci), .BokSegmentuPx = siatka.BokSegmentuPx.ToString(ci),
+            .Prefiks = prefiks, .Numeracja = numeracja, .Format = "png", .LiczbaWarstw = 1}
+        conf.Warstwy(0) = "Raster"
+        conf.Zapisz(Path.Combine(folder, "conf.txt"), NarzedziaTekstu.KodowanieSystemowe())
+        For w = 1 To siatka.LiczbaWierszy
+            For k = 1 To siatka.LiczbaKolumn
+                Using bmp As New Bitmap(siatka.BokSegmentuPx, siatka.BokSegmentuPx, PixelFormat.Format32bppArgb)
+                    Using g = Graphics.FromImage(bmp), pedzel As New SolidBrush(kolor)
+                        g.FillRectangle(Brushes.White, 0, 20, siatka.BokSegmentuPx, 40)
+                        g.FillEllipse(pedzel, 30, 40, 90 + 10 * k, 80 + 10 * w)
+                    End Using
+                    bmp.Save(Path.Combine(folder, siatka.NazwaSegmentu(prefiks, Siatka.StylZTekstu(numeracja), w, k) & ".png"), ImageFormat.Png)
+                End Using
+            Next
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Dwie nakładki odczytane tak jak w oknie eksportu: w układzie mapy z innym pikselem i w PL-2000 z białym tłem. Każda ma
+    ''' inne krycie, mieszanie, przedrostek i numerację.
+    ''' </summary>
+    Private Shared Function NakladkiSesji(folder As String) As List(Of WarstwaEksportu)
+        Dim a = Path.Combine(folder, "nakladka_a"), b = Path.Combine(folder, "nakladka_b")
+        UtworzSesjeNakladki(a, UkladWspolrzednych.PL1992, New Siatka(New Zasieg(487000, 637100, 487400, 637900), 2.0, 200), "a", "01_02_03",
+                            Color.FromArgb(230, 30, 30), "Drogi")
+        Dim strefa7 = UkladWspolrzednych.ZKodu(2178)
+        Dim rog = UkladWspolrzednych.PL1992.PrzeliczDo(strefa7, New PunktXY(487050, 637700))
+        UtworzSesjeNakladki(b, strefa7, New Siatka(New Zasieg(rog.X, rog.Y, rog.X + 400, rog.Y + 600), 1.0, 200), "_", "NrWiersza_NrKolumny",
+                            Color.FromArgb(30, 60, 220), "Granice")
+        Dim wynik As New List(Of WarstwaEksportu)
+        For Each f In {a, b}
+            Dim blad As String = ""
+            Dim s = SesjaEksportu.Odczytaj(f & Path.DirectorySeparatorChar, blad)
+            Assert.True(s IsNot Nothing, blad)
+            Assert.Equal(s.Siatka.LiczbaSegmentow, s.Zrodlo.LiczbaSegmentow)
+            wynik.Add(New WarstwaEksportu With {.Zrodlo = s.Zrodlo, .Uklad = s.Uklad, .Opis = s.Opis, .AdresSerwera = s.AdresSerwera})
+        Next
+        wynik(0).Krycie = 0.6
+        wynik(0).TrybMieszania = TrybMieszania.Mnozenie
+        wynik(1).Krycie = 0.85
+        wynik(1).Zrodlo.BialePrzezroczyste = True
+        Return wynik
+    End Function
+
+    Private Shared Function ZadanieZNakladkamiSesji(folder As String) As ZadanieEksportu
+        Dim z = ZadanieOkna(Path.Combine(folder, "sesja"), Path.Combine(folder, "wynik", "mapa.kmz"), RodzajEksportu.KmzGarmin)
+        z.Nakladki.AddRange(NakladkiSesji(folder))
+        Return z
+    End Function
+
     ''' <summary>Heksy w PL-2000 (inny układ niż mapa) ze wszystkimi parametrami innymi niż domyślne.</summary>
     Private Shared Function Heksy() As NakladkaHeksagonalna
         Dim uklad = UkladWspolrzednych.ZKodu(2178)
@@ -338,6 +397,7 @@ Public Class KolejkaOpcjeEksportuTesty
     <InlineData(GetType(MetadaneKolejki))>
     <InlineData(GetType(NakladkaWektorowaKolejki))>
     <InlineData(GetType(PunktNakladkiKolejki))>
+    <InlineData(GetType(NakladkaSesjiKolejki))>
     <InlineData(GetType(StylWarstwyWektorowej))>
     <InlineData(GetType(StopienSkaliKolejki))>
     <InlineData(GetType(OpcjeKorekcjiMip))>
@@ -386,6 +446,9 @@ Public Class KolejkaOpcjeEksportuTesty
         Assert.Null(z.SiatkaHeksagonalna)
         Assert.Empty(def.Eksport.NakladkiWektorowe)
         Assert.Empty(z.NakladkiWektorowe.Warstwy)
+        Assert.Empty(def.Eksport.NakladkiSesji)
+        Assert.Empty(z.Nakladki)
+        Assert.Empty(DefinicjaZadaniaKolejki.ZJson("{ ""WersjaSchematu"": 2, ""Eksport"": { ""NakladkiSesji"": null } }").Eksport.NakladkiSesji)
     End Sub
 
     ''' <summary>Serie map, kreator i starsze zadania nie mają metadanych; ich opis nie może się zmienić.</summary>
@@ -441,6 +504,14 @@ Public Class KolejkaOpcjeEksportuTesty
                 zPliku.Plik = OdwolanieDoPlikuKolejki.ZPliku(p.SladArkusza.Sciezka)
                 notatki.Plik = Nothing
                 p.NakladkiWektorowe.AddRange({zPliku, notatki})
+                'folder, siatka i liczba segmentów muszą odpowiadać plikom na dysku; pozostałe wartości są z refleksji
+                Dim nakladka = PrzygotowanieZadania.UtworzParametryEksportu(ZadanieZNakladkamiSesji(folder)).NakladkiSesji(1)
+                With p.NakladkiSesji(0)
+                    .Folder = nakladka.Folder : .KodEpsg = nakladka.KodEpsg : .NumeracjaTekst = nakladka.NumeracjaTekst
+                    .XDol = nakladka.XDol : .YLewy = nakladka.YLewy : .XGora = nakladka.XGora : .YPrawy = nakladka.YPrawy
+                    .PikselMetry = nakladka.PikselMetry : .BokSegmentuPiksele = nakladka.BokSegmentuPiksele
+                    .Prefiks = nakladka.Prefiks : .Rozszerzenie = nakladka.Rozszerzenie : .LiczbaSegmentow = nakladka.LiczbaSegmentow
+                End With
                 'te dwa parametry określają sposób wykonania i nie są opcjami okna eksportu
                 p.TrybWykonania = RodzajWykonaniaEksportu.Standardowy
                 p.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
@@ -499,6 +570,19 @@ Public Class KolejkaOpcjeEksportuTesty
         Assert.DoesNotContain("dzialki.gpx", zapis)
         Assert.DoesNotContain("prywatna", zapis)
         Assert.Single(p.NakladkiWektorowe)
+    End Sub
+
+    <Fact>
+    Public Sub ZapisanaSeria_NieZawieraNakladekSesji()
+        Dim seria As New ZapisanaSeriaMap()
+        Dim p As New ParametryEksportuKolejki()
+        p.NakladkiSesji.Add(New NakladkaSesjiKolejki With {.Folder = "C:\prywatne\dzialki", .Opis = "prywatna"})
+        seria.Formaty.Add(p)
+        seria.Style.Add(New PozycjaStyluSerii With {.Eksport = p})
+        Dim zapis = seria.DoJson()
+        Assert.DoesNotContain("dzialki", zapis)
+        Assert.DoesNotContain("prywatna", zapis)
+        Assert.Single(p.NakladkiSesji)
     End Sub
 
     <Theory>
@@ -638,6 +722,49 @@ Public Class KolejkaOpcjeEksportuTesty
                 Dim obraz = KafleMbtiles(Path.Combine(b, "mapa.mbtiles"))
                 Assert.Equal(KafleMbtiles(Path.Combine(a, "mapa.mbtiles")), obraz)
                 SprawdzWidocznoscNakladek(folder, sesja, nakladki, RodzajEksportu.MBTiles, ".mbtiles", obraz, AddressOf KafleMbtiles)
+            End Sub)
+    End Sub
+
+    <Theory>
+    <InlineData(RodzajEksportu.GeoTiff, "arkusz.png")>
+    <InlineData(RodzajEksportu.KmzGarmin, "mapa.kmz")>
+    <InlineData(RodzajEksportu.MBTiles, "mapa.mbtiles")>
+    Public Sub NakladkiZInnychSesji_DajaTakaSamaMapeJakZOkna(rodzaj As RodzajEksportu, nazwa As String)
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim nakladki = NakladkiSesji(folder)
+                Dim ustaw = Sub(z As ZadanieEksportu)
+                                z.FormatArkusza = FormatArkusza.Png
+                                z.PoziomMin = 15 : z.PoziomMax = 15
+                                z.Metadane = Opis()
+                            End Sub
+                Dim odczyt As Func(Of String, Integer()) = If(rodzaj = RodzajEksportu.GeoTiff, AddressOf PikselePliku,
+                    If(rodzaj = RodzajEksportu.MBTiles, New Func(Of String, Integer())(AddressOf KafleMbtiles), AddressOf WszystkieKafleKmz))
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, nazwa, rodzaj,
+                    Sub(z)
+                        ustaw(z)
+                        z.Nakladki.AddRange(nakladki)
+                    End Sub, a, b)
+                Dim obraz = odczyt(Path.Combine(b, nazwa))
+                Assert.Equal(odczyt(Path.Combine(a, nazwa)), obraz)
+                If rodzaj = RodzajEksportu.KmzGarmin Then PorownajKmz(a, b, NazwyPlikow(b), "50")
+
+                'każda nakładka, jej mieszanie i białe tło rzeczywiście zmieniają mapę
+                Dim warianty = New Action() {
+                    Sub() nakladki(0).Krycie = 0, Sub() nakladki(1).Krycie = 0,
+                    Sub() nakladki(0).TrybMieszania = TrybMieszania.Zwykly, Sub() nakladki(1).Zrodlo.BialePrzezroczyste = False}
+                For i = 0 To warianty.Length - 1
+                    nakladki(0).Krycie = 0.6 : nakladki(1).Krycie = 0.85
+                    warianty(i)()
+                    Dim z = ZadanieOkna(sesja, Path.Combine(folder, $"wariant{i}{Path.GetExtension(nazwa)}"), rodzaj)
+                    ustaw(z)
+                    z.Nakladki.AddRange(nakladki)
+                    EksportMapy.EksportujBezpiecznie(z, Nothing, CancellationToken.None)
+                    Assert.NotEqual(odczyt(z.Plik), obraz)
+                Next
             End Sub)
     End Sub
 
@@ -830,6 +957,136 @@ Public Class KolejkaOpcjeEksportuTesty
                 Assert.Contains(plik, Assert.Throws(Of IOException)(Sub() PrzygotowanieZadania.UtworzParametryEksportu(z)).Message)
                 File.Delete(plik)
                 Assert.Throws(Of FileNotFoundException)(Sub() PrzygotowanieZadania.UtworzParametryEksportu(z))
+            End Sub)
+    End Sub
+
+    Private Shared Sub ZmienFolderNakladki(folder As String, zmiana As String)
+        Dim plikConf = Path.Combine(folder, "conf.txt")
+        Select Case zmiana
+            Case "usuniety folder" : Directory.Delete(folder, True)
+            Case "brak conf.txt" : File.Delete(plikConf)
+            Case "brak segmentu" : File.Delete(Directory.GetFiles(folder, "*.png")(0))
+            Case "inny obszar", "inna skala", "inny uklad"
+                Dim conf = KonfiguracjaSesji.Wczytaj(plikConf, NarzedziaTekstu.KodowanieSystemowe())
+                If zmiana = "inny obszar" Then conf.XDol = "487010"
+                If zmiana = "inna skala" Then conf.RozmiarPiksela = "2.5"
+                If zmiana = "inny uklad" Then conf.UkladEpsg = 2177
+                conf.Zapisz(plikConf, NarzedziaTekstu.KodowanieSystemowe())
+            Case Else : Throw New ArgumentException(zmiana)
+        End Select
+    End Sub
+
+    <Theory>
+    <InlineData("usuniety folder")>
+    <InlineData("brak conf.txt")>
+    <InlineData("brak segmentu")>
+    <InlineData("inny obszar")>
+    <InlineData("inna skala")>
+    <InlineData("inny uklad")>
+    Public Sub ZmienionyFolderNakladkiSesji_WymagaDecyzjiBezMapy(zmiana As String)
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim z = ZadanieZNakladkamiSesji(folder)
+                Dim def = ZadanieKolejki(sesja, z)
+                ZmienFolderNakladki(Path.Combine(folder, "nakladka_a"), zmiana)
+                Dim wynik = WykonajWKolejce(folder, def)
+                Assert.Equal(StanZadaniaKolejki.WymagaDecyzji, wynik.Stan)
+                Assert.Contains(Path.Combine(folder, "nakladka_a"), wynik.KomunikatStanu)
+                Assert.Contains("Drogi Raster", wynik.KomunikatStanu)
+                Assert.False(File.Exists(z.Plik))
+            End Sub)
+    End Sub
+
+    <Theory>
+    <InlineData("usuniety folder")>
+    <InlineData("inna skala")>
+    Public Sub NakladkaSesjiZmienionaPodczasPobierania_WymagaDecyzjiBezMapy(zmiana As String)
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                Dim z = ZadanieZNakladkamiSesji(folder)
+                Dim def = ZadanieKolejki(sesja, z)
+                def.RodzajOperacji = RodzajOperacjiKolejki.PobierzIEksportuj
+                def.Warstwy.Add(New WarstwaZadaniaKolejki With {.Zbior = "Orto", .Nazwa = "Orto", .Adres = "https://example.invalid/wms"})
+                Dim pobrano = False
+                Dim wynik = WykonajWKolejce(folder, def, pobieranie:=
+                    Function(d, postep, token)
+                        pobrano = True
+                        UtworzSesje(d.FolderSesji)
+                        Dim nakladka = Path.Combine(folder, "nakladka_a")
+                        If zmiana = "usuniety folder" Then
+                            'blokada współdzielona trzyma otwarty plik w folderze, więc usunąć da się tylko resztę
+                            For Each p In Directory.GetFiles(nakladka).Where(Function(x) Not x.EndsWith(".lock", StringComparison.Ordinal))
+                                File.Delete(p)
+                            Next
+                        Else
+                            ZmienFolderNakladki(nakladka, zmiana)
+                        End If
+                        Return Task.FromResult(New WynikPobierania With {.Wszystkie = Wierszy * Kolumn})
+                    End Function)
+                Assert.True(pobrano, wynik.KomunikatStanu)
+                Assert.Equal(StanZadaniaKolejki.WymagaDecyzji, wynik.Stan)
+                Assert.Contains(Path.Combine(folder, "nakladka_a"), wynik.KomunikatStanu)
+                Assert.False(File.Exists(z.Plik))
+            End Sub)
+    End Sub
+
+    ''' <summary>Nakładka z kryciem 0 nie trafia na mapę, więc brak jej folderu nie może zatrzymać zadania.</summary>
+    <Fact>
+    Public Sub NiewidocznaNakladkaSesjiBezFolderu_NieZatrzymujeZadania()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim z = ZadanieZNakladkamiSesji(folder)
+                z.Nakladki(0).Krycie = 0
+                Dim def = ZadanieKolejki(sesja, z)
+                Directory.Delete(Path.Combine(folder, "nakladka_a"), True)
+                Dim wynik = WykonajWKolejce(folder, def)
+                Assert.True(File.Exists(z.Plik), wynik.KomunikatStanu)
+                Assert.False(Directory.Exists(Path.Combine(folder, "nakladka_a")))
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub FolderyNakladekSesji_SaZablokowaneIPowiazaneZWynikiem()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja"), nakladkaA = Path.Combine(folder, "nakladka_a"), nakladkaB = Path.Combine(folder, "nakladka_b")
+                UtworzSesje(sesja)
+                Dim z = ZadanieZNakladkamiSesji(folder)
+                Dim stany As New List(Of Boolean)
+                Dim rejestr As New RejestrPowiazanEksportow(Path.Combine(folder, "biblioteka"))
+                Dim poprzedni = RejestrPowiazanEksportow.DomyslnyRejestr
+                RejestrPowiazanEksportow.DomyslnyRejestr = rejestr
+                Try
+                    Dim wynik = WykonajWKolejce(folder, ZadanieKolejki(sesja, z), eksport:=
+                        Function(d, postep, token)
+                            For Each f In {nakladkaA, nakladkaB}
+                                For Each tryb In {TrybBlokadyZasobu.Wylaczny, TrybBlokadyZasobu.Wspoldzielony}
+                                    Using b = BlokadyZasobow.SprobujUzyskacSzczegolowo(f, tryb)
+                                        stany.Add(b.CzySukces)
+                                    End Using
+                                Next
+                            Next
+                            File.WriteAllText(d.Eksport.PlikDocelowy, "mapa")
+                            Return {d.Eksport.PlikDocelowy}
+                        End Function)
+                    Assert.Equal(StanZadaniaKolejki.Gotowe, wynik.Stan)
+                Finally
+                    RejestrPowiazanEksportow.DomyslnyRejestr = poprzedni
+                End Try
+                'inna operacja może czytać folder nakładki, ale nie może go zmieniać
+                Assert.Equal({False, True, False, True}, stany)
+                Assert.Equal({nakladkaA, nakladkaB, sesja}.Select(AddressOf ZarzadcaLokalizacji.NormalizujSciezke).OrderBy(Function(s) s, StringComparer.Ordinal),
+                             rejestr.PobierzDlaWyniku(z.Plik).FolderySesjiZrodlowych.OrderBy(Function(s) s, StringComparer.Ordinal))
+                For Each f In {nakladkaA, nakladkaB}
+                    Using b = BlokadyZasobow.SprobujUzyskacSzczegolowo(f, TrybBlokadyZasobu.Wylaczny)
+                        Assert.True(b.CzySukces, "Kolejka nie zwolniła blokady: " & f)
+                    End Using
+                Next
             End Sub)
     End Sub
 

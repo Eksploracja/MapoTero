@@ -83,6 +83,7 @@ Public NotInheritable Class ZapisanaSeriaMap
                 sk.Eksport.SladArkusza = Nothing
                 sk.Eksport.Metadane = Nothing
                 sk.Eksport.NakladkiWektorowe.Clear()
+                sk.Eksport.NakladkiSesji.Clear()
                 sk.Eksport.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
                 k.Style.Add(sk)
             Next
@@ -95,6 +96,7 @@ Public NotInheritable Class ZapisanaSeriaMap
                 fk.SladArkusza = Nothing
                 fk.Metadane = Nothing
                 fk.NakladkiWektorowe.Clear()
+                fk.NakladkiSesji.Clear()
                 fk.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
                 k.Formaty.Add(fk)
             Next

@@ -436,8 +436,12 @@ Public NotInheritable Class WykonawcaKolejki
                                             $"Plik docelowy już istnieje: {istniejacy}")
                     End If
                 End If
-                Dim zmienionyPlik = PrzygotowanieZadania.ZmienionyPlik(zadanie)
-                If zmienionyPlik <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, zmienionyPlik)
+                Dim zmiana = PrzygotowanieZadania.ZmienioneMaterialy(zadanie)
+                If zmiana <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, zmiana)
+                'folder nakładki jest tylko czytany; gdy jest też folderem pobierania lub wyniku, scalenie blokad zostawia wyłączną
+                For Each folderNakladki In PrzygotowanieZadania.FolderyNakladekSesji(zadanie)
+                    wymaganiaBlokad.Add((folderNakladki, TrybBlokadyZasobu.Wspoldzielony))
+                Next
 
                 Dim folderWyniku = Path.GetDirectoryName(plikDocelowy)
                 If String.IsNullOrWhiteSpace(folderWyniku) Then
@@ -555,9 +559,9 @@ Public NotInheritable Class WykonawcaKolejki
                     Next
                 End If
 
-                'pobieranie segmentów mogło trwać godziny, więc pliki śladu i nakładek sprawdzamy jeszcze raz tuż przed użyciem
-                Dim plikPoPobraniu = PrzygotowanieZadania.ZmienionyPlik(zadanie)
-                If plikPoPobraniu <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, plikPoPobraniu)
+                'pobieranie segmentów mogło trwać godziny, więc ślad i nakładki sprawdzamy jeszcze raz tuż przed użyciem
+                Dim zmianaPoPobraniu = PrzygotowanieZadania.ZmienioneMaterialy(zadanie)
+                If zmianaPoPobraniu <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, zmianaPoPobraniu)
 
                 UstawStan(zadanie.Id, StanZadaniaKolejki.Eksport, 0, "Trwa eksport mapy...")
                 Dim postep = New PostepBezposredni(Of Integer)(
@@ -578,6 +582,7 @@ Public NotInheritable Class WykonawcaKolejki
                             End If
                         Next
                     End If
+                    folderySesji.AddRange(PrzygotowanieZadania.FolderyNakladekSesji(zadanie))
                     Dim unikalneFoldery = folderySesji.Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
 
                     For Each sciezka In wyniki

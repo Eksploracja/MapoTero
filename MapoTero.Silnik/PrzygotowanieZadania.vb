@@ -252,26 +252,106 @@ Public NotInheritable Class PrzygotowanieZadania
     ''' </summary>
     Public Shared Function KonfliktSiatkiSesji(zadanie As DefinicjaZadaniaKolejki) As String
         For Each sesja In UtworzListePobran(zadanie)
-            Dim plikConf = Path.Combine(sesja.FolderSesji, "conf.txt")
-            If Not File.Exists(plikConf) Then Continue For
-            Dim conf As KonfiguracjaSesji
-            Try
-                conf = KonfiguracjaSesji.Wczytaj(plikConf, NarzedziaTekstu.KodowanieSystemowe())
-            Catch ex As Exception
-                Return $"Nie można odczytać pliku conf.txt w folderze sesji {sesja.FolderSesji}: {OpisBledu.Z(ex)}"
-            End Try
-            Dim a = UtworzSiatke(sesja.Obszar), b = conf.SiatkaSesji()
-            'zadania CAD i atlasu mogą nie mieć własnego obszaru - biorą siatkę wprost z conf.txt
-            If Not a.Poprawna Then Continue For
-            Dim tolerancja = a.RozmiarPiksela * 0.01
-            If conf.UkladEpsg <> sesja.Obszar.KodEpsg OrElse a.BokSegmentuPx <> b.BokSegmentuPx OrElse
-               a.LiczbaKolumn <> b.LiczbaKolumn OrElse a.LiczbaWierszy <> b.LiczbaWierszy OrElse
-               Math.Abs(a.RozmiarPiksela - b.RozmiarPiksela) > a.RozmiarPiksela * 0.000001 OrElse
-               Math.Abs(a.Obszar.XDol - b.Obszar.XDol) > tolerancja OrElse Math.Abs(a.Obszar.YLewy - b.Obszar.YLewy) > tolerancja Then
-                Return $"Folder sesji {sesja.FolderSesji} zawiera teraz inną mapę niż w chwili dodania zadania (inny obszar, skala lub układ). Dodaj eksport ponownie."
+            If Not File.Exists(Path.Combine(sesja.FolderSesji, "conf.txt")) Then Continue For
+            Dim konflikt = InnaMapaWFolderze(sesja.FolderSesji, "sesji", UtworzSiatke(sesja.Obszar), sesja.Obszar.KodEpsg)
+            If konflikt <> "" Then Return konflikt
+        Next
+        Return ""
+    End Function
+
+    ''' <summary>Porównuje siatkę i układ z zadania z plikiem conf.txt w folderze; pusty tekst - ta sama mapa.</summary>
+    ''' <param name="czego">Czym jest folder, np. „sesji”.</param>
+    Private Shared Function InnaMapaWFolderze(folder As String, czego As String, a As Siatka, kodEpsg As Integer) As String
+        Dim conf As KonfiguracjaSesji
+        Try
+            conf = KonfiguracjaSesji.Wczytaj(Path.Combine(folder, "conf.txt"), NarzedziaTekstu.KodowanieSystemowe())
+        Catch ex As Exception
+            Return $"Nie można odczytać pliku conf.txt w folderze {czego} {folder}: {OpisBledu.Z(ex)}"
+        End Try
+        'zadania CAD i atlasu mogą nie mieć własnego obszaru - biorą siatkę wprost z conf.txt
+        If Not a.Poprawna Then Return ""
+        Dim b = conf.SiatkaSesji()
+        Dim tolerancja = a.RozmiarPiksela * 0.01
+        If conf.UkladEpsg <> kodEpsg OrElse a.BokSegmentuPx <> b.BokSegmentuPx OrElse
+           a.LiczbaKolumn <> b.LiczbaKolumn OrElse a.LiczbaWierszy <> b.LiczbaWierszy OrElse
+           Math.Abs(a.RozmiarPiksela - b.RozmiarPiksela) > a.RozmiarPiksela * 0.000001 OrElse
+           Math.Abs(a.Obszar.XDol - b.Obszar.XDol) > tolerancja OrElse Math.Abs(a.Obszar.YLewy - b.Obszar.YLewy) > tolerancja Then
+            Return $"Folder {czego} {folder} zawiera teraz inną mapę niż w chwili dodania zadania (inny obszar, skala lub układ). Dodaj eksport ponownie."
+        End If
+        Return ""
+    End Function
+
+    ''' <summary>
+    ''' Foldery nakładek z innych sesji, które widać na mapie. Nakładka z zerowym kryciem nie wpływa na mapę, więc jej folder
+    ''' nie jest sprawdzany ani blokowany.
+    ''' </summary>
+    Public Shared Function FolderyNakladekSesji(zadanie As DefinicjaZadaniaKolejki) As List(Of String)
+        If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
+        Return WidoczneNakladkiSesji(zadanie).Select(Function(n) Path.GetFullPath(n.Folder)).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+    End Function
+
+    Private Shared Function WidoczneNakladkiSesji(zadanie As DefinicjaZadaniaKolejki) As IEnumerable(Of NakladkaSesjiKolejki)
+        Return If(zadanie.Eksport?.NakladkiSesji, New List(Of NakladkaSesjiKolejki)).Where(Function(n) n IsNot Nothing AndAlso n.Krycie > 0)
+    End Function
+
+    ''' <summary>
+    ''' Opis zmiany w folderze widocznej nakładki z innej sesji; pusty tekst - można eksportować. Okno przyjmuje tylko folder
+    ''' z conf.txt, więc - inaczej niż w <see cref="KonfliktSiatkiSesji"/> - brak tego pliku też zatrzymuje zadanie.
+    ''' </summary>
+    Private Shared Function ZmienionaNakladkaSesji(zadanie As DefinicjaZadaniaKolejki) As String
+        For Each n In WidoczneNakladkiSesji(zadanie)
+            If Not Directory.Exists(n.Folder) Then
+                Return $"Folder nakładki „{n.Opis}”” nie istnieje: {n.Folder}. Przywróć folder albo dodaj eksport ponownie."
+            End If
+            If Not File.Exists(Path.Combine(n.Folder, "conf.txt")) Then
+                Return $"W folderze nakładki „{n.Opis}”” nie ma pliku conf.txt: {n.Folder}. Przywróć plik albo dodaj eksport ponownie."
+            End If
+            Dim siatka = SiatkaNakladki(n)
+            Dim konflikt = InnaMapaWFolderze(n.Folder, $"nakładki „{n.Opis}””", siatka, n.KodEpsg)
+            If konflikt <> "" Then Return konflikt
+            Dim obecne = ZrodloNakladki(n, siatka).LiczbaSegmentow
+            If obecne < n.LiczbaSegmentow Then
+                Return $"W folderze nakładki „{n.Opis}”” ubyło segmentów (jest {obecne}, było {n.LiczbaSegmentow}): {n.Folder}. " &
+                       "Pobierz je ponownie albo dodaj eksport od nowa."
             End If
         Next
         Return ""
+    End Function
+
+    Private Shared Function SiatkaNakladki(n As NakladkaSesjiKolejki) As Siatka
+        Return New Siatka(New Zasieg(n.XDol, n.YLewy, n.XGora, n.YPrawy), n.PikselMetry, n.BokSegmentuPiksele)
+    End Function
+
+    Private Shared Function ZrodloNakladki(n As NakladkaSesjiKolejki, siatka As Siatka) As ZrodloSegmentow
+        Return New ZrodloSegmentow(n.Folder, If(n.Prefiks, "_"), Siatka.StylZTekstu(n.NumeracjaTekst), n.Rozszerzenie, siatka) With {
+            .BialePrzezroczyste = n.BialePrzezroczyste}
+    End Function
+
+    Private Shared Function ZapiszNakladkiSesji(nakladki As IEnumerable(Of WarstwaEksportu)) As List(Of NakladkaSesjiKolejki)
+        Dim wynik As New List(Of NakladkaSesjiKolejki)
+        For Each w In nakladki
+            'warstwy bez źródła eksport też pomija (WarstwyRenderowania)
+            If w?.Zrodlo Is Nothing Then Continue For
+            Dim s = w.Zrodlo.Siatka
+            wynik.Add(New NakladkaSesjiKolejki With {
+                .Folder = Path.GetFullPath(w.Zrodlo.Folder), .KodEpsg = w.Uklad.Epsg,
+                .XDol = s.Obszar.XDol, .YLewy = s.Obszar.YLewy, .XGora = s.Obszar.XGora, .YPrawy = s.Obszar.YPrawy,
+                .PikselMetry = s.RozmiarPiksela, .BokSegmentuPiksele = s.BokSegmentuPx,
+                .NumeracjaTekst = Siatka.TekstStylu(w.Zrodlo.Styl), .Prefiks = w.Zrodlo.Prefiks, .Rozszerzenie = w.Zrodlo.Rozszerzenie,
+                .LiczbaSegmentow = w.Zrodlo.LiczbaSegmentow, .Krycie = w.Krycie, .TrybMieszania = w.TrybMieszania,
+                .BialePrzezroczyste = w.Zrodlo.BialePrzezroczyste, .Korekta = w.Korekta?.Kopia(),
+                .Opis = w.Opis, .AdresSerwera = w.AdresSerwera})
+        Next
+        Return wynik
+    End Function
+
+    Private Shared Function OdtworzNakladkeSesji(n As NakladkaSesjiKolejki) As WarstwaEksportu
+        Dim uklad = UkladWspolrzednych.SprobujZKodu(n.KodEpsg)
+        'ZKodu podstawiłby PL-1992 i nakładka trafiłaby w inne miejsce
+        If uklad Is Nothing Then Throw New InvalidOperationException($"Nieobsługiwany układ nakładki „{n.Opis}””: EPSG:{n.KodEpsg}.")
+        Return New WarstwaEksportu With {
+            .Zrodlo = ZrodloNakladki(n, SiatkaNakladki(n)), .Uklad = uklad, .Krycie = n.Krycie, .TrybMieszania = n.TrybMieszania,
+            .Korekta = n.Korekta?.Kopia(), .Opis = If(n.Opis, ""), .AdresSerwera = If(n.AdresSerwera, "")}
     End Function
 
     Public Shared Function SprawdzKompletnosc(zadanie As DefinicjaZadaniaKolejki) As RaportKompletnosciSesji
@@ -291,7 +371,7 @@ Public NotInheritable Class PrzygotowanieZadania
 
     ''' <summary>
     ''' Parametry eksportu do zapisania w zadaniu kolejki. Odwrotność <see cref="UtworzZadanieEksportu"/>: opcję dodaną tutaj
-    ''' trzeba tam odtworzyć, a opcje, których brakuje, wymienia <see cref="OpcjePozaKolejka.Pomijane"/>.
+    ''' trzeba tam odtworzyć.
     ''' </summary>
     Public Shared Function UtworzParametryEksportu(z As ZadanieEksportu) As ParametryEksportuKolejki
         If z Is Nothing Then Throw New ArgumentNullException(NameOf(z))
@@ -319,6 +399,7 @@ Public NotInheritable Class PrzygotowanieZadania
             .SiatkaHeksagonalna = ZapiszSiatkeHeksagonalna(z.SiatkaHeksagonalna),
             .Metadane = MetadaneKolejki.ZMetadanych(z.Metadane),
             .NakladkiWektorowe = ZapiszNakladki(z.NakladkiWektorowe),
+            .NakladkiSesji = ZapiszNakladkiSesji(z.Nakladki),
             .PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
         }
     End Function
@@ -458,11 +539,17 @@ Public NotInheritable Class PrzygotowanieZadania
     End Function
 
     ''' <summary>
-    ''' Opis pliku użytkownika, który zniknął albo zmienił się po dodaniu zadania; pusty tekst - można eksportować.
-    ''' Mapa nie może powstać bez śladu lub widocznej nakładki ani z inną ich treścią (decyzja autora 2026-12-22).
+    ''' Opis śladu lub nakładki (pliku albo folderu innej sesji), które zniknęły albo zmieniły się po dodaniu zadania;
+    ''' pusty tekst - można eksportować. Mapa nie może powstać bez śladu lub widocznej nakładki ani z inną ich treścią
+    ''' (decyzja autora 2026-12-22).
     ''' </summary>
-    Public Shared Function ZmienionyPlik(zadanie As DefinicjaZadaniaKolejki) As String
+    Public Shared Function ZmienioneMaterialy(zadanie As DefinicjaZadaniaKolejki) As String
         If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
+        Dim zmiana = ZmienionyPlik(zadanie)
+        Return If(zmiana <> "", zmiana, ZmienionaNakladkaSesji(zadanie))
+    End Function
+
+    Private Shared Function ZmienionyPlik(zadanie As DefinicjaZadaniaKolejki) As String
         If zadanie.Eksport Is Nothing Then Return ""
         Dim zmiana = If(zadanie.Eksport.SladArkusza?.OpisZmiany("Plik śladu"), "")
         If zmiana <> "" OrElse zadanie.Eksport.NakladkiWektorowe Is Nothing Then Return zmiana
@@ -553,6 +640,9 @@ Public NotInheritable Class PrzygotowanieZadania
             .Metadane = UtworzMetadane(zadanie, nazwaMapy),
             .NakladkiWektorowe = OdtworzNakladki(zadanie.Eksport.NakladkiWektorowe)
         }
+        For Each n In If(zadanie.Eksport.NakladkiSesji, New List(Of NakladkaSesjiKolejki))
+            If n IsNot Nothing Then wynikEksport.Nakladki.Add(OdtworzNakladkeSesji(n))
+        Next
 
         If zadanie.Eksport.TrybWykonania = RodzajWykonaniaEksportu.WieloskalowyZeZrodelPoziomow AndAlso
            zadanie.StopnieSkali IsNot Nothing AndAlso zadanie.StopnieSkali.Count > 0 Then

@@ -120,6 +120,32 @@ Public Class ZrodloSegmentow
         End Get
     End Property
 
+    'nazewnictwo plików potrzebne kolejce do odtworzenia źródła
+    Friend ReadOnly Property Prefiks As String
+        Get
+            Return _prefiks
+        End Get
+    End Property
+
+    Friend ReadOnly Property Styl As StylNumeracji
+        Get
+            Return _styl
+        End Get
+    End Property
+
+    Friend ReadOnly Property Rozszerzenie As String
+        Get
+            Return _rozszerzenie
+        End Get
+    End Property
+
+    ''' <summary>Czy segmenty leżą w folderze mapy TrekBuddy (dawny tryb pobierania).</summary>
+    Friend ReadOnly Property ZFolderuTrekBuddy As Boolean
+        Get
+            Return _folderTrekBuddy IsNot Nothing
+        End Get
+    End Property
+
     ''' <summary>Liczba segmentów, których pliki istnieją na dysku.</summary>
     Public ReadOnly Property LiczbaSegmentow As Integer
         Get

@@ -383,6 +383,58 @@ Public NotInheritable Class NakladkaWektorowaKolejki
 End Class
 
 ''' <summary>
+''' Mapa z innego folderu sesji nakładana na mapę zadania (odpowiednik WarstwaEksportu z Silnika). Kolejka czyta segmenty
+''' z folderu ponownie, więc zadanie zapisuje ich siatkę i nazewnictwo. X - północ, Y - wschód.
+''' </summary>
+Public NotInheritable Class NakladkaSesjiKolejki
+    Public Property Folder As String = ""
+    Public Property KodEpsg As Integer = 2180
+    Public Property XDol As Double
+    Public Property YLewy As Double
+    Public Property XGora As Double
+    Public Property YPrawy As Double
+    Public Property PikselMetry As Double = 1.0
+    Public Property BokSegmentuPiksele As Integer
+    Public Property NumeracjaTekst As String = "y_x"
+    Public Property Prefiks As String = "_"
+    ''' <summary>Rozszerzenie plików segmentów bez kropki.</summary>
+    Public Property Rozszerzenie As String = "jpg"
+    ''' <summary>Liczba segmentów w chwili dodania zadania. Gdy zostało ich mniej, mapa miałaby dziury w nakładce.</summary>
+    Public Property LiczbaSegmentow As Integer
+    ''' <summary>Krycie od 0 do 1; nakładki z kryciem 0 nie widać na mapie.</summary>
+    Public Property Krycie As Double = 1.0
+    Public Property TrybMieszania As TrybMieszania = TrybMieszania.Zwykly
+    Public Property BialePrzezroczyste As Boolean
+    ''' <summary>Korekta obrazu samej nakładki; Nothing - brak.</summary>
+    Public Property Korekta As OpcjeKorekcjiMip
+    Public Property Opis As String = ""
+    Public Property AdresSerwera As String = ""
+
+    Public Function Kopia() As NakladkaSesjiKolejki
+        Return New NakladkaSesjiKolejki With {
+            .Folder = Folder,
+            .KodEpsg = KodEpsg,
+            .XDol = XDol,
+            .YLewy = YLewy,
+            .XGora = XGora,
+            .YPrawy = YPrawy,
+            .PikselMetry = PikselMetry,
+            .BokSegmentuPiksele = BokSegmentuPiksele,
+            .NumeracjaTekst = NumeracjaTekst,
+            .Prefiks = Prefiks,
+            .Rozszerzenie = Rozszerzenie,
+            .LiczbaSegmentow = LiczbaSegmentow,
+            .Krycie = Krycie,
+            .TrybMieszania = TrybMieszania,
+            .BialePrzezroczyste = BialePrzezroczyste,
+            .Korekta = Korekta?.Kopia(),
+            .Opis = Opis,
+            .AdresSerwera = AdresSerwera
+        }
+    End Function
+End Class
+
+''' <summary>
 ''' Trwała kopia parametrów eksportu mapy w chwili dodania zadania do kolejki. Wartości domyślne muszą dawać wynik sprzed
 ''' dodania pola, bo dostają je zadania zapisane starszą wersją, serie map i kreator. Nowe pole dopisz też w Kopia().
 ''' </summary>
@@ -417,6 +469,8 @@ Public NotInheritable Class ParametryEksportuKolejki
     Public Property Metadane As MetadaneKolejki
     ''' <summary>Własne nakładki wektorowe i notatki w kolejności rysowania; pusta lista - brak.</summary>
     Public Property NakladkiWektorowe As New List(Of NakladkaWektorowaKolejki)
+    ''' <summary>Mapy z innych folderów sesji nakładane na mapę podstawową (od dołu do góry); pusta lista - brak.</summary>
+    Public Property NakladkiSesji As New List(Of NakladkaSesjiKolejki)
 
     Public Function Kopia() As ParametryEksportuKolejki
         Dim k As New ParametryEksportuKolejki With {
@@ -446,6 +500,11 @@ Public NotInheritable Class ParametryEksportuKolejki
         If NakladkiWektorowe IsNot Nothing Then
             For Each n In NakladkiWektorowe
                 If n IsNot Nothing Then k.NakladkiWektorowe.Add(n.Kopia())
+            Next
+        End If
+        If NakladkiSesji IsNot Nothing Then
+            For Each n In NakladkiSesji
+                If n IsNot Nothing Then k.NakladkiSesji.Add(n.Kopia())
             Next
         End If
         Return k
@@ -483,7 +542,7 @@ End Class
 ''' </summary>
 Public NotInheritable Class DefinicjaZadaniaKolejki
 
-    ''' <summary>2 - opcje KMZ, arkusza, georeferencji, białego tła, śladu, siatek, opisu mapy i nakładek wektorowych w parametrach eksportu.</summary>
+    ''' <summary>2 - opcje KMZ, arkusza, georeferencji, białego tła, śladu, siatek, opisu mapy, nakładek wektorowych i nakładek z innych sesji w parametrach eksportu.</summary>
     Public Const AktualnaWersjaSchematu As Integer = 2
 
     Public Property WersjaSchematu As Integer = AktualnaWersjaSchematu
@@ -571,6 +630,7 @@ Public NotInheritable Class DefinicjaZadaniaKolejki
         If odczyt.Eksport.Korekcja Is Nothing Then odczyt.Eksport.Korekcja = New OpcjeKorekcjiMip()
         If odczyt.Eksport.Georeferencja Is Nothing Then odczyt.Eksport.Georeferencja = New GeoreferencjaKolejki()
         If odczyt.Eksport.NakladkiWektorowe Is Nothing Then odczyt.Eksport.NakladkiWektorowe = New List(Of NakladkaWektorowaKolejki)
+        If odczyt.Eksport.NakladkiSesji Is Nothing Then odczyt.Eksport.NakladkiSesji = New List(Of NakladkaSesjiKolejki)
         If odczyt.StopnieSkali Is Nothing Then odczyt.StopnieSkali = New List(Of StopienSkaliKolejki)
         Return odczyt
     End Function

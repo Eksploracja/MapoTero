@@ -27,12 +27,16 @@ Public Class OpcjePozaKolejkaTesty
     End Sub
 
     <Fact>
-    Public Sub NakladkiZSesji_SaWymienioneJakoPomijane()
-        Dim z As New ZadanieEksportu With {
-            .Rodzaj = RodzajEksportu.KmzGarmin, .SiatkaKilometrowa = New ParametrySiatkiKilometrowej()}
-        z.Nakladki.Add(New WarstwaEksportu())
-        z.NakladkiWektorowe = ZNotatka()
-        Assert.Equal("nakładki z innych sesji (1)", Assert.Single(OpcjePozaKolejka.Pomijane(z)))
+    Public Sub NakladkaZSesjiTrekBuddy_JestOdrzucana()
+        Dim siatka As New Siatka(New Zasieg(0, 0, 100, 100), 1, 100)
+        For Each trekBuddy In {False, True}
+            Dim z As New ZadanieEksportu()
+            z.Nakladki.Add(New WarstwaEksportu With {.Opis = "Szlaki", .Zrodlo = New ZrodloSegmentow(
+                "C:\brak", "_", StylNumeracji.WierszKolumna, "png", siatka, folderTrekBuddy:=If(trekBuddy, "C:\brak\set", Nothing))})
+            Dim powod = OpcjePozaKolejka.PowodOdmowy(z, sesjaTrekBuddy:=False)
+            Assert.Equal(trekBuddy, powod.Contains("Szlaki"))
+            Assert.Equal(trekBuddy, powod <> "")
+        Next
     End Sub
 
     <Fact>
@@ -46,6 +50,7 @@ Public Class OpcjePozaKolejkaTesty
                     .SiatkaHeksagonalna = New NakladkaHeksagonalna(UkladWspolrzednych.PL1992, New SiatkaHeksagonalna(New PunktXY(0, 0), 500, False), True,
                                                                    Drawing.Color.Red, 50),
                     .Georeferencja = New OpcjeGeoreferencji With {.Map = True, .Kml = True}}
+                z.Nakladki.Add(New WarstwaEksportu With {.Krycie = 0.5})
                 Assert.Empty(OpcjePozaKolejka.Pomijane(z))
                 Assert.Equal("", OpcjePozaKolejka.PowodOdmowy(z, sesjaTrekBuddy:=False))
             Next
