@@ -8,10 +8,14 @@ Option Infer On
 
 Imports System
 Imports System.Collections.Generic
+Imports System.Globalization
 Imports System.IO
 Imports System.Linq
+Imports System.Security.Cryptography
+Imports System.Text
 Imports System.Text.Json
 Imports System.Text.Json.Serialization
+Imports System.Threading
 Imports MapoTero.Core
 
 ''' <summary>Trwały wpis relacji wiele-do-wielu między gotowym wynikiem eksportu a sesjami źródłowymi.</summary>
@@ -42,7 +46,9 @@ Public NotInheritable Class RejestrPowiazanEksportow
 
     Private Shared ReadOnly OpcjeJson As New JsonSerializerOptions With {.WriteIndented = True}
     Private ReadOnly _sciezkaPliku As String
-    Private ReadOnly _blokada As New Object()
+    ' Muteks nazwany ścieżką pliku, a nie SyncLock na obiekcie: okno biblioteki i eksport mają osobne rejestry,
+    ' a CLI i druga instancja osobne procesy - każdy zapis nadpisuje cały plik, więc gubiłyby nawzajem swoje wpisy.
+    Private ReadOnly _nazwaMuteksu As String
 
     ''' <summary>Globalny punkt rejestracji udanych eksportów (ustawiany przy starcie aplikacji; opcjonalny).</summary>
     Public Shared Property DomyslnyRejestr As RejestrPowiazanEksportow
@@ -52,19 +58,57 @@ Public NotInheritable Class RejestrPowiazanEksportow
             Throw New ArgumentException("Folder konfiguracji nie może być pusty.", NameOf(folderKonfiguracjiBiblioteki))
         End If
         _sciezkaPliku = Path.Combine(ZarzadcaLokalizacji.NormalizujSciezke(folderKonfiguracjiBiblioteki), "powiazania.json")
+        _nazwaMuteksu = "MapoTero_Powiazania_" & Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(_sciezkaPliku.ToLowerInvariant())))
     End Sub
 
     Public Function WczytajWszystkie() As List(Of PowiazanieEksportu)
-        SyncLock _blokada
-            If Not File.Exists(_sciezkaPliku) Then Return New List(Of PowiazanieEksportu)()
-            Try
-                Dim lista = JsonSerializer.Deserialize(Of List(Of PowiazanieEksportu))(File.ReadAllText(_sciezkaPliku))
-                Return If(lista, New List(Of PowiazanieEksportu)())
-            Catch
-                Return New List(Of PowiazanieEksportu)()
-            End Try
-        End SyncLock
+        Try
+            Dim lista As List(Of PowiazanieEksportu) = Nothing
+            PodBlokada(Sub() lista = Odczytaj())
+            Return lista
+        Catch
+            Return New List(Of PowiazanieEksportu)()
+        End Try
     End Function
+
+    Private Function Odczytaj() As List(Of PowiazanieEksportu)
+        If Not File.Exists(_sciezkaPliku) Then Return New List(Of PowiazanieEksportu)()
+        Dim lista = JsonSerializer.Deserialize(Of List(Of PowiazanieEksportu))(File.ReadAllText(_sciezkaPliku))
+        Return If(lista, New List(Of PowiazanieEksportu)())
+    End Function
+
+    ''' <summary>
+    ''' Odczyt przed zapisem całego pliku. Błąd dostępu przerywa zapis, bo pusta lista skasowałaby wszystkie powiązania;
+    ''' plik nieczytelny jako JSON jest najpierw odkładany do kopii.
+    ''' </summary>
+    Private Function OdczytajDoZmiany() As List(Of PowiazanieEksportu)
+        Try
+            Return Odczytaj()
+        Catch ex As JsonException
+            Dim kopia = Path.Combine(Path.GetDirectoryName(_sciezkaPliku),
+                                     $"powiazania.uszkodzony-{DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)}.json")
+            File.Move(_sciezkaPliku, kopia)
+            Return New List(Of PowiazanieEksportu)()
+        End Try
+    End Function
+
+    Private Sub PodBlokada(akcja As Action)
+        Using mtx As New Mutex(False, _nazwaMuteksu)
+            Dim przejeto As Boolean
+            Try
+                przejeto = mtx.WaitOne(TimeSpan.FromSeconds(5))
+            Catch ex As AbandonedMutexException
+                przejeto = True
+            End Try
+            If Not przejeto Then Throw New IOException("Rejestr powiązań map jest zajęty przez inną operację programu. Spróbuj ponownie za chwilę.")
+            Try
+                akcja()
+            Finally
+                mtx.ReleaseMutex()
+            End Try
+        End Using
+    End Sub
 
     ''' <summary>Tworzy lub aktualizuje ręczne powiązanie gotowej mapy z jedną lub wieloma sesjami.</summary>
     Public Function ZapiszRecznePowiazanie(sciezkaWyniku As String,
@@ -76,11 +120,12 @@ Public NotInheritable Class RejestrPowiazanEksportow
     ''' <summary>Usuwa powiązanie dla wskazanego pliku wynikowego.</summary>
     Public Sub UsunPowiazanieDlaWyniku(sciezkaWyniku As String)
         Dim zWynik = ZarzadcaLokalizacji.NormalizujSciezke(sciezkaWyniku)
-        SyncLock _blokada
-            Dim lista = WczytajWszystkie()
-            lista.RemoveAll(Function(p) String.Equals(ZarzadcaLokalizacji.NormalizujSciezke(p.SciezkaWyniku), zWynik, StringComparison.OrdinalIgnoreCase))
-            ZapiszListe(lista)
-        End SyncLock
+        PodBlokada(
+            Sub()
+                Dim lista = OdczytajDoZmiany()
+                lista.RemoveAll(Function(p) String.Equals(ZarzadcaLokalizacji.NormalizujSciezke(p.SciezkaWyniku), zWynik, StringComparison.OrdinalIgnoreCase))
+                ZapiszListe(lista)
+            End Sub)
     End Sub
 
     ''' <summary>
@@ -187,12 +232,13 @@ Public NotInheritable Class RejestrPowiazanEksportow
             .DataUtworzeniaUtc = DateTime.UtcNow
         }
 
-        SyncLock _blokada
-            Dim lista = WczytajWszystkie()
-            lista.RemoveAll(Function(p) String.Equals(ZarzadcaLokalizacji.NormalizujSciezke(p.SciezkaWyniku), zWynik, StringComparison.OrdinalIgnoreCase))
-            lista.Add(wpis)
-            ZapiszListe(lista)
-        End SyncLock
+        PodBlokada(
+            Sub()
+                Dim lista = OdczytajDoZmiany()
+                lista.RemoveAll(Function(p) String.Equals(ZarzadcaLokalizacji.NormalizujSciezke(p.SciezkaWyniku), zWynik, StringComparison.OrdinalIgnoreCase))
+                lista.Add(wpis)
+                ZapiszListe(lista)
+            End Sub)
 
         Return wpis
     End Function

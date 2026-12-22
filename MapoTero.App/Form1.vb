@@ -3394,13 +3394,33 @@ Public Class Form1
             End Try
         End If
         _dataPobrania = MetadaneMapy.TekstDaty(Date.Today)
-        ' bez conf.txt sesji nie da się wczytać ani wyeksportować - dawniej pobieranie szło dalej, a komunikat o błędzie
-        ' zapisu kasowało późniejsze WyczyscBladSesji (MT-068)
-        If Not ZapiszConf(False) Then Exit Sub
-        ZarejestrujZestawWHistorii(_zestaw.Warstwy)
-
         Dim obszar = BiezacyObszarPobierania()
         Dim planObszaru = If(obszar IsNot Nothing, PlanSegmentowObszaru.Utworz(obszar, siatka, Ustawienia.Uklad), Nothing)
+        ' Blokada przed zapisem conf.txt: gdy folder zajmuje kolejka lub druga instancja, jej conf.txt, obszar.json
+        ' i korytarz.txt nie mogą zostać podmienione w trakcie pobierania.
+        Try
+            Directory.CreateDirectory(FolderSesji)
+        Catch ex As Exception
+            PokazBladSesji("Nie udało się utworzyć folderu sesji " & FolderSesji & ": " & OpisBledu.Z(ex))
+            Exit Sub
+        End Try
+        Dim blokadaSesji = BlokadyZasobow.SprobujUzyskacSzczegolowo(FolderSesji, TrybBlokadyZasobu.Wylaczny)
+        If Not blokadaSesji.CzySukces Then
+            Dim komunikatBlokady = If(blokadaSesji.Stan = StanUzyskaniaBlokady.ZasobZajety,
+                                      "Folder sesji jest używany przez inną operację (np. kolejkę zadań lub czyszczenie buforów).",
+                                      "Nie można uzyskać blokady folderu sesji: " & blokadaSesji.Opis)
+            blokadaSesji.Dispose()
+            PokazBladSesji(komunikatBlokady)
+            Exit Sub
+        End If
+        ' bez conf.txt sesji nie da się wczytać ani wyeksportować - dawniej pobieranie szło dalej, a komunikat o błędzie
+        ' zapisu kasowało późniejsze WyczyscBladSesji (MT-068)
+        If Not ZapiszConf(False) Then
+            blokadaSesji.Dispose()
+            Exit Sub
+        End If
+        ZarejestrujZestawWHistorii(_zestaw.Warstwy)
+
         Dim zadanie As New ZadaniePobierania With {
             .AdresSerwera = _zestaw(0).Adres, .Warstwy = _zestaw.Nazwy(), .Krycia = _zestaw.Krycia(), .Adresy = _zestaw.Adresy(),
             .TrybyMieszania = _zestaw.TekstTrybowMieszania(),
@@ -3418,19 +3438,6 @@ Public Class Form1
             zadanie.PominSegment = planObszaru.FiltrPominieciaSegmentow()
         End If
         WyczyscStanSegmentow()
-
-        Dim blokadaSesji As WynikBlokadyZasobu = Nothing
-        If Directory.Exists(zadanie.Folder) Then
-            blokadaSesji = BlokadyZasobow.SprobujUzyskacSzczegolowo(zadanie.Folder, TrybBlokadyZasobu.Wylaczny)
-            If Not blokadaSesji.CzySukces Then
-                Dim komunikatBlokady = If(blokadaSesji.Stan = StanUzyskaniaBlokady.ZasobZajety,
-                                          "Folder sesji jest używany przez inną operację (np. kolejkę zadań lub czyszczenie buforów).",
-                                          "Nie można uzyskać blokady folderu sesji: " & blokadaSesji.Opis)
-                blokadaSesji.Dispose()
-                PokazBladSesji(komunikatBlokady)
-                Exit Sub
-            End If
-        End If
 
         btnPobierz.Enabled = False
         btnPrzerwij.Enabled = True
@@ -3464,7 +3471,7 @@ Public Class Form1
                 PokazBladSesji("Błąd pobierania: " & MetadaneMapy.MaskujSekrety(OpisBledu.Z(ex)))
             End If
         Finally
-            blokadaSesji?.Dispose()
+            blokadaSesji.Dispose()
             _cacheConfSciezka = ""
             _cacheConfObiekt = Nothing
             If _przerwanie Is przerwanie Then _przerwanie = Nothing

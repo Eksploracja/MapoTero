@@ -132,7 +132,7 @@ End Class
 ''' </summary>
 Public NotInheritable Class BlokadyZasobow
 
-    Public Const NazwaPlikuBlokady As String = ".mapotero.lock"
+    Public Const NazwaPlikuBlokady As String = PlanCzyszczenia.NazwaPlikuBlokady
     Private Const HResultSharingViolation As Integer = &H80070020
     Private Const HResultLockViolation As Integer = &H80070021
     Private Const HResultWriteProtect As Integer = &H80070013
@@ -169,6 +169,7 @@ Public NotInheritable Class BlokadyZasobow
             }
         End Try
 
+        Dim sciezka = Path.Combine(zFolder, NazwaPlikuBlokady)
         Try
             Dim korzen = Path.GetPathRoot(zFolder)
             If Not String.IsNullOrEmpty(korzen) AndAlso Not Directory.Exists(korzen) Then
@@ -186,7 +187,6 @@ Public NotInheritable Class BlokadyZasobow
                 }
             End If
 
-            Dim sciezka = Path.Combine(zFolder, NazwaPlikuBlokady)
             Dim dzielenie = If(tryb = TrybBlokadyZasobu.Wspoldzielony, FileShare.ReadWrite, FileShare.None)
             Dim dostep = If(tryb = TrybBlokadyZasobu.Wspoldzielony, FileAccess.Read, FileAccess.ReadWrite)
 
@@ -194,6 +194,14 @@ Public NotInheritable Class BlokadyZasobow
             Return New WynikBlokadyZasobu With {
                 .Stan = StanUzyskaniaBlokady.Uzyskano,
                 .Uchwyt = New UchwytBlokadyZasobu(fs),
+                .Sciezka = zFolder
+            }
+        Catch ex As Exception When tryb = TrybBlokadyZasobu.Wspoldzielony AndAlso CzyBrakPrawaZapisu(ex) AndAlso Not File.Exists(sciezka)
+            ' Odczyt z folderu, w którym nie wolno tworzyć plików (płyta, udział tylko do odczytu, archiwum). Pobieranie
+            ' ani czyszczenie też tu nie zapisze, więc odczyt nie wymaga pliku blokady. Uchwyt jest pusty.
+            Return New WynikBlokadyZasobu With {
+                .Stan = StanUzyskaniaBlokady.Uzyskano,
+                .Uchwyt = New UchwytBlokadyZasobu(Nothing),
                 .Sciezka = zFolder
             }
         Catch ex As UnauthorizedAccessException
@@ -233,6 +241,10 @@ Public NotInheritable Class BlokadyZasobow
                 .Opis = OpisBledu.Z(ex)
             }
         End Try
+    End Function
+
+    Private Shared Function CzyBrakPrawaZapisu(ex As Exception) As Boolean
+        Return TypeOf ex Is UnauthorizedAccessException OrElse (TypeOf ex Is IOException AndAlso ex.HResult = HResultWriteProtect)
     End Function
 
     ''' <summary>

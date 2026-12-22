@@ -905,7 +905,12 @@ Partial Friend NotInheritable Class FormBibliotekaMap
                                "Porównanie parametrów powiązania", MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then
                 Return
             End If
-            _rejestrPowiazan.ZapiszRecznePowiazanie(r.PelnaSciezka, r.Format, {fbd.SelectedPath})
+            Try
+                _rejestrPowiazan.ZapiszRecznePowiazanie(r.PelnaSciezka, r.Format, {fbd.SelectedPath})
+            Catch ex As Exception
+                MessageBox.Show(Me, "Nie udało się zapisać powiązania: " & OpisBledu.Z(ex), "Powiązanie z sesją", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End Try
             Dim unused = OdswiezSzczegolyWybranejAsync()
         End Using
     End Sub

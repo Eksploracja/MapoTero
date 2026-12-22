@@ -175,8 +175,9 @@ Friend NotInheritable Class FormCzyszczenieBuforow
             MessageBoxIcon.Question)
         If odp <> DialogResult.Yes Then Return
 
-        _btnWyczysc.Enabled = False
+        UstawTrwaCzyszczenie(True)
         _cts = New CancellationTokenSource()
+        Dim token = _cts.Token
         Try
             Dim aktywne As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             If Not String.IsNullOrWhiteSpace(_aktywnaSesja) Then
@@ -184,14 +185,14 @@ Friend NotInheritable Class FormCzyszczenieBuforow
             End If
 
             Dim planKopia = _biezacyPlan.ToList()
-            Dim wynik = Await Task.Run(Function() CzyszczenieBuforow.WykonajPlan(planKopia, aktywne, _cts.Token))
+            Dim wynik = Await Task.Run(Function() CzyszczenieBuforow.WykonajPlan(planKopia, aktywne, token))
             If Me.IsDisposed OrElse Me.Disposing Then Return
 
             MessageBox.Show(
                 Me,
                 $"Usunięto: {wynik.UsunietePliki} ({FormatujRozmiar(wynik.UsunieteBajty)}){Environment.NewLine}" &
                 $"Pominięto: {wynik.PominietePliki}{Environment.NewLine}" &
-                $"Błędy: {wynik.BlednePliki}",
+                $"Błędy: {wynik.BlednePliki}{SzczegolyWyniku(wynik)}",
                 "Wynik czyszczenia",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information)
@@ -200,7 +201,7 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         Catch ex As Exception
             If Not Me.IsDisposed AndAlso Not Me.Disposing Then
                 MessageBox.Show(Me, OpisBledu.Z(ex), "Błąd czyszczenia buforów", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-                _btnWyczysc.Enabled = _biezacyPlan.Count > 0
+                UstawTrwaCzyszczenie(False)
             End If
         Finally
             _cts?.Dispose()
@@ -208,8 +209,34 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         End Try
     End Function
 
+    ''' <summary>
+    ''' Na czas usuwania blokuje także pola wyboru: ich zmiana budowała nowy plan i odblokowywała „Wyczyść wybrane”,
+    ''' więc można było uruchomić drugie czyszczenie równolegle z pierwszym.
+    ''' </summary>
+    Private Sub UstawTrwaCzyszczenie(trwa As Boolean)
+        _chkMiniatury.Enabled = Not trwa
+        _chkGaleria.Enabled = Not trwa
+        _chkWmts.Enabled = Not trwa
+        _chkTymczasowe.Enabled = Not trwa
+        _btnWyczysc.Enabled = Not trwa AndAlso _biezacyPlan.Count > 0
+    End Sub
+
+    ''' <summary>Pierwsze powody pominięcia plików i błędów (np. folder zajęty przez pobieranie).</summary>
+    Private Shared Function SzczegolyWyniku(wynik As WynikCzyszczeniaBuforow) As String
+        If wynik.Komunikaty.Count = 0 Then Return ""
+        Const Najwiecej As Integer = 5
+        Dim opisy = wynik.Komunikaty.Distinct().ToList()
+        Return Environment.NewLine & Environment.NewLine & String.Join(Environment.NewLine, opisy.Take(Najwiecej)) &
+            If(opisy.Count > Najwiecej, Environment.NewLine & $"… i {opisy.Count - Najwiecej} innych.", "")
+    End Function
+
     Private Sub ZaplanujGMap()
-        CzyszczenieBuforow.ZaplanujCzyszczenieGMapPrzyStarcie(_folderKonfBiblioteki, _folderBuforaGMap)
+        Try
+            CzyszczenieBuforow.ZaplanujCzyszczenieGMapPrzyStarcie(_folderKonfBiblioteki, _folderBuforaGMap)
+        Catch ex As Exception
+            MessageBox.Show(Me, "Nie udało się zapisać zlecenia: " & OpisBledu.Z(ex), "Bufor GMap.NET", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End Try
         MessageBox.Show(
             Me,
             "Zapisano jednorazowe zlecenie wyczyszczenia bufora podkładu GMap.NET przy następnym uruchomieniu programu.",

@@ -140,6 +140,8 @@ Public NotInheritable Class CzyszczenieBuforow
         If plan Is Nothing Then Return wynik
 
         Dim uchwytyBlokad As New Dictionary(Of String, UchwytBlokadyZasobu)(StringComparer.OrdinalIgnoreCase)
+        ' Jeden komunikat na zajęty folder - przy tysiącach kafli powtarzałby się dla każdego pliku.
+        Dim odmowyBlokad As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Try
             For Each k In plan
                 If ct.IsCancellationRequested Then
@@ -164,16 +166,23 @@ Public NotInheritable Class CzyszczenieBuforow
                     Continue For
                 End If
 
-                ' 2. Uzyskanie wyłącznej blokady na katalogu bazowym (ochrona przed drugą instancją / CLI).
-                Dim blokada As UchwytBlokadyZasobu = Nothing
-                If Not uchwytyBlokad.TryGetValue(baza, blokada) Then
-                    blokada = BlokadyZasobow.SprobujUzyskac(baza, TrybBlokadyZasobu.Wylaczny)
+                ' 2. Uzyskanie wyłącznej blokady (ochrona przed drugą instancją / CLI). Pobieranie i eksport blokują folder
+                ' sesji, a nie jego podfolder _kafle_wmts, więc blokada samego podfolderu nie chroniłaby kafli w użyciu.
+                Dim folderBlokady = If(k.Kategoria = KategoriaCzyszczeniaBufora.KafleWmtsZakonczonychSesji,
+                                       Path.GetDirectoryName(baza), baza)
+                If odmowyBlokad.Contains(folderBlokady) Then
+                    wynik.PominietePliki += 1
+                    Continue For
+                End If
+                If Not uchwytyBlokad.ContainsKey(folderBlokady) Then
+                    Dim blokada = BlokadyZasobow.SprobujUzyskac(folderBlokady, TrybBlokadyZasobu.Wylaczny)
                     If blokada Is Nothing Then
+                        odmowyBlokad.Add(folderBlokady)
                         wynik.PominietePliki += 1
-                        wynik.Komunikaty.Add($"Pominięto {baza} (zasób zajęty przez inną operację lub instancję).")
+                        wynik.Komunikaty.Add($"Pominięto {folderBlokady} (zasób zajęty przez inną operację lub instancję).")
                         Continue For
                     End If
-                    uchwytyBlokad(baza) = blokada
+                    uchwytyBlokad(folderBlokady) = blokada
                 End If
 
                 ' 3. Ponowna weryfikacja istnienia, braku ReparsePoint, rozmiaru i daty modyfikacji.

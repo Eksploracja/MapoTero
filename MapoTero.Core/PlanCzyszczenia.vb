@@ -42,6 +42,9 @@ End Class
 ''' </summary>
 Public NotInheritable Class PlanCzyszczenia
 
+    ''' <summary>Plik blokady zasobu tworzony przez BlokadyZasobow (Silnik).</summary>
+    Public Const NazwaPlikuBlokady As String = ".mapotero.lock"
+
     Private Sub New()
     End Sub
 
@@ -64,6 +67,8 @@ Public NotInheritable Class PlanCzyszczenia
 
             Dim zPlik = ZarzadcaLokalizacji.NormalizujSciezke(k.PelnaSciezka)
             Dim nazwa = Path.GetFileName(zPlik)
+            ' Plik blokady jest otwarty podczas czyszczenia, więc nigdy nie zostałby usunięty i wracałby w każdym planie.
+            If nazwa.Equals(NazwaPlikuBlokady, StringComparison.OrdinalIgnoreCase) Then Continue For
 
             Select Case k.KategoriaPliku
                 Case KategoriaPlikuMapy.Biblioteka
