@@ -222,6 +222,112 @@ Public NotInheritable Class GeoreferencjaKolejki
 End Class
 
 ''' <summary>
+''' Siatka kilometrowa w zadaniu (odpowiednik ParametrySiatkiKilometrowej z Silnika). Kolor jest liczbą ARGB, bo System.Drawing.Color
+''' nie zapisuje się poprawnie do JSON.
+''' </summary>
+Public NotInheritable Class SiatkaKilometrowaKolejki
+    Public Property UkladSiatki As UkladSiatkiWydruku = UkladSiatkiWydruku.Puwg1992
+    Public Property KrokMetry As Integer = 1000
+    Public Property KrokSekundy As Integer
+    Public Property TylkoRamka As Boolean
+    Public Property BialyMarginesMm As Double
+    Public Property StylRamki As StylRamkiSiatki = StylRamkiSiatki.CienkaLinia
+    Public Property StopkaRedakcyjna As Boolean
+    Public Property TytulStopki As String = ""
+    Public Property TrybMieszania As TrybMieszania = TrybMieszania.Zwykly
+    Public Property KolorArgb As Integer = &HA5194182
+    Public Property GruboscLiniiPx As Single = 1.5F
+    Public Property RozmiarCzcionkiPt As Single = 9.0F
+    Public Property Opisy As OpisySiatkiArkusza = OpisySiatkiArkusza.GoraILewa
+    Public Property OpisujPelneMetry As Boolean
+    Public Property MarginesEtykietPx As Integer = 10
+
+    Public Function Kopia() As SiatkaKilometrowaKolejki
+        Return New SiatkaKilometrowaKolejki With {
+            .UkladSiatki = UkladSiatki,
+            .KrokMetry = KrokMetry,
+            .KrokSekundy = KrokSekundy,
+            .TylkoRamka = TylkoRamka,
+            .BialyMarginesMm = BialyMarginesMm,
+            .StylRamki = StylRamki,
+            .StopkaRedakcyjna = StopkaRedakcyjna,
+            .TytulStopki = TytulStopki,
+            .TrybMieszania = TrybMieszania,
+            .KolorArgb = KolorArgb,
+            .GruboscLiniiPx = GruboscLiniiPx,
+            .RozmiarCzcionkiPt = RozmiarCzcionkiPt,
+            .Opisy = Opisy,
+            .OpisujPelneMetry = OpisujPelneMetry,
+            .MarginesEtykietPx = MarginesEtykietPx
+        }
+    End Function
+End Class
+
+''' <summary>Siatka heksagonalna w zadaniu (odpowiednik NakladkaHeksagonalna z Silnika). X - północ, Y - wschód.</summary>
+Public NotInheritable Class SiatkaHeksagonalnaKolejki
+    Public Property KodEpsg As Integer = 2180
+    ''' <summary>Siatka przechodzi na układ mapy, gdy mapa ma inny układ niż siatka.</summary>
+    Public Property UkladZgodnyZMapa As Boolean
+    Public Property PoczatekX As Double
+    Public Property PoczatekY As Double
+    Public Property Rozstaw As Double = 1000
+    Public Property WierzcholekUGory As Boolean
+    Public Property Numeracja As Boolean
+    Public Property KolorArgb As Integer = &HFF000000
+    Public Property Grubosc As Single = 1.0F
+    Public Property Krycie As Integer = 60
+    Public Property TrybMieszania As TrybMieszania = TrybMieszania.Zwykly
+
+    Public Function Kopia() As SiatkaHeksagonalnaKolejki
+        Return New SiatkaHeksagonalnaKolejki With {
+            .KodEpsg = KodEpsg,
+            .UkladZgodnyZMapa = UkladZgodnyZMapa,
+            .PoczatekX = PoczatekX,
+            .PoczatekY = PoczatekY,
+            .Rozstaw = Rozstaw,
+            .WierzcholekUGory = WierzcholekUGory,
+            .Numeracja = Numeracja,
+            .KolorArgb = KolorArgb,
+            .Grubosc = Grubosc,
+            .Krycie = Krycie,
+            .TrybMieszania = TrybMieszania
+        }
+    End Function
+End Class
+
+''' <summary>Dane do opisu mapy znane w chwili dodania zadania (odpowiednik <see cref="MetadaneMapy"/>).</summary>
+Public NotInheritable Class MetadaneKolejki
+    Public Property Tytul As String = ""
+    ''' <summary>Data pobrania sesji; Nothing - nieznana.</summary>
+    Public Property DataPobrania As Date?
+    Public Property Zrodla As New List(Of String)
+    Public Property Warstwy As New List(Of String)
+
+    Public Shared Function ZMetadanych(m As MetadaneMapy) As MetadaneKolejki
+        If m Is Nothing Then Return Nothing
+        Return New MetadaneKolejki With {
+            .Tytul = m.Tytul, .DataPobrania = m.DataPobrania,
+            .Zrodla = New List(Of String)(m.Zrodla), .Warstwy = New List(Of String)(m.Warstwy)}
+    End Function
+
+    Public Function DoMetadanych() As MetadaneMapy
+        Dim m As New MetadaneMapy With {.Tytul = If(Tytul, ""), .DataPobrania = DataPobrania}
+        If Zrodla IsNot Nothing Then m.Zrodla.AddRange(Zrodla)
+        If Warstwy IsNot Nothing Then m.Warstwy.AddRange(Warstwy)
+        Return m
+    End Function
+
+    Public Function Kopia() As MetadaneKolejki
+        Return New MetadaneKolejki With {
+            .Tytul = Tytul,
+            .DataPobrania = DataPobrania,
+            .Zrodla = If(Zrodla IsNot Nothing, New List(Of String)(Zrodla), New List(Of String)),
+            .Warstwy = If(Warstwy IsNot Nothing, New List(Of String)(Warstwy), New List(Of String))
+        }
+    End Function
+End Class
+
+''' <summary>
 ''' Trwała kopia parametrów eksportu mapy w chwili dodania zadania do kolejki. Wartości domyślne muszą dawać wynik sprzed
 ''' dodania pola, bo dostają je zadania zapisane starszą wersją, serie map i kreator. Nowe pole dopisz też w Kopia().
 ''' </summary>
@@ -249,6 +355,11 @@ Public NotInheritable Class ParametryEksportuKolejki
     Public Property BialePrzezroczyste As Boolean
     ''' <summary>Plik GPX/KML ze śladem rysowanym na arkuszu; Nothing - brak.</summary>
     Public Property SladArkusza As OdwolanieDoPlikuKolejki
+    ''' <summary>Siatki rysowane na mapie; Nothing - brak.</summary>
+    Public Property SiatkaKilometrowa As SiatkaKilometrowaKolejki
+    Public Property SiatkaHeksagonalna As SiatkaHeksagonalnaKolejki
+    ''' <summary>Dane do opisu mapy; Nothing - opis powstaje z nazwy mapy, warstw i daty dodania zadania (serie map, kreator).</summary>
+    Public Property Metadane As MetadaneKolejki
 
     Public Function Kopia() As ParametryEksportuKolejki
         Return New ParametryEksportuKolejki With {
@@ -270,7 +381,10 @@ Public NotInheritable Class ParametryEksportuKolejki
             .PiramidyGeoTiff = PiramidyGeoTiff,
             .Georeferencja = If(Georeferencja IsNot Nothing, Georeferencja.Kopia(), New GeoreferencjaKolejki()),
             .BialePrzezroczyste = BialePrzezroczyste,
-            .SladArkusza = SladArkusza?.Kopia()
+            .SladArkusza = SladArkusza?.Kopia(),
+            .SiatkaKilometrowa = SiatkaKilometrowa?.Kopia(),
+            .SiatkaHeksagonalna = SiatkaHeksagonalna?.Kopia(),
+            .Metadane = Metadane?.Kopia()
         }
     End Function
 End Class
@@ -306,7 +420,7 @@ End Class
 ''' </summary>
 Public NotInheritable Class DefinicjaZadaniaKolejki
 
-    ''' <summary>2 - opcje KMZ, arkusza, georeferencji, białego tła i śladu w parametrach eksportu.</summary>
+    ''' <summary>2 - opcje KMZ, arkusza, georeferencji, białego tła, śladu, siatek i opisu mapy w parametrach eksportu.</summary>
     Public Const AktualnaWersjaSchematu As Integer = 2
 
     Public Property WersjaSchematu As Integer = AktualnaWersjaSchematu

@@ -55,13 +55,20 @@ Public Class KolejkaOpcjeEksportuTesty
                 nowa = CLng(stara) + 1L
             ElseIf t Is GetType(Double) Then
                 nowa = CDbl(stara) + 0.25
+            ElseIf t Is GetType(Single) Then
+                nowa = CSng(stara) + 0.25F
+            ElseIf t Is GetType(Color) Then
+                nowa = Color.FromArgb(120, 10, 20, 30)
+            ElseIf t Is GetType(Date?) Then
+                nowa = New Date(2019, 8, 7)
             ElseIf t Is GetType(DateTime) Then
                 nowa = New DateTime(2020, 2, 3, 4, 5, 6, DateTimeKind.Utc).AddTicks(7)
             ElseIf t.IsEnum Then
                 nowa = [Enum].GetValues(t).Cast(Of Object)().First(Function(w) Not w.Equals(stara))
             ElseIf t.IsGenericType AndAlso t.GetGenericTypeDefinition() Is GetType(List(Of )) Then
                 Dim lista = DirectCast(Activator.CreateInstance(t), System.Collections.IList)
-                lista.Add(Wypelniony(t.GetGenericArguments()(0)))
+                Dim element = t.GetGenericArguments()(0)
+                lista.Add(If(element Is GetType(String), CObj("element_" & p.Name), Wypelniony(element)))
                 nowa = lista
             ElseIf t.IsClass Then
                 nowa = Wypelniony(t)
@@ -162,6 +169,81 @@ Public Class KolejkaOpcjeEksportuTesty
         Return plik
     End Function
 
+    ''' <summary>Zadanie okna po zapisie do JSON i odczycie z kolejki.</summary>
+    Private Shared Function PrzezZapis(z As ZadanieEksportu) As ZadanieEksportu
+        Return PrzygotowanieZadania.UtworzZadanieEksportu(DefinicjaZadaniaKolejki.ZJson(ZadanieKolejki("C:\sesja", z).DoJson()))
+    End Function
+
+    ''' <summary>Heksy w PL-2000 (inny układ niż mapa) ze wszystkimi parametrami innymi niż domyślne.</summary>
+    Private Shared Function Heksy() As NakladkaHeksagonalna
+        Dim uklad = UkladWspolrzednych.ZKodu(2178)
+        Dim poczatek = UkladWspolrzednych.PL1992.PrzeliczDo(uklad, New PunktXY(487123.25, 637321.5))
+        Return New NakladkaHeksagonalna(uklad, New SiatkaHeksagonalna(poczatek, 150.5, True), True, Color.FromArgb(200, 30, 60), 70, 2.5F,
+                                        TrybMieszania.Mnozenie, True)
+    End Function
+
+    Private Shared Function Opis() As MetadaneMapy
+        Dim m As New MetadaneMapy With {.Tytul = "Ortofotomapa Raster", .DataPobrania = New Date(2019, 8, 7)}
+        m.Zrodla.AddRange({"Główny Urząd Geodezji i Kartografii (geoportal.gov.pl)", "© autorzy OpenStreetMap"})
+        m.Warstwy.AddRange({"Ortofotomapa Raster", "Szlaki"})
+        Return m
+    End Function
+
+    Private Shared Function PierwszyKafelKmz(plik As String) As Integer()
+        Using z = ZipFile.OpenRead(plik)
+            Using s = z.Entries.First(Function(e) e.FullName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)).Open(), m As New MemoryStream()
+                s.CopyTo(m)
+                m.Position = 0
+                Return Piksele(m)
+            End Using
+        End Using
+    End Function
+
+    ''' <summary>Wiersze zapytania do pliku MBTiles.</summary>
+    Private Shared Function Wiersze(plik As String, zapytanie As String) As List(Of String)
+        Dim wynik As New List(Of String)
+        Using pol As New SQLiteConnection("Data Source=" & plik & ";Read Only=True")
+            pol.Open()
+            Using cmd = pol.CreateCommand()
+                cmd.CommandText = zapytanie
+                Using r = cmd.ExecuteReader()
+                    While r.Read()
+                        wynik.Add(String.Join("|", Enumerable.Range(0, r.FieldCount).Select(
+                            Function(i) Convert.ToString(r.GetValue(i), Globalization.CultureInfo.InvariantCulture))))
+                    End While
+                End Using
+            End Using
+        End Using
+        Return wynik
+    End Function
+
+    ''' <summary>Porównuje tomy KMZ: piksele kafli, opis, położenie i kolejność rysowania.</summary>
+    Private Shared Sub PorownajKmz(a As String, b As String, tomy As String(), kolejnosc As String)
+        For Each tom In tomy
+            Using za = ZipFile.OpenRead(Path.Combine(a, tom)), zb = ZipFile.OpenRead(Path.Combine(b, tom))
+                Assert.Equal(za.Entries.Select(Function(e) e.FullName), zb.Entries.Select(Function(e) e.FullName))
+                For Each wpis In za.Entries
+                    Using sa = wpis.Open(), sb = zb.GetEntry(wpis.FullName).Open(), ma As New MemoryStream(), mb As New MemoryStream()
+                        sa.CopyTo(ma) : sb.CopyTo(mb)
+                        ma.Position = 0 : mb.Position = 0
+                        If wpis.FullName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) Then
+                            Assert.Equal(Piksele(ma), Piksele(mb))
+                        Else
+                            Dim ka = XDocument.Load(ma), kb = XDocument.Load(mb)
+                            For Each znacznik In {"name", "description", "drawOrder", "north", "south", "east", "west"}
+                                Dim lokalny = znacznik
+                                Dim wartosci = Function(d As XDocument) d.Descendants().Where(Function(e) e.Name.LocalName = lokalny).Select(Function(e) e.Value).ToArray()
+                                Assert.NotEmpty(wartosci(kb))
+                                Assert.Equal(wartosci(ka), wartosci(kb))
+                            Next
+                            Assert.Contains(kb.Descendants(), Function(e) e.Name.LocalName = "drawOrder" AndAlso e.Value = kolejnosc)
+                        End If
+                    End Using
+                Next
+            End Using
+        Next
+    End Sub
+
     ''' <summary>Eksportuje to samo zadanie wprost i przez kolejkę do osobnych folderów; oba muszą dać te same nazwy plików.</summary>
     Private Shared Sub EksportujObaSposoby(folder As String, sesja As String, nazwa As String, rodzaj As RodzajEksportu, ustaw As Action(Of ZadanieEksportu),
                                            ByRef wprost As String, ByRef zKolejki As String)
@@ -187,6 +269,9 @@ Public Class KolejkaOpcjeEksportuTesty
     <InlineData(GetType(ParametryEksportuKolejki))>
     <InlineData(GetType(GeoreferencjaKolejki))>
     <InlineData(GetType(OdwolanieDoPlikuKolejki))>
+    <InlineData(GetType(SiatkaKilometrowaKolejki))>
+    <InlineData(GetType(SiatkaHeksagonalnaKolejki))>
+    <InlineData(GetType(MetadaneKolejki))>
     <InlineData(GetType(StopienSkaliKolejki))>
     <InlineData(GetType(OpcjeKorekcjiMip))>
     <InlineData(GetType(DefinicjaZadaniaKolejki))>
@@ -230,6 +315,21 @@ Public Class KolejkaOpcjeEksportuTesty
         Assert.Equal(Json(domyslne.Georeferencja), Json(z.Georeferencja))
         Assert.Equal("", z.PlikSladuWydruku)
         Assert.False(z.Zrodlo.BialePrzezroczyste)
+        Assert.Null(z.SiatkaKilometrowa)
+        Assert.Null(z.SiatkaHeksagonalna)
+    End Sub
+
+    ''' <summary>Serie map, kreator i starsze zadania nie mają metadanych; ich opis nie może się zmienić.</summary>
+    <Fact>
+    Public Sub ZadanieBezMetadanych_ZachowujeDotychczasowyOpis()
+        Dim def As New DefinicjaZadaniaKolejki With {
+            .FolderSesji = "C:\sesja", .Obszar = Obszar(), .UtworzonoUtc = New DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc),
+            .Eksport = New ParametryEksportuKolejki With {.NazwaMapy = "Seria A", .PlikDocelowy = "C:\mapy\a.mbtiles"}}
+        def.Warstwy.Add(New WarstwaZadaniaKolejki With {.Nazwa = "Raster"})
+        Dim m = PrzygotowanieZadania.UtworzZadanieEksportu(def).Metadane
+        Assert.Equal("Seria A", m.Tytul)
+        Assert.Equal("Warstwa: Raster. Data pobrania: 2026-12-20. Mapa utworzona programem MapoTero.", m.Opis)
+        Assert.Equal("", m.Atrybucja)
     End Sub
 
     <Fact>
@@ -262,12 +362,45 @@ Public Class KolejkaOpcjeEksportuTesty
                 Dim p = DirectCast(Wypelniony(GetType(ParametryEksportuKolejki)), ParametryEksportuKolejki)
                 p.PlikDocelowy = Path.Combine(folder, "mapa.sqlitedb")
                 p.SladArkusza = OdwolanieDoPlikuKolejki.ZPliku(UtworzSlad(folder))
+                p.SiatkaHeksagonalna.KodEpsg = 2178 'wartość z refleksji nie jest kodem żadnego układu
                 'te dwa parametry określają sposób wykonania i nie są opcjami okna eksportu
                 p.TrybWykonania = RodzajWykonaniaEksportu.Standardowy
                 p.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
                 Dim def As New DefinicjaZadaniaKolejki With {.FolderSesji = folder, .Obszar = Obszar(), .Eksport = p}
                 Assert.Equal(Json(p), Json(PrzygotowanieZadania.UtworzParametryEksportu(PrzygotowanieZadania.UtworzZadanieEksportu(def))))
             End Sub)
+    End Sub
+
+    ''' <summary>Pole dopisane do parametrów siatki w Silniku, a pominięte w zapisie zadania, wróci z wartością domyślną.</summary>
+    <Fact>
+    Public Sub SiatkaKilometrowa_WracaZKazdymParametremOkna()
+        For Each km In {New ParametrySiatkiKilometrowej(), DirectCast(Wypelniony(GetType(ParametrySiatkiKilometrowej)), ParametrySiatkiKilometrowej)}
+            Assert.Equal(Json(km), Json(PrzezZapis(New ZadanieEksportu With {.Plik = "C:\mapy\a.png", .SiatkaKilometrowa = km}).SiatkaKilometrowa))
+        Next
+        Assert.Equal(Json(New SiatkaKilometrowaKolejki()), Json(PrzygotowanieZadania.UtworzParametryEksportu(
+            New ZadanieEksportu With {.SiatkaKilometrowa = New ParametrySiatkiKilometrowej()}).SiatkaKilometrowa))
+    End Sub
+
+    <Fact>
+    Public Sub SiatkaHeksagonalna_WracaZKazdymParametremOkna()
+        Dim oryginal = Heksy()
+        Dim odczyt = PrzezZapis(New ZadanieEksportu With {.Plik = "C:\mapy\a.png", .SiatkaHeksagonalna = oryginal}).SiatkaHeksagonalna
+        Assert.Equal(Json(oryginal), Json(odczyt))
+        Assert.Equal(oryginal.Siatka.Poczatkowy, odczyt.Siatka.Poczatkowy)
+    End Sub
+
+    <Fact>
+    Public Sub SiatkaHeksagonalna_WNieznanymUkladzieNieTrafiaWInneMiejsce()
+        Dim def As New DefinicjaZadaniaKolejki With {.FolderSesji = "C:\sesja", .Obszar = Obszar(), .Eksport = New ParametryEksportuKolejki With {
+            .PlikDocelowy = "C:\mapy\a.png", .SiatkaHeksagonalna = New SiatkaHeksagonalnaKolejki With {.KodEpsg = 1}}}
+        Assert.Throws(Of InvalidOperationException)(Sub() PrzygotowanieZadania.UtworzZadanieEksportu(def))
+    End Sub
+
+    <Fact>
+    Public Sub ZapisanaSeria_NieZawieraOpisuSesji()
+        Dim seria As New ZapisanaSeriaMap()
+        seria.Formaty.Add(New ParametryEksportuKolejki With {.Metadane = New MetadaneKolejki With {.Tytul = "opis_sesji"}})
+        Assert.DoesNotContain("opis_sesji", seria.DoJson())
     End Sub
 
     <Fact>
@@ -323,6 +456,78 @@ Public Class KolejkaOpcjeEksportuTesty
     End Sub
 
     <Fact>
+    Public Sub ArkuszPng_ZSiatkaKilometrowa_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "arkusz.png", RodzajEksportu.GeoTiff,
+                    Sub(z)
+                        z.FormatArkusza = FormatArkusza.Png
+                        z.SiatkaKilometrowa = New ParametrySiatkiKilometrowej With {
+                            .UkladSiatki = UkladSiatkiWydruku.Pl2000Strefa7, .KrokMetry = 250, .BialyMarginesMm = 12, .StylRamki = StylRamkiSiatki.NaprzemiennaZebra,
+                            .StopkaRedakcyjna = True, .TytulStopki = "Arkusz próbny", .TrybMieszania = TrybMieszania.Mnozenie,
+                            .KolorLinii = Color.FromArgb(200, 200, 20, 40), .GruboscLiniiPx = 3.0F, .RozmiarCzcionkiPt = 7.0F,
+                            .Opisy = OpisySiatkiArkusza.WszystkieKrawedzie, .OpisujPelneMetry = True, .MarginesEtykietPx = 14}
+                    End Sub, a, b)
+                Dim obraz = PikselePliku(Path.Combine(b, "arkusz.png"))
+                Assert.Equal(PikselePliku(Path.Combine(a, "arkusz.png")), obraz)
+                Assert.Equal(File.ReadAllText(Path.Combine(a, "arkusz." & Georeferencja.RozszerzenieWorldFile("png"))), File.ReadAllText(Path.Combine(b, "arkusz." & Georeferencja.RozszerzenieWorldFile("png"))))
+                'biały margines powiększa arkusz, więc siatka rzeczywiście została narysowana
+                Assert.True(obraz(0) > Kolumn * Bok, obraz(0).ToString())
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub OpisMbtiles_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "mapa.mbtiles", RodzajEksportu.MBTiles,
+                    Sub(z)
+                        z.PoziomMin = 15 : z.PoziomMax = 15
+                        z.Metadane = Opis()
+                    End Sub, a, b)
+                Const opisy As String = "SELECT name, value FROM metadata ORDER BY name"
+                Dim metadane = Wiersze(Path.Combine(b, "mapa.mbtiles"), opisy)
+                Assert.Equal(Wiersze(Path.Combine(a, "mapa.mbtiles"), opisy), metadane)
+                Assert.Contains(metadane, Function(w) w.Contains("Data pobrania: 2019-08-07") AndAlso w.Contains("Ortofotomapa Raster + Szlaki"))
+                Assert.Contains("attribution|" & Opis().Atrybucja, metadane)
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub Kmz_ZHeksamiISiatkaKilometrowa_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "mapa.kmz", RodzajEksportu.KmzGarmin,
+                    Sub(z)
+                        z.SiatkaHeksagonalna = Heksy()
+                        z.SiatkaKilometrowa = New ParametrySiatkiKilometrowej With {
+                            .KrokMetry = 250, .KolorLinii = Color.FromArgb(220, 20, 160, 60), .GruboscLiniiPx = 3.0F, .Opisy = OpisySiatkiArkusza.Brak}
+                        z.Metadane = Opis()
+                    End Sub, a, b)
+                PorownajKmz(a, b, NazwyPlikow(b), "50")
+
+                'obie siatki rzeczywiście są na mapie: bez każdej z nich kafle wyglądają inaczej
+                For Each bezHeksow In {True, False}
+                    Dim z = ZadanieOkna(sesja, Path.Combine(folder, $"bez_{bezHeksow}.kmz"), RodzajEksportu.KmzGarmin)
+                    z.SiatkaHeksagonalna = If(bezHeksow, Nothing, Heksy())
+                    z.SiatkaKilometrowa = If(bezHeksow, New ParametrySiatkiKilometrowej With {
+                        .KrokMetry = 250, .KolorLinii = Color.FromArgb(220, 20, 160, 60), .GruboscLiniiPx = 3.0F, .Opisy = OpisySiatkiArkusza.Brak}, Nothing)
+                    EksportMapy.EksportujBezpiecznie(z, Nothing, CancellationToken.None)
+                    Assert.NotEqual(PierwszyKafelKmz(z.Plik), PierwszyKafelKmz(Path.Combine(b, "mapa.kmz")))
+                Next
+            End Sub)
+    End Sub
+
+    <Fact>
     Public Sub GeoTiffBezstratny_ZPrzezroczystymTlem_JestTakiSamJakZOkna()
         WFolderze(
             Sub(folder)
@@ -357,33 +562,11 @@ Public Class KolejkaOpcjeEksportuTesty
                         z.PodzialNaTomy = True
                         z.MaksKafli = 1
                         z.KolejnoscRysowania = 75
+                        z.Metadane = Opis()
                     End Sub, a, b)
                 Dim tomy = NazwyPlikow(b)
                 Assert.True(tomy.Length > 1, String.Join(", ", tomy))
-                For Each tom In tomy
-                    Using za = ZipFile.OpenRead(Path.Combine(a, tom)), zb = ZipFile.OpenRead(Path.Combine(b, tom))
-                        Assert.Equal(za.Entries.Select(Function(e) e.FullName), zb.Entries.Select(Function(e) e.FullName))
-                        For Each wpis In za.Entries
-                            Using sa = wpis.Open(), sb = zb.GetEntry(wpis.FullName).Open(), ma As New MemoryStream(), mb As New MemoryStream()
-                                sa.CopyTo(ma) : sb.CopyTo(mb)
-                                ma.Position = 0 : mb.Position = 0
-                                If wpis.FullName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) Then
-                                    Assert.Equal(Piksele(ma), Piksele(mb))
-                                Else
-                                    'opis mapy (data i źródła danych) nie należy do porównywanych opcji
-                                    Dim ka = XDocument.Load(ma), kb = XDocument.Load(mb)
-                                    For Each znacznik In {"drawOrder", "north", "south", "east", "west"}
-                                        Dim lokalny = znacznik
-                                        Dim wartosci = Function(d As XDocument) d.Descendants().Where(Function(e) e.Name.LocalName = lokalny).Select(Function(e) e.Value).ToArray()
-                                        Assert.NotEmpty(wartosci(kb))
-                                        Assert.Equal(wartosci(ka), wartosci(kb))
-                                    Next
-                                    Assert.Contains(kb.Descendants(), Function(e) e.Name.LocalName = "drawOrder" AndAlso e.Value = "75")
-                                End If
-                            End Using
-                        Next
-                    End Using
-                Next
+                PorownajKmz(a, b, tomy, "75")
             End Sub)
     End Sub
 

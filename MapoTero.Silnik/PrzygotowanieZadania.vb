@@ -315,8 +315,67 @@ Public NotInheritable Class PrzygotowanieZadania
                 .WorldFile = g.WorldFile, .Map = g.Map, .Tab = g.Tab, .Kml = g.Kml, .Gmi = g.Gmi, .WldPoints = g.WldPoints},
             .BialePrzezroczyste = z.Zrodlo IsNot Nothing AndAlso z.Zrodlo.BialePrzezroczyste,
             .SladArkusza = If(String.IsNullOrEmpty(z.PlikSladuWydruku), Nothing, OdwolanieDoPlikuKolejki.ZPliku(z.PlikSladuWydruku)),
+            .SiatkaKilometrowa = ZapiszSiatkeKilometrowa(z.SiatkaKilometrowa),
+            .SiatkaHeksagonalna = ZapiszSiatkeHeksagonalna(z.SiatkaHeksagonalna),
+            .Metadane = MetadaneKolejki.ZMetadanych(z.Metadane),
             .PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
         }
+    End Function
+
+    Private Shared Function ZapiszSiatkeKilometrowa(s As ParametrySiatkiKilometrowej) As SiatkaKilometrowaKolejki
+        If s Is Nothing Then Return Nothing
+        Return New SiatkaKilometrowaKolejki With {
+            .UkladSiatki = s.UkladSiatki, .KrokMetry = s.KrokMetry, .KrokSekundy = s.KrokSekundy, .TylkoRamka = s.TylkoRamka,
+            .BialyMarginesMm = s.BialyMarginesMm, .StylRamki = s.StylRamki, .StopkaRedakcyjna = s.StopkaRedakcyjna,
+            .TytulStopki = s.TytulStopki, .TrybMieszania = s.TrybMieszania, .KolorArgb = s.KolorLinii.ToArgb(),
+            .GruboscLiniiPx = s.GruboscLiniiPx, .RozmiarCzcionkiPt = s.RozmiarCzcionkiPt, .Opisy = s.Opisy,
+            .OpisujPelneMetry = s.OpisujPelneMetry, .MarginesEtykietPx = s.MarginesEtykietPx}
+    End Function
+
+    Private Shared Function OdtworzSiatkeKilometrowa(s As SiatkaKilometrowaKolejki) As ParametrySiatkiKilometrowej
+        If s Is Nothing Then Return Nothing
+        Return New ParametrySiatkiKilometrowej With {
+            .UkladSiatki = s.UkladSiatki, .KrokMetry = s.KrokMetry, .KrokSekundy = s.KrokSekundy, .TylkoRamka = s.TylkoRamka,
+            .BialyMarginesMm = s.BialyMarginesMm, .StylRamki = s.StylRamki, .StopkaRedakcyjna = s.StopkaRedakcyjna,
+            .TytulStopki = If(s.TytulStopki, ""), .TrybMieszania = s.TrybMieszania, .KolorLinii = Color.FromArgb(s.KolorArgb),
+            .GruboscLiniiPx = s.GruboscLiniiPx, .RozmiarCzcionkiPt = s.RozmiarCzcionkiPt, .Opisy = s.Opisy,
+            .OpisujPelneMetry = s.OpisujPelneMetry, .MarginesEtykietPx = s.MarginesEtykietPx}
+    End Function
+
+    Private Shared Function ZapiszSiatkeHeksagonalna(h As NakladkaHeksagonalna) As SiatkaHeksagonalnaKolejki
+        If h Is Nothing Then Return Nothing
+        Return New SiatkaHeksagonalnaKolejki With {
+            .KodEpsg = h.Uklad.Epsg, .UkladZgodnyZMapa = h.UkladZgodnyZMapa,
+            .PoczatekX = h.Siatka.Poczatkowy.X, .PoczatekY = h.Siatka.Poczatkowy.Y, .Rozstaw = h.Siatka.Rozstaw,
+            .WierzcholekUGory = h.Siatka.WierzcholekUGory, .Numeracja = h.Numeracja, .KolorArgb = h.KolorLinii.ToArgb(),
+            .Grubosc = h.Grubosc, .Krycie = h.Krycie, .TrybMieszania = h.TrybMieszania}
+    End Function
+
+    Private Shared Function OdtworzSiatkeHeksagonalna(h As SiatkaHeksagonalnaKolejki, ukladMapy As UkladWspolrzednych) As NakladkaHeksagonalna
+        If h Is Nothing Then Return Nothing
+        'ten sam obiekt układu co mapa: rysowanie porównuje układy przez Is i w innym układzie dzieli krawędzie heksów na odcinki
+        Dim uklad = If(h.KodEpsg = ukladMapy.Epsg, ukladMapy, UkladWspolrzednych.SprobujZKodu(h.KodEpsg))
+        'ZKodu podstawiłby PL-1992 i siatka trafiłaby w inne miejsce
+        If uklad Is Nothing Then Throw New InvalidOperationException($"Nieobsługiwany układ siatki heksagonalnej: EPSG:{h.KodEpsg}.")
+        Return New NakladkaHeksagonalna(uklad, New SiatkaHeksagonalna(New PunktXY(h.PoczatekX, h.PoczatekY), h.Rozstaw, h.WierzcholekUGory),
+                                        h.Numeracja, Color.FromArgb(h.KolorArgb), h.Krycie, h.Grubosc, h.TrybMieszania, h.UkladZgodnyZMapa)
+    End Function
+
+    ''' <summary>Opis mapy zapisany w zadaniu, a dla zadań bez niego (serie map, kreator, starsze zapisy) - opis z danych zadania.</summary>
+    Private Shared Function UtworzMetadane(zadanie As DefinicjaZadaniaKolejki, nazwaMapy As String) As MetadaneMapy
+        If zadanie.Eksport.Metadane IsNot Nothing Then Return zadanie.Eksport.Metadane.DoMetadanych()
+        Dim meta As New MetadaneMapy With {
+            .Tytul = nazwaMapy,
+            .DataPobrania = zadanie.UtworzonoUtc.ToLocalTime().Date
+        }
+        If zadanie.Warstwy IsNot Nothing Then
+            For Each w In zadanie.Warstwy
+                If w IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(w.Nazwa) Then
+                    meta.Warstwy.Add(w.Nazwa)
+                End If
+            Next
+        End If
+        Return meta
     End Function
 
     Private Shared Function UtworzGeoreferencje(eksport As ParametryEksportuKolejki) As OpcjeGeoreferencji
@@ -389,18 +448,6 @@ Public NotInheritable Class PrzygotowanieZadania
                            Path.GetFileNameWithoutExtension(zadanie.Eksport.PlikDocelowy),
                            zadanie.Eksport.NazwaMapy)
 
-        Dim meta As New MetadaneMapy With {
-            .Tytul = nazwaMapy,
-            .DataPobrania = zadanie.UtworzonoUtc.ToLocalTime().Date
-        }
-        If zadanie.Warstwy IsNot Nothing Then
-            For Each w In zadanie.Warstwy
-                If w IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(w.Nazwa) Then
-                    meta.Warstwy.Add(w.Nazwa)
-                End If
-            Next
-        End If
-
         Dim wynikEksport As New ZadanieEksportu With {
             .Rodzaj = zadanie.Eksport.Rodzaj,
             .Zrodlo = zrodlo,
@@ -420,7 +467,9 @@ Public NotInheritable Class PrzygotowanieZadania
             .PiramidyGeoTiff = zadanie.Eksport.PiramidyGeoTiff,
             .Georeferencja = UtworzGeoreferencje(zadanie.Eksport),
             .PlikSladuWydruku = If(zadanie.Eksport.SladArkusza?.Sciezka, ""),
-            .Metadane = meta
+            .SiatkaKilometrowa = OdtworzSiatkeKilometrowa(zadanie.Eksport.SiatkaKilometrowa),
+            .SiatkaHeksagonalna = OdtworzSiatkeHeksagonalna(zadanie.Eksport.SiatkaHeksagonalna, uklad),
+            .Metadane = UtworzMetadane(zadanie, nazwaMapy)
         }
 
         If zadanie.Eksport.TrybWykonania = RodzajWykonaniaEksportu.WieloskalowyZeZrodelPoziomow AndAlso

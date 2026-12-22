@@ -19,10 +19,11 @@ Public Class OpcjePozaKolejkaTesty
     End Sub
 
     <Fact>
-    Public Sub Siatki_SaWymienioneJakoPomijane()
+    Public Sub NakladkiZSesji_SaWymienioneJakoPomijane()
         Dim z As New ZadanieEksportu With {
             .Rodzaj = RodzajEksportu.KmzGarmin, .SiatkaKilometrowa = New ParametrySiatkiKilometrowej()}
-        Assert.Equal({"siatka kilometrowa"}, OpcjePozaKolejka.Pomijane(z))
+        z.Nakladki.Add(New WarstwaEksportu())
+        Assert.Equal("nakładki z innych sesji (1)", Assert.Single(OpcjePozaKolejka.Pomijane(z)))
     End Sub
 
     <Fact>
@@ -32,6 +33,9 @@ Public Class OpcjePozaKolejkaTesty
                 Dim z As New ZadanieEksportu With {
                     .Rodzaj = rodzaj, .FormatArkusza = fa, .PodzialNaTomy = True, .MaksKafli = 500, .KolejnoscRysowania = 75,
                     .PiramidyGeoTiff = False, .PlikSladuWydruku = "slad.gpx",
+                    .SiatkaKilometrowa = New ParametrySiatkiKilometrowej(),
+                    .SiatkaHeksagonalna = New NakladkaHeksagonalna(UkladWspolrzednych.PL1992, New SiatkaHeksagonalna(New PunktXY(0, 0), 500, False), True,
+                                                                   Drawing.Color.Red, 50),
                     .Georeferencja = New OpcjeGeoreferencji With {.Map = True, .Kml = True}}
                 Assert.Empty(OpcjePozaKolejka.Pomijane(z))
                 Assert.Equal("", OpcjePozaKolejka.PowodOdmowy(z, sesjaTrekBuddy:=False))

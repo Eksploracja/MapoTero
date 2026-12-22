@@ -6,6 +6,30 @@ Public Enum StylRamkiSiatki
     NaprzemiennaZebra = 1
 End Enum
 
+''' <summary>
+''' Typ układu siatki kilometrowej nanoszonej wyłącznie na scalone arkusze do druku / GeoTIFF.
+''' </summary>
+Public Enum UkladSiatkiWydruku
+    Puwg1992 = 2180
+    Pl2000Auto = SiatkaKilometrowa.KodPl2000Auto
+    UtmAuto = SiatkaKilometrowa.KodUtmAuto
+    Utm33N = 32633
+    Utm34N = 32634
+    Utm35N = 32635
+    Pl2000Strefa5 = 2176
+    Pl2000Strefa6 = 2177
+    Pl2000Strefa7 = 2178
+    Pl2000Strefa8 = 2179
+    Wgs84Geograficzna = SiatkaKilometrowa.KodWgs84
+End Enum
+
+''' <summary>Krawędzie arkusza z opisami współrzędnych siatki kilometrowej.</summary>
+Public Enum OpisySiatkiArkusza
+    GoraILewa
+    WszystkieKrawedzie
+    Brak
+End Enum
+
 ''' <summary>Wspólne reguły układów, kroków i formatowania dla siatek kilometrowych w Atlasie, Eksporcie i Kreatorze.</summary>
 Public Module SiatkaKilometrowa
     Public Const KodPl2000Auto As Integer = 2000

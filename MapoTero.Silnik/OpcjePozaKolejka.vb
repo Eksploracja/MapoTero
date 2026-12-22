@@ -5,7 +5,7 @@ Option Infer On
 Imports MapoTero.Core
 
 ''' <summary>
-''' Ustawienia okna eksportu, których zadanie kolejki jeszcze nie przechowuje (siatki i nakładki). Kolejka pomijała je bez słowa,
+''' Ustawienia okna eksportu, których zadanie kolejki jeszcze nie przechowuje (nakładki z innych sesji i wektorowe). Kolejka pomijała je bez słowa,
 ''' więc okno pyta o zgodę przed dodaniem zadania. Opcję usuwaj stąd dopiero wtedy, gdy zapisuje ją
 ''' <see cref="PrzygotowanieZadania.UtworzParametryEksportu"/>.
 ''' </summary>
@@ -24,8 +24,6 @@ Public Module OpcjePozaKolejka
         Dim lista As New List(Of String)
         If z.Nakladki.Count > 0 Then lista.Add("nakładki z innych sesji (" & z.Nakladki.Count & ")")
         If z.NakladkiWektorowe IsNot Nothing AndAlso z.NakladkiWektorowe.MaAktywne Then lista.Add("nakładki wektorowe")
-        If z.SiatkaKilometrowa IsNot Nothing Then lista.Add("siatka kilometrowa")
-        If z.SiatkaHeksagonalna IsNot Nothing Then lista.Add("siatka heksagonalna")
         Return lista
     End Function
 

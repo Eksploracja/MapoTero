@@ -409,12 +409,13 @@ Public Class FormEksport
     End Property
 
     ''' <summary>Opis mapy: tytuł, data pobrania, warstwy i źródła danych.</summary>
-    Private Function UtworzMetadane() As MetadaneMapy
+    ''' <param name="zNakladkami">False - opis samej mapy podstawowej (kolejka nie zapisuje jeszcze nakładek z innych sesji).</param>
+    Private Function UtworzMetadane(Optional zNakladkami As Boolean = True) As MetadaneMapy
         Dim m As New MetadaneMapy With {.DataPobrania = MetadaneMapy.DataZTekstu(_sesja.Konfiguracja.DataPobrania)}
         Dim tytuly As New List(Of String) From {_sesja.Opis}
         m.Warstwy.Add(_sesja.Opis)
         m.DodajZrodlo(MetadaneMapy.ZrodloDanych(_sesja.AdresSerwera, Form1.AtrybucjaZbioru(_sesja.Konfiguracja.RodzajMapy, _sesja.AdresSerwera)))
-        For Each p In lstNakladki.Items.Cast(Of PozycjaNakladki)()
+        For Each p In lstNakladki.Items.Cast(Of PozycjaNakladki)().Where(Function(x) zNakladkami)
             tytuly.Add(p.Warstwa.Opis)
             m.Warstwy.Add(p.Warstwa.Opis)
             m.DodajZrodlo(MetadaneMapy.ZrodloDanych(p.Warstwa.AdresSerwera, Form1.AtrybucjaZbioru("", p.Warstwa.AdresSerwera)))
@@ -1006,6 +1007,9 @@ Public Class FormEksport
             MessageBox.Show(Me, odmowa, "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Exit Sub
         End If
+        'opis nie może wymieniać warstw, których kolejka nie narysuje (OpcjePozaKolejka.Pomijane)
+        z.Metadane = UtworzMetadane(zNakladkami:=False)
+        z.Nazwa = z.Metadane.Nazwa
         Dim eksport As ParametryEksportuKolejki
         Try
             eksport = PrzygotowanieZadania.UtworzParametryEksportu(z)
