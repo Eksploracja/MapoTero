@@ -256,60 +256,73 @@ Public Class PodgladWarstwSilnikTesty
             Dim port = DirectCast(serwer.LocalEndpoint, IPEndPoint).Port
             Dim petla = Task.Run(Async Function()
                                      Do
+                                         Dim klient As TcpClient
                                          Try
-                                             Using klient = Await serwer.AcceptTcpClientAsync()
-                                                 Using strumien = klient.GetStream()
-                                                     Dim bufor(4095) As Byte
-                                                     Dim n = Await strumien.ReadAsync(bufor, 0, bufor.Length)
-                                                     Dim zadanieTxt = Encoding.ASCII.GetString(bufor, 0, n)
-                                                     Dim pierwsze = zadanieTxt.Split(vbLf)(0)
-                                                     Dim cialo As Byte()
-                                                     Dim status As String
-                                                     Dim typ As String
-                                                     If pierwsze.Contains("warstwa_blad") Then
-                                                         status = "500 Internal Server Error"
-                                                         typ = "text/plain"
-                                                         cialo = Encoding.UTF8.GetBytes("Awaria serwera WMS")
-                                                     ElseIf pierwsze.Contains("warstwa_pusta") Then
-                                                         status = "200 OK"
-                                                         typ = "image/png"
-                                                         cialo = pngBialy
-                                                     Else
-                                                         status = "200 OK"
-                                                         typ = "image/png"
-                                                         cialo = pngTresc
-                                                     End If
-                                                     Dim nagl = $"HTTP/1.1 {status}{vbCrLf}Content-Type: {typ}{vbCrLf}Content-Length: {cialo.Length}{vbCrLf}Connection: close{vbCrLf}{vbCrLf}"
-                                                     Dim naglBajty = Encoding.ASCII.GetBytes(nagl)
-                                                     Await strumien.WriteAsync(naglBajty, 0, naglBajty.Length)
-                                                     Await strumien.WriteAsync(cialo, 0, cialo.Length)
-                                                 End Using
-                                             End Using
+                                             klient = Await serwer.AcceptTcpClientAsync()
                                          Catch
                                              Exit Do
                                          End Try
+                                         ' Każde połączenie osobno: połączenie bez zapytania albo zerwane nie może zatrzymać pozostałych.
+                                         ' Wcześniej jedno takie połączenie dawało wszystkim warstwom stan Blad i test był niestabilny.
+                                         Dim obsluga = OdpowiedzWarstwaAsync(klient, pngTresc, pngBialy)
                                      Loop
                                  End Function)
 
-            Dim adresWms = $"http://127.0.0.1:{port}/wms?"
-            Dim zestaw As New ZestawWarstw()
-            zestaw.Dodaj("warstwa_ok", adres:=adresWms, zbior:="z1")
-            zestaw.Dodaj("warstwa_pusta", adres:=adresWms, zbior:="z2")
-            zestaw.Dodaj("warstwa_blad", adres:=adresWms, zbior:="z3")
+            Using bezczynne As New TcpClient(), zerwane As New TcpClient()
+                bezczynne.Connect(IPAddress.Loopback, port)
+                zerwane.LingerState = New LingerOption(True, 0)
+                zerwane.Connect(IPAddress.Loopback, port)
+                zerwane.Close()
 
-            Using silnik As New PodgladWarstwSilnik()
-                silnik.SprawdzIZaktualizujParametry(New PunktXY(500000, 500000), 1.0, UkladWspolrzednych.PL1992)
-                Dim wynik = Await silnik.PobierzPodgladAsync(New ZadaniePobierania() With {.Uklad = UkladWspolrzednych.PL1992, .LimitCzasuSekundy = 5},
-                                                             zestaw, CancellationToken.None)
-                wynik.Item1?.Dispose()
+                Dim adresWms = $"http://127.0.0.1:{port}/wms?"
+                Dim zestaw As New ZestawWarstw()
+                zestaw.Dodaj("warstwa_ok", adres:=adresWms, zbior:="z1")
+                zestaw.Dodaj("warstwa_pusta", adres:=adresWms, zbior:="z2")
+                zestaw.Dodaj("warstwa_blad", adres:=adresWms, zbior:="z3")
 
-                Assert.Equal(StanPodgladuWarstwy.Poprawny, silnik.StanWarstwy(zestaw(0)).Stan)
-                Assert.Equal(StanPodgladuWarstwy.PustyObraz, silnik.StanWarstwy(zestaw(1)).Stan)
-                Assert.Equal(StanPodgladuWarstwy.Blad, silnik.StanWarstwy(zestaw(2)).Stan)
-                Assert.Single(wynik.Item2)
+                ' Limit 60 s: test nie sprawdza limitu czasu, a przy obciążonym komputerze 5 s bywało za mało
+                Using silnik As New PodgladWarstwSilnik()
+                    silnik.SprawdzIZaktualizujParametry(New PunktXY(500000, 500000), 1.0, UkladWspolrzednych.PL1992)
+                    Dim wynik = Await silnik.PobierzPodgladAsync(New ZadaniePobierania() With {.Uklad = UkladWspolrzednych.PL1992, .LimitCzasuSekundy = 60},
+                                                                 zestaw, CancellationToken.None)
+                    wynik.Item1?.Dispose()
+
+                    Assert.Equal(StanPodgladuWarstwy.Poprawny, silnik.StanWarstwy(zestaw(0)).Stan)
+                    Assert.Equal(StanPodgladuWarstwy.PustyObraz, silnik.StanWarstwy(zestaw(1)).Stan)
+                    Assert.Equal(StanPodgladuWarstwy.Blad, silnik.StanWarstwy(zestaw(2)).Stan)
+                    Assert.Single(wynik.Item2)
+                End Using
             End Using
             serwer.Stop()
             Await petla
+        End Using
+    End Function
+
+    Private Shared Async Function OdpowiedzWarstwaAsync(klient As TcpClient, pngTresc As Byte(), pngBialy As Byte()) As Task
+        Using klient
+            Try
+                Dim strumien = klient.GetStream()
+                Dim bufor(4095) As Byte
+                Dim n = Await strumien.ReadAsync(bufor, 0, bufor.Length)
+                If n = 0 Then Return
+                Dim pierwsze = Encoding.ASCII.GetString(bufor, 0, n).Split(vbLf)(0)
+                Dim status = "200 OK"
+                Dim typ = "image/png"
+                Dim cialo = pngTresc
+                If pierwsze.Contains("warstwa_blad") Then
+                    status = "500 Internal Server Error"
+                    typ = "text/plain"
+                    cialo = Encoding.UTF8.GetBytes("Awaria serwera WMS")
+                ElseIf pierwsze.Contains("warstwa_pusta") Then
+                    cialo = pngBialy
+                End If
+                Dim nagl = $"HTTP/1.1 {status}{vbCrLf}Content-Type: {typ}{vbCrLf}Content-Length: {cialo.Length}{vbCrLf}Connection: close{vbCrLf}{vbCrLf}"
+                Dim naglBajty = Encoding.ASCII.GetBytes(nagl)
+                Await strumien.WriteAsync(naglBajty, 0, naglBajty.Length)
+                Await strumien.WriteAsync(cialo, 0, cialo.Length)
+            Catch ex As IOException
+                ' klient zerwał połączenie
+            End Try
         End Using
     End Function
 
