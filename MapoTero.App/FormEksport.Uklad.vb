@@ -973,6 +973,9 @@ Partial Public Class FormEksport
         Finally
             Me.ResumeLayout(False)
         End Try
+        'ResumeLayout(False) pomija zaległe przeliczenie układu, więc pasek przewijania zostawał z poprzednim zakresem
+        'i na niskim ekranie po wyborze arkusza nie dało się dojść do przycisku „Eksportuj mapę”.
+        If Me.AutoScroll Then Me.PerformLayout()
     End Sub
 
 End Class

@@ -161,6 +161,37 @@ Public Class AudytEtap2Testy
         End Try
     End Sub
 
+    ''' <summary>
+    ''' Na niskim ekranie arkusz nie mieści się w oknie, więc przewijanie musi obejmować przycisk eksportu. Zakres paska
+    ''' zostawał z poprzedniego formatu, bo ResumeLayout(False) pomijał przeliczenie układu.
+    ''' </summary>
+    <Fact>
+    Public Sub OknoEksportu_PrzewijanieObejmujePrzyciskEksportuPoWyborzeArkusza()
+        Dim zConf = NowyFolder()
+        Try
+            Dim c As New KonfiguracjaSesji With {.Folder = zConf, .XDol = "500000", .YLewy = "600000", .XGora = "500100", .YPrawy = "600100",
+                                                  .BokSegmentuPx = "50", .RozmiarPiksela = "1", .Format = "png", .Prefiks = "_", .UkladEpsg = 2180}
+            c.Zapisz(zConf & "conf.txt", Encoding.UTF8)
+            WWatkuSta(
+                Sub()
+                    Using f As New MapoTero.FormEksport() With {.FolderPoczatkowy = zConf}
+                        f.Show()
+                        Application.DoEvents()
+                        'Wymuszone przewijanie w niskim oknie - wynik nie zależy od wysokości ekranu, na którym działa test
+                        f.AutoScroll = True
+                        f.ClientSize = New Size(f.ClientSize.Width, 400)
+                        Kontrolka(Of RadioButton)(f, "rbGeoTiff").Checked = True
+                        Application.DoEvents()
+                        Dim przycisk = Kontrolka(Of Button)(f, "btnEksportuj")
+                        Assert.True(f.DisplayRectangle.Bottom >= przycisk.Bottom,
+                                    $"Zakres przewijania kończy się na {f.DisplayRectangle.Bottom}, a przycisk na {przycisk.Bottom}.")
+                    End Using
+                End Sub)
+        Finally
+            UsunFolder(zConf)
+        End Try
+    End Sub
+
     ''' <summary>E2-03: wskazanie nowej trasy usuwa profil wysokości poprzedniej (zapis GPX nie łączy tras).
     ''' Profil przeniesiony z okna korytarza do osobnego narzędzia FormProfilNmt.</summary>
     <Fact>
