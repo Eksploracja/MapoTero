@@ -14,7 +14,6 @@ Public Enum KategoriaCzyszczeniaBufora
     MiniaturyBiblioteki = 0
     GaleriaCache = 1
     KafleWmtsZakonczonychSesji = 2
-    PlikiTymczasowe = 3
 End Enum
 
 ''' <summary>Pojedynczy plik zakwalifikowany do bezpiecznego usunięcia.</summary>
@@ -53,8 +52,7 @@ Public NotInheritable Class PlanCzyszczenia
                                       katalogGaleriiCache As String,
                                       uwzglednijMiniatury As Boolean,
                                       uwzglednijGalerie As Boolean,
-                                      uwzglednijKafleWmts As Boolean,
-                                      uwzglednijTymczasowe As Boolean) As List(Of KandydatDoCzyszczenia)
+                                      uwzglednijKafleWmts As Boolean) As List(Of KandydatDoCzyszczenia)
         Dim wynik As New List(Of KandydatDoCzyszczenia)()
         If kandydaci Is Nothing Then Return wynik
 
@@ -109,21 +107,6 @@ Public NotInheritable Class PlanCzyszczenia
                                 .ModyfikacjaUtc = k.ModyfikacjaUtc,
                                 .DozwolonyKatalogBazowy = katWmts,
                                 .Skutek = "Kafle WMTS zostaną usunięte; ponowne użycie będzie wymagało pobrania z serwera."
-                            })
-                        End If
-                    End If
-
-                Case KategoriaPlikuMapy.PlikTymczasowy
-                    If uwzglednijTymczasowe AndAlso nazwa.EndsWith(".mapotero.tmp", StringComparison.OrdinalIgnoreCase) Then
-                        Dim folderRodzica = ZarzadcaLokalizacji.NormalizujSciezke(Path.GetDirectoryName(zPlik))
-                        If folderRodzica <> "" Then
-                            wynik.Add(New KandydatDoCzyszczenia With {
-                                .PelnaSciezka = zPlik,
-                                .Kategoria = KategoriaCzyszczeniaBufora.PlikiTymczasowe,
-                                .RozmiarBajty = k.RozmiarBajty,
-                                .ModyfikacjaUtc = k.ModyfikacjaUtc,
-                                .DozwolonyKatalogBazowy = folderRodzica,
-                                .Skutek = "Rozpoznany plik tymczasowy zostanie usunięty."
                             })
                         End If
                     End If

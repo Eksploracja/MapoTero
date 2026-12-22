@@ -126,7 +126,6 @@ Public Class StanBibliotekiTesty
     <InlineData(KategoriaCzyszczeniaBufora.MiniaturyBiblioteki, "Miniatury biblioteki")>
     <InlineData(KategoriaCzyszczeniaBufora.GaleriaCache, "Podglądy galerii")>
     <InlineData(KategoriaCzyszczeniaBufora.KafleWmtsZakonczonychSesji, "Kafle WMTS")>
-    <InlineData(KategoriaCzyszczeniaBufora.PlikiTymczasowe, "Pliki tymczasowe")>
     Public Sub OpisKategoriiCzyszczeniaBufora_ZwracaPolskiOpis(kategoria As KategoriaCzyszczeniaBufora, oczekiwany As String)
         Assert.Equal(oczekiwany, LogikaStanuBiblioteki.OpisKategoriiCzyszczeniaBufora(kategoria))
     End Sub

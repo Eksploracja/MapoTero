@@ -126,30 +126,30 @@ Public Class CzyszczenieBuforowTesty
                     .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.Galeria}
                 },
                 New WpisZeskanowanegoPliku With {
-                    .PelnaSciezka = "C:\MapoTeroTest\roboczy.mapotero.tmp",
+                    .PelnaSciezka = Path.Combine(katMiniaturC, "m2.png"),
                     .RozmiarBajty = 50,
-                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.PlikTymczasowy}
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.Biblioteka}
                 },
                 New WpisZeskanowanegoPliku With {
-                    .PelnaSciezka = "D:\MapoTeroTest\roboczy2.mapotero.tmp",
+                    .PelnaSciezka = Path.Combine(katGaleriiD, "g2.webp"),
                     .RozmiarBajty = 70,
-                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.PlikTymczasowy}
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.Galeria}
                 }
             }
         }
 
         Dim planC = CzyszczenieBuforow.PrzygotujPlan(
-            raport, katMiniaturC, katGaleriiD, True, True, False, True, korzenWoluminu:="C:\")
+            raport, katMiniaturC, katGaleriiD, True, True, False, korzenWoluminu:="C:\")
         Assert.Equal(2, planC.Count)
         Assert.All(planC, Sub(p) Assert.StartsWith("C:\", p.PelnaSciezka, StringComparison.OrdinalIgnoreCase))
 
         Dim planD = CzyszczenieBuforow.PrzygotujPlan(
-            raport, katMiniaturC, katGaleriiD, True, True, False, True, korzenWoluminu:="d:")
+            raport, katMiniaturC, katGaleriiD, True, True, False, korzenWoluminu:="d:")
         Assert.Equal(2, planD.Count)
         Assert.All(planD, Sub(p) Assert.StartsWith("D:\", p.PelnaSciezka, StringComparison.OrdinalIgnoreCase))
 
         Dim planWszystkie = CzyszczenieBuforow.PrzygotujPlan(
-            raport, katMiniaturC, katGaleriiD, True, True, False, True)
+            raport, katMiniaturC, katGaleriiD, True, True, False)
         Assert.Equal(4, planWszystkie.Count)
     End Sub
 
@@ -182,8 +182,8 @@ Public Class CzyszczenieBuforowTesty
             }
         }
 
-        Dim oczekiwanyC = CzyszczenieBuforow.PrzygotujPlan(raport, katMiniaturC, katGaleriiD, True, True, False, False, korzenWoluminu:="C:\").Sum(Function(p) p.RozmiarBajty)
-        Dim oczekiwanyD = CzyszczenieBuforow.PrzygotujPlan(raport, katMiniaturC, katGaleriiD, True, True, False, False, korzenWoluminu:="D:\").Sum(Function(p) p.RozmiarBajty)
+        Dim oczekiwanyC = CzyszczenieBuforow.PrzygotujPlan(raport, katMiniaturC, katGaleriiD, True, True, False, korzenWoluminu:="C:\").Sum(Function(p) p.RozmiarBajty)
+        Dim oczekiwanyD = CzyszczenieBuforow.PrzygotujPlan(raport, katMiniaturC, katGaleriiD, True, True, False, korzenWoluminu:="D:\").Sum(Function(p) p.RozmiarBajty)
 
         Assert.Equal(250L, oczekiwanyC)
         Assert.Equal(400L, oczekiwanyD)

@@ -32,7 +32,6 @@ Friend NotInheritable Class FormCzyszczenieBuforow
     Private ReadOnly _chkMiniatury As New CheckBox() With {.AutoSize = True, .Checked = True}
     Private ReadOnly _chkGaleria As New CheckBox() With {.AutoSize = True, .Checked = True}
     Private ReadOnly _chkWmts As New CheckBox() With {.AutoSize = True, .Checked = False}
-    Private ReadOnly _chkTymczasowe As New CheckBox() With {.AutoSize = True, .Checked = False}
     Private ReadOnly _lblPodsumowanie As New Label() With {.AutoSize = True}
     Private ReadOnly _lstPliki As New ListView() With {
         .View = View.Details,
@@ -83,7 +82,6 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         _chkMiniatury.Text = "Miniatury biblioteki (odtwarzalne)"
         _chkGaleria.Text = "Obrazy podglądu galerii (galeria_cache, bez warstwy.json)"
         _chkWmts.Text = "Kafle WMTS zakończonych i nieaktywnych sesji (_kafle_wmts)"
-        _chkTymczasowe.Text = "Rozpoznane pliki tymczasowe (.mapotero.tmp)"
 
         Dim lblOchrona As New Label() With {
             .AutoSize = True,
@@ -91,12 +89,11 @@ Friend NotInheritable Class FormCzyszczenieBuforow
             .Text = "Gotowe mapy, segmenty sesji, georeferencja i pliki użytkownika pozostaną nietknięte."
         }
 
-        gora.Controls.AddRange({_chkMiniatury, _chkGaleria, _chkWmts, _chkTymczasowe, _lblPodsumowanie, lblOchrona})
+        gora.Controls.AddRange({_chkMiniatury, _chkGaleria, _chkWmts, _lblPodsumowanie, lblOchrona})
 
         AddHandler _chkMiniatury.CheckedChanged, Sub() OdswiezPlan()
         AddHandler _chkGaleria.CheckedChanged, Sub() OdswiezPlan()
         AddHandler _chkWmts.CheckedChanged, Sub() OdswiezPlan()
-        AddHandler _chkTymczasowe.CheckedChanged, Sub() OdswiezPlan()
 
         _lstPliki.Columns.Add("Kategoria", 160)
         _lstPliki.Columns.Add("Rozmiar", 90, HorizontalAlignment.Right)
@@ -145,7 +142,6 @@ Friend NotInheritable Class FormCzyszczenieBuforow
             _chkMiniatury.Checked,
             _chkGaleria.Checked,
             _chkWmts.Checked,
-            _chkTymczasowe.Checked,
             korzenWoluminu:=_korzenWoluminu)
 
         Dim suma = _biezacyPlan.Sum(Function(p) p.RozmiarBajty)
@@ -217,7 +213,6 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         _chkMiniatury.Enabled = Not trwa
         _chkGaleria.Enabled = Not trwa
         _chkWmts.Enabled = Not trwa
-        _chkTymczasowe.Enabled = Not trwa
         _btnWyczysc.Enabled = Not trwa AndAlso _biezacyPlan.Count > 0
     End Sub
 

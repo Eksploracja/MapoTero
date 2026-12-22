@@ -210,8 +210,6 @@ Public NotInheritable Class LogikaStanuBiblioteki
                 Return "Podglądy galerii"
             Case KategoriaCzyszczeniaBufora.KafleWmtsZakonczonychSesji
                 Return "Kafle WMTS"
-            Case KategoriaCzyszczeniaBufora.PlikiTymczasowe
-                Return "Pliki tymczasowe"
             Case Else
                 Return kategoria.ToString()
         End Select

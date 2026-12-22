@@ -30,7 +30,7 @@ Public Class PlanCzyszczeniaTesty
             New ZrodloKandydataCzyszczenia With {.PelnaSciezka = "D:\Mapy\prywatny.docx", .KategoriaPliku = KategoriaPlikuMapy.Nierozpoznany, .RozmiarBajty = 1000}
         }
 
-        Dim plan = PlanCzyszczenia.ZbudujPlan(zrodla, miniatury, galeria, True, True, True, True)
+        Dim plan = PlanCzyszczenia.ZbudujPlan(zrodla, miniatury, galeria, True, True, True)
 
         Assert.Equal(3, plan.Count)
         Assert.Contains(plan, Function(p) p.PelnaSciezka.EndsWith("1.png") AndAlso p.Kategoria = KategoriaCzyszczeniaBufora.MiniaturyBiblioteki)

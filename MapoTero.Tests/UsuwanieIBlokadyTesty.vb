@@ -69,7 +69,7 @@ Public Class UsuwanieIBlokadyTesty
                 New ZrodloKandydataCzyszczenia With {
                     .PelnaSciezka = Path.Combine(galeria, "a.webp"), .KategoriaPliku = KategoriaPlikuMapy.Galeria, .RozmiarBajty = 5}
             },
-            Path.Combine(baza, "miniatury"), galeria, True, True, True, True)
+            Path.Combine(baza, "miniatury"), galeria, True, True, True)
         Dim nazwy = plan.Select(Function(p) Path.GetFileName(p.PelnaSciezka)).ToArray()
         Assert.Equal({"a.webp"}, nazwy)
     End Sub

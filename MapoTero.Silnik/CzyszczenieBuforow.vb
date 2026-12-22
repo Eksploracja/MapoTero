@@ -47,7 +47,6 @@ Public NotInheritable Class CzyszczenieBuforow
                                          uwzglednijMiniatury As Boolean,
                                          uwzglednijGalerie As Boolean,
                                          uwzglednijKafleWmts As Boolean,
-                                         uwzglednijTymczasowe As Boolean,
                                          Optional czySesjaZakonczonaINieaktywna As Func(Of String, Boolean) = Nothing,
                                          Optional korzenWoluminu As String = "") As List(Of KandydatDoCzyszczenia)
         If raport Is Nothing Then Throw New ArgumentNullException(NameOf(raport))
@@ -89,13 +88,12 @@ Public NotInheritable Class CzyszczenieBuforow
             katalogGaleriiCache,
             uwzglednijMiniatury,
             uwzglednijGalerie,
-            uwzglednijKafleWmts,
-            uwzglednijTymczasowe)
+            uwzglednijKafleWmts)
     End Function
 
     ''' <summary>
     ''' Wylicza rozmiar domyślnego planu czyszczenia („Do oczyszczenia”) dla wskazanego woluminu
-    ''' zgodnie z domyślnymi regułami okna czyszczenia (miniatury + galeria_cache, bez _kafle_wmts i tymczasowych).
+    ''' zgodnie z domyślnymi regułami okna czyszczenia (miniatury + galeria_cache, bez _kafle_wmts).
     ''' </summary>
     Public Shared Function ObliczRozmiarDomyslnegoPlanu(raport As RaportSkanowaniaMap,
                                                         katalogMiniaturBiblioteki As String,
@@ -109,7 +107,6 @@ Public NotInheritable Class CzyszczenieBuforow
             uwzglednijMiniatury:=True,
             uwzglednijGalerie:=True,
             uwzglednijKafleWmts:=False,
-            uwzglednijTymczasowe:=False,
             korzenWoluminu:=korzenWoluminu)
         Return plan.Sum(Function(p) p.RozmiarBajty)
     End Function
