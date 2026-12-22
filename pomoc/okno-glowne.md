@@ -72,7 +72,10 @@ Program uruchamia się domyślnie w pełnym oknie zmaksymalizowanym.
 | | Pokaż obszar i siatkę na mapie | | przybliża mapę do obszaru pobierania i rysuje siatkę segmentów |
 | | Pobierz segmenty | <kbd>F5</kbd> | to samo co przycisk w karcie *Stan sesji*; w trakcie pobierania - **Przerwij pobieranie** |
 | | Pobierz ponownie wszystkie segmenty... | | [Odświeżanie mapy](../pobieranie/odswiezanie/), bezpieczne dociąganie nowych kafelków |
-| **Eksport** | Eksportuj mapę (telefon, Garmin, GIS)… | <kbd>Ctrl</kbd>+<kbd>E</kbd> | [Eksport mapy](../eksport/) do formatów mobilnych (JNX, KMZ, MBTiles, GeoPackage, SQLiteDB, OruxMaps, TrekBuddy) i arkuszy; okno pamięta ostatni format |
+| | Dodaj do kolejki… / Przygotuj serię map… / Kolejka zadań… | | [Kolejka zadań i serie map](../kolejka-zadan/): automatyczne pobieranie i eksport wielu map |
+| **Eksport** | Eksportuj mapę (telefon, Garmin, GIS)… | <kbd>Ctrl</kbd>+<kbd>E</kbd> | [Eksport mapy](../eksport/) do formatów mobilnych (JNX, KMZ, MBTiles, GeoPackage, SQLiteDB, OruxMaps, TrekBuddy), arkuszy GeoTIFF/GeoPDF oraz nakładek wektorowych. Okno pamięta ostatni format |
+| **Eksport** | Podgląd pliku MBTiles… | | wbudowany podgląd zapisanych plików `.mbtiles` bez internetu (przesuwanie, przybliżanie kółkiem, wybór poziomu `z`) |
+| **Moje mapy** | Moje mapy… / Miejsce na dysku… | | [Moje mapy i miejsce na dysku](../moje-mapy/): lokalna biblioteka sesji i eksportów, mapa zasięgów oraz analiza i czyszczenie buforów |
 | **Sesja pobierania** | Otwórz folder sesji / Otwórz folder pobrań (wszystkie sesje) | | otwiera w Eksploratorze Windows folder bieżącej sesji albo folder `download` |
 | **Sesja pobierania** | Usuń pobrane pliki sesji... (do Kosza) | | przenosi pobrane segmenty bieżącej sesji do Kosza (zob. [Dane programu](../pierwsze-kroki/dane-programu/)) |
 | **Eksport** | Szybki kreator mapy (pobiera i zapisuje od razu)… | <kbd>Ctrl</kbd>+<kbd>K</kbd> | [Szybki kreator mapy](../narzedzia/#szybki-kreator-mapy), przygotowanie gotowej mapy w 4 krokach od celu do pliku |
@@ -91,6 +94,7 @@ Program uruchamia się domyślnie w pełnym oknie zmaksymalizowanym.
 | | Kopiuj mapę na Garmina (USB)… | | [Kopiowanie do Garmina](../narzedzia/#kopiowanie-mapy-do-odbiornika-garmin-usb), wykrywanie odbiornika w trybie pamięci masowej |
 | **Narzędzia** | Ustawienia... | <kbd>Ctrl</kbd>+<kbd>,</kbd> | okno [Ustawienia programu](../ustawienia/) |
 | **Pomoc** | Podręcznik użytkownika (online, GitHub Pages) | <kbd>F1</kbd> | otwiera ten podręcznik w przeglądarce internetowej |
+| | Sposób pracy przy starcie… | | otwiera okno wyboru między *Szybkim kreatorem mapy* a oknem głównym |
 | | Galeria warstw map (online, GitHub Pages) | | [Galeria warstw map online](../galeria-warstw/) z bezpośrednim dodawaniem warstw do programu |
 | | Krótka instrukcja (bez internetu) | | skrócona instrukcja wbudowana w plik programu |
 | | Zadaj pytanie na forum (forum.eksploracja.pl) | | oficjalny dział programu na Pomorskim Forum Eksploracyjnym |
@@ -149,7 +153,8 @@ Pod mapą znajdują się trzy karty w jednolitym, przejrzystym stylu:
   * **Moje obszary**: zapisuje prostokątny zasięg do ponownego użycia,
   * **Wpisz współrzędne…**: otwiera okno ręcznego wpisywania granic zasięgu,
   * **Obszar wzdłuż trasy (GPX, KML, KMZ, GPKG)…**: wyznacza segmenty w pasie wzdłuż śladu,
-  * **Obszar z poligonu (KML, GeoJSON, GPKG)…**: dopasowuje siatkę do obrysu obiektu wektorowego.
+  * **Obszar z poligonu (KML, GeoJSON, GPKG)…**: dopasowuje siatkę do obrysu obiektu wektorowego,
+  * **Rysowanie na mapie** (wielobok z częściami i wykluczeniami, koło, ręczny korytarz, punkty buforowe) oraz **Znajdź moje mapy w tym obszarze…** (otwiera okno *Moje mapy*).
 
 ### 2. Karta *Parametry segmentów*
 * Przedstawia **terenowy rozmiar piksela** (np. `2 m/px`), **układ współrzędnych** (np. `PL-1992`), **bok segmentu** (np. `2000 px`) oraz **format plików** (`JPEG`, `PNG`…).
@@ -172,6 +177,8 @@ Prawy panel programu organizuje źródła danych i kompozycję wielowarstwową:
 * **Katalog warstw (katalog tematyczny):**
   * Grupy tematyczne: *Mapy topograficzne*, *Rzeźba terenu (cieniowanie, hipsometria)*, *Ortofotomapy*, *Mapy historyczne i zabytki*, *Ewidencja, geodezja i uzbrojenie (EGiB, GESUT)*, *Granice i adresy (PRG, PRNG)*, *Przyroda i środowisko (GDOŚ, BDL)*, *Geologia (PIG-PIB)*, *Kraje sąsiednie i strefa przygraniczna (Czechy, Słowacja, Niemcy, Litwa, Bałtyk)* oraz serwery dodane przez użytkownika.
   * Zaznaczenie pola wyboru dodaje warstwę do listy wybranych. Odznaczenie ją usuwa.
+  * **Ulubione (`★`) i Ostatnie (`◷`):** w nagłówku karty przełączysz widok na ulubione lub ostatnio używane warstwy. Kliknięcie gwiazdki przy warstwie dodaje ją do ulubionych albo usuwa z nich.
+  * **Menu kontekstowe (<kbd>Shift</kbd>+<kbd>F10</kbd> lub prawy przycisk myszy):** pozwala porządkować ulubione (*Przesuń wyżej*, *Przesuń niżej*), przejść do warstwy (*Pokaż w katalogu*), zarządzać historią (*Usuń z historii*, *Wyczyść historię…*, *Zapamiętuj używane warstwy*) oraz otworzyć diagnostykę *Sprawdź działanie warstwy…* z podglądem próbki i bezpiecznym raportem bez kluczy w adresach i bez współrzędnych.
   * Pole wyszukiwarki pozwala przefiltrować drzewo według dowolnych słów kluczowych. Klawisz <kbd>Esc</kbd> czyści filtr.
   * Przycisk **Zwiń / Rozwiń** zwija lub rozwija wszystkie grupy w katalogu, ikona galerii otwiera [Galerię warstw map online](../galeria-warstw/) (zob. też [poradnik Galerii i Miksera](../galeria-i-mikser/)), a przycisk **+ Serwer…** w nagłówku karty uruchamia kreator usług WMS, WMTS i kafelkowych XYZ/TMS.
   * **Szybki podgląd po najechaniu myszą:** gdy zatrzymasz kursor na warstwie w drzewie *Katalog warstw*, po prawej stronie wiersza pojawią się dwie małe ikony: **próbka mapy** oraz **zasięg przestrzenny**. Kliknięcie ikony otwiera okienko podglądu z rzeczywistym fragmentem mapy lub jej zasięgiem na tle Polski, jeszcze zanim dodasz warstwę do listy.
@@ -209,7 +216,7 @@ Dolna część prawego panelu zawiera trzy funkcjonalne zakładki:
    * Dziennik zdarzeń informujący o postępie pobierania, liczbie pobranych segmentów, transferze danych i ewentualnych błędach serwerów.
    * Przy wystąpieniu błędów zakładka staje się czerwona i wyświetla liczbę problematycznych fragmentów (np. *Komunikaty (2)*).
 3. **Sesja:**
-   * Szczegółowe dane bieżącej sesji: dokładne ścieżki na dysku, plik `conf.txt`, podsumowanie siatki, format plików oraz przycisk **Usuń pobrane**. Po potwierdzeniu przenosi dane sesji do Kosza; poza podfolderem `download` usuwa tylko rozpoznane segmenty z georeferencją i pliki sesji, a pytanie podaje ich liczbę.
+   * Szczegółowe dane bieżącej sesji: dokładne ścieżki na dysku, plik `conf.txt`, podsumowanie siatki, format plików oraz przycisk **Usuń pobrane**. Po potwierdzeniu przenosi dane sesji do Kosza. Poza podfolderem `download` usuwa tylko rozpoznane segmenty z georeferencją i pliki sesji, a pytanie podaje ich liczbę.
 
 ---
 

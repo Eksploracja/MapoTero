@@ -103,4 +103,13 @@ Public NotInheritable Class FiltrBiblioteki
         Return sb.ToString().Normalize(NormalizationForm.FormC)
     End Function
 
+    ''' <summary>Zwraca indeks pozycji o podanym IdOpracowania na przefiltrowanej liście lub -1, gdy została ukryta.</summary>
+    Public Shared Function ZnajdzIndeksPoId(idOpracowania As String, widoczneId As IReadOnlyList(Of String)) As Integer
+        If String.IsNullOrEmpty(idOpracowania) OrElse widoczneId Is Nothing Then Return -1
+        For i = 0 To widoczneId.Count - 1
+            If String.Equals(widoczneId(i), idOpracowania, StringComparison.Ordinal) Then Return i
+        Next
+        Return -1
+    End Function
+
 End Class

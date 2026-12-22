@@ -8,6 +8,7 @@ Option Infer On
 
 Imports System
 Imports System.Collections.Generic
+Imports System.Globalization
 Imports System.IO
 Imports System.Linq
 Imports MapoTero.Core
@@ -129,14 +130,119 @@ Public NotInheritable Class PrzygotowanieZadania
 
     Public Shared Function UtworzPlanObszaru(obszar As ParametryObszaruKolejki, siatka As Siatka, uklad As UkladWspolrzednych) As PlanSegmentowObszaru
         If obszar Is Nothing OrElse String.IsNullOrWhiteSpace(obszar.GeometriaObszaru) Then Return Nothing
-        Try
-            Dim geom = GeometriaSesji.ZJson(obszar.GeometriaObszaru)
-            If geom IsNot Nothing AndAlso geom.Poprawny AndAlso geom.Rodzaj <> RodzajObszaruPobierania.Prostokat Then
-                Return PlanSegmentowObszaru.Utworz(geom, siatka, uklad)
-            End If
-        Catch
-        End Try
-        Return Nothing
+        'nieczytelny obrys kończy zadanie błędem - dawniej był pomijany i kolejka bez komunikatu pobierała cały prostokąt
+        Dim geom = GeometriaSesji.ZJson(obszar.GeometriaObszaru)
+        If geom.Rodzaj = RodzajObszaruPobierania.Prostokat Then Return Nothing
+        If Not geom.Poprawny Then Throw New InvalidDataException("Obrys obszaru zapisany w zadaniu jest nieprawidłowy.")
+        Dim plan = PlanSegmentowObszaru.Utworz(geom, siatka, uklad)
+        If plan.CzyPusty Then Throw New InvalidDataException("Obrys obszaru zapisany w zadaniu nie obejmuje żadnego segmentu mapy.")
+        Return plan
+    End Function
+
+    ''' <summary>
+    ''' Pobrania potrzebne zadaniu: jedno albo - w mapie wieloskalowej - osobne dla każdego stopnia (własny folder, piksel i warstwy).
+    ''' </summary>
+    Public Shared Function UtworzListePobran(zadanie As DefinicjaZadaniaKolejki) As List(Of DefinicjaZadaniaKolejki)
+        If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
+        Dim wynik As New List(Of DefinicjaZadaniaKolejki)
+        If zadanie.Eksport IsNot Nothing AndAlso zadanie.Eksport.TrybWykonania <> RodzajWykonaniaEksportu.Standardowy AndAlso
+           zadanie.StopnieSkali IsNot Nothing Then
+            For Each st In zadanie.StopnieSkali
+                If st Is Nothing OrElse String.IsNullOrWhiteSpace(st.FolderSesji) Then Continue For
+                Dim z = zadanie.Kopia()
+                z.FolderSesji = st.FolderSesji
+                z.Obszar.PikselMetry = st.PikselMetry
+                z.Obszar.IdentyfikatorPlanu = ""
+                If st.Warstwy IsNot Nothing AndAlso st.Warstwy.Count > 0 Then
+                    z.Warstwy.Clear()
+                    For Each w In st.Warstwy
+                        If w IsNot Nothing Then z.Warstwy.Add(w.Kopia())
+                    Next
+                End If
+                wynik.Add(z)
+            Next
+        End If
+        If wynik.Count = 0 Then wynik.Add(zadanie)
+        Return wynik
+    End Function
+
+    ''' <summary>Parametry sesji zapisywane przez kolejkę w conf.txt (te same pola, które zapisuje okno główne) i jej obszar.</summary>
+    Friend Shared Function UtworzKonfiguracjeSesji(zadanie As DefinicjaZadaniaKolejki) As (Konfiguracja As KonfiguracjaSesji, Obszar As ObszarPobierania)
+        Dim pobieranie = UtworzZadaniePobierania(zadanie)
+        Dim kultura = CultureInfo.InvariantCulture
+        Dim z = pobieranie.Siatka.Obszar
+        Dim conf As New KonfiguracjaSesji With {
+            .Folder = pobieranie.Folder,
+            .RodzajMapy = If(pobieranie.Zbiory.Count > 0, pobieranie.Zbiory(0), ""),
+            .AdresSerwera = pobieranie.AdresSerwera,
+            .XDol = z.XDol.ToString(kultura), .YLewy = z.YLewy.ToString(kultura),
+            .XGora = z.XGora.ToString(kultura), .YPrawy = z.YPrawy.ToString(kultura),
+            .RozmiarPiksela = pobieranie.Siatka.RozmiarPiksela.ToString(kultura),
+            .BokSegmentuPx = pobieranie.Siatka.BokSegmentuPx.ToString(kultura),
+            .UkladEpsg = pobieranie.Uklad.Epsg,
+            .KrycieWarstw = If(pobieranie.Krycia.Any(Function(k) k < ZestawWarstw.PelneKrycie),
+                               String.Join(";", pobieranie.Krycia.Select(Function(k) k.ToString(kultura))), ""),
+            .AdresyWarstw = ZestawWarstw.Polacz(pobieranie.Adresy),
+            .ZbioryWarstw = ZestawWarstw.Polacz(pobieranie.Zbiory),
+            .Prefiks = pobieranie.Prefiks,
+            .Format = pobieranie.Format,
+            .Numeracja = Siatka.TekstStylu(pobieranie.Numeracja),
+            .Przezroczystosc = pobieranie.Przezroczystosc,
+            .DataPobrania = DateTime.Today.ToString("yyyy-MM-dd", kultura)
+        }
+        'conf.txt przechowuje numery trybów mieszania, a definicja zadania - ich nazwy
+        Dim tryby = ZestawWarstw.TrybyMieszaniaZTekstu(pobieranie.TrybyMieszania, pobieranie.Warstwy.Count)
+        If tryby.Any(Function(t) t <> TrybMieszania.Zwykly) Then
+            conf.TrybyMieszaniaWarstw = String.Join(";", tryby.Select(Function(t) CInt(t).ToString(kultura)))
+        End If
+        If pobieranie.Warstwy.Count > conf.Warstwy.Length Then
+            Throw New InvalidOperationException($"Sesja może mieć najwyżej {conf.Warstwy.Length} warstw.")
+        End If
+        conf.LiczbaWarstw = pobieranie.Warstwy.Count
+        For i = 0 To pobieranie.Warstwy.Count - 1
+            conf.Warstwy(i) = pobieranie.Warstwy(i)
+        Next
+
+        Dim plan = If(pobieranie.PlanObszaru,
+                      PlanSegmentowObszaru.Utworz(ObszarPobierania.ZProstokata(z, pobieranie.Uklad), pobieranie.Siatka, pobieranie.Uklad))
+        conf.IdentyfikatorPlanu = plan.IdentyfikatorPlanu
+        If plan.Obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso plan.Obszar.Rodzaj <> RodzajObszaruPobierania.Korytarz Then
+            conf.WymaganaGeometria = GeometriaSesji.NazwaPlikuObszaru
+        End If
+        Return (conf, plan.Obszar)
+    End Function
+
+    ''' <summary>
+    ''' Przed pobieraniem: sprawdza, czy folder jest pusty albo zawiera tę samą sesję, i zapisuje w nim conf.txt z geometrią obszaru.
+    ''' Zwraca opis konfliktu, gdy folder należy do innej mapy (nic wtedy nie zapisuje) - segmenty o tych samych nazwach
+    ''' zostałyby uznane za pobrane i w mapie znalazłby się fragment innej mapy. Pusty tekst - można pobierać.
+    ''' </summary>
+    Public Shared Function PrzygotujFolderSesji(zadanie As DefinicjaZadaniaKolejki) As String
+        Dim dane = UtworzKonfiguracjeSesji(zadanie)
+        Dim folder = dane.Konfiguracja.Folder
+        Dim plikConf = Path.Combine(folder, "conf.txt")
+        If File.Exists(plikConf) Then
+            Dim zapisana As KonfiguracjaSesji
+            Try
+                zapisana = KonfiguracjaSesji.Wczytaj(plikConf, NarzedziaTekstu.KodowanieSystemowe())
+            Catch
+                Return $"Nie można odczytać pliku conf.txt w folderze sesji {folder}. Dodaj zadanie ponownie z nowym folderem sesji."
+            End Try
+            If dane.Konfiguracja.TaSamaSiatka(zapisana) Then Return ""
+            Return $"Folder sesji {folder} należy do innej mapy (inny obszar, skala lub warstwy). Dodaj zadanie ponownie z nowym folderem sesji."
+        End If
+        If dane.Konfiguracja.LiczbaPlikowSegmentow(folder) > 0 Then
+            Return $"Folder {folder} zawiera segmenty bez pliku conf.txt, więc nie wiadomo, z jakiej mapy pochodzą. Dodaj zadanie ponownie z nowym folderem sesji."
+        End If
+
+        GeometriaSesji.ZapiszPareSesjiAtomowo(folder, dane.Konfiguracja, NarzedziaTekstu.KodowanieSystemowe(), dane.Obszar)
+        Dim plikKorytarza = Path.Combine(folder, Korytarz.NazwaPliku)
+        If dane.Obszar.Rodzaj = RodzajObszaruPobierania.Korytarz Then
+            dane.Obszar.Korytarz.Zapisz(plikKorytarza)
+        ElseIf File.Exists(plikKorytarza) Then
+            File.Delete(plikKorytarza)
+        End If
+        Return ""
     End Function
 
     Public Shared Function SprawdzKompletnosc(zadanie As DefinicjaZadaniaKolejki) As RaportKompletnosciSesji

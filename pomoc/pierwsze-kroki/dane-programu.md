@@ -43,6 +43,11 @@ Folder bieżącej sesji jest widoczny w zakładce *Sesja* okna głównego (nazwa
 | `warstwy\` | folder danych (gdy inny niż folder programu) | zbiory map dodane [kreatorem](../../serwery/kreator/), gdy folder programu ma zablokowany zapis |
 | `lastsettings.txt` | folder danych | konfiguracja programu: opcje z okna *Ustawienia*, widok mapy, szerokość panelu i parametry eksportu do CAD. Zapisywany przy zamykaniu programu i po kliknięciu *OK* w *Ustawieniach* |
 | `szablony_wlasne.json` | folder danych | własne style kompozycji map zapisane w Szybkim kreatorze mapy (zob. [Narzędzia dodatkowe](../../narzedzia/#szybki-kreator-mapy)) |
+| `ulubione_warstwy.json` | folder danych | lista i kolejność ulubionych warstw w katalogu |
+| `historia_warstw.json` | folder danych | historia ostatnio używanych warstw w katalogu |
+| `moje_geometrie.json` | folder danych | zapisane obszary z menu *Moje obszary* (wieloboki, koła, korytarze, bufory) |
+| `kolejka.sqlite` | folder danych | stan [kolejki zadań](../../kolejka-zadan/) zapisywany między uruchomieniami programu |
+| `*.mapotero-seria.json` | wskazany przez użytkownika | zapisane definicje serii map dla okna *Przygotuj serię map…* oraz CLI (`--seria`) |
 | `download\` | folder danych | domyślny folder sesji oraz podfoldery kolejnych pobrań (zob. [Sesje pobierania](../../sesje/)) |
 | `cache_katalogu\` | folder danych | lokalny bufor katalogu usług publicznych pobieranego w kreatorze serwerów |
 | `galeria_cache\` | `%LocalAppData%\MapoTero` | lokalny bufor miniaturek i opisów używany przy podglądzie próbek warstw w drzewie |

@@ -58,4 +58,59 @@ Public Class PowiazaniaEksportowTesty
         Assert.False(rejestr.SprobujZarejestrowacUdanyEksport("C:\brak.mbtiles", "MBTiles", {"C:\sesja"}))
     End Sub
 
+    <Fact>
+    Public Sub PobierzDlaSesji_WeryfikujeIstnienieIAktualnoscPlikowOrazWieleSesji()
+        Dim root = UtworzFolderTymczasowy()
+        Try
+            Dim konf = Path.Combine(root, "Konf")
+            Dim sesja1 = Path.Combine(root, "Sesja_1")
+            Dim sesja2 = Path.Combine(root, "Sesja_2")
+            Directory.CreateDirectory(sesja1)
+            Directory.CreateDirectory(sesja2)
+
+            Dim wynikAktualny = Path.Combine(root, "aktualny.mbtiles")
+            Dim wynikPodmieniony = Path.Combine(root, "podmieniony.tif")
+            Dim wynikUsuniety = Path.Combine(root, "usuniety.kmz")
+            File.WriteAllBytes(wynikAktualny, {1, 2, 3, 4})
+            File.WriteAllBytes(wynikPodmieniony, {5, 6, 7, 8})
+            File.WriteAllBytes(wynikUsuniety, {9, 10})
+
+            Dim rejestr As New RejestrPowiazanEksportow(konf)
+            Assert.True(rejestr.SprobujZarejestrowacUdanyEksport(wynikAktualny, "MBTiles", {sesja1, sesja2}))
+            Assert.True(rejestr.SprobujZarejestrowacUdanyEksport(wynikPodmieniony, "GeoTIFF", {sesja1}))
+            rejestr.ZapiszRecznePowiazanie(wynikUsuniety, "KMZ", {sesja1})
+
+            ' Podmiana jednego pliku i usunięcie drugiego po rejestracji
+            File.WriteAllBytes(wynikPodmieniony, {5, 6, 7, 8, 9, 10, 11})
+            File.Delete(wynikUsuniety)
+
+            Dim dlaSesji1 = rejestr.PobierzDlaSesji(sesja1)
+            Assert.Equal(3, dlaSesji1.Count)
+
+            Dim wAktualny = dlaSesji1.Single(Function(p) p.SciezkaWyniku.EndsWith("aktualny.mbtiles", StringComparison.OrdinalIgnoreCase))
+            Assert.True(wAktualny.CzyPlikWynikuIstnieje)
+            Assert.True(wAktualny.CzyPlikAktualny)
+            Assert.Equal(StatusPowiazaniaEksportu.Automatyczne, wAktualny.Status)
+
+            Dim wPodmieniony = dlaSesji1.Single(Function(p) p.SciezkaWyniku.EndsWith("podmieniony.tif", StringComparison.OrdinalIgnoreCase))
+            Assert.True(wPodmieniony.CzyPlikWynikuIstnieje)
+            Assert.False(wPodmieniony.CzyPlikAktualny)
+            Assert.Equal(StatusPowiazaniaEksportu.Niepotwierdzone, wPodmieniony.Status)
+
+            Dim wUsuniety = dlaSesji1.Single(Function(p) p.SciezkaWyniku.EndsWith("usuniety.kmz", StringComparison.OrdinalIgnoreCase))
+            Assert.False(wUsuniety.CzyPlikWynikuIstnieje)
+            Assert.False(wUsuniety.CzyPlikAktualny)
+            Assert.Equal(StatusPowiazaniaEksportu.Niepotwierdzone, wUsuniety.Status)
+
+            ' Druga sesja również widzi powiązany aktualny wynik
+            Dim dlaSesji2 = rejestr.PobierzDlaSesji(sesja2)
+            Assert.Single(dlaSesji2)
+            Assert.Equal(2, dlaSesji2(0).FolderySesjiZrodlowych.Count)
+            Assert.True(dlaSesji2(0).CzyPlikWynikuIstnieje)
+            Assert.True(dlaSesji2(0).CzyPlikAktualny)
+        Finally
+            If Directory.Exists(root) Then Directory.Delete(root, recursive:=True)
+        End Try
+    End Sub
+
 End Class

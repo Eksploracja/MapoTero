@@ -109,4 +109,86 @@ Public Class CzyszczenieBuforowTesty
         End Try
     End Sub
 
+    <Fact>
+    Public Sub PrzygotujPlan_FiltrujePoWoluminieINieMieszaDyskow()
+        Dim katMiniaturC = "C:\MapoTeroTest\miniatury"
+        Dim katGaleriiD = "D:\MapoTeroTest\galeria_cache"
+        Dim raport As New RaportSkanowaniaMap With {
+            .Pliki = {
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = Path.Combine(katMiniaturC, "m1.png"),
+                    .RozmiarBajty = 120,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.Biblioteka}
+                },
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = Path.Combine(katGaleriiD, "g1.webp"),
+                    .RozmiarBajty = 340,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.Galeria}
+                },
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = "C:\MapoTeroTest\roboczy.mapotero.tmp",
+                    .RozmiarBajty = 50,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.PlikTymczasowy}
+                },
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = "D:\MapoTeroTest\roboczy2.mapotero.tmp",
+                    .RozmiarBajty = 70,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.PlikTymczasowy}
+                }
+            }
+        }
+
+        Dim planC = CzyszczenieBuforow.PrzygotujPlan(
+            raport, katMiniaturC, katGaleriiD, True, True, False, True, korzenWoluminu:="C:\")
+        Assert.Equal(2, planC.Count)
+        Assert.All(planC, Sub(p) Assert.StartsWith("C:\", p.PelnaSciezka, StringComparison.OrdinalIgnoreCase))
+
+        Dim planD = CzyszczenieBuforow.PrzygotujPlan(
+            raport, katMiniaturC, katGaleriiD, True, True, False, True, korzenWoluminu:="d:")
+        Assert.Equal(2, planD.Count)
+        Assert.All(planD, Sub(p) Assert.StartsWith("D:\", p.PelnaSciezka, StringComparison.OrdinalIgnoreCase))
+
+        Dim planWszystkie = CzyszczenieBuforow.PrzygotujPlan(
+            raport, katMiniaturC, katGaleriiD, True, True, False, True)
+        Assert.Equal(4, planWszystkie.Count)
+    End Sub
+
+    <Fact>
+    Public Sub ObliczRozmiarDomyslnegoPlanu_ZgodnyZDomyslnymiRegulamiPerWolumin()
+        Dim katMiniaturC = "C:\MapoTeroTest\miniatury"
+        Dim katGaleriiD = "D:\MapoTeroTest\galeria_cache"
+        Dim raport As New RaportSkanowaniaMap With {
+            .Pliki = {
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = Path.Combine(katMiniaturC, "m1.png"),
+                    .RozmiarBajty = 250,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.Biblioteka}
+                },
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = Path.Combine(katGaleriiD, "g1.webp"),
+                    .RozmiarBajty = 400,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.Galeria}
+                },
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = "C:\MapoTeroTest\sesja\_kafle_wmts\k1.png",
+                    .RozmiarBajty = 900,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.KaflePomocnicze}
+                },
+                New WpisZeskanowanegoPliku With {
+                    .PelnaSciezka = "D:\MapoTeroTest\tmp.mapotero.tmp",
+                    .RozmiarBajty = 150,
+                    .Klasyfikacja = New WynikKlasyfikacjiPliku With {.Kategoria = KategoriaPlikuMapy.PlikTymczasowy}
+                }
+            }
+        }
+
+        Dim oczekiwanyC = CzyszczenieBuforow.PrzygotujPlan(raport, katMiniaturC, katGaleriiD, True, True, False, False, korzenWoluminu:="C:\").Sum(Function(p) p.RozmiarBajty)
+        Dim oczekiwanyD = CzyszczenieBuforow.PrzygotujPlan(raport, katMiniaturC, katGaleriiD, True, True, False, False, korzenWoluminu:="D:\").Sum(Function(p) p.RozmiarBajty)
+
+        Assert.Equal(250L, oczekiwanyC)
+        Assert.Equal(400L, oczekiwanyD)
+        Assert.Equal(oczekiwanyC, CzyszczenieBuforow.ObliczRozmiarDomyslnegoPlanu(raport, katMiniaturC, katGaleriiD, "C:\"))
+        Assert.Equal(oczekiwanyD, CzyszczenieBuforow.ObliczRozmiarDomyslnegoPlanu(raport, katMiniaturC, katGaleriiD, "D:\"))
+    End Sub
+
 End Class

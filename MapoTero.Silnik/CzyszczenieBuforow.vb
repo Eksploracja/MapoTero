@@ -48,14 +48,20 @@ Public NotInheritable Class CzyszczenieBuforow
                                          uwzglednijGalerie As Boolean,
                                          uwzglednijKafleWmts As Boolean,
                                          uwzglednijTymczasowe As Boolean,
-                                         Optional czySesjaZakonczonaINieaktywna As Func(Of String, Boolean) = Nothing) As List(Of KandydatDoCzyszczenia)
+                                         Optional czySesjaZakonczonaINieaktywna As Func(Of String, Boolean) = Nothing,
+                                         Optional korzenWoluminu As String = "") As List(Of KandydatDoCzyszczenia)
         If raport Is Nothing Then Throw New ArgumentNullException(NameOf(raport))
 
+        Dim filtrKorzenia = NormalizujKorzenWoluminu(korzenWoluminu)
         Dim sesjeZakonczone = If(czySesjaZakonczonaINieaktywna, Function(s As String) CzySesjaZakonczonaDomyslnie(s))
         Dim mapaSesji As New Dictionary(Of String, Boolean)(StringComparer.OrdinalIgnoreCase)
 
         Dim zrodla As New List(Of ZrodloKandydataCzyszczenia)(raport.Pliki.Count)
         For Each f In raport.Pliki
+            If filtrKorzenia <> "" AndAlso Not String.Equals(NormalizujKorzenWoluminu(f.PelnaSciezka), filtrKorzenia, StringComparison.OrdinalIgnoreCase) Then
+                Continue For
+            End If
+
             Dim czyZakonczona As Boolean = False
             If f.Klasyfikacja.Kategoria = KategoriaPlikuMapy.KaflePomocnicze Then
                 Dim folderSesji = ZnajdzNadrzednyFolderSesji(f.PelnaSciezka)
@@ -85,6 +91,45 @@ Public NotInheritable Class CzyszczenieBuforow
             uwzglednijGalerie,
             uwzglednijKafleWmts,
             uwzglednijTymczasowe)
+    End Function
+
+    ''' <summary>
+    ''' Wylicza rozmiar domyślnego planu czyszczenia („Do oczyszczenia”) dla wskazanego woluminu
+    ''' zgodnie z domyślnymi regułami okna czyszczenia (miniatury + galeria_cache, bez _kafle_wmts i tymczasowych).
+    ''' </summary>
+    Public Shared Function ObliczRozmiarDomyslnegoPlanu(raport As RaportSkanowaniaMap,
+                                                        katalogMiniaturBiblioteki As String,
+                                                        katalogGaleriiCache As String,
+                                                        Optional korzenWoluminu As String = "") As Long
+        If raport Is Nothing Then Return 0L
+        Dim plan = PrzygotujPlan(
+            raport,
+            katalogMiniaturBiblioteki,
+            katalogGaleriiCache,
+            uwzglednijMiniatury:=True,
+            uwzglednijGalerie:=True,
+            uwzglednijKafleWmts:=False,
+            uwzglednijTymczasowe:=False,
+            korzenWoluminu:=korzenWoluminu)
+        Return plan.Sum(Function(p) p.RozmiarBajty)
+    End Function
+
+    Public Shared Function NormalizujKorzenWoluminu(sciezka As String) As String
+        If String.IsNullOrWhiteSpace(sciezka) Then Return ""
+        Dim trimmed = sciezka.Trim()
+        If trimmed.Length = 2 AndAlso trimmed(1) = ":"c Then
+            Return trimmed.ToUpperInvariant() & Path.DirectorySeparatorChar
+        End If
+        Try
+            Dim korzen = Path.GetPathRoot(Path.GetFullPath(trimmed))
+            If String.IsNullOrEmpty(korzen) Then Return ""
+            If korzen.Length = 2 AndAlso korzen(1) = ":"c Then
+                korzen &= Path.DirectorySeparatorChar
+            End If
+            Return korzen
+        Catch
+            Return ""
+        End Try
     End Function
 
     ''' <summary>Wykonuje zatwierdzony plan czyszczenia z ponowną weryfikacją każdego pliku tuż przed usunięciem.</summary>

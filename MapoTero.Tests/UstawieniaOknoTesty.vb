@@ -49,11 +49,11 @@ Public Class UstawieniaOknoTesty
     Public Sub WTrakciePobieraniaDostepneTylkoUstawieniaWidoku()
         WOknie(True,
             Sub(f)
-                For Each nazwa In {"grpSesja", "grpKalibracja", "grpPobieranie", "grpWmts",
+                For Each nazwa In {"grpSesja", "grpKalibracja", "grpPobieranie",
                                    "chkSiatkaSegmentow", "btnPrzywroc"}
                     Assert.False(K(f, nazwa).Enabled, nazwa & " powinno być wyłączone w trakcie pobierania")
                 Next
-                For Each nazwa In {"chkKursorISrodek", "chkKursorWgs", "chkZaznaczenieWgs", "cmbUkladDomyslny", "btnOK", "btnAnuluj"}
+                For Each nazwa In {"chkPokazWyborStartu", "chkKursorWgs", "chkZaznaczenieWgs", "cmbUkladDomyslny", "btnOK", "btnAnuluj"}
                     Assert.True(K(f, nazwa).Enabled, nazwa & " powinno być dostępne w trakcie pobierania")
                 Next
                 Assert.Contains("trwa pobieranie", f.Text)
@@ -77,6 +77,8 @@ Public Class UstawieniaOknoTesty
             Sub(f)
                 Assert.Equal("grpPobieranie", K(f, "nudJakoscWmts").Parent.Name)
                 Assert.Equal("grpPobieranie", K(f, "lblJakoscWmts").Parent.Name)
+                Assert.Equal("grpPobieranie", K(f, "chkZachowajKafle").Parent.Name)
+                Assert.Equal("grpNowaSesja", K(f, "chkPokazWyborStartu").Parent.Name)
                 Dim bledy As New List(Of String)
                 Dim ramki As New List(Of Control)
                 For Each c As Control In f.Controls
@@ -118,7 +120,8 @@ Public Class UstawieniaOknoTesty
     Public Sub UsunieteOpcjeNieWystepujaWOknie()
         WOknie(False,
             Sub(f)
-                For Each nazwa In {"chkPowyzejOstatniego", "chkZamienXY", "grpZaawansowane", "chkEdycjaXY"}
+                For Each nazwa In {"chkPowyzejOstatniego", "chkZamienXY", "grpZaawansowane", "chkEdycjaXY",
+                                   "chkKursorISrodek", "grpWmts"}
                     Assert.Empty(f.Controls.Find(nazwa, True))
                 Next
             End Sub)
@@ -152,6 +155,56 @@ Public Class UstawieniaOknoTesty
         Finally
             IO.File.Delete(plik)
         End Try
+    End Sub
+
+End Class
+
+''' <summary>Testy logiki ustawień programu (bez otwierania okna WinForms - uruchamiane w szybkim zestawie).</summary>
+Public Class UstawieniaProgramuLogikaTesty
+
+    <Fact>
+    Public Sub KursorISrodekMapy_ZawszeWlaczonyMimoStaregoLastsettings()
+        Dim plik = IO.Path.GetTempFileName()
+        Try
+            IO.File.WriteAllText(plik, "kursor_i_srodek" & vbCrLf & "False" & vbCrLf)
+            Dim u As New MapoTero.UstawieniaProgramu()
+            u.Wczytaj(plik)
+            Assert.True(u.KursorISrodekMapy)
+            u.Zapisz(plik)
+            Assert.Contains("kursor_i_srodek" & vbCrLf & "True", IO.File.ReadAllText(plik))
+        Finally
+            IO.File.Delete(plik)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub PrzywrocDomyslne_ResetujeKorektePaneleIWyborStartu()
+        Dim u As New MapoTero.UstawieniaProgramu() With {
+            .KorektaWlaczona = True,
+            .KorektaProfil = MapoTero.Core.ProfilKorektyRastra.Wlasny,
+            .KorektaGamma = 1.2,
+            .SzerokoscPanelu = 420,
+            .WysokoscWybranych = 180,
+            .WysokoscZakladek = 220,
+            .OstatniEksport = MapoTero.Core.RodzajEksportu.Kmz,
+            .PokazWyborStartu = True
+        }
+        u.PrzywrocDomyslne()
+        Assert.False(u.KorektaWlaczona)
+        Assert.Equal(MapoTero.Core.ProfilKorektyRastra.Brak, u.KorektaProfil)
+        Assert.Equal(0.75, u.KorektaGamma, 6)
+        Assert.Equal(0, u.SzerokoscPanelu)
+        Assert.Equal(0, u.WysokoscWybranych)
+        Assert.Equal(0, u.WysokoscZakladek)
+        Assert.Equal(MapoTero.Core.RodzajEksportu.MBTiles, u.OstatniEksport)
+        Assert.False(u.PokazWyborStartu)
+    End Sub
+
+    <Fact>
+    Public Sub PrzykladNazwySegmentu_DlaWszystkichStylowNumeracji()
+        Assert.Equal("_03_12.jpg", MapoTero.Core.Siatka.PrzykladNazwySegmentu("_", MapoTero.Core.StylNumeracji.WierszKolumna, "jpg"))
+        Assert.Equal("mapa_07.png", MapoTero.Core.Siatka.PrzykladNazwySegmentu("mapa_", MapoTero.Core.StylNumeracji.KolejnyDwucyfrowy, ".png"))
+        Assert.Equal("7.tif", MapoTero.Core.Siatka.PrzykladNazwySegmentu("", MapoTero.Core.StylNumeracji.Kolejny, "tif"))
     End Sub
 
 End Class

@@ -92,7 +92,7 @@ Partial Public Class Form1
         If def Is Nothing Then Return
         Dim sciezkaObszarow = Program.SciezkaPlikuStanu("moje_obszary.json")
         Dim zapisane = If(File.Exists(sciezkaObszarow), MojeObszary.Wczytaj(sciezkaObszarow), New System.Collections.Generic.List(Of ZapisanyObszar)())
-        Using dlg As New FormSeriaMap(def, zapisane)
+        Using dlg As New FormSeriaMap(def, zapisane, ZrodlaMapSesji())
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 For Each zad In dlg.PlanowaneZadania
                     KolejkaSesjiService.Instancja.DodajZadanie(zad)
@@ -101,6 +101,21 @@ Partial Public Class Form1
             End If
         End Using
     End Sub
+
+    ''' <summary>
+    ''' Folder zadania dodawanego do kolejki: bieżący folder tylko wtedy, gdy zawiera sesję o tych samych parametrach (wznowienie),
+    ''' w pozostałych przypadkach nowy podfolder w download. Folderu nie tworzy i nie zmienia bieżącej sesji.
+    ''' </summary>
+    Private Function FolderSesjiDlaKolejki() As String
+        Dim biezacy = FolderSesji
+        If Not String.IsNullOrWhiteSpace(biezacy) AndAlso File.Exists(Path.Combine(biezacy, "conf.txt")) Then
+            Dim opis As String = ""
+            If SegmentyInnejSesji(FolderZUkosnikiem(biezacy), opis) = 0 AndAlso opis = "" Then Return biezacy
+        End If
+        Dim skrot = IdentyfikatorBiezacychWarstw()
+        Return Path.Combine(Program.FolderDownload(),
+                            KonfiguracjaSesji.ProponowanaNazwaFolderuSesji(If(Not String.IsNullOrWhiteSpace(skrot), skrot, ZbiorMap), Date.Now))
+    End Function
 
     ''' <summary>
     ''' Tworzy niezależną definicję zadania kolejki z bieżącego stanu okna głównego (bez modyfikowania sesji na dysku).
@@ -117,9 +132,7 @@ Partial Public Class Form1
         End If
 
         Dim zrodlaSesji = ZrodlaMapSesji()
-        Dim folderSesji = If(String.IsNullOrWhiteSpace(Ustawienia.FolderSegmentow),
-                             Path.Combine(Program.FolderDownload(), "kolejka_" & DateTime.Now.ToString("yyyyMMdd_HHmmss")),
-                             Ustawienia.FolderSegmentow)
+        Dim folderSesji = FolderSesjiDlaKolejki()
         Dim folderWyniku = If(String.IsNullOrWhiteSpace(Ustawienia.FolderWynikowy),
                               Program.FolderDownload(),
                               Ustawienia.FolderWynikowy)
@@ -140,9 +153,7 @@ Partial Public Class Form1
         If biezacyObszar IsNot Nothing AndAlso biezacyObszar.Poprawny Then
             Dim plan = PlanSegmentowObszaru.Utworz(biezacyObszar, siatka, Ustawienia.Uklad)
             identyfikatorPlanu = plan.IdentyfikatorPlanu
-            If biezacyObszar.Rodzaj = RodzajObszaruPobierania.Poligon OrElse
-               biezacyObszar.Rodzaj = RodzajObszaruPobierania.Kolo OrElse
-               biezacyObszar.Rodzaj = RodzajObszaruPobierania.Punkty Then
+            If biezacyObszar.Rodzaj <> RodzajObszaruPobierania.Prostokat Then
                 geometriaJson = GeometriaSesji.DoJson(biezacyObszar)
             End If
         End If
@@ -176,26 +187,7 @@ Partial Public Class Form1
         For Each w In _zestaw.Warstwy
             Dim src As PlikWarstw = Nothing
             If Not String.IsNullOrWhiteSpace(w.Zbior) Then zrodlaSesji.TryGetValue(w.Zbior, src)
-            def.Warstwy.Add(New WarstwaZadaniaKolejki With {
-                .Zbior = If(w.Zbior, ""),
-                .Nazwa = If(w.Nazwa, ""),
-                .Adres = If(w.Adres, ""),
-                .Krycie = w.Krycie,
-                .TrybMieszania = w.TrybMieszania.ToString(),
-                .FormatObrazu = If(src IsNot Nothing, src.FormatObrazu, def.Pobieranie.FormatObrazu),
-                .TypUslugi = If(src IsNot Nothing, src.Typ, TypUslugiMapowej.Nieznana),
-                .Subdomeny = If(src IsNot Nothing AndAlso src.Subdomeny.Count > 0, String.Join(",", src.Subdomeny), ""),
-                .ZMin = If(src IsNot Nothing, src.ZMin, 0),
-                .ZMax = If(src IsNot Nothing, src.ZMax, 0),
-                .RozmiarKafla = If(src IsNot Nothing, src.RozmiarKafla, 0),
-                .Nakladka = src IsNot Nothing AndAlso src.Nakladka,
-                .OdstepMs = If(src IsNot Nothing, src.OdstepMs, 0),
-                .MaksWatkow = If(src IsNot Nothing, src.MaksWatkow, 0),
-                .Referer = If(src?.Referer, ""),
-                .Atrybucja = If(src?.Atrybucja, ""),
-                .MaksRozmiarSegmentu = If(src IsNot Nothing, src.MaksRozmiarSegmentu, 0),
-                .IgnorujSsl = src IsNot Nothing AndAlso src.IgnorujSsl
-            })
+            def.Warstwy.Add(WarstwaZadaniaKolejki.ZeZrodla(w.Zbior, w.Nazwa, w.Adres, w.Krycie, w.TrybMieszania, src, def.Pobieranie.FormatObrazu))
         Next
 
         def.Eksport = New ParametryEksportuKolejki With {

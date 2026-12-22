@@ -11,16 +11,8 @@ Imports System.Collections.Generic
 Imports System.IO
 Imports System.Linq
 Imports System.Text.Json
+Imports System.Text.Json.Serialization
 Imports MapoTero.Core
-
-''' <summary>Status powiązania gotowej mapy z sesjami źródłowymi.</summary>
-Public Enum StatusPowiazaniaEksportu
-    Automatyczne = 0
-    Reczne = 1
-    Niepotwierdzone = 2
-    BrakPowiazania = 3
-    SesjaNiedostepna = 4
-End Enum
 
 ''' <summary>Trwały wpis relacji wiele-do-wielu między gotowym wynikiem eksportu a sesjami źródłowymi.</summary>
 Public NotInheritable Class PowiazanieEksportu
@@ -33,6 +25,14 @@ Public NotInheritable Class PowiazanieEksportu
     Public Property FolderySesjiZrodlowych As New List(Of String)()
     Public Property Status As StatusPowiazaniaEksportu = StatusPowiazaniaEksportu.Automatyczne
     Public Property DataUtworzeniaUtc As DateTime = DateTime.UtcNow
+
+    ''' <summary>Wynik weryfikacji na dysku podczas odczytu (niezapisywany w JSON).</summary>
+    <JsonIgnore>
+    Public Property CzyPlikWynikuIstnieje As Boolean = True
+
+    ''' <summary>Czy plik wynikowy istnieje i zgadza się z zarejestrowanym rozmiarem oraz czasem modyfikacji.</summary>
+    <JsonIgnore>
+    Public Property CzyPlikAktualny As Boolean = True
 End Class
 
 ''' <summary>
@@ -121,30 +121,45 @@ Public NotInheritable Class RejestrPowiazanEksportow
         Next
     End Sub
 
-    ''' <summary>Zwraca powiązanie dla wyniku wraz z weryfikacją, czy plik nie został podmieniony od czasu rejestracji.</summary>
+    ''' <summary>Zwraca powiązanie dla wyniku wraz z weryfikacją, czy plik istnieje i nie został podmieniony od czasu rejestracji.</summary>
     Public Function PobierzDlaWyniku(sciezkaWyniku As String) As PowiazanieEksportu
         Dim zWynik = ZarzadcaLokalizacji.NormalizujSciezke(sciezkaWyniku)
         Dim wpis = WczytajWszystkie().FirstOrDefault(
             Function(p) String.Equals(ZarzadcaLokalizacji.NormalizujSciezke(p.SciezkaWyniku), zWynik, StringComparison.OrdinalIgnoreCase))
         If wpis Is Nothing Then Return Nothing
-
-        If File.Exists(zWynik) Then
-            Dim fi As New FileInfo(zWynik)
-            If fi.Length <> wpis.RozmiarWynikuBajty OrElse fi.LastWriteTimeUtc <> wpis.ModyfikacjaWynikuUtc Then
-                wpis.Status = StatusPowiazaniaEksportu.Niepotwierdzone
-            ElseIf wpis.FolderySesjiZrodlowych.Count > 0 AndAlso Not wpis.FolderySesjiZrodlowych.All(AddressOf Directory.Exists) Then
-                wpis.Status = StatusPowiazaniaEksportu.SesjaNiedostepna
-            End If
-        End If
-        Return wpis
+        Return ZweryfikujWpis(wpis)
     End Function
 
-    ''' <summary>Zwraca listę wyników powiązanych z podanym folderem sesji.</summary>
+    ''' <summary>Zwraca listę wyników powiązanych z podanym folderem sesji wraz z weryfikacją istnienia i aktualności plików wynikowych.</summary>
     Public Function PobierzDlaSesji(folderSesji As String) As List(Of PowiazanieEksportu)
         Dim zSesja = ZarzadcaLokalizacji.NormalizujSciezke(folderSesji)
         Return WczytajWszystkie() _
             .Where(Function(p) p.FolderySesjiZrodlowych.Any(Function(s) String.Equals(ZarzadcaLokalizacji.NormalizujSciezke(s), zSesja, StringComparison.OrdinalIgnoreCase))) _
+            .Select(AddressOf ZweryfikujWpis) _
             .ToList()
+    End Function
+
+    Private Shared Function ZweryfikujWpis(wpis As PowiazanieEksportu) As PowiazanieEksportu
+        If wpis Is Nothing Then Return Nothing
+        Dim zWynik = ZarzadcaLokalizacji.NormalizujSciezke(wpis.SciezkaWyniku)
+        If File.Exists(zWynik) Then
+            wpis.CzyPlikWynikuIstnieje = True
+            Dim fi As New FileInfo(zWynik)
+            If fi.Length <> wpis.RozmiarWynikuBajty OrElse fi.LastWriteTimeUtc <> wpis.ModyfikacjaWynikuUtc Then
+                wpis.CzyPlikAktualny = False
+                wpis.Status = StatusPowiazaniaEksportu.Niepotwierdzone
+            Else
+                wpis.CzyPlikAktualny = True
+                If wpis.FolderySesjiZrodlowych.Count > 0 AndAlso Not wpis.FolderySesjiZrodlowych.All(AddressOf Directory.Exists) Then
+                    wpis.Status = StatusPowiazaniaEksportu.SesjaNiedostepna
+                End If
+            End If
+        Else
+            wpis.CzyPlikWynikuIstnieje = False
+            wpis.CzyPlikAktualny = False
+            wpis.Status = StatusPowiazaniaEksportu.Niepotwierdzone
+        End If
+        Return wpis
     End Function
 
     Private Function ZapiszWpis(sciezkaWyniku As String,

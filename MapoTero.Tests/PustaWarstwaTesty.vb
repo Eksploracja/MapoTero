@@ -78,6 +78,18 @@ Public Class PustaWarstwaTesty
     End Sub
 
     <Fact>
+    Public Sub BladTekstuPrzerw_Walidacja()
+        Assert.Equal("", PustaWarstwa.BladTekstuPrzerw(""))
+        Assert.Equal("", PustaWarstwa.BladTekstuPrzerw("   "))
+        Assert.Equal("", PustaWarstwa.BladTekstuPrzerw("30; 120; 300"))
+        Assert.Equal("", PustaWarstwa.BladTekstuPrzerw("0, 60 3600"))
+        Assert.NotEqual("", PustaWarstwa.BladTekstuPrzerw("30; abc"))
+        Assert.NotEqual("", PustaWarstwa.BladTekstuPrzerw("-5"))
+        Assert.NotEqual("", PustaWarstwa.BladTekstuPrzerw("3601"))
+        Assert.NotEqual("", PustaWarstwa.BladTekstuPrzerw("1;2;3;4;5;6;7;8;9;10;11"))
+    End Sub
+
+    <Fact>
     Public Sub Opis_WarstwaILiczbaSegmentow()
         Dim lista As New List(Of PustaWarstwaSegmentu) From {
             New PustaWarstwaSegmentu With {.Wiersz = 1, .Kolumna = 1, .Warstwa = "Raster_10_1965"},

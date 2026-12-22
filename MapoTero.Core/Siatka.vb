@@ -237,6 +237,17 @@ Public Class Siatka
         Return prefiks & "_" & (CLng(kolumna - 1) * BokSegmentuPx).ToString(ci) & "_" & (CLng(wiersz - 1) * BokSegmentuPx).ToString(ci)
     End Function
 
+    ''' <summary>Przykładowa nazwa pliku segmentu (np. "_03_12.jpg") do podglądu w oknie Ustawienia.</summary>
+    Public Shared Function PrzykladNazwySegmentu(prefiks As String, styl As StylNumeracji, rozszerzenie As String) As String
+        Dim p As String = If(prefiks, "")
+        Dim roz As String = If(String.IsNullOrWhiteSpace(rozszerzenie), "jpg", rozszerzenie.Trim().TrimStart("."c))
+        Select Case styl
+            Case StylNumeracji.KolejnyDwucyfrowy : Return p & "07." & roz
+            Case StylNumeracji.Kolejny : Return p & "7." & roz
+            Case Else : Return p & "03_12." & roz
+        End Select
+    End Function
+
     ''' <summary>Styl numeracji z tekstu zapisanego w plikach ustawień.</summary>
     Public Shared Function StylZTekstu(tekst As String) As StylNumeracji
         Select Case tekst

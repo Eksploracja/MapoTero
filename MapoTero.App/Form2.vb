@@ -35,7 +35,7 @@ Public Class Form2
     Private Sub Form2_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         StylOkien.StylDialogu(Me, btnOK)
         ' „Pomoc” skrajnie z lewej jak w innych oknach, „Przywróć domyślne…” zaraz za nim (dawniej odwrotnie).
-        Dim pomoc = PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Ustawienia, 12, 387)
+        Dim pomoc = PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Ustawienia, 12, 383)
         btnPrzywroc.Left = pomoc.Right + pomoc.Height \ 3
     End Sub
 
@@ -59,20 +59,21 @@ Public Class Form2
         _wypelnianie = True
         Try
             Dim u = Ustawienia
-            'sesja (format segmentów i przezroczystość są w karcie Parametry segmentów okna głównego)
-            txtPrefiks.Text = u.Prefiks
-            cmbNumeracja.SelectedItem = UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(u.Numeracja))
-            If cmbNumeracja.SelectedIndex < 0 Then cmbNumeracja.SelectedIndex = 0
+            'start i nowa sesja
             cmbUkladDomyslny.SelectedItem = u.UkladDomyslny
+            chkPokazWyborStartu.Checked = u.PokazWyborStartu
             'widok okna głównego
-            chkKursorISrodek.Checked = u.KursorISrodekMapy
             chkKursorWgs.Checked = u.KursorWgs84
             chkZaznaczenieWgs.Checked = u.ZaznaczenieWgs84
             chkSiatkaSegmentow.Checked = u.SiatkaSegmentowNaMapie
+            'nazwy plików segmentów (format segmentów i przezroczystość są w karcie Parametry segmentów okna głównego)
+            txtPrefiks.Text = u.Prefiks
+            cmbNumeracja.SelectedItem = UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(u.Numeracja))
+            If cmbNumeracja.SelectedIndex < 0 Then cmbNumeracja.SelectedIndex = 0
             'pliki kalibracji
-            chkMap.Checked = u.PlikMap
-            chkKml.Checked = u.PlikKml
             chkWorldFile.Checked = u.PlikWorldFile
+            chkKml.Checked = u.PlikKml
+            chkMap.Checked = u.PlikMap
             chkTab.Checked = u.PlikTab
             chkWldPoints.Checked = u.PlikWldPoints
             chkGmi.Checked = u.PlikGmi
@@ -87,7 +88,30 @@ Public Class Form2
         Finally
             _wypelnianie = False
         End Try
+        OdswiezPrzykladNazwy()
         UstawBlokadePobierania()
+    End Sub
+
+    Private Sub txtPrefiks_TextChanged(sender As Object, e As EventArgs) Handles txtPrefiks.TextChanged
+        If Not _wypelnianie Then OdswiezPrzykladNazwy()
+    End Sub
+
+    Private Sub cmbNumeracja_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbNumeracja.SelectedIndexChanged
+        If Not _wypelnianie Then OdswiezPrzykladNazwy()
+    End Sub
+
+    ''' <summary>Aktualizuje podgląd przykładowej nazwy pliku segmentu (lub sygnalizuje błędny przedrostek).</summary>
+    Private Sub OdswiezPrzykladNazwy()
+        Dim blad As String = KonfiguracjaSesji.BladPrzedrostka(txtPrefiks.Text)
+        If blad <> "" Then
+            lblPrzykladNazwy.ForeColor = Color.Firebrick
+            lblPrzykladNazwy.Text = "Niepoprawny przedrostek nazwy pliku"
+            Exit Sub
+        End If
+        Dim indeks As Integer = If(cmbNumeracja.SelectedIndex >= 0, cmbNumeracja.SelectedIndex, 0)
+        Dim styl = Siatka.StylZTekstu(UstawieniaProgramu.StyleNumeracji(indeks))
+        lblPrzykladNazwy.ForeColor = SystemColors.GrayText
+        lblPrzykladNazwy.Text = "Przykład: " & Siatka.PrzykladNazwySegmentu(txtPrefiks.Text, styl, Ustawienia.Rozszerzenie)
     End Sub
 
     ''' <summary>
@@ -97,7 +121,7 @@ Public Class Form2
     ''' </summary>
     Private Sub UstawBlokadePobierania()
         Dim pobieranie As Boolean = TrwaPobieranie
-        For Each c As Control In New Control() {grpSesja, grpKalibracja, grpPobieranie, grpWmts,
+        For Each c As Control In New Control() {grpSesja, grpKalibracja, grpPobieranie,
                                                 chkSiatkaSegmentow, btnPrzywroc}
             c.Enabled = Not pobieranie
         Next
@@ -149,14 +173,24 @@ Public Class Form2
             Exit Sub
         End If
 
-        'sesja (zapisywana w conf.txt przy rozpoczęciu pobierania; format i przezroczystość zmieniane w oknie głównym)
-        u.Prefiks = txtPrefiks.Text
-        If cmbNumeracja.SelectedIndex >= 0 Then u.Numeracja = UstawieniaProgramu.StyleNumeracji(cmbNumeracja.SelectedIndex)
+        Dim bladPrzerw As String = PustaWarstwa.BladTekstuPrzerw(txtPustePrzerwy.Text)
+        If bladPrzerw <> "" Then
+            MessageBox.Show(Me, bladPrzerw, "Ustawienia", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
+            txtPustePrzerwy.Focus()
+            txtPustePrzerwy.SelectAll()
+            Exit Sub
+        End If
+
+        'start i nowa sesja
         Dim uklad = TryCast(cmbUkladDomyslny.SelectedItem, UkladWspolrzednych)
         If uklad IsNot Nothing Then u.UkladDomyslny = uklad
+        u.PokazWyborStartu = chkPokazWyborStartu.Checked
+
+        'nazwy plików segmentów (zapisywane w conf.txt przy rozpoczęciu pobierania; format i przezroczystość zmieniane w oknie głównym)
+        u.Prefiks = txtPrefiks.Text
+        If cmbNumeracja.SelectedIndex >= 0 Then u.Numeracja = UstawieniaProgramu.StyleNumeracji(cmbNumeracja.SelectedIndex)
 
         'widok okna głównego
-        u.KursorISrodekMapy = chkKursorISrodek.Checked
         u.KursorWgs84 = chkKursorWgs.Checked
         u.ZaznaczenieWgs84 = chkZaznaczenieWgs.Checked
         Dim bylaSiatka As Boolean = u.SiatkaSegmentowNaMapie
@@ -164,7 +198,6 @@ Public Class Form2
         If bylaSiatka <> u.SiatkaSegmentowNaMapie AndAlso Form1.SiatkaWidoczna Then
             Form1.OdswiezSiatke()
         End If
-        Form1.UstawWidokWspolrzednych(u.KursorISrodekMapy)
         Form1.UstawWidokZaznaczeniaWgs(u.ZaznaczenieWgs84)
 
         'pliki kalibracji segmentów

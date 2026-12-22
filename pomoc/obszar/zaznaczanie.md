@@ -131,6 +131,23 @@ XY z klawiatury i w trakcie pobierania narożniki oznaczone są zwykłymi pinezk
 
 ---
 
+## Rysowanie szkicu i Moje obszary
+
+Z menu **Zmień ▾** w karcie *Obszar pobierania* uruchomisz szkicowanie własnego obszaru bezpośrednio na mapie podglądu. Zapisany obszar trafia do pliku `obszar.json` w folderze sesji razem z `conf.txt`, więc po ponownym otwarciu sesji siatka segmentów odpowiada dokładnie temu samemu kształtowi.
+
+Dostępne kształty szkicu:
+
+* **Wielobok:** klikaj kolejne wierzchołki na mapie. Przycisk **+ Część** dodaje osobny fragment, a **+ Wykluczenie** wycina otwór wewnątrz obszaru (na przykład jezioro albo teren wyłączony z pobierania).
+* **Ręczny korytarz:** wyznacz łamaną trasę i podaj szerokość pasa w polu *Promień / pas (m)*.
+* **Koło:** wskaż środek i ustaw promień.
+* **Punkty buforowe:** klikaj punkty na mapie albo zaimportuj punkty z pliku GPX. Wokół każdego punktu powstanie osobny okrąg o podanym promieniu.
+
+W trakcie rysowania możesz cofnąć ostatni krok przyciskiem **Cofnij**. Kliknięcie **Zastosuj** zatwierdza obszar i przelicza siatkę segmentów.
+
+Aby wielokrotnie pobierać różne mapy dla tego samego terenu, zapisz wyznaczony prostokąt albo szkic w menu **Moje obszary**. Geometrie są przechowywane w pliku `moje_geometrie.json` w folderze danych programu.
+
+---
+
 ## Cofnięcie zmiany
 
 Naciśnięcie <kbd>Esc</kbd> **w trakcie** przeciągania uchwytu anuluje zmianę: zasięg wraca do stanu sprzed

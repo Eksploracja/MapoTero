@@ -51,6 +51,13 @@ Skrócony opis obsługi znajdziesz również bezpośrednio w programie (menu *Po
 | podkład rastrowy i siatkę do rysunku w AutoCAD, BricsCAD, ZWCAD (DXF, SCR, LISP) | [Eksport do CAD](cad/) |
 | mapy z serwera, którego nie ma na liście (albo z wykazu powiatów i gmin EZiUDP) | [Dodawanie serwerów map](serwery/) |
 | rozwiązać problem lub wyjaśnić błąd pobierania | [Problemy i najczęstsze pytania](problemy/) |
+| przypiąć ulubione warstwy, przejrzeć ostatnio używane i sprawdzić działanie serwera | [Okno główne: Katalog warstw](okno-glowne/#katalog-map-i-lista-warstw) |
+| narysować własny wielobok (z wykluczeniami), koło, korytarz lub bufory punktów | [Wybór obszaru](obszar/) |
+| przeglądać pobrane sesje, mapy zasięgów i wyczyścić bufory dyskowe | [Moje mapy i miejsce na dysku](moje-mapy/) |
+| uruchomić wiele pobrań i eksportów po kolei albo przygotować serię map | [Kolejka zadań i serie map](kolejka-zadan/) |
+| wyeksportować georeferencyjny PDF (GeoPDF ISO 32000) dla Avenza Maps i QGIS | [Wybór formatu: GeoPDF](eksport/formaty/#geopdf-iso-32000) |
+| wypalić własne pliki GPX, KML, GeoJSON, GeoPackage i notatki na mapie | [Nakładki wektorowe](eksport/nakladki-wektorowe/) |
+| obejrzeć zapisany plik MBTiles bez internetu | [Okno główne: pasek menu](okno-glowne/#pasek-menu) |
 
 ---
 

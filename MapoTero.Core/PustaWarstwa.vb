@@ -82,6 +82,25 @@ Public NotInheritable Class PustaWarstwa
         Return wynik.ToArray()
     End Function
 
+    ''' <summary>
+    ''' Walidacja pola przerw ponawiania pustych warstw w oknie Ustawienia. Pusty tekst jest poprawny (wyłącza rundy).
+    ''' Zwraca komunikat błędu albo pusty łańcuch, gdy wpis jest poprawny.
+    ''' </summary>
+    Public Shared Function BladTekstuPrzerw(tekst As String) As String
+        If String.IsNullOrWhiteSpace(tekst) Then Return ""
+        Dim czesci = tekst.Split({";"c, ","c, " "c}, StringSplitOptions.RemoveEmptyEntries)
+        If czesci.Length > 10 Then
+            Return "Można podać najwyżej 10 przerw ponawiania pustych warstw (np. 30; 120; 300)."
+        End If
+        For Each czesc In czesci
+            Dim v As Integer
+            If Not Integer.TryParse(czesc.Trim(), Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture, v) OrElse v < 0 OrElse v > 3600 Then
+                Return $"Niepoprawna wartość „{czesc}" & ChrW(&H201D) & " w przerwach ponawiania pustych warstw. Wpisz liczby całkowite od 0 do 3600 (sekundy), np. 30; 120; 300, albo zostaw pole puste."
+            End If
+        Next
+        Return ""
+    End Function
+
     ''' <summary>Tekst przerw do ustawień i pola okna, np. "30; 120; 300".</summary>
     Public Shared Function TekstPrzerw(przerwy As IEnumerable(Of Integer)) As String
         If przerwy Is Nothing Then Return ""

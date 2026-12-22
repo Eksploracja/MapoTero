@@ -34,6 +34,10 @@ Friend NotInheritable Class SesjaEksportu
     ''' <summary>Odczyt sesji z folderu: conf.txt i lista istniejących segmentów. Nothing i opis błędu, gdy się nie udało.</summary>
     Public Shared Function Odczytaj(folder As String, ByRef blad As String) As SesjaEksportu
         blad = ""
+        If String.IsNullOrWhiteSpace(folder) Then
+            blad = "W tym folderze nie ma zapisanej sesji MapoTero. Wskaż folder pobranej mapy."
+            Return Nothing
+        End If
         Dim plik As String = folder & "conf.txt"
         If File.Exists(plik) = False Then
             blad = "W tym folderze nie ma zapisanej sesji MapoTero. Wskaż folder pobranej mapy."

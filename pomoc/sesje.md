@@ -35,6 +35,8 @@ Możesz także zapisać sesję w wybranym przez siebie miejscu na dysku (*Sesja 
 | `conf.txt` | przy zapisie sesji i starcie pobierania | pełna konfiguracja sesji (zasięg, warstwy, układ, format, data) |
 | `koordynaty.txt` | przy starcie pobierania | lista wszystkich segmentów z adresami zapytań i narożnikami |
 | `korytarz.txt` | gdy włączono obszar wzdłuż trasy | geometria trasy i szerokość pasa korytarza |
+| `obszar.json` | gdy narysowano wielobok, koło, korytarz lub bufory | pełna geometria obszaru pobierania (części, wykluczenia, promienie) |
+| `powiazania.json` | po eksporcie z sesji | dwustronne powiązania sesji z wyeksportowanymi plikami map (używane w *Moich mapach*) |
 | `error.txt` | w trakcie lub po błędach pobierania | wykaz brakujących segmentów z przyczyną błędu (znika po kompletnym pobraniu) |
 | `_kafle_wmts\` | usługi WMTS / XYZ / TMS | bufor pobranych kafli (domyślnie usuwany po komplecie segmentów) |
 | `_scalone_segmenty_…`, `<nazwa sesji>.mbtiles` (i inne formaty eksportu), `_cad_…` | po scaleniu lub eksporcie | pliki wynikowe utworzone z tej sesji |

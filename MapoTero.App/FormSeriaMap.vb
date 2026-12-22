@@ -45,12 +45,13 @@ Friend NotInheritable Class FormSeriaMap
     <DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
     Public ReadOnly Property PlanowaneZadania As New List(Of DefinicjaZadaniaKolejki)
 
-    Friend Sub New(biezaceZadanie As DefinicjaZadaniaKolejki, zapisaneObszary As IEnumerable(Of ZapisanyObszar))
+    Friend Sub New(biezaceZadanie As DefinicjaZadaniaKolejki, zapisaneObszary As IEnumerable(Of ZapisanyObszar),
+                   Optional zrodlaMap As IDictionary(Of String, PlikWarstw) = Nothing)
         If biezaceZadanie Is Nothing Then Throw New ArgumentNullException(NameOf(biezaceZadanie))
         _biezaceZadanie = biezaceZadanie.Kopia()
 
         _obszary = ZbudujListeObszarow(biezaceZadanie, zapisaneObszary)
-        _wariantyStylow = ZbudujWariantyStylow(biezaceZadanie)
+        _wariantyStylow = ZbudujWariantyStylow(biezaceZadanie, zrodlaMap)
 
         Text = "Przygotuj serię map"
         StartPosition = FormStartPosition.CenterParent
@@ -74,19 +75,14 @@ Friend NotInheritable Class FormSeriaMap
         If zapisane IsNot Nothing Then
             For Each o In zapisane
                 If o Is Nothing OrElse o.Zasieg.XGora <= o.Zasieg.XDol OrElse o.Zasieg.YPrawy <= o.Zasieg.YLewy Then Continue For
-                Dim par = biezace.Obszar.Kopia()
-                par.KodEpsg = If(o.Epsg > 0, o.Epsg, par.KodEpsg)
-                par.XDol = o.Zasieg.XDol
-                par.XGora = o.Zasieg.XGora
-                par.YLewy = o.Zasieg.YLewy
-                par.YPrawy = o.Zasieg.YPrawy
-                lista.Add(New PozycjaObszaruSerii With {.Nazwa = o.Nazwa, .Obszar = par})
+                lista.Add(New PozycjaObszaruSerii With {.Nazwa = o.Nazwa, .Obszar = PlanSeriiMap.ObszarZapisany(biezace.Obszar, o)})
             Next
         End If
         Return lista
     End Function
 
-    Private Shared Function ZbudujWariantyStylow(biezace As DefinicjaZadaniaKolejki) As List(Of PozycjaStyluSerii)
+    Private Shared Function ZbudujWariantyStylow(biezace As DefinicjaZadaniaKolejki,
+                                                 zrodlaMap As IDictionary(Of String, PlikWarstw)) As List(Of PozycjaStyluSerii)
         Dim warianty As New List(Of PozycjaStyluSerii)
         Dim biezacyStyl As New PozycjaStyluSerii With {
             .Nazwa = "Bieżąca kompozycja",
@@ -105,8 +101,22 @@ Friend NotInheritable Class FormSeriaMap
         ' 4D.1: Wbudowane szablony map (SzablonyMap) oraz style własne użytkownika (SzablonyWlasne).
         Try
             Dim szablony = ZarzadcaSzablonow.PobierzWszystkie()
+            Dim wczytane As New Dictionary(Of String, PlikWarstw)(StringComparer.OrdinalIgnoreCase)
+            Dim zrodlo = Function(zbior As String) As PlikWarstw
+                             If String.IsNullOrWhiteSpace(zbior) Then Return Nothing
+                             Dim plik As PlikWarstw = Nothing
+                             If zrodlaMap IsNot Nothing AndAlso zrodlaMap.TryGetValue(zbior, plik) AndAlso plik IsNot Nothing Then Return plik
+                             If Not wczytane.TryGetValue(zbior, plik) Then
+                                 plik = ZarzadcaSzablonow.WczytajPlikZbioru(zbior)
+                                 wczytane(zbior) = plik
+                             End If
+                             Return plik
+                         End Function
             For Each szablon In szablony
                 If szablon Is Nothing OrElse szablon.Warstwy Is Nothing OrElse szablon.Warstwy.Count = 0 Then Continue For
+                'styl bez dostępnego zbioru map nie ma adresu serwera - kolejka nie mogłaby go pobrać
+                Dim warstwyStylu = PlanSeriiMap.WarstwySzablonu(szablon, zrodlo)
+                If warstwyStylu Is Nothing Then Continue For
                 Dim piksel = If(szablon.DomyslnyPiksel > 0, szablon.DomyslnyPiksel, biezace.Obszar.PikselMetry)
                 Dim styl As New PozycjaStyluSerii With {
                     .Nazwa = szablon.Nazwa,
@@ -117,14 +127,7 @@ Friend NotInheritable Class FormSeriaMap
                 }
                 styl.Eksport.PlikDocelowy = ""
                 styl.Eksport.NazwaMapy = ""
-                For Each ws In szablon.Warstwy
-                    styl.Warstwy.Add(New WarstwaZadaniaKolejki With {
-                        .Zbior = ws.Zbior,
-                        .Nazwa = ws.Warstwa,
-                        .Krycie = ws.Krycie,
-                        .TrybMieszania = ws.TrybMieszania.ToString()
-                    })
-                Next
+                styl.Warstwy.AddRange(warstwyStylu)
                 warianty.Add(styl)
             Next
         Catch

@@ -48,6 +48,38 @@ Public NotInheritable Class WarstwaZadaniaKolejki
     Public Property MaksRozmiarSegmentu As Integer = 0
     Public Property IgnorujSsl As Boolean
 
+    ''' <summary>
+    ''' Warstwa zadania z adresem i parametrami usługi ze zbioru map. Kolejka nie czyta zbiorów map, więc bez tych danych
+    ''' nie ma skąd pobrać segmentów. Adres podany wprost ma pierwszeństwo przed adresem zbioru.
+    ''' </summary>
+    Public Shared Function ZeZrodla(zbior As String, nazwa As String, adres As String, krycie As Integer, tryb As TrybMieszania,
+                                    zrodlo As PlikWarstw, Optional domyslnyFormat As String = "") As WarstwaZadaniaKolejki
+        Dim w As New WarstwaZadaniaKolejki With {
+            .Zbior = If(zbior, ""),
+            .Nazwa = If(nazwa, ""),
+            .Adres = If(adres, ""),
+            .Krycie = krycie,
+            .TrybMieszania = tryb.ToString(),
+            .FormatObrazu = If(domyslnyFormat, "")
+        }
+        If zrodlo Is Nothing Then Return w
+        If String.IsNullOrWhiteSpace(w.Adres) Then w.Adres = If(zrodlo.Adres, "")
+        w.FormatObrazu = If(zrodlo.FormatObrazu, "")
+        w.TypUslugi = zrodlo.Typ
+        w.Subdomeny = String.Join(",", zrodlo.Subdomeny)
+        w.ZMin = zrodlo.ZMin
+        w.ZMax = zrodlo.ZMax
+        w.RozmiarKafla = zrodlo.RozmiarKafla
+        w.Nakladka = zrodlo.Nakladka
+        w.OdstepMs = zrodlo.OdstepMs
+        w.MaksWatkow = zrodlo.MaksWatkow
+        w.Referer = If(zrodlo.Referer, "")
+        w.Atrybucja = If(zrodlo.Atrybucja, "")
+        w.MaksRozmiarSegmentu = zrodlo.MaksRozmiarSegmentu
+        w.IgnorujSsl = zrodlo.IgnorujSsl
+        Return w
+    End Function
+
     Public Function Kopia() As WarstwaZadaniaKolejki
         Return New WarstwaZadaniaKolejki With {
             .Zbior = Zbior,

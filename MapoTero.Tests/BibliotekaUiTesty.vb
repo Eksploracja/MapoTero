@@ -21,9 +21,15 @@ Public Class BibliotekaUiTesty
                     f.Show()
                     Application.DoEvents()
 
+                    Assert.Equal(-1, f.MenuStrip1.Items.IndexOfKey("MojeMapyMenuToolStripMenuItem"))
+                    Dim idxMojeMapy = f.NarzedziaToolStripMenuItem.DropDownItems.IndexOfKey("MojeMapyToolStripMenuItem")
+                    Dim idxMiejsceNaDysku = f.NarzedziaToolStripMenuItem.DropDownItems.IndexOfKey("MiejsceNaDyskuToolStripMenuItem")
+                    Assert.True(idxMojeMapy >= 0 AndAlso idxMiejsceNaDysku = idxMojeMapy + 1)
+
                     Using bib As New MapoTero.FormBibliotekaMap(f, 0, Nothing)
                         OknoTestowe.Pokaz(bib)
                         Application.DoEvents()
+                        Assert.Equal("Moje mapy", bib.Text)
                         Dim zakladki = bib.Controls.OfType(Of TabControl)().FirstOrDefault()
                         Assert.NotNull(zakladki)
                         Assert.Equal(3, zakladki.TabPages.Count)
@@ -37,7 +43,7 @@ Public Class BibliotekaUiTesty
                     Using czysc As New MapoTero.FormCzyszczenieBuforow(raport, temp, temp, temp, temp, "")
                         OknoTestowe.Pokaz(czysc)
                         Application.DoEvents()
-                        Assert.Contains("Czyszczenie", czysc.Text)
+                        Assert.Contains("Zwalnianie miejsca", czysc.Text)
                     End Using
                 Finally
                     If Directory.Exists(temp) Then Directory.Delete(temp, recursive:=True)

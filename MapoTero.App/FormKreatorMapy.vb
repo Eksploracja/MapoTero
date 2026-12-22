@@ -2925,16 +2925,7 @@ Public Class FormKreatorMapy
             .TrybyMieszaniaWarstw = zadanie.TrybyMieszania, .Prefiks = zadanie.Prefiks, .Format = zadanie.Format,
             .Numeracja = Siatka.TekstStylu(zadanie.Numeracja), .Przezroczystosc = zadanie.Przezroczystosc,
             .DataPobrania = DateTime.Today.ToString("yyyy-MM-dd", kultura)}
-        Dim obszarZMapy = If(korytarz Is Nothing AndAlso _form1 IsNot Nothing, _form1.BiezacyObszarPobierania(), Nothing)
-        Dim obszar As ObszarPobierania
-        If korytarz IsNot Nothing AndAlso korytarz.Poprawny Then
-            obszar = ObszarPobierania.ZKorytarza(korytarz)
-        ElseIf obszarZMapy IsNot Nothing AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Korytarz AndAlso
-               Math.Abs(siatka.Obszar.XDol - _wybranyZasiegZMapy.XDol) < 1.0 AndAlso Math.Abs(siatka.Obszar.YLewy - _wybranyZasiegZMapy.YLewy) < 1.0 Then
-            obszar = obszarZMapy
-        Else
-            obszar = ObszarPobierania.ZProstokata(siatka.Obszar, zadanie.Uklad)
-        End If
+        Dim obszar = ObszarDoPobrania(korytarz, siatka, zadanie.Uklad)
         Dim plan = PlanSegmentowObszaru.Utworz(obszar, siatka, zadanie.Uklad)
         zadanie.PlanObszaru = plan
         sesja.IdentyfikatorPlanu = plan.IdentyfikatorPlanu
@@ -2944,6 +2935,27 @@ Public Class FormKreatorMapy
         zadanie.Warstwy.CopyTo(sesja.Warstwy)
         GeometriaSesji.ZapiszPareSesjiAtomowo(folder, sesja, KodowanieSystemowe(), obszar)
         Return zadanie
+    End Function
+
+    ''' <summary>
+    ''' Obszar pobierania kreatora: trasa, obrys narysowany na mapie (tylko gdy wybrany jest jego zasięg) albo prostokąt.
+    ''' Wspólny dla generowania i kolejki - kolejka brała obrys z mapy także wtedy, gdy w kreatorze wybrano inne miejsce.
+    ''' </summary>
+    Private Function ObszarDoPobrania(korytarz As Korytarz, siatka As Siatka, uklad As UkladWspolrzednych) As ObszarPobierania
+        If korytarz IsNot Nothing AndAlso korytarz.Poprawny Then Return ObszarPobierania.ZKorytarza(korytarz)
+        Dim obszarZMapy = If(korytarz Is Nothing AndAlso _form1 IsNot Nothing, _form1.BiezacyObszarPobierania(), Nothing)
+        If obszarZMapy IsNot Nothing AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Korytarz AndAlso
+           Math.Abs(siatka.Obszar.XDol - _wybranyZasiegZMapy.XDol) < 1.0 AndAlso Math.Abs(siatka.Obszar.YLewy - _wybranyZasiegZMapy.YLewy) < 1.0 Then
+            Return obszarZMapy
+        End If
+        Return ObszarPobierania.ZProstokata(siatka.Obszar, uklad)
+    End Function
+
+    ''' <summary>Warstwa zestawu kreatora z parametrami usługi ze zbioru map (format, limity serwera, kafle).</summary>
+    Private Shared Function WarstwaKolejki(w As WarstwaWybrana, zrodla As Dictionary(Of String, PlikWarstw)) As WarstwaZadaniaKolejki
+        Dim zrodlo As PlikWarstw = Nothing
+        If Not String.IsNullOrEmpty(w.Zbior) Then zrodla.TryGetValue(w.Zbior, zrodlo)
+        Return WarstwaZadaniaKolejki.ZeZrodla(w.Zbior, w.Nazwa, w.Adres, w.Krycie, w.TrybMieszania, zrodlo)
     End Function
 
     Private Sub btnDodajDoKolejki_Click(sender As Object, e As EventArgs)
@@ -2968,10 +2980,8 @@ Public Class FormKreatorMapy
         Dim wieloskalowa = CzyWieloskalowaAktywna()
         Dim plan = If(wieloskalowa, PlanBiezacy(), Nothing)
         Dim folderSesji = FolderSesjiKreatora(plikDocelowy)
-        Dim obszarZMapy = If(korytarz Is Nothing AndAlso _form1 IsNot Nothing, _form1.BiezacyObszarPobierania(), Nothing)
-        Dim obszar = If(korytarz IsNot Nothing AndAlso korytarz.Poprawny, ObszarPobierania.ZKorytarza(korytarz),
-                     If(obszarZMapy IsNot Nothing AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Prostokat AndAlso obszarZMapy.Rodzaj <> RodzajObszaruPobierania.Korytarz,
-                        obszarZMapy, ObszarPobierania.ZProstokata(siatka.Obszar, ukladDocelowy)))
+        Dim obszar = ObszarDoPobrania(korytarz, siatka, ukladDocelowy)
+        Dim zrodla = _styl.ZrodlaMap()
 
         Dim def As New DefinicjaZadaniaKolejki With {
             .Nazwa = Path.GetFileNameWithoutExtension(plikDocelowy),
@@ -2989,6 +2999,7 @@ Public Class FormKreatorMapy
             .Pobieranie = New ParametryPobieraniaKolejki With {
                 .FormatObrazu = "png",
                 .Prefiks = "mapa",
+                .Przezroczystosc = StylKreatora.PrzezroczystoscKreatora(zestaw),
                 .LiczbaWatkow = Math.Max(1, Math.Min(4, Ustawienia.LiczbaWatkow)),
                 .IloscProb = Math.Max(2, Ustawienia.IloscProbPobrania),
                 .PrzerwaSekundy = Math.Max(3, Ustawienia.PrzerwaMiedzyProbami),
@@ -3006,10 +3017,7 @@ Public Class FormKreatorMapy
             }
         }
         For Each w In zestaw.Warstwy
-            def.Warstwy.Add(New WarstwaZadaniaKolejki With {
-                .Zbior = w.Zbior, .Nazwa = w.Nazwa, .Adres = w.Adres,
-                .Krycie = w.Krycie, .TrybMieszania = w.TrybMieszania.ToString()
-            })
+            def.Warstwy.Add(WarstwaKolejki(w, zrodla))
         Next
         If wieloskalowa AndAlso plan IsNot Nothing AndAlso plan.Count > 1 Then
             def.Eksport.TrybWykonania = If(_formatDocelowy = RodzajEksportu.MBTiles OrElse _formatDocelowy = RodzajEksportu.GeoPackage,
@@ -3027,10 +3035,7 @@ Public Class FormKreatorMapy
                     .PoziomMax = st.PoziomMax
                 }
                 For Each w In zsSt.Warstwy
-                    dSt.Warstwy.Add(New WarstwaZadaniaKolejki With {
-                        .Zbior = w.Zbior, .Nazwa = w.Nazwa, .Adres = w.Adres,
-                        .Krycie = w.Krycie, .TrybMieszania = w.TrybMieszania.ToString()
-                    })
+                    dSt.Warstwy.Add(WarstwaKolejki(w, zrodla))
                 Next
                 def.StopnieSkali.Add(dSt)
             Next

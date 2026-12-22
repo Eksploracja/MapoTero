@@ -84,9 +84,13 @@ Public Class FormEksport
     <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property FormatArkuszaPoczatkowy As FormatArkusza? = Nothing
 
-    ''' <summary>Folder sesji zamiast bieżącej sesji okna głównego (okno otwarte z eksportu do CAD).</summary>
+    ''' <summary>Folder sesji zamiast bieżącej sesji okna głównego (okno otwarte z eksportu do CAD lub z biblioteki).</summary>
     <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property FolderPoczatkowy As String = ""
+
+    ''' <summary>Gdy True, okno nie przełącza się awaryjnie na bieżącą sesję okna głównego przy braku FolderPoczatkowy lub conf.txt.</summary>
+    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    Public Property WymagajFolderuPoczatkowego As Boolean = False
 
     ''' <summary>Ostatni zapisany arkusz (pusty - nie zapisano) - okno CAD wstawia go do rysunku.</summary>
     <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
@@ -152,7 +156,13 @@ Public Class FormEksport
                 cboKolejnoscGarmin.SelectedIndex = 0
             End If
             Dim uwagaFolderu As String = ""
-            If FolderPoczatkowy <> "" AndAlso Directory.Exists(FolderPoczatkowy) Then
+            If WymagajFolderuPoczatkowego Then
+                If Not String.IsNullOrWhiteSpace(FolderPoczatkowy) Then
+                    _folder = If(FolderPoczatkowy.EndsWith("\"), FolderPoczatkowy, FolderPoczatkowy & "\")
+                Else
+                    _folder = ""
+                End If
+            ElseIf FolderPoczatkowy <> "" AndAlso Directory.Exists(FolderPoczatkowy) Then
                 _folder = If(FolderPoczatkowy.EndsWith("\"), FolderPoczatkowy, FolderPoczatkowy & "\")
             Else
                 _folder = FolderSesjiDlaNarzedzia(Form1.FolderSesji, uwagaFolderu)
@@ -989,6 +999,10 @@ Public Class FormEksport
                             "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Exit Sub
         End Try
+        Dim planSesji = UtworzPlanSesji()
+        'bez obrysu kolejka wymagałaby wszystkich segmentów prostokąta, także tych celowo niepobranych
+        Dim geometria = If(planSesji IsNot Nothing AndAlso planSesji.Obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat,
+                           GeometriaSesji.DoJson(planSesji.Obszar), "")
         Dim def As New DefinicjaZadaniaKolejki With {
             .Nazwa = If(String.IsNullOrWhiteSpace(z.Nazwa), Path.GetFileNameWithoutExtension(z.Plik), z.Nazwa),
             .RodzajOperacji = RodzajOperacjiKolejki.EksportujSesje,
@@ -1002,7 +1016,8 @@ Public Class FormEksport
                 .PikselMetry = _sesja.Siatka.RozmiarPiksela,
                 .BokSegmentuPiksele = _sesja.Siatka.BokSegmentuPx,
                 .NumeracjaTekst = conf.Numeracja,
-                .IdentyfikatorPlanu = If(UtworzPlanSesji()?.IdentyfikatorPlanu, conf.IdentyfikatorPlanu)
+                .IdentyfikatorPlanu = If(planSesji?.IdentyfikatorPlanu, conf.IdentyfikatorPlanu),
+                .GeometriaObszaru = geometria
             },
             .Pobieranie = New ParametryPobieraniaKolejki With {
                 .FormatObrazu = If(String.IsNullOrWhiteSpace(conf.Format), "jpeg", conf.Format),

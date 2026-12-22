@@ -56,6 +56,41 @@ End Class
 ''' </summary>
 Public NotInheritable Class PlanSeriiMap
 
+    ''' <summary>
+    ''' Parametry zapisanego obszaru ze skalą i numeracją bieżącego zadania. Zapisany obszar jest prostokątem, więc obrys bieżącej
+    ''' mapy (wielobok, koło, trasa) nie przechodzi na niego - inaczej odrzuciłby segmenty leżące w innym miejscu.
+    ''' </summary>
+    Public Shared Function ObszarZapisany(biezacy As ParametryObszaruKolejki, zapisany As ZapisanyObszar) As ParametryObszaruKolejki
+        If biezacy Is Nothing Then Throw New ArgumentNullException(NameOf(biezacy))
+        If zapisany Is Nothing Then Throw New ArgumentNullException(NameOf(zapisany))
+        Dim par = biezacy.Kopia()
+        If zapisany.Epsg > 0 Then par.KodEpsg = zapisany.Epsg
+        par.XDol = zapisany.Zasieg.XDol
+        par.XGora = zapisany.Zasieg.XGora
+        par.YLewy = zapisany.Zasieg.YLewy
+        par.YPrawy = zapisany.Zasieg.YPrawy
+        par.GeometriaObszaru = ""
+        par.IdentyfikatorPlanu = ""
+        Return par
+    End Function
+
+    ''' <summary>
+    ''' Warstwy gotowego stylu z adresami i parametrami usług ze zbiorów map. Nothing, gdy dla którejś warstwy brakuje zbioru
+    ''' i adresu - takiego stylu nie da się pobrać.
+    ''' </summary>
+    Public Shared Function WarstwySzablonu(szablon As SzablonMapy, zrodlo As Func(Of String, PlikWarstw)) As List(Of WarstwaZadaniaKolejki)
+        If szablon Is Nothing Then Throw New ArgumentNullException(NameOf(szablon))
+        Dim wynik As New List(Of WarstwaZadaniaKolejki)
+        For Each ws In szablon.Warstwy
+            Dim plik = zrodlo?.Invoke(ws.Zbior)
+            Dim w = WarstwaZadaniaKolejki.ZeZrodla(ws.Zbior, ws.Warstwa, If(plik Is Nothing, ws.Adres, ""), ws.Krycie, ws.TrybMieszania, plik)
+            If plik Is Nothing Then w.TypUslugi = ws.TypZrodla
+            If String.IsNullOrWhiteSpace(w.Adres) Then Return Nothing
+            wynik.Add(w)
+        Next
+        Return wynik
+    End Function
+
     Private Sub New()
     End Sub
 

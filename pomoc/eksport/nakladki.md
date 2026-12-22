@@ -103,4 +103,4 @@ Mapę, która przy różnych przybliżeniach pokazuje różne warstwy, tworzy
 
 ➡️ **Kolejny krok:** [Mapa w telefonie i odbiorniku GPS →](../aplikacje/)
 
-*Zobacz też: [Wybór formatu](../formaty/) · [Ustawienia: przezroczyste tło](../../ustawienia/#sesja-pobierania)*
+*Zobacz też: [Nakładki wektorowe (GPX, KML, GeoJSON)](../nakladki-wektorowe/) · [Wybór formatu](../formaty/) · [Ustawienia](../../ustawienia/)*

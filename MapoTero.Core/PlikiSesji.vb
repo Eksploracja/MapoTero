@@ -273,6 +273,30 @@ Public Class KonfiguracjaSesji
         Return c
     End Function
 
+    ''' <summary>Sprawdza, czy folder sesji istnieje, zawiera plik conf.txt oraz daje się poprawnie odczytać.</summary>
+    Public Shared Function SprawdzFolderSesji(folder As String, kodowanie As Encoding,
+                                              ByRef konfiguracja As KonfiguracjaSesji,
+                                              ByRef komunikatBledu As String) As Boolean
+        konfiguracja = Nothing
+        komunikatBledu = ""
+        If String.IsNullOrWhiteSpace(folder) OrElse Not Directory.Exists(folder) Then
+            komunikatBledu = "Folder wybranej sesji nie istnieje."
+            Return False
+        End If
+        Dim plikConf = Path.Combine(folder, "conf.txt")
+        If Not File.Exists(plikConf) Then
+            komunikatBledu = "W wybranym folderze sesji brakuje pliku conf.txt."
+            Return False
+        End If
+        Try
+            konfiguracja = Wczytaj(plikConf, kodowanie)
+            Return True
+        Catch ex As Exception
+            komunikatBledu = $"Nie udało się odczytać pliku conf.txt ({OpisBledu.Z(ex)})."
+            Return False
+        End Try
+    End Function
+
     Public Function DoTekstu() As String
         Dim w As New ZapisPlikuVb()
         w.Tekst(Folder)

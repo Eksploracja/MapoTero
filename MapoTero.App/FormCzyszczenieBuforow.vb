@@ -26,6 +26,8 @@ Friend NotInheritable Class FormCzyszczenieBuforow
     Private ReadOnly _folderKonfBiblioteki As String
     Private ReadOnly _folderBuforaGMap As String
     Private ReadOnly _aktywnaSesja As String
+    Private ReadOnly _korzenWoluminu As String
+    Private ReadOnly _toolTip As New ToolTip()
 
     Private ReadOnly _chkMiniatury As New CheckBox() With {.AutoSize = True, .Checked = True}
     Private ReadOnly _chkGaleria As New CheckBox() With {.AutoSize = True, .Checked = True}
@@ -50,15 +52,17 @@ Friend NotInheritable Class FormCzyszczenieBuforow
                    folderGalerii As String,
                    folderKonfBiblioteki As String,
                    folderBuforaGMap As String,
-                   aktywnaSesja As String)
+                   aktywnaSesja As String,
+                   Optional korzenWoluminu As String = "")
         _raport = raport
         _folderMiniatur = folderMiniatur
         _folderGalerii = folderGalerii
         _folderKonfBiblioteki = folderKonfBiblioteki
         _folderBuforaGMap = folderBuforaGMap
         _aktywnaSesja = aktywnaSesja
+        _korzenWoluminu = CzyszczenieBuforow.NormalizujKorzenWoluminu(korzenWoluminu)
 
-        Me.Text = "Czyszczenie pamięci podręcznej"
+        Me.Text = If(_korzenWoluminu <> "", $"Zwalnianie miejsca — dysk {_korzenWoluminu}", "Zwalnianie miejsca")
         Me.StartPosition = FormStartPosition.CenterParent
         Me.Size = New Size(760, 520)
         Me.MinimumSize = New Size(560, 400)
@@ -108,6 +112,15 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         AddHandler _btnWyczysc.Click, Async Sub() Await WykonajCzyszczenieAsync()
         AddHandler _btnGMapPrzyStarcie.Click, Sub() ZaplanujGMap()
 
+        Dim korzenGMap = CzyszczenieBuforow.NormalizujKorzenWoluminu(_folderBuforaGMap)
+        Dim opisGMap = If(korzenGMap <> "", $"dysk {korzenGMap}", _folderBuforaGMap)
+        If Not String.IsNullOrWhiteSpace(opisGMap) Then
+            _btnGMapPrzyStarcie.Text = $"Wyczyść GMap.NET przy starcie ({opisGMap})"
+        End If
+        If Not String.IsNullOrWhiteSpace(_folderBuforaGMap) Then
+            _toolTip.SetToolTip(_btnGMapPrzyStarcie, $"Folder bufora GMap.NET: {_folderBuforaGMap}")
+        End If
+
         dol.Controls.Add(_btnZamknij)
         dol.Controls.Add(_btnWyczysc)
         dol.Controls.Add(_btnGMapPrzyStarcie)
@@ -132,7 +145,8 @@ Friend NotInheritable Class FormCzyszczenieBuforow
             _chkMiniatury.Checked,
             _chkGaleria.Checked,
             _chkWmts.Checked,
-            _chkTymczasowe.Checked)
+            _chkTymczasowe.Checked,
+            korzenWoluminu:=_korzenWoluminu)
 
         Dim suma = _biezacyPlan.Sum(Function(p) p.RozmiarBajty)
         _lblPodsumowanie.Text = $"Wybrano do usunięcia: {_biezacyPlan.Count} plików ({FormatujRozmiar(suma)})"
@@ -141,7 +155,7 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         _lstPliki.BeginUpdate()
         _lstPliki.Items.Clear()
         For Each p In _biezacyPlan.Take(500)
-            Dim item As New ListViewItem(p.Kategoria.ToString())
+            Dim item As New ListViewItem(LogikaStanuBiblioteki.OpisKategoriiCzyszczeniaBufora(p.Kategoria))
             item.SubItems.Add(FormatujRozmiar(p.RozmiarBajty))
             item.SubItems.Add(p.PelnaSciezka)
             _lstPliki.Items.Add(item)
@@ -213,6 +227,7 @@ Friend NotInheritable Class FormCzyszczenieBuforow
 
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
         If _cts IsNot Nothing Then _cts.Cancel()
+        _toolTip.Dispose()
         MyBase.OnFormClosed(e)
     End Sub
 

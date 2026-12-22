@@ -383,6 +383,7 @@ Public NotInheritable Class WykonawcaKolejki
                                  zadanie.RodzajOperacji = RodzajOperacjiKolejki.EksportujAtlasPdf
 
             Dim folderSesji = Path.GetFullPath(zadanie.FolderSesji)
+            Dim pobrania = If(zawieraPobieranie, PrzygotowanieZadania.UtworzListePobran(zadanie), New List(Of DefinicjaZadaniaKolejki)())
             If zawieraPobieranie Then
                 Dim korzenSesji = Path.GetPathRoot(folderSesji)
                 If Not String.IsNullOrEmpty(korzenSesji) AndAlso Not Directory.Exists(korzenSesji) Then
@@ -390,6 +391,10 @@ Public NotInheritable Class WykonawcaKolejki
                                         $"Wolumin sesji '{korzenSesji}' jest niedostępny.")
                 End If
                 Directory.CreateDirectory(folderSesji)
+                'foldery stopni mapy wieloskalowej też będą wypełniane, więc muszą istnieć przed założeniem blokad
+                For Each pobranie In pobrania
+                    Directory.CreateDirectory(pobranie.FolderSesji)
+                Next
             ElseIf Not Directory.Exists(folderSesji) Then
                 Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji,
                                     $"Folder sesji nie istnieje: {folderSesji}")
@@ -401,7 +406,8 @@ Public NotInheritable Class WykonawcaKolejki
             If zadanie.StopnieSkali IsNot Nothing Then
                 For Each st In zadanie.StopnieSkali
                     If st IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(st.FolderSesji) AndAlso Directory.Exists(st.FolderSesji) Then
-                        wymaganiaBlokad.Add((Path.GetFullPath(st.FolderSesji), TrybBlokadyZasobu.Wspoldzielony))
+                        wymaganiaBlokad.Add((Path.GetFullPath(st.FolderSesji),
+                                             If(zawieraPobieranie, TrybBlokadyZasobu.Wylaczny, TrybBlokadyZasobu.Wspoldzielony)))
                     End If
                 Next
             End If
@@ -431,11 +437,10 @@ Public NotInheritable Class WykonawcaKolejki
             ' 4B.2: Wielowoluminowa kontrola wolnego miejsca przed uruchomieniem zadania.
             If DostawcaWolnegoMiejsca IsNot Nothing Then
                 Dim szacSeg As Long = 0
-                If zawieraPobieranie AndAlso zadanie.Obszar IsNot Nothing AndAlso zadanie.Obszar.PikselMetry > 0 AndAlso zadanie.Obszar.BokSegmentuPiksele > 0 Then
-                    Dim s = New Siatka(New Zasieg(zadanie.Obszar.XDol, zadanie.Obszar.YLewy, zadanie.Obszar.XGora, zadanie.Obszar.YPrawy),
-                                       zadanie.Obszar.PikselMetry, zadanie.Obszar.BokSegmentuPiksele)
-                    If s.Poprawna Then szacSeg = CLng(Math.Min(Integer.MaxValue, s.LiczbaSegmentow)) * 131072L
-                End If
+                For Each pobranie In pobrania
+                    Dim s = PrzygotowanieZadania.UtworzSiatke(pobranie.Obszar)
+                    If s.Poprawna Then szacSeg += CLng(Math.Min(Integer.MaxValue, s.LiczbaSegmentow)) * 131072L
+                Next
                 Dim szacWynik As Long = If(zawieraEksport, Math.Max(1048576L, szacSeg), 0L)
                 Dim prognoza = PrognozaMiejsca.Oblicz(
                     New ZadanieZapotrzebowaniaMiejsca With {
@@ -460,17 +465,27 @@ Public NotInheritable Class WykonawcaKolejki
             token.ThrowIfCancellationRequested()
 
             If zawieraPobieranie Then
-                UstawStan(zadanie.Id, StanZadaniaKolejki.Pobieranie, 0, "Pobieranie segmentów...")
+                For Each pobranie In pobrania
+                    Dim konflikt = PrzygotowanieZadania.PrzygotujFolderSesji(pobranie)
+                    If konflikt <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, konflikt)
+                Next
+            End If
+
+            For nr = 0 To pobrania.Count - 1
+                Dim indeks = nr
+                UstawStan(zadanie.Id, StanZadaniaKolejki.Pobieranie, indeks * 100 \ pobrania.Count,
+                          If(pobrania.Count > 1, $"Pobieranie segmentów stopnia {indeks + 1} z {pobrania.Count}...", "Pobieranie segmentów..."))
                 Dim postepPob = New Progress(Of PostepPobierania)(
                     Sub(p)
                         Dim proc = If(p.Wszystkie > 0, CInt(Math.Min(100, p.Pobrane * 100L \ p.Wszystkie)), 0)
+                        proc = (indeks * 100 + proc) \ pobrania.Count
                         Dim kom = If(String.IsNullOrWhiteSpace(p.Komunikat),
                                      $"Pobrano {p.Pobrane} z {p.Wszystkie} segmentów.",
                                      p.Komunikat)
                         ZglosPostep(zadanie.Id, StanZadaniaKolejki.Pobieranie, proc, kom)
                     End Sub)
 
-                Dim wynikPob = _wykonajPobieranie(zadanie.Kopia(), postepPob, token).GetAwaiter().GetResult()
+                Dim wynikPob = _wykonajPobieranie(pobrania(indeks).Kopia(), postepPob, token).GetAwaiter().GetResult()
                 If wynikPob Is Nothing Then
                     Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.Blad, "Pobieranie nie zwróciło wyniku.")
                 End If
@@ -489,7 +504,7 @@ Public NotInheritable Class WykonawcaKolejki
                     Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji,
                                         $"Wykryto puste warstwy w {wynikPob.PusteWarstwy.Count} segmentach.")
                 End If
-            End If
+            Next
 
             If zawieraEksport Then
                 UstawStan(zadanie.Id, StanZadaniaKolejki.Kontrola, 0, "Kontrola kompletności przed eksportem...")

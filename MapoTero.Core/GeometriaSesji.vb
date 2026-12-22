@@ -85,6 +85,9 @@ Public Module GeometriaSesji
         Public Property PromienMetry As Double?
         <JsonPropertyName("punktyWgs84")>
         Public Property PunktyWgs84 As Double()()
+        ''' <summary>Trasa korytarza w formacie pliku korytarz.txt (w definicji zadania kolejki; folder sesji ma osobny plik).</summary>
+        <JsonPropertyName("korytarz")>
+        Public Property Korytarz As String
     End Class
 
     Private ReadOnly OpcjeJson As New JsonSerializerOptions With {
@@ -122,6 +125,8 @@ Public Module GeometriaSesji
                 Next
             Case RodzajObszaruPobierania.Korytarz
                 dto.UkladEpsg = 4326
+                'bez trasy kolejka nie mogła odtworzyć korytarza i pobierała cały prostokąt wokół niego
+                dto.Korytarz = obszar.Korytarz.DoTekstu()
             Case RodzajObszaruPobierania.Kolo
                 dto.UkladEpsg = 4326
                 If obszar.SrodekKola.HasValue Then
@@ -210,6 +215,12 @@ Public Module GeometriaSesji
                     lista.Add(New PunktGeo(pt(0), pt(1)))
                 Next
                 Return ObszarPobierania.ZPunktow(lista, dto.PromienMetry.Value, dto.Nazwa)
+
+            Case RodzajObszaruPobierania.Korytarz
+                If String.IsNullOrWhiteSpace(dto.Korytarz) Then Throw New InvalidDataException("Brak trasy korytarza w zapisanej geometrii obszaru.")
+                Dim kor = Korytarz.ZTekstuZapisu(dto.Korytarz)
+                If Not kor.Poprawny Then Throw New InvalidDataException("Trasa korytarza w zapisanej geometrii obszaru jest nieprawidłowa.")
+                Return ObszarPobierania.ZKorytarza(kor, dto.Nazwa)
 
             Case Else
                 Throw New InvalidDataException($"Rodzaj '{rodzaj}' nie jest obsługiwany w pliku {NazwaPlikuObszaru}.")

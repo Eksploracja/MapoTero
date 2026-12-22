@@ -28,7 +28,11 @@ Partial Public Class Form1
         Public Property Niedostepna As NiedostepnaWarstwaWDrzewie
         Public Property Odnosnik As OdnosnikWarstwy
         Public Property Etykieta As String = ""
+        Public Property WGrupieUlubionych As Boolean
     End Class
+
+    Private Const GrupaUlubionych As String = "★ Ulubione"
+    Private Const KluczGrupyUlubionych As String = "/__ulubione__"
 
     Private _widokKatalogu As WidokKatalogu = WidokKatalogu.Wszystkie
     Private _ulubione As New UlubioneWarstwy()
@@ -92,6 +96,7 @@ Partial Public Class Form1
 
         Dim odczytU = UlubioneWarstwy.Wczytaj(SciezkaUlubionych())
         _ulubione = odczytU.Lista
+        UstawDomyslneRozwiniecieUlubionych()
         If (odczytU.Stan = StanOdczytuListyWarstw.Uszkodzony OrElse odczytU.Stan = StanOdczytuListyWarstw.NowszaWersja) AndAlso Not _ostrzezenieUlubionychPokazane Then
             _ostrzezenieUlubionychPokazane = True
             Komunikat("Uwaga: " & odczytU.Blad & " Plik ulubionych pozostał nienaruszony.", Color.DarkOrange)
@@ -306,8 +311,83 @@ Partial Public Class Form1
         _pustyKatalogEtykieta.BringToFront()
     End Sub
 
+    Private Sub UstawDomyslneRozwiniecieUlubionych()
+        If _ulubione.Liczba > 0 Then
+            _rozwinieteZbiory.Add(KluczGrupyUlubionych)
+        Else
+            _rozwinieteZbiory.Remove(KluczGrupyUlubionych)
+        End If
+    End Sub
+
+    Private Shared Function CzyWezelWGrupieUlubionych(wezel As TreeNode) As Boolean
+        Return wezel IsNot Nothing AndAlso wezel.Name.StartsWith(KluczGrupyUlubionych & "/", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>
+    ''' Gałąź „★ Ulubione” na początku pełnego katalogu: bez wyszukiwania zawsze widoczna (pusta pozostaje zwinięta),
+    ''' przy wyszukiwaniu pokazywana tylko wtedy, gdy zawiera pasujące warstwy.
+    ''' </summary>
+    Private Function WezelGrupyUlubionych(fraza As String, szukanie As Boolean) As TreeNode
+        If _ulubione.Liczba = 0 Then
+            If szukanie Then Return Nothing
+            Return New TreeNode(GrupaUlubionych) With {
+                .Name = KluczGrupyUlubionych,
+                .Tag = GrupaUlubionych,
+                .ToolTipText = "Brak ulubionych warstw." & vbCrLf & "Kliknij gwiazdkę przy warstwie lub prawym przyciskiem myszy wybierz ""Dodaj do ulubionych""."
+            }
+        End If
+
+        Dim grupa As New TreeNode(GrupaUlubionych) With {
+            .Name = KluczGrupyUlubionych,
+            .Tag = GrupaUlubionych,
+            .ToolTipText = "Ulubione warstwy (" & _ulubione.Liczba & "). Kliknij prawym przyciskiem myszy na warstwie, aby zmienić kolejność lub usunąć z ulubionych."
+        }
+
+        Dim dopasowania As New List(Of Tuple(Of OdnosnikWarstwy, DopasowanaWarstwa))()
+        Dim licznikiNazw As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+        For Each u In _ulubione.Pozycje
+            Dim etykietaKat = ZnajdzEtykieteWKatalogu(u)
+            Dim dop = _indeksWarstw.Dopasuj(u, etykietaKat)
+            dopasowania.Add(Tuple.Create(u, dop))
+            Dim kluczNazwy = If(dop.EtykietaWyswietlana, "")
+            licznikiNazw(kluczNazwy) = If(licznikiNazw.ContainsKey(kluczNazwy), licznikiNazw(kluczNazwy) + 1, 1)
+        Next
+
+        For Each d In dopasowania
+            Dim odn = d.Item1
+            Dim dop = d.Item2
+            Dim nazwaBazowa = dop.EtykietaWyswietlana
+            If szukanie AndAlso Not FiltrWarstw.Pasuje(GrupaUlubionych & " " & odn.Zbior, nazwaBazowa & " " & odn.Warstwa, fraza) Then
+                Continue For
+            End If
+
+            Dim pokazZbior = Not dop.Dostepna OrElse licznikiNazw(nazwaBazowa) > 1
+            Dim tekstWezla = If(pokazZbior, nazwaBazowa & " (" & odn.Zbior & ")", nazwaBazowa)
+
+            If dop.Dostepna Then
+                Dim z = ZnajdzZbior(dop.NazwaZbioru)
+                If z Is Nothing OrElse z.Plik Is Nothing Then Continue For
+                Dim wezel = WezelWarstwy(z, dop.Warstwa.Nazwa, nazwaBazowa, KluczGrupyUlubionych)
+                wezel.Text = tekstWezla
+                grupa.Nodes.Add(wezel)
+            Else
+                Dim wezelNiedostepny As New TreeNode(tekstWezla & " — niedostępna") With {
+                    .Name = KluczGrupyUlubionych & "/niedostepna/" & odn.Zbior & "|" & odn.Warstwa & "|" & CInt(odn.Typ),
+                    .ForeColor = SystemColors.GrayText,
+                    .ToolTipText = "Warstwa nie została znaleziona w bieżących zbiorach map (" & odn.Zbior & " / " & odn.Warstwa & "). Możesz ją usunąć z ulubionych.",
+                    .Tag = New NiedostepnaWarstwaWDrzewie With {.Odnosnik = odn, .Etykieta = nazwaBazowa}
+                }
+                grupa.Nodes.Add(wezelNiedostepny)
+            End If
+        Next
+
+        If szukanie AndAlso grupa.Nodes.Count = 0 Then Return Nothing
+        Return grupa
+    End Function
+
     Private Sub ZastosujOznaczenieUlubionejNaWezle(wezel As TreeNode, w As WarstwaWDrzewie)
         If wezel Is Nothing OrElse w Is Nothing Then Exit Sub
+        If CzyWezelWGrupieUlubionych(wezel) Then Exit Sub
         Dim odn = OdnosnikDlaWarstwy(w)
         If odn Is Nothing Then Exit Sub
         Dim czyUlubiona = _ulubione.Zawiera(odn)
@@ -369,7 +449,8 @@ Partial Public Class Form1
             Return New CelMenuKatalogu With {
                 .Warstwa = w,
                 .Odnosnik = OdnosnikDlaWarstwy(w),
-                .Etykieta = w.Nazwa
+                .Etykieta = w.Nazwa,
+                .WGrupieUlubionych = CzyWezelWGrupieUlubionych(wezel)
             }
         End If
         Dim niedost = TryCast(wezel.Tag, NiedostepnaWarstwaWDrzewie)
@@ -377,7 +458,8 @@ Partial Public Class Form1
             Return New CelMenuKatalogu With {
                 .Niedostepna = niedost,
                 .Odnosnik = niedost.Odnosnik,
-                .Etykieta = niedost.Etykieta
+                .Etykieta = niedost.Etykieta,
+                .WGrupieUlubionych = CzyWezelWGrupieUlubionych(wezel)
             }
         End If
         Return Nothing
@@ -415,7 +497,7 @@ Partial Public Class Form1
                 _menuKataloguWarstw.Items.Add(mUlub)
             End If
 
-            If _widokKatalogu = WidokKatalogu.Ulubione AndAlso Not SzukanieWarstw AndAlso czyUlubiona Then
+            If (_widokKatalogu = WidokKatalogu.Ulubione OrElse cel.WGrupieUlubionych) AndAlso Not SzukanieWarstw AndAlso czyUlubiona Then
                 Dim ix = _ulubione.Indeks(odn)
                 If ix >= 0 Then
                     Dim mWyzej As New ToolStripMenuItem("Przesuń wyżej") With {.Enabled = (ix > 0)}
@@ -427,7 +509,7 @@ Partial Public Class Form1
                 End If
             End If
 
-            If _widokKatalogu <> WidokKatalogu.Wszystkie AndAlso cel.Warstwa IsNot Nothing Then
+            If (_widokKatalogu <> WidokKatalogu.Wszystkie OrElse cel.WGrupieUlubionych) AndAlso cel.Warstwa IsNot Nothing Then
                 _menuKataloguWarstw.Items.Add(New ToolStripSeparator())
                 Dim mPokaz As New ToolStripMenuItem("Pokaż w katalogu")
                 AddHandler mPokaz.Click, Sub() PokazWarstweWPełnymKatalogu(odn)
@@ -492,6 +574,7 @@ Partial Public Class Form1
             Komunikat("Nie zmieniono ulubionych: istniejący plik ulubionych jest chroniony przed nadpisaniem.", Color.DarkOrange)
             Exit Sub
         End If
+        Dim byloPusto = (_ulubione.Liczba = 0)
         Dim wynik = UlubioneWarstwy.ZastosujZmianeNaPliku(SciezkaUlubionych(),
             Function(lista) If(dodac, lista.Dodaj(odn), lista.Usun(odn)))
         If Not String.IsNullOrEmpty(wynik.Blad) Then
@@ -499,8 +582,13 @@ Partial Public Class Form1
             Exit Sub
         End If
         _ulubione = wynik.Lista
+        If dodac AndAlso byloPusto AndAlso _ulubione.Liczba > 0 Then
+            _rozwinieteZbiory.Add(KluczGrupyUlubionych)
+        ElseIf _ulubione.Liczba = 0 Then
+            _rozwinieteZbiory.Remove(KluczGrupyUlubionych)
+        End If
         OdswiezNaglowekWidokuKatalogu()
-        If _widokKatalogu = WidokKatalogu.Ulubione Then
+        If _widokKatalogu = WidokKatalogu.Ulubione OrElse _widokKatalogu = WidokKatalogu.Wszystkie Then
             BudujDrzewo()
         Else
             OdswiezZaznaczeniaDrzewa()
@@ -529,6 +617,7 @@ Partial Public Class Form1
             BudujDrzewo()
         End If
         For Each wezel In tvWarstwy.WszystkieWezly().ToList()
+            If CzyWezelWGrupieUlubionych(wezel) Then Continue For
             Dim w = DrzewoWarstw.WarstwaWezla(wezel)
             If w Is Nothing OrElse w.Zbior Is Nothing OrElse w.Zbior.Plik Is Nothing Then Continue For
             If String.Equals(w.Zbior.Nazwa, odn.Zbior, StringComparison.OrdinalIgnoreCase) AndAlso

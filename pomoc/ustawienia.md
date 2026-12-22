@@ -28,18 +28,17 @@ Wszystkie opcje okna *Ustawienia*: co robi każda, jaka jest wartość domyślna
 
 | Nr | Sekcja okna | Zawartość |
 |---|---|---|
-| **1** | [Sesja pobierania](#sesja-pobierania) | format, przezroczyste tło, przedrostek i numeracja segmentów (`conf.txt`) |
-| **2** | [Nowa sesja](#nowa-sesja) | domyślny układ współrzędnych dla czystego startu programu (`lastsettings.txt`) |
-| **3** | [Widok okna głównego](#widok-okna-głównego) | etykiety współrzędnych i wyświetlanie siatki segmentów na mapie |
-| **4** | [Pliki kalibracji segmentów](#pliki-kalibracji-segmentów) | dodatkowe pliki georeferencji: `.map`, `.kml`, world file + `.prj`, `.tab`, `.wld` + `.points`, `.gmi` |
-| **5** | [Pobieranie](#pobieranie) | liczba prób, przerwy, równoczesne pobrania i limit czasu odpowiedzi |
-| **6** | [Usługi kafelkowe](#usługi-kafelkowe) | zachowywanie kafli w podfolderze `_kafle_wmts` i jakość JPEG przy składaniu |
+| **1** | [Start i nowa sesja](#start-i-nowa-sesja) | domyślny układ współrzędnych oraz okno wyboru sposobu pracy przy starcie (`lastsettings.txt`) |
+| **2** | [Widok okna głównego](#widok-okna-głównego) | etykiety współrzędnych WGS84 i wyświetlanie siatki segmentów na mapie |
+| **3** | [Nazwy plików segmentów](#nazwy-plików-segmentów) | przedrostek i numeracja segmentów z podglądem przykładowej nazwy (`conf.txt`) |
+| **4** | [Pliki kalibracji segmentów](#pliki-kalibracji-segmentów) | dodatkowe pliki georeferencji: world file + `.prj`, `.kml`, `.map`, `.tab`, `.wld` + `.points`, `.gmi` |
+| **5** | [Pobieranie](#pobieranie) | liczba prób, przerwy, równoczesne pobrania, limit czasu, jakość JPEG, ponawianie pustych warstw i zachowywanie kafli WMTS/XYZ |
 
 Okienko grupuje zarówno parametry zapisywane dla konkretnej sesji pobierania (`conf.txt`), jak i ogólne opcje pracy programu (`lastsettings.txt`).
 
 * **OK**: zatwierdza parametry, stosuje zmiany od razu i zapisuje je w plikach konfiguracyjnych.
 * **Anuluj** (lub naciśnięcie klawisza <kbd>Esc</kbd>): odrzuca wszystkie zmiany wprowadzone od otwarcia okna.
-* **Przywróć domyślne...**: po potwierdzeniu przywraca ustawienia fabryczne (widok mapy, domyślny zbiór *skany_map_topograficznych*, bok `2000 px`, piksel `2,00 m/pix` oraz układ `PL-1992`). Tej operacji nie można cofnąć przyciskiem **Anuluj**.
+* **Przywróć domyślne...**: po potwierdzeniu przywraca ustawienia fabryczne (w tym widok mapy, domyślny zbiór *skany_map_topograficznych*, bok `2000 px`, piksel `1 m/px`, układ `PL-1992`, korektę obrazu i układ paneli). Tej operacji nie można cofnąć przyciskiem **Anuluj**.
 * **Pomoc** (oraz klawisz <kbd>F1</kbd>): otwiera okno podręcznej pomocy ze zwięzłym opisem wszystkich sekcji i bezpośrednim odnośnikiem do tego rozdziału.
 
 {: .informacja }
@@ -47,24 +46,12 @@ W trakcie pobierania okno *Ustawienia* pozwala zmienić tylko opcje widoku wspó
 
 ---
 
-## Sesja pobierania
-
-Te ustawienia opisują sposób zapisu segmentów bieżącej sesji i trafiają do jej pliku `conf.txt`:
-
-| Opcja | Domyślnie | Zakres / wartości | Co robi i kiedy zmienić |
-|---|---|---|---|
-| *Format segmentów* | `jpeg` | `jpeg`, `png`, `png8`, `png24`, `png32`, `gif`, `tiff` | Format zapisywanych plików segmentów. Wybierz `png` lub `png32`, gdy potrzebujesz przezroczystego tła albo bezstratnej jakości (np. granice działek lub szlaki). |
-| *przezroczyste tło (tylko PNG i GIF)* | wyłączone | PNG / GIF | Przesyła do serwera parametr `TRANSPARENT=TRUE` i zapisuje przezroczysty kanał alfa. Aktywne tylko dla formatów `png*` i `gif`. |
-| *Przedrostek nazw segmentów* | `_` | do 50 znaków (może być pusty) | Początek nazwy każdego pliku segmentu (np. `_01_02.jpg`). Niedozwolone są znaki systemowe (`\ / : * ? " < > |`). |
-| *Numeracja segmentów* | `NrWiersza_NrKolumny` | `NrWiersza_NrKolumny`, `01_02_03`, `1_2_3` | Styl numerowania segmentów w nazwach plików. Szczegóły i przykłady opisuje rozdział [Sesje pobierania](../sesje/#nazwy-segmentów). |
-
----
-
-## Nowa sesja
+## Start i nowa sesja
 
 | Opcja | Domyślnie | Zakres / wartości | Co robi |
 |---|---|---|---|
 | *Domyślny układ współrzędnych* | `PL-1992` | `PL-1992`, `PL-2000` (5–8), `UTM` (33N–35N), `WGS84` | Układ wybierany automatycznie przy starcie czystego programu oraz po kliknięciu ikony nowej sesji. |
+| *Pytaj o sposób pracy przy starcie* | wyłączone | tak / nie | Pokazuje przy uruchomieniu programu okno wyboru między *Szybkim kreatorem mapy* a oknem głównym. |
 
 ---
 
@@ -72,10 +59,20 @@ Te ustawienia opisują sposób zapisu segmentów bieżącej sesji i trafiają do
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
-| *współrzędne kursora i środka mapy* | włączone | Pokazuje na pasku stanu bieżącą pozycję kursora w wybranym układzie sesji (`x=` północ, `y=` wschód). |
-| *współrzędne kursora w WGS84* | wyłączone | Wyświetla dodatkowo stopnie geograficzne bezpośrednio przy wskaźniku myszy. |
-| *współrzędne zaznaczenia w WGS84* | wyłączone | Pokazuje granice zaznaczonego obszaru w stopniach WGS84. |
-| *siatka segmentów na mapie* | włączone | Rysuje niebieską siatkę poszczególnych segmentów na mapie (do 3000 segmentów). Po wyłączeniu widać same znaczniki narożników. |
+| *Współrzędne WGS84 przy kursorze* | wyłączone | Wyświetla dodatkowo stopnie geograficzne bezpośrednio przy wskaźniku myszy. Współrzędne w układzie pobierania pod mapą są zawsze widoczne. |
+| *Współrzędne zaznaczenia w WGS84* | wyłączone | Pokazuje granice zaznaczonego obszaru w stopniach WGS84. |
+| *Siatka segmentów na mapie* | włączone | Rysuje niebieską siatkę poszczególnych segmentów na mapie (do 3000 segmentów). Po wyłączeniu widać same znaczniki narożników. |
+
+---
+
+## Nazwy plików segmentów
+
+Te ustawienia opisują sposób nazywania segmentów bieżącej sesji i trafiają do jej pliku `conf.txt` (pod listą numeracji widać na bieżąco przykład wynikowej nazwy pliku):
+
+| Opcja | Domyślnie | Zakres / wartości | Co robi i kiedy zmienić |
+|---|---|---|---|
+| *Przedrostek nazw segmentów* | `_` | do 50 znaków (może być pusty) | Początek nazwy każdego pliku segmentu (np. `_03_12.jpg`). Niedozwolone są znaki systemowe (`\ / : * ? " < > |`). |
+| *Numeracja segmentów* | `Wiersz–kolumna` | `Wiersz–kolumna`, `Kolejna (01, 02…)`, `Kolejna (1, 2…)` | Styl numerowania segmentów w nazwach plików. Szczegóły i przykłady opisuje rozdział [Sesje pobierania](../sesje/#nazwy-segmentów). |
 
 ---
 
@@ -96,20 +93,15 @@ OziExplorer, MapInfo, Google Earth, GPS Tuner). Opis każdego formatu znajdziesz
 | *Równoczesne pobrania* | `4` | `1–16` | Maksymalna liczba jednoczesnych zapytań do jednego serwera (obejmuje też pojedyncze kafle WMTS/XYZ/TMS). Dla wolnych serwerów (np. map historycznych IHPAN) zmniejsz do `1–2`. |
 | *Limit czasu odpowiedzi [s]* | `120` | `10–600` (krok 10) | Maksymalny czas oczekiwania na odpowiedź na pojedyncze zapytanie. Zwiększ np. do `240–300 s`, jeśli serwer długo generuje duże segmenty. |
 | *Jakość JPEG przy składaniu* | `90` | `50–100` | Jakość kompresji segmentów JPEG, które program składa z kilku obrazów (z kafli WMTS/XYZ/TMS, z kilku serwerów WMS albo z warstw o kryciu poniżej 100% lub innym trybem mieszania). Segment z jednego zapytania WMS zapisuje bez ponownej kompresji. |
-
----
-
-## Usługi kafelkowe
-
-Dotyczy usług kafelkowych (WMTS, XYZ i TMS):
-
-| Opcja | Domyślnie | Zakres | Co robi |
-|---|---|---|---|
-| *zachowuj pobrane kafle w folderze sesji* | wyłączone | brak | Pozostawia podfolder `_kafle_wmts` po zakończeniu pobierania. Ułatwia powtórne złożenie tego samego obszaru z innym bokiem segmentu bez ponownego pobierania z sieci, ale zajmuje miejsce na dysku. |
+| *Pusta warstwa: ponów po [s]* | `30; 120; 300` | do 10 liczb `0–3600` (lub puste) | Przerwy w sekundach przed kolejnymi próbami złożenia segmentu, w którym podkład lub cieniowanie wróciło z serwera puste. Puste pole wyłącza rundy ponawiania. |
+| *Zachowuj kafle WMTS/XYZ w sesji* | wyłączone | tak / nie | Pozostawia pobrane kafle usług kafelkowych w podfolderze `_kafle_wmts` po zakończeniu pobierania. Ułatwia powtórne złożenie tego samego obszaru z innym bokiem segmentu bez ponownego pobierania z sieci, ale zajmuje miejsce na dysku. |
 
 ---
 
 ## Przeniesione i usunięte opcje
+
+* **Format segmentów i przezroczyste tło**: przeniesione do karty *Parametry segmentów* w [oknie głównym](../okno-glowne/).
+* **Współrzędne kursora i środka mapy**: usunięta jako osobny wyłącznik. Współrzędne pod mapą są zawsze widoczne.
 
 * **Ignoruj błędy certyfikatu SSL** (dla starszych serwerów gminnych i uczelnianych z samopodpisanymi lub niekompletnymi certyfikatami): opcja została przeniesiona do [kreatora dodawania serwerów](../serwery/kreator/), gdzie ustawia się ją osobno dla konkretnej usługi.
 * **Tryb TrekBuddy**: paczki `.tar` generuje bezpośrednio okno [Eksport mapy](../eksport/aplikacje/#trekbuddy) z dowolnej sesji (stare sesje z trybem w `conf.txt` nadal wznawiają się poprawnie).

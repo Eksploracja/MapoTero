@@ -23,14 +23,6 @@ Public NotInheritable Class ProfilBiblioteki
     Public Property SciezkaBazowa As String = ""
 End Class
 
-''' <summary>Status kompletności sesji lub mapy niezależny od aktualnej dostępności nośnika.</summary>
-Public Enum StanKompletnosciOpracowania
-    NieSprawdzono = 0
-    Poprawna = 1
-    Niepelna = 2
-    ZProblemami = 3
-End Enum
-
 ''' <summary>Rekord opracowania odczytany z indeksu biblioteki.</summary>
 Public NotInheritable Class RekordOpracowaniaBiblioteki
     Public Property IdOpracowania As String = ""

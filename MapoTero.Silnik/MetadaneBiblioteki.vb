@@ -12,14 +12,6 @@ Imports System.Globalization
 Imports System.IO
 Imports MapoTero.Core
 
-''' <summary>Pochodzenie zasięgu przestrzennego ustalonego przez bibliotekę.</summary>
-Public Enum ZrodloZasieguBiblioteki
-    Nieznany = 0
-    MetadanePliku = 1
-    OszacowanyZKafli = 2
-    ObszarPlanowanySesji = 3
-End Enum
-
 ''' <summary>Rodzaj opracowania w bibliotece map.</summary>
 Public Enum RodzajOpracowaniaBiblioteki
     Sesja = 0

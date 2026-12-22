@@ -148,6 +148,16 @@ Public Class UstawieniaProgramu
     Public Property SrodekMapySzerokosc As String = "52.3"
     Public Property SrodekMapyDlugosc As String = "19.2"
     Public Property SkalaMapy As String = "6"
+
+    ''' <summary>Rozmiar okna „Moje mapy” (0 = domyślny).</summary>
+    Public Property BibliotekaSzerokoscOkna As Integer
+    Public Property BibliotekaWysokoscOkna As Integer
+    ''' <summary>Szerokość panelu szczegółów w oknie „Moje mapy” (0 = domyślna).</summary>
+    Public Property BibliotekaSzerokoscSzczegolow As Integer
+    ''' <summary>Stan zwinięcia panelu szczegółów: -1 = automatyczny, 0 = rozwinięty, 1 = zwinięty.</summary>
+    Public Property BibliotekaSzczegolyZwiniete As Integer = -1
+    ''' <summary>Czy w zakładce „Mapa zasięgów” okna „Moje mapy” domyślnie włączać podkład OpenStreetMap.</summary>
+    Public Property BibliotekaPodkladOnline As Boolean = True
 #End Region
 
 #Region "Scalanie"
@@ -290,7 +300,9 @@ Public Class UstawieniaProgramu
         UkladDomyslny = UkladWspolrzednych.ZKodu(epsg)
         SiatkaSegmentowNaMapie = u.Logiczna("siatka_segmentow", SiatkaSegmentowNaMapie)
         'widok okna głównego (dawniej niezapisywany - po ponownym uruchomieniu wracały wartości domyślne)
-        KursorISrodekMapy = u.Logiczna("kursor_i_srodek", KursorISrodekMapy)
+        ' Wpis „kursor_i_srodek” z dawnych wersji nie jest już odczytywany jako False: pole przełączające ukrycie
+        ' współrzędnych pod mapą zostało usunięte z okna Ustawienia, więc współrzędne pod mapą są zawsze widoczne.
+        KursorISrodekMapy = True
         KursorWgs84 = u.Logiczna("kursor_wgs84", KursorWgs84)
         ZaznaczenieWgs84 = u.Logiczna("zaznaczenie_wgs84", ZaznaczenieWgs84)
         ' Wpis „edycja_xy” z dawnych wersji nie jest wczytywany: pole przełączające ten tryb nie jest już widoczne,
@@ -302,6 +314,11 @@ Public Class UstawieniaProgramu
         If [Enum].IsDefined(GetType(RodzajEksportu), ostatni) Then OstatniEksport = CType(ostatni, RodzajEksportu)
         WysokoscWybranych = Math.Max(0, u.Calkowita("wysokosc_wybranych", WysokoscWybranych))
         WysokoscZakladek = Math.Max(0, u.Calkowita("wysokosc_zakladek", WysokoscZakladek))
+        BibliotekaSzerokoscOkna = Math.Max(0, u.Calkowita("biblioteka_szerokosc_okna", BibliotekaSzerokoscOkna))
+        BibliotekaWysokoscOkna = Math.Max(0, u.Calkowita("biblioteka_wysokosc_okna", BibliotekaWysokoscOkna))
+        BibliotekaSzerokoscSzczegolow = Math.Max(0, u.Calkowita("biblioteka_szerokosc_szczegolow", BibliotekaSzerokoscSzczegolow))
+        BibliotekaSzczegolyZwiniete = u.Calkowita("biblioteka_szczegoly_zwiniete", BibliotekaSzczegolyZwiniete)
+        BibliotekaPodkladOnline = u.Logiczna("biblioteka_podklad_online", BibliotekaPodkladOnline)
         'opcje okna eksportu do CAD
         CadObrys = u.Logiczna("cad_obrys", CadObrys)
         CadSiatka = u.Logiczna("cad_siatka", CadSiatka)
@@ -395,7 +412,7 @@ Public Class UstawieniaProgramu
         u.Ustaw("styl_nazwy_tb", StylNazwyTrekBuddy)
         u.Ustaw("uklad_domyslny", UkladDomyslny.Epsg)
         u.Ustaw("siatka_segmentow", SiatkaSegmentowNaMapie)
-        u.Ustaw("kursor_i_srodek", KursorISrodekMapy)
+        u.Ustaw("kursor_i_srodek", True)
         u.Ustaw("kursor_wgs84", KursorWgs84)
         u.Ustaw("zaznaczenie_wgs84", ZaznaczenieWgs84)
         u.Ustaw("edycja_xy", EdycjaXY)
@@ -421,6 +438,11 @@ Public Class UstawieniaProgramu
         u.Ustaw("korekta_wyostrzanie", KorektaWyostrzanie)
         u.Ustaw("wysokosc_wybranych", WysokoscWybranych)
         u.Ustaw("wysokosc_zakladek", WysokoscZakladek)
+        u.Ustaw("biblioteka_szerokosc_okna", BibliotekaSzerokoscOkna)
+        u.Ustaw("biblioteka_wysokosc_okna", BibliotekaWysokoscOkna)
+        u.Ustaw("biblioteka_szerokosc_szczegolow", BibliotekaSzerokoscSzczegolow)
+        u.Ustaw("biblioteka_szczegoly_zwiniete", BibliotekaSzczegolyZwiniete)
+        u.Ustaw("biblioteka_podklad_online", BibliotekaPodkladOnline)
         u.Ustaw("atlas_format", AtlasFormat)
         u.Ustaw("atlas_orientacja", AtlasOrientacja)
         u.Ustaw("atlas_dpi", AtlasDpi)
@@ -511,6 +533,22 @@ Public Class UstawieniaProgramu
         AtlasFormatZapisu = 0
         AtlasPapierSzerMm = 210
         AtlasPapierWysMm = 297
+        BibliotekaSzerokoscOkna = 0
+        BibliotekaWysokoscOkna = 0
+        BibliotekaSzerokoscSzczegolow = 0
+        BibliotekaSzczegolyZwiniete = -1
+        SzerokoscPanelu = 0
+        WysokoscWybranych = 0
+        WysokoscZakladek = 0
+        OstatniEksport = RodzajEksportu.MBTiles
+        PokazWyborStartu = False
+        KorektaWlaczona = False
+        KorektaProfil = ProfilKorektyRastra.Brak
+        KorektaGamma = 0.75
+        KorektaKontrast = 1.25
+        KorektaNasycenie = 1.35
+        KorektaWyostrzanie = 0.6
+        BibliotekaPodkladOnline = True
     End Sub
 
 End Class

@@ -26,7 +26,7 @@ Który format wybrać dla której aplikacji lub urządzenia.
 |---|---|---|---|
 | **KMZ: Garmin Custom Maps** | odbiorniki Garmin | kafle JPEG do 1024 × 1024 px w WGS84 | opcjonalny automatyczny podział na tomy przy ponad 100 kaflach i obsługa kolejności rysowania (z-order) |
 | **Garmin BirdsEye (JNX)** | odbiorniki Garmin (firmware z obsługą JNX) | wielopoziomowy raster z piramidą powiększeń | brak limitu 100 kafli, kopiowany bezpośrednio do folderu `Garmin/BirdsEye` |
-| **Arkusz** (scalanie segmentów) | Avenza Maps, QField, ArcGIS, CAD, QGIS | kafelkowany GeoTIFF (256×256) z piramidami, JPEG albo PNG z georeferencją | pliki world file i `.prj`, `.map`, `.tab`, `.kml`, szybkie otwieranie w aplikacjach GIS |
+| **Arkusz** (scalanie segmentów) | Avenza Maps, QField, ArcGIS, CAD, QGIS | kafelkowany GeoTIFF (256×256) z piramidami, GeoPDF (ISO 32000), JPEG albo PNG z georeferencją | pliki world file i `.prj`, `.map`, `.tab`, `.kml`, szybkie otwieranie w aplikacjach GIS |
 | **TrekBuddy / Locus Map** | Locus Map, TrekBuddy | archiwum `.tar` z kaflami 512 px, `.map` i `.set` | z dowolnej pobranej sesji, z nakładkami i korektą |
 | **KMZ** | Locus Map, OruxMaps, Google Earth | kafle do 1024 × 1024 px w WGS84 | brak limitu kafli, może być przezroczystą nakładką (PNG) |
 | **MBTiles** | np. Locus Map i OruxMaps | baza SQLite z piramidą kafli Web Mercator 256 px | mapa z poziomami powiększenia |
@@ -72,6 +72,16 @@ Jeden plik obrazu z georeferencją w układzie sesji (ten sam tryb otwiera polec
 * **Zastosowanie:** Avenza Maps, QField, QGIS, ArcGIS i programy CAD (AutoCAD, MicroStation, BricsCAD, ZWCAD).
 * **Pliki towarzyszące:** world file i `.prj`, kalibracja OziExplorer `.map`, MapInfo `.tab`, Google Earth `.kml`.
 * Szczegóły: [Scalanie segmentów w jeden arkusz](../../scalanie/).
+
+---
+
+## GeoPDF (ISO 32000)
+
+Georeferencyjny plik PDF w standardzie ISO 32000 (`%PDF-1.7` z zapisanym układem współrzędnych i zasięgiem mapy). Otwiera się w **Avenza Maps** na telefonie, w **QGIS** oraz w każdej przeglądarce PDF.
+
+* **Pojedynczy arkusz:** dostępny w oknie *Eksport mapy* w formacie *Arkusz*.
+* **Wielostronicowy atlas:** dostępny w *Atlasie PDF*, gdzie georeferencję dostają arkusze (także obrócone) oraz strona skorowidza.
+* **Nakładki wektorowe:** przed zapisem możesz wypalić na arkuszu własne ślady, punkty POI, poligony i notatki (zob. [Nakładki wektorowe](../nakladki-wektorowe/)).
 
 ---
 

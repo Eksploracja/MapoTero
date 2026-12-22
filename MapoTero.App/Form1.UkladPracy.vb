@@ -209,7 +209,7 @@ Partial Public Class Form1
     Private _menuOstatnie As ToolStripMenuItem
 
     ''' <summary>
-    ''' Menu główne w kolejności pracy: Sesja pobierania → Eksport → Narzędzia → Pomoc.
+    ''' Menu główne w kolejności pracy: Sesja pobierania → Eksport → Moje mapy → Narzędzia → Pomoc.
     ''' Menu „Eksport” rozdziela wyraźnie narzędzia działające od razu po zaznaczeniu (Szybki kreator),
     ''' narzędzia wymagające pobranych segmentów sesji oraz podgląd, konwersję i wysyłkę gotowych plików z dysku.
     ''' </summary>
@@ -1132,30 +1132,15 @@ Partial Public Class Form1
         Dim bezTrasy As New ToolStripMenuItem("Usuń obszar wzdłuż trasy", Nothing,
                                               Sub() UsunKorytarzToolStripMenuItem_Click(UsunKorytarzToolStripMenuItem, EventArgs.Empty))
         Dim znajdzMapy As New ToolStripMenuItem("Znajdź moje mapy w tym obszarze…", Nothing,
-                                                Sub()
-                                                    Dim s = BiezacaSiatka()
-                                                    Dim filtr As ProstokatGeo? = Nothing
-                                                    If s IsNot Nothing AndAlso s.Poprawna Then
-                                                        Dim u = Ustawienia.Uklad
-                                                        Dim z = s.Obszar
-                                                        Dim narozniki = {u.DoWgs84(z.LewyGorny), u.DoWgs84(New PunktXY(z.XGora, z.YPrawy)),
-                                                                         u.DoWgs84(New PunktXY(z.XDol, z.YLewy)), u.DoWgs84(z.PrawyDolny)}
-                                                        filtr = New ProstokatGeo(
-                                                            narozniki.Max(Function(p) p.Szerokosc),
-                                                            narozniki.Min(Function(p) p.Szerokosc),
-                                                            narozniki.Max(Function(p) p.Dlugosc),
-                                                            narozniki.Min(Function(p) p.Dlugosc))
-                                                    End If
-                                                    Using f As New FormBibliotekaMap(Me, 0, filtr)
-                                                        f.ShowDialog(Me)
-                                                    End Using
-                                                End Sub)
+                                                Sub() OtworzBibliotekeDlaBiezacegoObszaru()) With {.Name = "mnuZnajdzMojeMapyWObszarze"}
         Dim moje = UtworzMenuMoichObszarow()
         menu.Items.AddRange({pokaz, New ToolStripSeparator(), zaznacz, rysujWielobok, rysujKorytarz, rysujKolo, rysujPunkty, edytujObrys, wspolrzedne, New ToolStripSeparator(), trasa, poligon, punktyGpx, bezTrasy, New ToolStripSeparator(), znajdzMapy, moje})
         AddHandler menu.Opening,
             Sub()
                 Dim pobieranie = _przerwanie IsNot Nothing
-                pokaz.Enabled = BiezacaSiatka().Poprawna
+                Dim maObszar = BiezacaSiatka().Poprawna
+                pokaz.Enabled = maObszar
+                znajdzMapy.Enabled = maObszar
                 For Each poz In {zaznacz, rysujWielobok, rysujKorytarz, rysujKolo, rysujPunkty, wspolrzedne, trasa, poligon, punktyGpx, bezTrasy, moje}
                     poz.Enabled = Not pobieranie
                 Next

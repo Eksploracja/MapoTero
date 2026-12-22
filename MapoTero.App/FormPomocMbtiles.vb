@@ -408,25 +408,27 @@ Public Class FormPomocMbtiles
         DodajTytul("Ustawienia programu MapoTero (lastsettings.txt)")
         DodajAkapit("W oknie ustawień konfigurujesz globalne parametry programu, zachowanie interfejsu oraz domyślne właściwości nowych sesji pobierania.")
 
-        DodajNaglowek1("1. Układ współrzędnych nowej sesji")
-        DodajPunktor("PL-1992 (EPSG:2180): standardowy układ państwowy dla całej Polski (najlepszy dla ortofotomapy i danych ogólnokrajowych).")
-        DodajPunktor("PL-2000 (strefy 5-8): państwowy układ wielkoskalowy o minimalnych zniekształceniach odwzorowawczych (zalecany do prac geodezyjnych i działek EGiB).")
-        DodajPunktor("UTM (strefy 33N-35N) i WGS84: układy międzynarodowe i nawigacyjne.")
+        DodajNaglowek1("1. Start i nowa sesja")
+        DodajPunktor("Domyślny układ współrzędnych: PL-1992 (EPSG:2180) dla całej Polski, PL-2000 (strefy 5-8) dla prac geodezyjnych i działek EGiB oraz UTM (33N-35N) i WGS84.")
+        DodajPunktor("Pytaj o sposób pracy przy starcie: pokazuje przy uruchomieniu okno wyboru między Szybkim kreatorem mapy a oknem głównym.")
 
-        DodajNaglowek1("2. Widok okna głównego i kursor")
-        DodajPunktor("Współrzędne kursora i środka mapy: wyświetla na bieżąco pozycję kursora myszy w układzie pobierania oraz w WGS84.")
-        DodajPunktor("Wpisywanie zasięgu XY z klawiatury włącza małe pole wyboru obok pola x górnego w schemacie siatki okna głównego.")
+        DodajNaglowek1("2. Widok okna głównego")
+        DodajPunktor("Współrzędne WGS84 przy kursorze i zaznaczenia w WGS84: wyświetlają dodatkowo stopnie geograficzne obok odczytu pod mapą.")
         DodajPunktor("Siatka segmentów na mapie: włącza rysowanie siatki kafli bezpośrednio na podkładzie mapowym.")
 
-        DodajNaglowek1("3. Pobieranie i serwery WMS/WMTS")
-        DodajPunktor("Odstęp zapytań i ochrona serwerów: ogranicza tempo pobierania, zapobiegając blokadom IP ze strony serwerów rządowych.")
-        DodajPunktor("Zachowuj pobrane kafle WMTS: pozostawia surowe kafelki w pamięci podręcznej, co umożliwia błyskawiczne ponowne generowanie mapy offline.")
-        DodajPunktor("Jakość JPEG przy składaniu: dotyczy segmentów składanych z kafli WMTS/XYZ, z kilku serwerów WMS albo z warstw o kryciu poniżej 100 %.")
-        DodajPunktor("Mapę TrekBuddy / Locus Map (.tar) tworzy okno Eksport mapy - okno Ustawienia nie ma już trybu TrekBuddy.")
+        DodajNaglowek1("3. Nazwy plików i kalibracja segmentów")
+        DodajPunktor("Przedrostek i numeracja segmentów określają nazwy plików zapisywanych w folderze sesji (przykład widać na bieżąco pod listą).")
+        DodajPunktor("Pliki kalibracji segmentów (World file + .prj, .kml, .map, .tab, .wld/.points, .gmi) są potrzebne tylko dla zewnętrznych programów GIS - wbudowane scalanie i eksport korzystają z conf.txt.")
 
-        DodajNaglowek1("4. Otwieranie okna")
-        DodajPunktor("Okno otwiera pozycja Narzędzia > Ustawienia... (Ctrl+,). Format segmentów zmienisz też w karcie Parametry segmentów (Zmień...).")
-        DodajPunktor("W trakcie pobierania można zmienić tylko widok współrzędnych i układ nowej sesji; pozostałe opcje są wyłączone do końca pobierania.")
+        DodajNaglowek1("4. Pobieranie i serwery WMS/WMTS")
+        DodajPunktor("Liczba prób, przerwa między próbami, równoczesne pobrania i limit czasu: dopasowują tempo pobierania do możliwości serwera.")
+        DodajPunktor("Jakość JPEG przy składaniu: dotyczy segmentów składanych z kafli WMTS/XYZ, z kilku serwerów WMS albo z warstw o kryciu poniżej 100 %.")
+        DodajPunktor("Pusta warstwa: ponów po [s]: przerwy przed rundami ponawiania segmentów, w których podkład lub cieniowanie wróciło puste (np. 30; 120; 300; puste pole wyłącza ponawianie).")
+        DodajPunktor("Zachowuj kafle WMTS/XYZ w sesji: pozostawia pobrane kafelki w podfolderze _kafle_wmts, co pozwala złożyć ten sam obszar ponownie bez łączenia z serwerem.")
+
+        DodajNaglowek1("5. Otwieranie okna")
+        DodajPunktor("Okno otwiera pozycja Narzędzia > Ustawienia... (Ctrl+,). Format i przezroczystość segmentów zmienisz w karcie Parametry segmentów okna głównego.")
+        DodajPunktor("W trakcie pobierania można zmienić tylko opcje startu i widoku współrzędnych; pozostałe opcje są wyłączone do końca pobierania.")
 
         DodajStopkeOnline(_urlOnline)
     End Sub

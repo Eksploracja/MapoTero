@@ -474,7 +474,7 @@ Public Class Form1
     Private Sub DodajMenuBiblioteki()
         Dim mojeMapy As New ToolStripMenuItem("Moje mapy…") With {
             .Name = "MojeMapyToolStripMenuItem",
-            .ToolTipText = "Biblioteka pobranych map, sesji i mapa zasięgów"}
+            .ToolTipText = "Biblioteka pobranych map i sesji oraz mapa zasięgów"}
         AddHandler mojeMapy.Click, Sub()
                                        Using f As New FormBibliotekaMap(Me, 0)
                                            f.ShowDialog(Me)
@@ -490,9 +490,32 @@ Public Class Form1
                                           End Using
                                       End Sub
 
-        NarzedziaToolStripMenuItem.DropDownItems.Insert(0, New ToolStripSeparator())
-        NarzedziaToolStripMenuItem.DropDownItems.Insert(0, miejsceDysk)
-        NarzedziaToolStripMenuItem.DropDownItems.Insert(0, mojeMapy)
+        Dim pozycja = NarzedziaToolStripMenuItem.DropDownItems.IndexOf(DodajSerwerToolStripMenuItem)
+        If pozycja < 0 Then pozycja = 0
+        NarzedziaToolStripMenuItem.DropDownItems.Insert(pozycja, mojeMapy)
+        NarzedziaToolStripMenuItem.DropDownItems.Insert(pozycja + 1, miejsceDysk)
+        NarzedziaToolStripMenuItem.DropDownItems.Insert(pozycja + 2, New ToolStripSeparator())
+    End Sub
+
+    Friend Function ObliczFiltrObszaruBiezacejSiatki() As ProstokatGeo?
+        Dim s = BiezacaSiatka()
+        If s Is Nothing OrElse Not s.Poprawna Then Return Nothing
+        Dim u = Ustawienia.Uklad
+        Dim z = s.Obszar
+        Dim narozniki = {u.DoWgs84(z.LewyGorny), u.DoWgs84(New PunktXY(z.XGora, z.YPrawy)),
+                         u.DoWgs84(New PunktXY(z.XDol, z.YLewy)), u.DoWgs84(z.PrawyDolny)}
+        Return New ProstokatGeo(
+            narozniki.Max(Function(p) p.Szerokosc),
+            narozniki.Min(Function(p) p.Szerokosc),
+            narozniki.Max(Function(p) p.Dlugosc),
+            narozniki.Min(Function(p) p.Dlugosc))
+    End Function
+
+    Friend Sub OtworzBibliotekeDlaBiezacegoObszaru()
+        Dim filtr = ObliczFiltrObszaruBiezacejSiatki()
+        Using f As New FormBibliotekaMap(Me, 0, filtr)
+            f.ShowDialog(Me)
+        End Using
     End Sub
 
 #End Region
@@ -914,11 +937,11 @@ Public Class Form1
     ''' wskazanej sesji przełączał folder sesji, choć warstwy i zasięg zostawały z poprzedniej (okna scalania i eksportu
     ''' otwierały wtedy folder z nieczytelnym conf.txt).
     ''' </summary>
-    Friend Sub WczytajConfZFolderu(folder As String, Optional wybranyPrzezUzytkownika As Boolean = False)
+    Friend Function WczytajConfZFolderu(folder As String, Optional wybranyPrzezUzytkownika As Boolean = False) As Boolean
         ZakonczWyborNaroznikow()
         If File.Exists(folder & "conf.txt") = False Then
             FolderSesji = folder
-            Exit Sub
+            Return False
         End If
 
         Dim c As KonfiguracjaSesji
@@ -928,7 +951,7 @@ Public Class Form1
             Komunikat("Nie udało się odczytać pliku " & folder & "conf.txt (" & OpisBledu.Z(ex) & "). Plik sesji jest uszkodzony - " &
                       If(wybranyPrzezUzytkownika, "bieżąca sesja nie została zmieniona.", "wybierz warstwy i zasięg od nowa albo wczytaj inną sesję."), Color.Red)
             If Not wybranyPrzezUzytkownika Then FolderSesji = folder
-            Exit Sub
+            Return False
         End Try
         FolderSesji = folder
         _silnikPodgladu.WyczyscBufor()
@@ -1019,7 +1042,8 @@ Public Class Form1
         _ostatniWynikPobierania = Nothing
         PrzygotujStanSegmentow(folder, c.SiatkaSesji())
         AktualizujStanBelki()
-    End Sub
+        Return True
+    End Function
 
     ''' <summary>Zapis parametrów sesji do conf.txt. Gdy pytajOFolder - użytkownik wskazuje folder.</summary>
     Public Function ZapiszConf(pytajOFolder As Boolean) As Boolean
@@ -1428,12 +1452,15 @@ Public Class Form1
         Dim fraza As String = txtSzukajWarstwy.Text
         Dim szukanie As Boolean = SzukanieWarstw
         Dim kluczZaznaczonego As String = If(tvWarstwy.SelectedNode?.Name, "")
+        Dim kluczGornego As String = If(tvWarstwy.IsHandleCreated AndAlso tvWarstwy.TopNode IsNot Nothing, tvWarstwy.TopNode.Name, "")
 
         _synchronizacjaDrzewa = True
         tvWarstwy.BeginUpdate()
         Try
             tvWarstwy.Nodes.Clear()
             If _widokKatalogu = WidokKatalogu.Wszystkie Then
+                Dim ulubioneGrupa = WezelGrupyUlubionych(fraza, szukanie)
+                If ulubioneGrupa IsNot Nothing Then tvWarstwy.Nodes.Add(ulubioneGrupa)
                 For Each g In _katalog.Grupy
                     Dim wezel = WezelGrupy(g, "", "", fraza, szukanie)
                     If wezel IsNot Nothing Then tvWarstwy.Nodes.Add(wezel)
@@ -1465,6 +1492,9 @@ Public Class Form1
         ' Przy wyszukiwaniu rozwijanie wszystkich grup przesuwało pasek przewijania na sam dół (do warstw zagranicznych).
         If szukanie AndAlso tvWarstwy.Nodes.Count > 0 AndAlso tvWarstwy.IsHandleCreated Then
             tvWarstwy.TopNode = tvWarstwy.Nodes(0)
+        ElseIf Not szukanie AndAlso kluczGornego <> "" AndAlso tvWarstwy.IsHandleCreated Then
+            Dim gorny = tvWarstwy.Nodes.Find(kluczGornego, True)
+            If gorny.Length > 0 Then tvWarstwy.TopNode = gorny(0)
         End If
     End Sub
 
@@ -1572,6 +1602,7 @@ Public Class Form1
 
     ''' <summary>Zaznaczenie warstwy, kolor stanu podglądu albo licznik grupy; zwraca liczbę wybranych warstw w węźle.</summary>
     Private Function OdswiezWezel(wezel As TreeNode) As Integer
+        If TypeOf wezel.Tag Is NiedostepnaWarstwaWDrzewie Then Return 0
         Dim w = DrzewoWarstw.WarstwaWezla(wezel)
         If w IsNot Nothing Then
             Dim wybrana As Boolean = _zestaw.Zawiera(w.Zbior.Plik.Adres, w.Warstwa)
@@ -1603,7 +1634,7 @@ Public Class Form1
         For Each wezel In tvWarstwy.WszystkieWezly().ToList()
             Dim w = DrzewoWarstw.WarstwaWezla(wezel)
             If w Is Nothing Then Continue For
-            Dim zeZbioru As Boolean = String.Equals(w.Zbior.Nazwa, pokazZbior, StringComparison.OrdinalIgnoreCase)
+            Dim zeZbioru As Boolean = String.Equals(w.Zbior.Nazwa, pokazZbior, StringComparison.OrdinalIgnoreCase) AndAlso Not CzyWezelWGrupieUlubionych(wezel)
             If zeZbioru AndAlso cel Is Nothing Then cel = wezel.Parent
             If wezel.Checked OrElse (zeZbioru AndAlso cel Is wezel.Parent) Then RozwinNadrzedne(wezel)
         Next
@@ -5385,6 +5416,7 @@ Public Class Form1
         _zestaw.Wyczysc()
         _biezacyZbior = If(ZnajdzZbior(DomyslnyZbiorMap) IsNot Nothing, DomyslnyZbiorMap, _biezacyZbior)
         _rozwinieteZbiory.Clear()
+        UstawDomyslneRozwiniecieUlubionych()
         txtSzukajWarstwy.Clear()
         BudujDrzewo()
         RozwinZbioryWybranych(_biezacyZbior)

@@ -74,6 +74,9 @@ Public NotInheritable Class WalidacjaZadaniaKolejki
                     If w Is Nothing OrElse (String.IsNullOrWhiteSpace(w.Nazwa) AndAlso String.IsNullOrWhiteSpace(w.Zbior)) Then
                         wynik.Bledy.Add($"Warstwa nr {i + 1} nie ma określonej nazwy ani zbioru.")
                     End If
+                    If w IsNot Nothing AndAlso String.IsNullOrWhiteSpace(w.Adres) Then
+                        wynik.Bledy.Add($"Warstwa '{If(String.IsNullOrWhiteSpace(w.Nazwa), w.Zbior, w.Nazwa)}' nie ma adresu serwera map.")
+                    End If
                     If w IsNot Nothing AndAlso (w.Krycie < 0 OrElse w.Krycie > 100) Then
                         wynik.Bledy.Add($"Krycie warstwy '{w.Nazwa}' musi mieścić się w zakresie 0–100%.")
                     End If
