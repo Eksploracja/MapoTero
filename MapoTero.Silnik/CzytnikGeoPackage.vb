@@ -166,7 +166,7 @@ Public NotInheritable Class CzytnikGeoPackage
                 Dim atrybuty As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
                 For i = 0 To kolumny.Count - 1
                     If r.IsDBNull(i + 1) Then Continue For
-                    Dim v = r.GetValue(i + 1)
+                    Dim v = WartoscAtrybutu(r, i + 1)
                     If TypeOf v Is Byte() Then Continue For
                     atrybuty(kolumny(i)) = Convert.ToString(v, CultureInfo.InvariantCulture)
                 Next
@@ -193,6 +193,22 @@ Public NotInheritable Class CzytnikGeoPackage
         wynik.Styl.KolumnaEtykiety = etykieta
         wynik.PrzeliczAabb()
         Return wynik
+    End Function
+
+    ''' <summary>
+    ''' Wartość atrybutu taka jak w pliku. <c>GetValue</c> zamienia kolumny DATE/DATETIME (i GUID) na obiekt .NET, więc jeden
+    ''' niepoprawny zapis przerywał odczyt całej warstwy, a poprawna data dostawała na etykiecie godzinę 00:00:00.
+    ''' </summary>
+    Private Shared Function WartoscAtrybutu(r As SQLiteDataReader, i As Integer) As Object
+        Dim typ = r.GetFieldType(i)
+        If typ Is GetType(Date) OrElse typ Is GetType(Guid) Then
+            Select Case r.GetFieldAffinity(i)
+                Case TypeAffinity.Text : Return r.GetString(i)
+                Case TypeAffinity.Int64 : Return r.GetInt64(i)
+                Case TypeAffinity.Double : Return r.GetDouble(i)
+            End Select
+        End If
+        Return r.GetValue(i)
     End Function
 
     Private Shared Function DoGeo(epsg As Integer, p As Punkt2D) As PunktGeo

@@ -307,4 +307,34 @@ Public Class RendererNakladekWektorowychTesty
         End Try
     End Sub
 
+
+    ''' <summary>
+    ''' Długa etykieta przechodzi na sąsiedni kafel, choć jej obiekt leży dalej od krawędzi niż bufor ikon.
+    ''' Prawy kafel musi wyglądać tak jak prawa połowa obrazu narysowanego w całości.
+    ''' </summary>
+    <Theory>
+    <InlineData("punkt")>
+    <InlineData("poligon")>
+    <InlineData("linia")>
+    Public Sub DlugaEtykieta_NieJestUcietaNaGranicyKafli(rodzaj As String)
+        Const tekst As String = "Rezerwat przyrody Wielki Las nad Wartą i okolice Wronek"
+        Dim w As New WarstwaWektorowa()
+        w.Styl.RozmiarCzcionkiPt = 12.0F
+        Select Case rodzaj
+            Case "punkt" : w.Punkty.Add(New PunktWektorowy(Pkt(5, 5), tekst, "", IkonaPoi.Kropka, Nothing, Nothing))
+            Case "poligon" : w.Poligony.Add(New PoligonWektorowy({Pkt(4.8, 5), Pkt(5.2, 5), Pkt(5.2, 6), Pkt(4.8, 6)}, Nothing, tekst, Nothing, Nothing))
+            Case Else : w.Linie.Add(New LiniaWektorowa({Pkt(5, 5), Pkt(5, 6)}, tekst, Nothing, Nothing))
+        End Select
+        Dim z = Zestaw(w)
+        Using calosc = Biala(512, 200), kafel = Biala(256, 200)
+            RendererNakladekWektorowych.Naloz(calosc, z, New ZakresAABB(0, 0, 25.6, 10), AddressOf NaObraz)
+            RendererNakladekWektorowych.Naloz(kafel, z, New ZakresAABB(12.8, 0, 25.6, 10),
+                Function(p) New PointF(CSng(p.Dlugosc * 20.0 - 256.0), CSng((10.0 - p.Szerokosc) * 20.0)))
+            Using prawa = calosc.Clone(New Rectangle(256, 0, 256, 200), Imaging.PixelFormat.Format32bppArgb)
+                Dim oczekiwane = LiczbaNieTla(prawa, Color.White)
+                Assert.True(oczekiwane > 100, "etykieta powinna wchodzić na prawy kafel")
+                Assert.InRange(LiczbaNieTla(kafel, Color.White), CInt(oczekiwane * 0.9), CInt(oczekiwane * 1.1))
+            End Using
+        End Using
+    End Sub
 End Class

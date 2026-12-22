@@ -27,6 +27,9 @@ Public NotInheritable Class RendererNakladekWektorowych
     ''' <summary>Bufor (px przy skali 1) dla obiektów wystających poza kadr: ikony, etykiety i dymki z sąsiedniego kafla.</summary>
     Friend Const BuforKadruPx As Double = 120.0
 
+    ''' <summary>Najdłuższa rysowana etykieta (dłuższy tekst kończy się wielokropkiem).</summary>
+    Private Const MaksZnakowEtykiety As Integer = 60
+
     Private Sub New()
     End Sub
 
@@ -86,6 +89,22 @@ Public NotInheritable Class RendererNakladekWektorowych
         Dim my = Math.Max(dy * 0.25, If(wysokoscPx > 0, dy / wysokoscPx * BuforKadruPx * skala, 0.0))
         Return New ZakresAABB(Math.Min(z.MinWschod, z.MaxWschod) - mx, Math.Min(z.MinPolnoc, z.MaxPolnoc) - my,
                               Math.Max(z.MinWschod, z.MaxWschod) + mx, Math.Max(z.MinPolnoc, z.MaxPolnoc) + my)
+    End Function
+
+    ''' <summary>
+    ''' Zasięg, z którego etykieta o danym tekście może sięgnąć obrazu. Długi napis jest szerszy niż bufor ikon, więc bez tego
+    ''' kafel obok nie rysował jego dalszej części i etykieta była ucięta na granicy kafli.
+    ''' </summary>
+    Private Shared Function ZasiegDlaEtykiety(z As ZakresAABB, bufor As ZakresAABB, szerokoscPx As Integer, wysokoscPx As Integer,
+                                              skala As Single, tekst As String, styl As StylWarstwyWektorowej) As ZakresAABB
+        If szerokoscPx <= 0 OrElse wysokoscPx <= 0 OrElse String.IsNullOrWhiteSpace(tekst) Then Return bufor
+        Dim czcionkaPx = Math.Max(5.0, styl.RozmiarCzcionkiPt * 96.0 / 72.0)
+        Dim ikonaPx = 2.0 * Math.Max(4.0, styl.RozmiarIkonyPx) + 20.0
+        ' szerokość z góry: znak nie jest szerszy niż wysokość czcionki; w pionie dymek notatki ma do 3 wierszy
+        Dim mx = (Math.Min(tekst.Length, MaksZnakowEtykiety) * czcionkaPx + ikonaPx) * skala * (z.MaxWschod - z.MinWschod) / szerokoscPx
+        Dim my = (4.5 * czcionkaPx + ikonaPx) * skala * (z.MaxPolnoc - z.MinPolnoc) / wysokoscPx
+        Return New ZakresAABB(Math.Min(bufor.MinWschod, z.MinWschod - mx), Math.Min(bufor.MinPolnoc, z.MinPolnoc - my),
+                              Math.Max(bufor.MaxWschod, z.MaxWschod + mx), Math.Max(bufor.MaxPolnoc, z.MaxPolnoc + my))
     End Function
 
     ''' <summary>Przycina pierścień poligonu do prostokąta (Sutherland-Hodgman) - do wypełnień, które muszą pozostać zamknięte.</summary>
@@ -235,6 +254,11 @@ Public NotInheritable Class RendererNakladekWektorowych
             Dim bufor = ZasiegZBuforem(zakresWgs84, _szerokoscPx, _wysokoscPx, _skala)
             Dim warstwy = zestaw.Warstwy.Where(Function(w) w IsNot Nothing AndAlso w.Widoczna AndAlso w.LiczbaObiektow > 0 AndAlso
                                                    (Not w.Aabb.HasValue OrElse w.Aabb.Value.Przecina(bufor))).ToList()
+            ' etykieta sięga dalej niż ikona, więc warstwy do etykiet odsiewa zasięg najdłuższego możliwego napisu
+            Dim najdluzszy As New String("W"c, MaksZnakowEtykiety)
+            Dim warstwyEtykiet = zestaw.Warstwy.Where(Function(w) w IsNot Nothing AndAlso w.Widoczna AndAlso w.LiczbaObiektow > 0 AndAlso
+                                                          (Not w.Aabb.HasValue OrElse w.Aabb.Value.Przecina(ZasiegDlaEtykiety(
+                                                              zakresWgs84, bufor, _szerokoscPx, _wysokoscPx, _skala, najdluzszy, w.Styl)))).ToList()
 
             ' przebieg 1: poligony (wypełnienie, potem obrys)
             For Each w In warstwy
@@ -249,11 +273,18 @@ Public NotInheritable Class RendererNakladekWektorowych
                 Next
             Next
             ' przebieg 3: ikony POI
+            Dim dlaEtykiety = Function(tekst As String, styl As StylWarstwyWektorowej) _
+                ZasiegDlaEtykiety(zakresWgs84, bufor, _szerokoscPx, _wysokoscPx, _skala, tekst, styl)
             Dim ikony As New List(Of (Warstwa As WarstwaWektorowa, Punkt As PunktWektorowy, Ikona As IkonaPoi, Obrys As RectangleF, Kolor As Color, Piksel As PointF))
-            For Each w In warstwy
+            For Each w In warstwyEtykiet
+                Dim zEtykietami = EtykietyDozwolone(w.Styl)
                 For Each pt In w.Punkty
-                    If pt.Pozycja.Dlugosc < bufor.MinWschod OrElse pt.Pozycja.Dlugosc > bufor.MaxWschod OrElse
-                       pt.Pozycja.Szerokosc < bufor.MinPolnoc OrElse pt.Pozycja.Szerokosc > bufor.MaxPolnoc Then Continue For
+                    Dim zasieg = bufor
+                    If zEtykietami Then
+                        Dim opis = w.TekstEtykiety(pt.Etykieta, pt.Atrybuty)
+                        zasieg = dlaEtykiety(If(String.IsNullOrWhiteSpace(opis), pt.Opis, opis), w.Styl)
+                    End If
+                    If Not zasieg.ZawieraPunkt(New Punkt2D(pt.Pozycja.Dlugosc, pt.Pozycja.Szerokosc)) Then Continue For
                     Dim piksel = NaPiksel(pt.Pozycja)
                     If Not piksel.HasValue OrElse Not _granice.Contains(piksel.Value) Then Continue For
                     Dim ikona = If(pt.Ikona.HasValue, pt.Ikona.Value, w.Styl.DomyslnaIkona)
@@ -264,18 +295,19 @@ Public NotInheritable Class RendererNakladekWektorowych
                 Next
             Next
             ' przebieg 4: etykiety i notatki (na wierzchu)
-            For Each w In warstwy
+            For Each w In warstwyEtykiet
                 If Not EtykietyDozwolone(w.Styl) Then Continue For
                 For Each pg In w.Poligony
-                    If pg.Zewnetrzny.Length < 3 OrElse Not pg.Aabb.Przecina(bufor) Then Continue For
+                    If pg.Zewnetrzny.Length < 3 Then Continue For
                     Dim tekst = w.TekstEtykiety(pg.Etykieta, pg.Atrybuty)
+                    If String.IsNullOrWhiteSpace(tekst) OrElse Not pg.Aabb.Przecina(dlaEtykiety(tekst, w.Styl)) Then Continue For
                     Dim piksel = NaPiksel(pg.PunktEtykiety)
                     If piksel.HasValue AndAlso _granice.Contains(piksel.Value) Then RysujEtykiete(tekst, piksel.Value, True, w.Styl)
                 Next
                 For Each l In w.Linie
-                    If l.Punkty.Length < 2 OrElse Not l.Aabb.Przecina(bufor) Then Continue For
+                    If l.Punkty.Length < 2 Then Continue For
                     Dim tekst = w.TekstEtykiety(l.Etykieta, l.Atrybuty)
-                    If String.IsNullOrWhiteSpace(tekst) Then Continue For
+                    If String.IsNullOrWhiteSpace(tekst) OrElse Not l.Aabb.Przecina(dlaEtykiety(tekst, w.Styl)) Then Continue For
                     Dim srodek = SrodekLinii(l)
                     If srodek.HasValue AndAlso _granice.Contains(srodek.Value) Then RysujEtykiete(tekst, srodek.Value, True, w.Styl)
                 Next
@@ -492,7 +524,7 @@ Public NotInheritable Class RendererNakladekWektorowych
 
         ''' <summary>Etykieta z halo (AddString + DrawPath + FillPath). <paramref name="wysrodkuj"/>: punkt jest środkiem tekstu, inaczej lewą krawędzią i środkiem pionowym.</summary>
         Private Sub RysujEtykiete(tekst As String, punkt As PointF, wysrodkuj As Boolean, styl As StylWarstwyWektorowej)
-            Dim t = OczyscTekst(tekst, 60)
+            Dim t = OczyscTekst(tekst, MaksZnakowEtykiety)
             If t.Length = 0 Then Return
             Dim px = RozmiarCzcionkiPx(styl)
             Using familia = NowaRodzina(),

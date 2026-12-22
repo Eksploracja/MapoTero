@@ -199,6 +199,60 @@ Public Class NakladkiWektoroweTesty
         Assert.Equal("name", w.Styl.KolumnaEtykiety)
     End Sub
 
+    ''' <summary>Osie [północ, wschód] są jednoznaczne w każdej strefie UTM, nie tylko w 34N.</summary>
+    <Theory>
+    <InlineData(32633, 15.5)>
+    <InlineData(32634, 20.5)>
+    <InlineData(32635, 26.0)>
+    <InlineData(25833, 15.5)>
+    Public Sub GeoJson_UtmZNaglowkiem_ObieKolejnosciOsi(epsg As Integer, dlugosc As Double)
+        Dim uklad = UkladWspolrzednych.ZKodu(If(epsg < 32600, epsg - 25833 + 32633, epsg))
+        Dim p = uklad.ZWgs84(New PunktGeo(52.0, dlugosc))
+        For Each wsp In {$"[{Inv(p.Y)},{Inv(p.X)}]", $"[{Inv(p.X)},{Inv(p.Y)}]"}
+            Dim json = "{""type"":""Point"",""crs"":{""type"":""name"",""properties"":{""name"":""urn:ogc:def:crs:EPSG::" &
+                epsg.ToString(CultureInfo.InvariantCulture) & """}},""coordinates"":" & wsp & "}"
+            Dim w = CzytnikNakladekWektorowych.ParsujGeoJson(json)
+            Assert.Equal(52.0, w.Punkty(0).Pozycja.Szerokosc, 6)
+            Assert.Equal(dlugosc, w.Punkty(0).Pozycja.Dlugosc, 6)
+        Next
+    End Sub
+
+    ''' <summary>Poza Polską wschód Web Mercator bywa większy niż północ - to nie jest zamiana osi.</summary>
+    <Fact>
+    Public Sub GeoJson_WebMercatorZNaglowkiem_PozaPolska_BezZamianyOsi()
+        Dim json = "{""type"":""Point"",""crs"":{""type"":""name"",""properties"":{""name"":""EPSG:3857""}},""coordinates"":[5700000,4200000]}"
+        Dim w = CzytnikNakladekWektorowych.ParsujGeoJson(json)
+        Assert.Equal(51.204, w.Punkty(0).Pozycja.Dlugosc, 3)
+        Assert.InRange(w.Punkty(0).Pozycja.Szerokosc, 35.0, 36.0)
+    End Sub
+
+    ''' <summary>Plik z całym światem (-180..180) bez nagłówka crs to nadal WGS84, a nie PL-1992.</summary>
+    <Fact>
+    Public Sub GeoJson_ZasiegDoPoludnika180_ZostajeWgs84()
+        Dim json = "{""type"":""MultiPoint"",""coordinates"":[[-180,-90],[21.0,52.2],[180,83.6]]}"
+        Dim w = CzytnikNakladekWektorowych.ParsujGeoJson(json)
+        Assert.Equal(52.2, w.Punkty(1).Pozycja.Szerokosc, 6)
+        Assert.Equal(21.0, w.Punkty(1).Pozycja.Dlugosc, 6)
+        Dim jeden = CzytnikNakladekWektorowych.ParsujGeoJson("{""type"":""Point"",""coordinates"":[180,10]}")
+        Assert.Equal(180.0, jeden.Punkty(0).Pozycja.Dlugosc, 6)
+    End Sub
+
+    ''' <summary>Ślady gx:Track (Google Earth, Locus) są liniami nakładki, także wewnątrz gx:MultiTrack.</summary>
+    <Fact>
+    Public Sub Kml_GxTrack_TworzyLinie()
+        Dim kml = "<kml xmlns=""http://www.opengis.net/kml/2.2"" xmlns:gx=""http://www.google.com/kml/ext/2.2""><Placemark><name>Ślad</name>" &
+            "<Style><LineStyle><color>ff0000ff</color></LineStyle></Style><gx:MultiTrack>" &
+            "<gx:Track><when>2026-05-01T10:00:00Z</when><gx:coord>17.1 50.1 200</gx:coord><gx:coord>17.2 50.2 210</gx:coord></gx:Track>" &
+            "<gx:Track><gx:coord>17.3 50.3 0</gx:coord><gx:coord>17.4 50.4 0</gx:coord><gx:coord>17.5 50.5 0</gx:coord></gx:Track>" &
+            "<gx:Track><gx:coord>17.3 50.3 0</gx:coord></gx:Track></gx:MultiTrack></Placemark></kml>"
+        Dim w = CzytnikNakladekWektorowych.ParsujKml(kml)
+        Assert.Equal(2, w.Linie.Count)
+        Assert.Equal(50.2, w.Linie(0).Punkty(1).Szerokosc, 6)
+        Assert.Equal(17.2, w.Linie(0).Punkty(1).Dlugosc, 6)
+        Assert.Equal("Ślad", w.Linie(0).Etykieta)
+        Assert.Equal(&HFFFF0000, w.Linie(0).KolorArgb.Value)
+    End Sub
+
     <Fact>
     Public Sub GeoJson_NieobslugiwanyUkladZNaglowka_RzucaWyjatek()
         Dim json = "{""type"":""Point"",""crs"":{""type"":""name"",""properties"":{""name"":""EPSG:4230""}},""coordinates"":[1,2]}"

@@ -293,6 +293,11 @@ Public NotInheritable Class CzytnikNakladekWektorowych
                 Dim pkt = ParsujWspolrzedne(TekstDziecka(ls, "coordinates"))
                 If pkt.Count >= 2 Then w.Linie.Add(New LiniaWektorowa(pkt, nm, If(stylPm IsNot Nothing, stylPm.Linia, Nothing), at))
             Next
+            ' gx:Track (także w gx:MultiTrack) - ten sam czytnik co korytarz i ślad na wydruku
+            For Each slad In pm.Descendants().Where(Function(e) e.Name.LocalName = "Track")
+                Dim pkt = Korytarz.WspolrzedneSladuKml(slad)
+                If pkt.Count >= 2 Then w.Linie.Add(New LiniaWektorowa(pkt, nm, If(stylPm IsNot Nothing, stylPm.Linia, Nothing), at))
+            Next
             For Each pg In pm.Descendants().Where(Function(e) e.Name.LocalName = "Polygon")
                 Dim zewn = pg.Descendants().FirstOrDefault(Function(e) e.Name.LocalName = "outerBoundaryIs")
                 If zewn Is Nothing Then Continue For
@@ -429,6 +434,10 @@ Public NotInheritable Class CzytnikNakladekWektorowych
                     Return d.ToString("R", CultureInfo.InvariantCulture)
                 End Function
         Dim x0 = minX - eps, y0 = minY - eps, x1 = maxX + eps, y1 = maxY + eps
+        ' powiększenie nie może wyprowadzić stopni poza ±180, bo wtedy plik z całym światem uchodził za PL-1992
+        If minX >= -180.0 AndAlso maxX <= 180.0 Then
+            x0 = Math.Max(x0, -180.0) : x1 = Math.Min(x1, 180.0)
+        End If
         Dim sb As New StringBuilder()
         sb.Append("{""type"":""Polygon"",")
         If crsTekst IsNot Nothing Then sb.Append("""crs"":").Append(crsTekst).Append(","c)
@@ -442,8 +451,9 @@ Public NotInheritable Class CzytnikNakladekWektorowych
             Case RodzinaUkladuPoligonu.Pl2000Strefa6, RodzinaUkladuPoligonu.Pl2000Strefa7, RodzinaUkladuPoligonu.Pl2000Strefa8
                 zamien = srX < srY ' wschód z prefiksem strefy (miliony) jest większy niż północ
             Case RodzinaUkladuPoligonu.WebMercator
-                zamien = srX > srY ' lon (1,4-2,8 mln) < lat (6,1-7,6 mln)
-            Case RodzinaUkladuPoligonu.Utm34N
+                ' tylko zakres Polski: wschód 1,4-2,8 mln, północ 6,1-7,6 mln; gdzie indziej wschód bywa większy od północy
+                zamien = srX >= 6100000.0 AndAlso srX <= 7600000.0 AndAlso srY >= 1400000.0 AndAlso srY <= 2800000.0
+            Case RodzinaUkladuPoligonu.Utm33N, RodzinaUkladuPoligonu.Utm34N, RodzinaUkladuPoligonu.Utm35N
                 zamien = srX > srY ' wschód (100-900 tys.) < północ (5,3-6,2 mln)
             Case Else
                 zamien = False

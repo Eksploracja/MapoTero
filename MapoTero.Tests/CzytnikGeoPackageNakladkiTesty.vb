@@ -139,6 +139,34 @@ Public Class CzytnikGeoPackageNakladkiTesty
         End Try
     End Sub
 
+    ''' <summary>Data w atrybucie zostaje taka jak w pliku, a zapis nie do odczytania nie blokuje całej warstwy.</summary>
+    <Fact>
+    Public Sub Nakladka_KolumnyDat_TekstZPliku_IBledneDatyNieBlokujaWarstwy()
+        Dim folder = Path.Combine(Path.GetTempPath(), "MapoTero_gpkgn_" & Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(folder)
+        Try
+            Dim plik = UtworzPlik(folder, {0, 0, 1, 0, 1, 1, 0, 0})
+            Using p As New SQLiteConnection("Data Source=" & plik & ";Version=3;Pooling=False;")
+                p.Open()
+                Sql(p, "ALTER TABLE poi ADD COLUMN pomiar DATE")
+                Sql(p, "ALTER TABLE poi ADD COLUMN czynny BOOLEAN")
+                Sql(p, "UPDATE poi SET pomiar = '2024-05-06', czynny = 1")
+                For Each zapisDaty In {"'brak danych'", "''", "20240506"}
+                    Sql(p, "INSERT INTO poi (geom, nazwa, wysokosc, pomiar) SELECT geom, 'inny', 1, " & zapisDaty & " FROM poi WHERE fid = 1")
+                Next
+            End Using
+            Dim poi = CzytnikGeoPackage.Warstwy(plik).Single(Function(x) x.Tabela = "poi")
+            Dim w = CzytnikGeoPackage.WczytajJakoNakladke(plik, poi)
+            Assert.Equal({"2024-05-06", "brak danych", "", "20240506"}, w.Punkty.Select(Function(x) x.Atrybuty("pomiar")).ToArray())
+            Assert.Equal("True", w.Punkty(0).Atrybuty("czynny"))
+        Finally
+            SQLiteConnection.ClearAllPools()
+            GC.Collect()
+            GC.WaitForPendingFinalizers()
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
     <Fact>
     Public Sub Nakladka_NieobslugiwanyUklad_RzucaCzytelnyWyjatek()
         Dim w As New WarstwaGeoPackage With {.Tabela = "x", .Kolumna = "geom", .Epsg = 4230}
