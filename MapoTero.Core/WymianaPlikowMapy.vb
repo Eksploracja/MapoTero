@@ -31,6 +31,26 @@ Public NotInheritable Class WymianaPlikowMapy
     Private Sub New()
     End Sub
 
+    ''' <summary>
+    ''' Czy istniejący plik .prj ma dokładnie podaną treść. Zawiera ona tylko definicję układu, więc arkusze tej samej mapy w kilku
+    ''' formatach (mapa.png, mapa.pdf) mają wspólny mapa.prj i nie jest on konfliktem w trybie tylko nowych plików.
+    ''' </summary>
+    Public Shared Function TakiSamPrj(cel As String, tresc As Byte()) As Boolean
+        If Not String.Equals(Path.GetExtension(cel), ".prj", StringComparison.OrdinalIgnoreCase) OrElse tresc Is Nothing Then Return False
+        Try
+            Dim info As New FileInfo(cel)
+            Return info.Exists AndAlso info.Length = tresc.Length AndAlso File.ReadAllBytes(cel).SequenceEqual(tresc)
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+            'pliku nie da się odczytać, więc traktujemy go jak obcy
+            Return False
+        End Try
+    End Function
+
+    Private Shared Function WspolnyPrj(plik As String, cel As String) As Boolean
+        If Not String.Equals(Path.GetExtension(plik), ".prj", StringComparison.OrdinalIgnoreCase) OrElse Not File.Exists(plik) Then Return False
+        Return TakiSamPrj(cel, File.ReadAllBytes(plik))
+    End Function
+
     Public Shared Sub Zatwierdz(pliki As IEnumerable(Of String), folderDocelowy As String, kopie As String,
                                  Optional usuwane As IEnumerable(Of String) = Nothing,
                                  Optional polityka As PolitykaZapisuWyniku = PolitykaZapisuWyniku.ZastapIstniejace)
@@ -40,7 +60,7 @@ Public NotInheritable Class WymianaPlikowMapy
         If polityka = PolitykaZapisuWyniku.TylkoNowePliki Then
             For Each plik In listaPlikow
                 Dim cel = Path.Combine(folderDocelowy, Path.GetFileName(plik))
-                If File.Exists(cel) OrElse Directory.Exists(cel) Then
+                If (File.Exists(cel) OrElse Directory.Exists(cel)) AndAlso Not WspolnyPrj(plik, cel) Then
                     Throw New WyjatekKonfliktuWyniku(cel)
                 End If
             Next
@@ -63,6 +83,8 @@ Public NotInheritable Class WymianaPlikowMapy
                 Dim czasUtc = If(infoZrodla.Exists, infoZrodla.LastWriteTimeUtc, DateTime.MinValue)
 
                 If polityka = PolitykaZapisuWyniku.TylkoNowePliki Then
+                    'wspólny plik zostaje na miejscu i nie trafia do wycofania, bo należy też do wcześniejszego arkusza
+                    If WspolnyPrj(plik, cel) Then Continue For
                     Try
                         File.Move(plik, cel)
                     Catch ex As IOException When File.Exists(cel) OrElse Directory.Exists(cel)

@@ -89,6 +89,35 @@ Public Class KolejkaPodstawyTesty
         End Try
     End Sub
 
+    ''' <summary>Wspólny .prj zostaje też wtedy, gdy zatwierdzanie drugiego arkusza się nie powiedzie.</summary>
+    <Theory>
+    <InlineData(False)>
+    <InlineData(True)>
+    Public Sub WymianaPlikowMapy_TylkoNowePliki_DopuszczaTylkoTakiSamPrj(konfliktMapy As Boolean)
+        Dim folder = NowyFolder()
+        Try
+            Dim roboczy = Path.Combine(folder, "roboczy")
+            Directory.CreateDirectory(roboczy)
+            Dim pliki = {"mapa.png", "mapa.prj", "mapa.pngw"}.Select(Function(n) Path.Combine(roboczy, n)).ToArray()
+            For Each p In pliki
+                File.WriteAllText(p, "treść")
+            Next
+            Dim prj = Path.Combine(folder, "mapa.prj")
+            File.WriteAllText(prj, "treść")
+            If konfliktMapy Then File.WriteAllText(Path.Combine(folder, "mapa.pngw"), "treść")
+            Dim zatwierdz = Sub() WymianaPlikowMapy.Zatwierdz(pliki, folder, Path.Combine(folder, "kopie"), polityka:=PolitykaZapisuWyniku.TylkoNowePliki)
+            If konfliktMapy Then
+                Assert.Throws(Of WyjatekKonfliktuWyniku)(zatwierdz)
+            Else
+                zatwierdz()
+            End If
+            Assert.Equal(Not konfliktMapy, File.Exists(Path.Combine(folder, "mapa.png")))
+            Assert.Equal("treść", File.ReadAllText(prj))
+        Finally
+            UsunFolder(folder)
+        End Try
+    End Sub
+
     <Fact>
     Public Sub WymianaPlikowMapy_TylkoNowePliki_NieUsuwaPlikowZDodatkowaListaUsuwanych()
         Dim folder = NowyFolder()

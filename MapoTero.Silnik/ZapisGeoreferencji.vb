@@ -48,6 +48,12 @@ Public Module ZapisGeoreferencji
         If opcje.Tab Then Georeferencja.Zapisz(baza & ".tab", Georeferencja.Tab(obraz), kod)
     End Sub
 
+    ''' <summary>Bajty pliku .prj, które dla tego układu zapisuje <see cref="ZapiszPliki"/>.</summary>
+    Public Function TrescPrj(uklad As UkladWspolrzednych) As Byte()
+        Dim kod = KodowanieSystemowe()
+        Return kod.GetPreamble().Concat(kod.GetBytes(uklad.Wkt)).ToArray()
+    End Function
+
     ''' <summary>
     ''' Nazwy plików, które arkusz dostaje obok obrazu (<see cref="ZapiszPliki"/> i .tfw dopisywany przez eksport arkusza).
     ''' Kolejka sprawdza je przed eksportem, żeby konflikt nie wyszedł na jaw dopiero po długim zapisie.

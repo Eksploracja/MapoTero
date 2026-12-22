@@ -1140,6 +1140,24 @@ Public Class KolejkaOpcjeEksportuTesty
             End Sub)
     End Sub
 
+    ''' <summary>Ta sama mapa jako PNG, JPEG i GeoPDF: wspólny plik .prj nie zatrzymuje kolejnych zadań.</summary>
+    <Fact>
+    Public Sub ArkuszeWKilkuFormatach_MajaWspolnyPrj()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                For Each para In {(FormatArkusza.Png, "mapa.png"), (FormatArkusza.GeoPdf, "mapa.pdf"), (FormatArkusza.Jpeg, "mapa.jpg")}
+                    Dim z = ZadanieOkna(sesja, Path.Combine(folder, "wynik", para.Item2), RodzajEksportu.GeoTiff)
+                    z.FormatArkusza = para.Item1
+                    Dim wynik = WykonajWKolejce(folder, ZadanieKolejki(sesja, z))
+                    Assert.True(StanZadaniaKolejki.Gotowe = wynik.Stan, para.Item2 & ": " & wynik.KomunikatStanu)
+                    Assert.True(File.Exists(z.Plik))
+                Next
+                Assert.True(File.Exists(Path.Combine(folder, "wynik", "mapa.prj")))
+            End Sub)
+    End Sub
+
     ''' <summary>Lista nazw sprawdzanych przed eksportem musi odpowiadać plikom, które eksport naprawdę tworzy.</summary>
     <Theory>
     <InlineData(FormatArkusza.GeoTiff)>

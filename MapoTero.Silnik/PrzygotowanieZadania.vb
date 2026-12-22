@@ -564,7 +564,7 @@ Public NotInheritable Class PrzygotowanieZadania
     ''' <summary>
     ''' Istniejący plik, którego zadanie bez prawa nadpisywania nie może zastąpić: mapa, plik georeferencji arkusza albo tom KMZ.
     ''' Liczby tomów nie znamy przed eksportem, dlatego przeszkadza każdy tom o tej samej podstawie nazwy - tak samo jak
-    ''' przy zatwierdzaniu wyniku. Pusty tekst - brak kolizji.
+    ''' przy zatwierdzaniu wyniku. Plik .prj o tej samej treści nie przeszkadza. Pusty tekst - brak kolizji.
     ''' </summary>
     Public Shared Function IstniejacyPlikWyniku(zadanie As DefinicjaZadaniaKolejki) As String
         If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
@@ -576,10 +576,11 @@ Public NotInheritable Class PrzygotowanieZadania
         Select Case zadanie.Eksport.Rodzaj
             Case RodzajEksportu.GeoTiff
                 Dim folder = Path.GetDirectoryName(cel)
+                Dim prj = ZapisGeoreferencji.TrescPrj(UkladWspolrzednych.ZKodu(zadanie.Obszar.KodEpsg))
                 Return If(ZapisGeoreferencji.NazwyPlikow(Path.GetFileNameWithoutExtension(cel), ZapisRastra.Rozszerzenie(zadanie.Eksport.FormatArkusza),
                                                          UtworzGeoreferencje(zadanie.Eksport)).
                     Select(Function(n) Path.Combine(folder, n)).
-                    FirstOrDefault(Function(p) File.Exists(p) OrElse Directory.Exists(p)), "")
+                    FirstOrDefault(Function(p) (File.Exists(p) OrElse Directory.Exists(p)) AndAlso Not WymianaPlikowMapy.TakiSamPrj(p, prj)), "")
             Case RodzajEksportu.Kmz, RodzajEksportu.KmzGarmin
                 Return If(EksportMapy.IstniejaceTomyKmz(cel).FirstOrDefault(), "")
         End Select
