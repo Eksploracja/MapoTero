@@ -1046,7 +1046,8 @@ Public Class Form1
 
         'ostrzeżenie na końcu - dawniej od razu zastępował je zielony komunikat o wczytaniu sesji (PD-07)
         If ostrzezenieGeometrii <> "" Then
-            Komunikat(ostrzezenieGeometrii, Color.DarkRed)
+            'Color.Red: tylko ten kolor chroni komunikat przed zastąpieniem przy starcie i zwiększa licznik na zakładce
+            Komunikat(ostrzezenieGeometrii, Color.Red)
         Else
             Komunikat("Wczytano ustawienia sesji z pliku conf.txt. Format graficzny pobieranych segmentów to " & Ustawienia.Format &
                   ". Numeracja: " & UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(Ustawienia.Numeracja)) &
