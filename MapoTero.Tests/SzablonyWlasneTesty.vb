@@ -21,7 +21,7 @@ Public Class SzablonyWlasneTesty
     Public Sub ZapisIOdczyt_ZachowujeSkaleWarstwyITryby()
         Dim folder = NowyFolder()
         Try
-            Dim plik = Path.Combine(folder, SzablonyWlasne.NazwaPliku)
+            Dim plik = Global.MapoTero.Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)
             Dim wielo As New SzablonMapy(SzablonyWlasne.NoweId(), "Moje WIG – łąki", SzablonyWlasne.KategoriaWlasna, "opis ąę", "⭐", 2.0,
                                          ProfilKorektyRastra.StareMapyKontrast, CelMapy.OdbiornikGarmin) With {.ProbkaLat = 52.4, .ProbkaLon = 20.7, .ProbkaPiksel = 6}
             wielo.DodajStopien("1:25 000", 2.0, New WarstwaSzablonu("mapy_historyczne_IHPAN", "wig25k_2180", 80, True, TrybMieszania.Zwykly, "WIG 25k").ZGrupa("Arkusze"),
@@ -66,7 +66,7 @@ Public Class SzablonyWlasneTesty
     Public Sub BrakPliku_PustaLista_UszkodzonyPlik_Wyjatek()
         Dim folder = NowyFolder()
         Try
-            Dim plik = Path.Combine(folder, SzablonyWlasne.NazwaPliku)
+            Dim plik = Global.MapoTero.Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)
             Assert.Empty(SzablonyWlasne.Wczytaj(plik))
             File.WriteAllText(plik, "{ to nie jest json")
             Assert.ThrowsAny(Of Exception)(Function() SzablonyWlasne.Wczytaj(plik))
@@ -123,7 +123,7 @@ Public Class SzablonyWlasneTesty
 
                                 Dim styl = k.ZapiszStylWlasny("Test WIG", Function(p) True)
                                 Assert.NotNull(styl)
-                                Assert.True(File.Exists(Path.Combine(folder, SzablonyWlasne.NazwaPliku)))
+                                Assert.True(File.Exists(Global.MapoTero.Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)))
                                 Assert.True(3 = styl.StopnieSkali.Count, $"skale {styl.StopnieSkali.Count}, warstwy {styl.Warstwy.Count}, opis {styl.Opis}")
                                 Dim cien = styl.StopnieSkali(0).Warstwy.First(Function(w) w.Warstwa = "ISOK_Cien")
                                 Assert.Equal(20, cien.Krycie)
@@ -131,11 +131,11 @@ Public Class SzablonyWlasneTesty
                                 Assert.True(DirectCast(k.Controls.Find("btnUsunStyl", True)(0), Button).Enabled)
 
                                 ' ponowne wczytanie z pliku (np. po uruchomieniu programu)
-                                Dim zPliku = SzablonyWlasne.Wczytaj(Path.Combine(folder, SzablonyWlasne.NazwaPliku))
+                                Dim zPliku = SzablonyWlasne.Wczytaj(Global.MapoTero.Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku))
                                 Assert.Equal("Test WIG", zPliku.Single().Nazwa)
 
                                 k.UsunStylWlasny(styl)
-                                Assert.Empty(SzablonyWlasne.Wczytaj(Path.Combine(folder, SzablonyWlasne.NazwaPliku)))
+                                Assert.Empty(SzablonyWlasne.Wczytaj(Global.MapoTero.Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)))
                                 Assert.DoesNotContain(lst.Items.Cast(Of SzablonMapy)(), Function(s) s.Id = styl.Id)
                             End Using
                         End Using

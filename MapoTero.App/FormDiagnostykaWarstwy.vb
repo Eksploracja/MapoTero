@@ -47,7 +47,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         _pobierzParametry = pobierzParametry
         _trybBezSieci = trybBezSieci
 
-        Text = "Sprawdzanie działania warstwy"
+        Text = "Sprawdź działanie warstwy"
         StartPosition = FormStartPosition.CenterParent
         FormBorderStyle = FormBorderStyle.FixedDialog
         MaximizeBox = False

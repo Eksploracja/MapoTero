@@ -237,6 +237,8 @@ Friend Class PoleWyszukiwaniaMiejsca
 
     ''' <summary>Wyszukuje frazę z pola: współrzędne bez serwera, działka w ULDK, reszta w wyszukiwarce miejsc.</summary>
     Friend Async Sub Szukaj(automatyczne As Boolean)
+        'opóźniona podpowiedź do tej samej frazy otworzyłaby listę po wykonanym już wyszukaniu
+        _zegar.Stop()
         Dim fraza = _pole.Text.Trim()
         If fraza = "" Then Return
         _cts?.Cancel()

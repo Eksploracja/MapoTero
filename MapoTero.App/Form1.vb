@@ -5454,6 +5454,8 @@ Public Class Form1
         'warstwy i drzewo: puste kanapka i wyszukiwanie, zwinięte grupy, rozwinięte skany map topograficznych GUGiK
         _zestaw.Wyczysc()
         _biezacyZbior = If(ZnajdzZbior(DomyslnyZbiorMap) IsNot Nothing, DomyslnyZbiorMap, _biezacyZbior)
+        'przebudowa przywraca zaznaczony i górny węzeł, a Windows rozwija wtedy ich grupy; po zwinięciu są to grupy główne
+        tvWarstwy.CollapseAll()
         _rozwinieteZbiory.Clear()
         UstawDomyslneRozwiniecieUlubionych()
         txtSzukajWarstwy.Clear()
