@@ -95,7 +95,7 @@ Public Class StylKreatoraTesty
         s.ZestawNiestandardowy = wlasny
         Dim wykryte = s.UstawRegulacje(False)
         Dim z = s.UtworzZestaw(1.0)
-        Assert.Equal(100, z(2).Krycie)
+        Assert.Equal(70, z(2).Krycie)
         Assert.Equal(40, z(3).Krycie)
         ' grupy zabytków nie mają pól wyboru w zestawie własnym
         Assert.Empty(s.GrupyDoWyboru())

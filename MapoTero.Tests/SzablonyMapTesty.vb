@@ -444,6 +444,7 @@ Public Class SzablonyMapTesty
     <Fact>
     Public Sub Dziedzictwo_MapaTopo30IGrupyZabytkow()
         Dim d = ZarzadcaSzablonow.ZnajdzSzablon("dziedzictwo")
+        Assert.Equal({70, 70, 70, 70}, d.Warstwy.Where(Function(w) w.Zbior.StartsWith("zabytki_")).Select(Function(w) w.Krycie).ToArray())
         Assert.Equal(30, d.Warstwy.First(Function(w) w.Zbior = "TOPO_WMTS").Krycie)
         Assert.Equal({"Zabytki nieruchome", "Zabytki archeologiczne"}, d.GrupyWarstw().ToArray())
         Dim bezArcheo = SzablonMapy.BezGrup(d.Warstwy, New HashSet(Of String) From {"Zabytki archeologiczne"})

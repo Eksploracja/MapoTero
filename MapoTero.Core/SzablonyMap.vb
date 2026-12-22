@@ -1319,10 +1319,10 @@ Public Module ZarzadcaSzablonow
         sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("TOPO_WMTS", "MAPA TOPOGRAFICZNA", 30, True, TrybMieszania.Mnozenie, "Mapa topograficzna GUGiK").ZRegulacja(RodzajRegulacji.MapaTopograficzna))
         ' Ewidencja zabytków nieruchomych (usługa ZEN) pod rejestrem - obiekty rejestrowe są ważniejsze i rysowane na wierzchu;
         ' jedno pole „Zabytki nieruchome” włącza obie warstwy (dawniej styl miał tylko rejestr)
-        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_ewidencja_nieruchomych_NID", "Ewidencja_zabytkow_nieruchomych_I", 100, True, TrybMieszania.Zwykly, "Ewidencja zabytków nieruchomych").ZGrupa("Zabytki nieruchome"))
-        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_zasiegi_NID", "Zabytki_nieruchome_I", 100, True, TrybMieszania.Zwykly, "Zabytki nieruchome (zasięgi)").ZGrupa("Zabytki nieruchome"))
-        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_archeo_NID", "Archaeological_Monuments", 100, True, TrybMieszania.Zwykly, "Rejestr zabytków archeologicznych").ZGrupa("Zabytki archeologiczne"))
-        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_ewidencja_archeo_NID", "Ewidencja_zabytków_archeologicznych", 100, True, TrybMieszania.Zwykly, "Ewidencja stanowisk archeologicznych").ZGrupa("Zabytki archeologiczne"))
+        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_ewidencja_nieruchomych_NID", "Ewidencja_zabytkow_nieruchomych_I", 70, True, TrybMieszania.Zwykly, "Ewidencja zabytków nieruchomych").ZGrupa("Zabytki nieruchome"))
+        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_zasiegi_NID", "Zabytki_nieruchome_I", 70, True, TrybMieszania.Zwykly, "Zabytki nieruchome (zasięgi)").ZGrupa("Zabytki nieruchome"))
+        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_archeo_NID", "Archaeological_Monuments", 70, True, TrybMieszania.Zwykly, "Rejestr zabytków archeologicznych").ZGrupa("Zabytki archeologiczne"))
+        sDziedzictwo.Warstwy.Add(New WarstwaSzablonu("zabytki_ewidencja_archeo_NID", "Ewidencja_zabytków_archeologicznych", 70, True, TrybMieszania.Zwykly, "Ewidencja stanowisk archeologicznych").ZGrupa("Zabytki archeologiczne"))
         sDziedzictwo.OpisKrotki = "LiDAR, mapa GUGiK, zabytki i stanowiska NID"
         lista.Add(sDziedzictwo)
 
