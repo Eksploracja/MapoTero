@@ -242,4 +242,27 @@ Public Class CliTesty
         End Function
     End Class
 
+    ''' <summary>PD-02: poligon w układzie metrowym był przeliczany na WGS84 dwa razy, więc plan eksportu wychodził pusty.</summary>
+    <Fact>
+    Public Async Function EksportCliZPoligonemPl1992_SprawdzaSegmentyPoligonu() As Task
+        Dim folder = Directory.CreateTempSubdirectory("MapoTero_poligon_").FullName
+        Try
+            Dim conf = SesjaJednegoSegmentu("Mapa")
+            conf.Zapisz(Path.Combine(folder, "conf.txt"), NarzedziaTekstu.KodowanieSystemowe())
+            Dim poligon = Path.Combine(folder, "obszar.geojson")
+            File.WriteAllText(poligon,
+                "{""type"":""Polygon"",""crs"":{""type"":""name"",""properties"":{""name"":""EPSG:2180""}}," &
+                """coordinates"":[[[500002,500002],[500014,500002],[500014,500014],[500002,500014],[500002,500002]]]}")
+            Dim adapter As New AdapterSesjiCli()
+            'folder nie ma pobranego segmentu, a poligon go obejmuje
+            Dim blad = Await Assert.ThrowsAnyAsync(Of Exception)(
+                Function() adapter.EksportujSesjeAsync(New OpcjeCli With {
+                    .SciezkaSesji = folder, .SciezkaPoligonu = poligon, .FormatEksportu = "kmz",
+                    .SciezkaWyjsciowa = Path.Combine(folder, "wynik.kmz")}, Nothing, CancellationToken.None))
+            Assert.Contains("Brakuje 1 segment", blad.Message)
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Function
+
 End Class

@@ -198,4 +198,13 @@ Public Class PlanSegmentowObszaruTesty
         Assert.Equal(xy.Y, ObszarPobierania.Punkt2DDoXy(p2dXy).Y)
     End Sub
 
+    ''' <summary>PD-05: obwiednia z samych narożników pomijała wygięcie boku prostokąta w innym układzie (tu ponad 3 km).</summary>
+    <Fact>
+    Public Sub ZasiegProstokataWInnymUkladzie_ObejmujeSrodkiBokow()
+        Dim obszar = ObszarPobierania.ZProstokata(New Zasieg(52, 16, 53, 22), UkladWspolrzednych.Wgs84)
+        Dim zasieg = obszar.ZasiegWUkladzie(UkladWspolrzednych.PL1992)
+        Dim srodekDolu = UkladWspolrzednych.PL1992.ZWgs84(52, 19)
+        Assert.True(zasieg.XDol <= srodekDolu.X, $"{zasieg.XDol} > {srodekDolu.X}")
+    End Sub
+
 End Class

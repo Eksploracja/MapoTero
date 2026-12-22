@@ -343,14 +343,16 @@ Public Class Korytarz
     Public Function DoTekstu() As String
         Dim ci = CultureInfo.InvariantCulture
         Dim sb As New StringBuilder()
+        'pełna dokładność ("R"): zaokrąglenie do 7 miejsc przesuwało granicę pasa o ok. 1 cm, więc segment na jego brzegu
+        'wypadał z planu albo do niego wchodził i wczytana sesja miała inny identyfikator planu (PD-01)
         sb.Append(Naglowek).Append(ChrW(13)).Append(ChrW(10))
-        sb.Append("szerokosc_m=").Append(SzerokoscMetry.ToString("0.###", ci)).Append(ChrW(13)).Append(ChrW(10))
+        sb.Append("szerokosc_m=").Append(SzerokoscMetry.ToString("R", ci)).Append(ChrW(13)).Append(ChrW(10))
         If BuforAdaptacyjny Then sb.Append("bufor_adaptacyjny=1").Append(ChrW(13)).Append(ChrW(10))
         sb.Append("nazwa=").Append(Nazwa.Replace(ChrW(13), " "c).Replace(ChrW(10), " "c)).Append(ChrW(13)).Append(ChrW(10))
         For Each l In Linie
             sb.Append("linia").Append(ChrW(13)).Append(ChrW(10))
             For Each p In l
-                sb.Append(p.Szerokosc.ToString("0.0000000", ci)).Append(" "c).Append(p.Dlugosc.ToString("0.0000000", ci)).Append(ChrW(13)).Append(ChrW(10))
+                sb.Append(p.Szerokosc.ToString("R", ci)).Append(" "c).Append(p.Dlugosc.ToString("R", ci)).Append(ChrW(13)).Append(ChrW(10))
             Next
         Next
         Return sb.ToString()

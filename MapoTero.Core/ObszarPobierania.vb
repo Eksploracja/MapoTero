@@ -106,7 +106,8 @@ Public NotInheritable Class ObszarPobierania
                 If Not ZasiegZrodlowy.HasValue Then Return New Zasieg()
                 Dim z = ZasiegZrodlowy.Value
                 If UkladZrodlowy Is Nothing OrElse UkladZrodlowy.Epsg = uklad.Epsg Then Return z
-                Return PrzeliczZasieg(z, UkladZrodlowy, uklad)
+                'uwzględnia też środki boków - bok prostokąta jest w innym układzie wygięty (PD-05)
+                Return UkladZrodlowy.PrzeliczZasieg(uklad, z)
 
             Case RodzajObszaruPobierania.Poligon
                 If Poligon Is Nothing OrElse Poligon.Wielokaty.Count = 0 Then Return New Zasieg()
@@ -153,28 +154,6 @@ Public NotInheritable Class ObszarPobierania
     Public Shared Function PoligonDoWgs84(rodzina As RodzinaUkladuPoligonu, p As Punkt2D) As PunktGeo
         Dim wgs = ZestawPoligonow.PunktDoWgs84(rodzina, p)
         Return Punkt2DDoGeo(wgs)
-    End Function
-
-    Private Shared Function PrzeliczZasieg(z As Zasieg, zrodlo As UkladWspolrzednych, cel As UkladWspolrzednych) As Zasieg
-        Dim narozniki = {
-            z.LewyDolny,
-            z.PrawyDolny,
-            z.PrawyGorny,
-            z.LewyGorny
-        }
-        Dim xMin = Double.PositiveInfinity
-        Dim xMax = Double.NegativeInfinity
-        Dim yMin = Double.PositiveInfinity
-        Dim yMax = Double.NegativeInfinity
-        For Each n In narozniki
-            Dim geo = zrodlo.DoWgs84(n)
-            Dim p = cel.ZWgs84(geo)
-            If p.X < xMin Then xMin = p.X
-            If p.X > xMax Then xMax = p.X
-            If p.Y < yMin Then yMin = p.Y
-            If p.Y > yMax Then yMax = p.Y
-        Next
-        Return New Zasieg(xMin, yMin, xMax, yMax)
     End Function
 
     Friend Shared Function ObwiedniaPojedynczegoBufora(srodek As PunktGeo, promienMetry As Double, uklad As UkladWspolrzednych) As Zasieg

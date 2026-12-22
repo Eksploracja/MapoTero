@@ -199,4 +199,83 @@ Public Class GeometriaSesjiTesty
         End Try
     End Sub
 
+    ''' <summary>PD-01: zaokrąglenie punktów trasy przy zapisie przesuwało granicę pasa i sesja po wczytaniu miała inny plan.</summary>
+    <Fact>
+    Public Sub KorytarzZapisanyWSesji_ZachowujePlanPoOdczycie()
+        Dim folder = UtworzFolderTymczasowy()
+        Try
+            Dim uklad = UkladWspolrzednych.PL1992
+            'punkt z większą dokładnością niż 7 miejsc po przecinku (rysowany myszą albo ze śladu GPX)
+            Dim punkt As New PunktGeo(52.10000004, 19.20000004)
+            Dim dokladny = uklad.ZWgs84(punkt)
+            Dim zaokraglony = uklad.ZWgs84(New PunktGeo(52.1, 19.2))
+            'granica drugiej kolumny leży między końcem pasa punktu dokładnego i zaokrąglonego
+            Dim granica = (dokladny.Y + zaokraglony.Y) / 2 + 1000
+            Dim ci = Globalization.CultureInfo.InvariantCulture
+            Dim conf As New KonfiguracjaSesji With {
+                .Folder = folder, .RozmiarPiksela = "1", .BokSegmentuPx = "500", .UkladEpsg = 2180,
+                .XDol = (dokladny.X - 250).ToString("R", ci), .XGora = (dokladny.X + 249).ToString("R", ci),
+                .YLewy = (granica - 500).ToString("R", ci), .YPrawy = (granica + 499).ToString("R", ci)}
+            Dim siatka = conf.SiatkaSesji()
+            Dim trasa As New Korytarz With {.SzerokoscMetry = 1000, .Nazwa = "Ślad"}
+            trasa.DodajLinie({punkt})
+            Dim obszar = ObszarPobierania.ZKorytarza(trasa)
+            Dim plan = PlanSegmentowObszaru.Utworz(obszar, siatka, uklad)
+            Assert.Equal(2L, plan.LiczbaWybranychSegmentow)
+            conf.IdentyfikatorPlanu = plan.IdentyfikatorPlanu
+
+            GeometriaSesji.ZapiszPareSesjiAtomowo(folder, conf, Encoding.UTF8, obszar)
+            trasa.Zapisz(Path.Combine(folder, Korytarz.NazwaPliku))
+
+            Dim wynik = GeometriaSesji.WeryfikujSesje(folder, conf, siatka, uklad)
+            Assert.Equal(StatusWeryfikacjiObszaru.Zgodny, wynik.Status)
+            Assert.Equal(plan.IdentyfikatorPlanu, wynik.Plan.IdentyfikatorPlanu)
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    ''' <summary>PD-03: starsza sesja (bez identyfikatora planu) z nieczytelnym korytarz.txt była uznawana za prostokątną.</summary>
+    <Theory>
+    <InlineData("")>
+    <InlineData("uszkodzony plik")>
+    <InlineData("MapoTero korytarz trasy" & vbCrLf & "szerokosc_m=500" & vbCrLf & "linia")>
+    Public Sub WeryfikacjaStarejSesji_NieczytelnyKorytarz_BlokujeStart(tresc As String)
+        Dim folder = UtworzFolderTymczasowy()
+        Try
+            Dim conf As New KonfiguracjaSesji With {
+                .RozmiarPiksela = "1", .BokSegmentuPx = "500", .UkladEpsg = 2180,
+                .XDol = "300000", .XGora = "302000", .YLewy = "400000", .YPrawy = "402000"}
+            Dim siatka = conf.SiatkaSesji()
+            Dim plik = Path.Combine(folder, Korytarz.NazwaPliku)
+            File.WriteAllText(plik, tresc)
+
+            Assert.Equal(StatusWeryfikacjiObszaru.UszkodzonaGeometria,
+                         GeometriaSesji.WeryfikujSesje(folder, conf, siatka, UkladWspolrzednych.PL1992).Status)
+
+            'sesja zapisana jako prostokątna: pozostawiony plik trasy niczego nie zmienia
+            conf.IdentyfikatorPlanu = PlanSegmentowObszaru.Utworz(
+                ObszarPobierania.ZProstokata(siatka.Obszar, UkladWspolrzednych.PL1992), siatka, UkladWspolrzednych.PL1992).IdentyfikatorPlanu
+            Assert.True(GeometriaSesji.WeryfikujSesje(folder, conf, siatka, UkladWspolrzednych.PL1992).Poprawny)
+
+            conf.IdentyfikatorPlanu = ""
+            File.Delete(plik)
+            Assert.True(GeometriaSesji.WeryfikujSesje(folder, conf, siatka, UkladWspolrzednych.PL1992).Poprawny)
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
+    ''' <summary>PD-04: nieznany kod układu w obszar.json oznaczał po cichu WGS84 (poligon) albo PL-1992 (prostokąt).</summary>
+    <Fact>
+    Public Sub OdczytObszaru_NieznanyUklad_ZglaszaBlad()
+        Dim poligon = GeometriaSesji.DoJson(UtworzTrojkatG7())
+        Assert.Contains("""ukladEpsg"": 2180", poligon)
+        Assert.Throws(Of InvalidDataException)(Function() GeometriaSesji.ZJson(poligon.Replace("""ukladEpsg"": 2180", """ukladEpsg"": 3035")))
+
+        Dim prostokat = GeometriaSesji.DoJson(ObszarPobierania.ZProstokata(New Zasieg(300000, 400000, 301000, 401000), UkladWspolrzednych.PL1992))
+        Assert.Throws(Of InvalidDataException)(Function() GeometriaSesji.ZJson(prostokat.Replace("""ukladEpsg"": 2180", """ukladEpsg"": 3035")))
+        Assert.Equal(2180, GeometriaSesji.ZJson(prostokat).UkladZrodlowy.Epsg)
+    End Sub
+
 End Class

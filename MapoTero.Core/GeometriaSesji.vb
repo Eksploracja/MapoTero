@@ -165,7 +165,9 @@ Public Module GeometriaSesji
                 If dto.Zasieg Is Nothing Then Throw New InvalidDataException("Brak współrzędnych prostokąta w pliku obszaru.")
                 Dim z As New Zasieg(dto.Zasieg.XDol, dto.Zasieg.YLewy, dto.Zasieg.XGora, dto.Zasieg.YPrawy)
                 If Not z.Poprawny Then Throw New InvalidDataException("Zasięg prostokąta w pliku obszaru jest nieprawidłowy.")
-                Dim uklad = If(dto.UkladEpsg > 0, UkladWspolrzednych.ZKodu(dto.UkladEpsg), Nothing)
+                'ZKodu zwraca PL-1992 dla nieznanego kodu, więc obszar trafiłby w inne miejsce (PD-04)
+                Dim uklad = If(dto.UkladEpsg > 0, UkladWspolrzednych.SprobujZKodu(dto.UkladEpsg), Nothing)
+                If dto.UkladEpsg > 0 AndAlso uklad Is Nothing Then Throw NieznanyUklad(dto.UkladEpsg)
                 Return ObszarPobierania.ZProstokata(z, uklad, dto.Nazwa)
 
             Case RodzajObszaruPobierania.Poligon
@@ -175,6 +177,8 @@ Public Module GeometriaSesji
                 Dim rodzina As RodzinaUkladuPoligonu = RodzinaUkladuPoligonu.Wgs84
                 If [Enum].IsDefined(GetType(RodzinaUkladuPoligonu), dto.UkladEpsg) Then
                     rodzina = CType(dto.UkladEpsg, RodzinaUkladuPoligonu)
+                ElseIf dto.UkladEpsg <> 0 Then
+                    Throw NieznanyUklad(dto.UkladEpsg)
                 End If
                 Dim wielokaty As New List(Of Wielokat)()
                 For Each dW In dto.Wielokaty
@@ -341,11 +345,24 @@ Public Module GeometriaSesji
                 $"Nie można odczytać geometrii obszaru ({NazwaPlikuObszaru}): {ex.Message}")
         End Try
 
+        'plik trasy istnieje, ale nie da się go odczytać
+        Dim nieczytelnyKorytarz = obszar Is Nothing AndAlso Not String.IsNullOrEmpty(folder) AndAlso
+                                  File.Exists(Path.Combine(folder, Korytarz.NazwaPliku))
         If obszar Is Nothing Then
             obszar = ObszarPobierania.ZProstokata(siatka.Obszar, uklad)
         End If
 
         Dim plan = PlanSegmentowObszaru.Utworz(obszar, siatka, uklad)
+        'Starsza sesja nie ma identyfikatora planu, więc bez tego sprawdzenia program pobierał cały prostokąt wokół trasy
+        '(PD-03). Identyfikator zgodny z prostokątem oznacza, że plik trasy jest tylko pozostałością.
+        If nieczytelnyKorytarz AndAlso
+           Not String.Equals(conf.IdentyfikatorPlanu, plan.IdentyfikatorPlanu, StringComparison.OrdinalIgnoreCase) Then
+            Return New WynikWeryfikacjiObszaru(
+                StatusWeryfikacjiObszaru.UszkodzonaGeometria,
+                Nothing,
+                Nothing,
+                $"Nie można odczytać trasy obszaru z pliku '{Korytarz.NazwaPliku}' w folderze sesji. Wczytaj trasę ponownie lub utwórz nową sesję.")
+        End If
         If Not String.IsNullOrEmpty(conf.IdentyfikatorPlanu) AndAlso
            Not String.Equals(conf.IdentyfikatorPlanu, plan.IdentyfikatorPlanu, StringComparison.OrdinalIgnoreCase) Then
             Return New WynikWeryfikacjiObszaru(
@@ -386,6 +403,10 @@ Public Module GeometriaSesji
             punkty(i) = New Punkt2D(w(0), w(1))
         Next
         Return New PierscienPoligonu(punkty)
+    End Function
+
+    Private Function NieznanyUklad(epsg As Integer) As InvalidDataException
+        Return New InvalidDataException($"Nieobsługiwany układ współrzędnych w pliku geometrii obszaru (EPSG:{epsg}).")
     End Function
 
     Private Sub WalidujPunktWgs84(szerokosc As Double, dlugosc As Double)

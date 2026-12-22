@@ -1021,13 +1021,15 @@ Public Class Form1
         _zasiegObszaruGeometrycznego = New Zasieg()
         UsunKorytarzToolStripMenuItem.Enabled = _korytarz IsNot Nothing
         WyczyscZnaczniki()
+        Dim ostrzezenieGeometrii As String = ""
         If _korytarz IsNot Nothing Then
             PokazKorytarz()
         Else
             Dim sSesji = c.SiatkaSesji()
             Dim weryfikacja = GeometriaSesji.WeryfikujSesje(folder, c, sSesji, Ustawienia.Uklad)
             If Not weryfikacja.Poprawny Then
-                Komunikat("Ostrzeżenie geometrii sesji: " & weryfikacja.Komunikat, Color.DarkRed)
+                ostrzezenieGeometrii = "Ostrzeżenie geometrii sesji: " & weryfikacja.Komunikat &
+                                       " Bez wyznaczenia obszaru program pobierze cały prostokąt."
             ElseIf weryfikacja.Obszar IsNot Nothing AndAlso weryfikacja.Obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat Then
                 _aktywnyObszarGeometryczny = weryfikacja.Obszar
                 _zasiegObszaruGeometrycznego = sSesji.Obszar
@@ -1042,9 +1044,14 @@ Public Class Form1
             End If
         End If
 
-        Komunikat("Wczytano ustawienia sesji z pliku conf.txt. Format graficzny pobieranych segmentów to " & Ustawienia.Format &
+        'ostrzeżenie na końcu - dawniej od razu zastępował je zielony komunikat o wczytaniu sesji (PD-07)
+        If ostrzezenieGeometrii <> "" Then
+            Komunikat(ostrzezenieGeometrii, Color.DarkRed)
+        Else
+            Komunikat("Wczytano ustawienia sesji z pliku conf.txt. Format graficzny pobieranych segmentów to " & Ustawienia.Format &
                   ". Numeracja: " & UstawieniaProgramu.NazwaStyluNumeracji(Siatka.StylZTekstu(Ustawienia.Numeracja)) &
                   If(_korytarz IsNot Nothing, ". " & OpisKorytarza(), ""), Color.Green)
+        End If
         _ostatniWynikPobierania = Nothing
         PrzygotujStanSegmentow(folder, c.SiatkaSesji())
         AktualizujStanBelki()

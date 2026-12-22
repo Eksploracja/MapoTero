@@ -163,4 +163,21 @@ Public Class MetadaneBibliotekiTesty
         End Try
     End Sub
 
+    ''' <summary>PD-06: conf.txt przechowuje tekst pól, więc starsza sesja może mieć przecinek dziesiętny.</summary>
+    <Fact>
+    Public Sub OdczytajSesje_PrzecinekDziesietnyWConfTxt_DajeZasieg()
+        Dim folder = Directory.CreateTempSubdirectory("MapoTero_przecinek_").FullName
+        Try
+            Dim conf As New KonfiguracjaSesji With {
+                .UkladEpsg = 4326, .XDol = "52,1", .XGora = "52,2", .YLewy = "19,3", .YPrawy = "19,5",
+                .RozmiarPiksela = "0,0001", .BokSegmentuPx = "500"}
+            conf.Zapisz(Path.Combine(folder, "conf.txt"), NarzedziaTekstu.KodowanieSystemowe())
+            Dim meta = MetadaneBiblioteki.OdczytajSesje(folder)
+            Assert.False(meta.CzyBladOdczytu)
+            Assert.Equal(ZrodloZasieguBiblioteki.ObszarPlanowanySesji, meta.ZrodloZasiegu)
+        Finally
+            Directory.Delete(folder, True)
+        End Try
+    End Sub
+
 End Class

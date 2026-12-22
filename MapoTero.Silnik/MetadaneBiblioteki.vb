@@ -123,14 +123,11 @@ Public NotInheritable Class MetadaneBiblioteki
 
             ' Dla zwykłej sesji prostokątnej (bez obszar.json) wyznaczamy zasięg z conf.txt i jednoznacznego CRS.
             If Not maObszarJson Then
-                Dim xDol As Double, yLewy As Double, xGora As Double, yPrawy As Double
-                If Double.TryParse(conf.XDol, NumberStyles.Float, CultureInfo.InvariantCulture, xDol) AndAlso
-                   Double.TryParse(conf.YLewy, NumberStyles.Float, CultureInfo.InvariantCulture, yLewy) AndAlso
-                   Double.TryParse(conf.XGora, NumberStyles.Float, CultureInfo.InvariantCulture, xGora) AndAlso
-                   Double.TryParse(conf.YPrawy, NumberStyles.Float, CultureInfo.InvariantCulture, yPrawy) AndAlso
-                   xGora > xDol AndAlso yPrawy > yLewy Then
+                'SiatkaSesji przyjmuje też przecinek dziesiętny ze starszych sesji (PD-06)
+                Dim zasiegSesji = conf.SiatkaSesji().Obszar
+                If zasiegSesji.Poprawny Then
                     Dim prostokat As ProstokatGeo = Nothing
-                    If SprobujPrzeliczycZasiegNaWgs84(conf.UkladEpsg, New Zasieg(xDol, yLewy, xGora, yPrawy), prostokat) Then
+                    If SprobujPrzeliczycZasiegNaWgs84(conf.UkladEpsg, zasiegSesji, prostokat) Then
                         wynik.ZasiegWgs84 = prostokat
                         wynik.ZrodloZasiegu = ZrodloZasieguBiblioteki.ObszarPlanowanySesji
                     ElseIf Not wynik.CzyCrsObslugiwany Then

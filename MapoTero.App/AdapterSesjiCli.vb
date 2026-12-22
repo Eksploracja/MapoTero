@@ -219,7 +219,9 @@ Friend NotInheritable Class AdapterSesjiCli
                 End Function)
             przytnij = True
             maska = Function(x, y) poliWUkladzie.ZawieraPunkt(New Punkt2D(y, x))
-            Dim obszarPoli = ObszarPobierania.ZPoligonu(poli.PrzeliczWspolrzedne(Function(p) ObszarPobierania.GeoDoPunktu2D(ObszarPobierania.Punkt2DDoGeo(ZestawPoligonow.PunktDoWgs84(poli.WykrytyUklad, p)))))
+            'plan sam przelicza poligon z jego układu - wcześniejsze przeliczenie na WGS84 zostawiało oznaczenie układu pliku,
+            'więc stopnie były traktowane jak metry i plan wychodził pusty (PD-02)
+            Dim obszarPoli = ObszarPobierania.ZPoligonu(poli)
             planObszaru = PlanSegmentowObszaru.Utworz(obszarPoli, sesja.Siatka, sesja.Uklad)
         Else
             Dim weryfikacja = GeometriaSesji.WeryfikujSesje(folder, sesja.Conf, sesja.Siatka, sesja.Uklad)
