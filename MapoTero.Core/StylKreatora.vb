@@ -159,7 +159,7 @@ Public Class StylKreatora
             Dim warstwy = SzablonMapy.BezGrup(If(stopien Is Nothing, Szablon.WarstwyDlaPiksela(piksel), stopien.Warstwy), WylaczoneGrupy)
             zestaw = Szablon.UtworzZestaw(ZrodlaMap(), warstwy)
             ZastosujRegulacje(zestaw, warstwy)
-            ZmianyWygladu.Zastosuj(zestaw)
+            ZmianyWygladu.Zastosuj(zestaw, Function(i) WartoscSuwaka(warstwy, i))
             If Not _bezDoboruCieniowania Then DoborCieniowania.DobierzWStylu(zestaw, If(stopien IsNot Nothing, stopien.Piksel, If(piksel > 0, piksel, If(Szablon.StopnieSkali.Count > 0, Szablon.StopnieSkali.Min(Function(st) st.Piksel), Szablon.DomyslnyPiksel))), UdzialBieli)
             Return zestaw
         End If
@@ -172,7 +172,7 @@ Public Class StylKreatora
         Dim warstwy = SzablonMapy.BezGrup(plan.WarstwyEfektywne, WylaczoneGrupy)
         Dim zestaw = Szablon.UtworzZestaw(ZrodlaMap(), warstwy)
         ZastosujRegulacje(zestaw, warstwy)
-        ZmianyWygladu.Zastosuj(zestaw)
+        ZmianyWygladu.Zastosuj(zestaw, Function(i) WartoscSuwaka(warstwy, i))
         If Not _bezDoboruCieniowania Then DoborCieniowania.DobierzWStylu(zestaw, plan.Piksel, UdzialBieli)
         Return zestaw
     End Function
@@ -195,6 +195,64 @@ Public Class StylKreatora
             Dim baza As Integer = 0
             BazoweRegulacje.TryGetValue(r, baza)
             zestaw(i).Krycie = If(baza > 0, Math.Max(0, Math.Min(100, CInt(Math.Round(wartosc * zestaw(i).Krycie / CDbl(baza), MidpointRounding.AwayFromZero)))), wartosc)
+        Next
+    End Sub
+
+    ''' <summary>Wartość suwaka grupy, do której należy warstwa szablonu (Nothing - warstwa bez suwaka).</summary>
+    Private Function WartoscSuwaka(warstwySzablonu As IList(Of WarstwaSzablonu), indeks As Integer) As Integer?
+        If indeks >= warstwySzablonu.Count Then Return Nothing
+        Dim r = ZarzadcaSzablonow.RegulacjaWarstwy(warstwySzablonu(indeks), indeks)
+        Dim wartosc As Integer
+        If r = RodzajRegulacji.Brak OrElse Not Regulacje.TryGetValue(r, wartosc) Then Return Nothing
+        Return wartosc
+    End Function
+
+    ''' <summary>
+    ''' Zapisuje krycie i tryby zmienione w mikserze. Krycie pierwszej warstwy grupy trafia do suwaka tej grupy, żeby suwak
+    ''' w kroku 3 pokazywał to samo co mikser (dawniej zostawał na starej wartości). Pozostałe warstwy grupy zachowują
+    ''' krycie z miksera jako różnicę względem suwaka.
+    ''' </summary>
+    Private Sub ZapiszZmianyWygladu(przed As ZestawWarstw, po As ZestawWarstw, stopien As StopienSkali)
+        Dim warstwy As IList(Of WarstwaSzablonu) = Nothing
+        If Szablon IsNot Nothing Then
+            warstwy = SzablonMapy.BezGrup(If(stopien Is Nothing, Szablon.WarstwyDlaPiksela(0), stopien.Warstwy), WylaczoneGrupy)
+        End If
+        Dim szablonowy = If(warstwy Is Nothing, Nothing, Szablon.UtworzZestaw(ZrodlaMap(), warstwy))
+        If szablonowy Is Nothing OrElse szablonowy.Liczba <> warstwy.Count OrElse Not szablonowy.TaSamaKompozycja(przed) Then
+            ZmianyWygladu.Zapisz(przed, po)
+            Exit Sub
+        End If
+
+        Dim krycie(po.Liczba - 1) As Integer
+        For i = 0 To po.Liczba - 1
+            krycie(i) = po(i).Krycie
+            ' DobierzWStylu po suwaku zamienia rzeźbę terenu na mnożenie i podnosi krycie - tu odwracamy to przeliczenie
+            Dim tryb = If(ZmianyWygladu.TrybWarstwy(przed(i)), szablonowy(i).TrybMieszania)
+            If tryb = TrybMieszania.RzezbaTerenu AndAlso przed(i).TrybMieszania = TrybMieszania.Mnozenie AndAlso
+               po(i).TrybMieszania = TrybMieszania.Mnozenie Then
+                krycie(i) = CInt(Math.Round(po(i).Krycie * DoborCieniowania.RzezbaWMnozeniu, MidpointRounding.AwayFromZero))
+            End If
+        Next
+
+        Dim sprawdzone As New HashSet(Of RodzajRegulacji)()
+        Dim zmienione As New HashSet(Of RodzajRegulacji)()
+        For i = 0 To po.Liczba - 1
+            If Not WartoscSuwaka(warstwy, i).HasValue Then Continue For
+            Dim r = ZarzadcaSzablonow.RegulacjaWarstwy(warstwy(i), i)
+            If przed(i).Krycie <> po(i).Krycie Then zmienione.Add(r)
+            If Not sprawdzone.Add(r) OrElse przed(i).Krycie = po(i).Krycie Then Continue For
+            Dim baza As Integer = 0
+            BazoweRegulacje.TryGetValue(r, baza)
+            Dim wartosc As Double = krycie(i)
+            If baza > 0 AndAlso warstwy(i).Krycie > 0 Then wartosc = wartosc * baza / warstwy(i).Krycie
+            Regulacje(r) = Math.Clamp(CInt(Math.Round(wartosc, MidpointRounding.AwayFromZero)), 0, 100)
+        Next
+
+        ZmianyWygladu.Zapisz(przed, po)
+        ZastosujRegulacje(szablonowy, warstwy)
+        For i = 0 To po.Liczba - 1
+            If Not zmienione.Contains(ZarzadcaSzablonow.RegulacjaWarstwy(warstwy(i), i)) Then Continue For
+            ZmianyWygladu.UstawRozniceKrycia(po(i), krycie(i) - szablonowy(i).Krycie, WartoscSuwaka(warstwy, i).Value)
         Next
     End Sub
 
@@ -263,9 +321,11 @@ Public Class StylKreatora
     ''' Ten sam skład zapisuje zmiany wyglądu, a zmieniony skład zastępuje styl zestawem niestandardowym - w stylu
     ''' wieloskalowym dopiero po potwierdzeniu, bo wtedy wszystkie powiększenia dostaną jedną kompozycję.
     ''' </summary>
-    Public Function PrzyjmijZestawOkna(przed As ZestawWarstw, po As ZestawWarstw, potwierdzJednaKompozycja As Func(Of Boolean)) As ZmianaZestawuOkna
+    ''' <param name="stopien">Skala, którą pokazywało okno (Nothing - styl z jedną skalą albo najdokładniejsza).</param>
+    Public Function PrzyjmijZestawOkna(przed As ZestawWarstw, po As ZestawWarstw, potwierdzJednaKompozycja As Func(Of Boolean),
+                                       Optional stopien As StopienSkali = Nothing) As ZmianaZestawuOkna
         If przed.TaSamaKompozycja(po) AndAlso Not CzyWlasnyZestaw AndAlso ZestawNiestandardowy Is Nothing AndAlso PlanWlasny Is Nothing Then
-            ZmianyWygladu.Zapisz(przed, po)
+            ZapiszZmianyWygladu(przed, po, stopien)
             Return ZmianaZestawuOkna.ZmianaWygladu
         End If
         If (PlanWlasny IsNot Nothing AndAlso PlanWlasny.Count > 1) OrElse

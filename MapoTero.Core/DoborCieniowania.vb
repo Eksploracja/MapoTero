@@ -79,7 +79,7 @@ Public NotInheritable Class DoborCieniowania
     End Function
 
     ' Mnożenie przy kryciu k daje taką rzeźbę jak „Rzeźba terenu” przy kryciu 0,71·k (180/255 - jasność płaskiego terenu ISOK).
-    Private Const RzezbaWMnozeniu As Double = 180.0 / 255.0
+    Friend Const RzezbaWMnozeniu As Double = 180.0 / 255.0
 
     ''' <summary>
     ''' Styl kreatora: cieniowanie w trybie „Rzeźba terenu” leżące na białej mapie przełącza na mnożenie. Krycie rośnie

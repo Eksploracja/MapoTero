@@ -174,6 +174,50 @@ Public Class StylKreatoraTesty
         Assert.False(s.MozliwaWieloskalowa(RodzajEksportu.MBTiles))
     End Sub
 
+    ''' <summary>Każdy gotowy styl i każda jego skala: suwak przejmuje krycie z miksera, a mapa ma krycie z miksera.</summary>
+    <Fact>
+    Public Sub PrzyjmijZestawOkna_KrycieZMikseraPrzesuwaSuwakGrupy()
+        Dim sprawdzone = 0
+        For Each szablon In ZarzadcaSzablonow.PobierzDomyslne()
+            Dim stopnie = If(szablon.StopnieSkali.Count > 0, szablon.StopnieSkali.ToList(), New List(Of StopienSkali) From {Nothing})
+            For Each st In stopnie
+                Dim warstwy = If(st Is Nothing, szablon.Warstwy, st.Warstwy)
+                Dim s As New StylKreatora()
+                s.Wybierz(szablon)
+                s.UstawRegulacje(False)
+                For Each r In s.Regulacje.Keys.ToList()
+                    Dim i = Enumerable.Range(0, warstwy.Count).Where(Function(n) ZarzadcaSzablonow.RegulacjaWarstwy(warstwy(n), n) = r).DefaultIfEmpty(-1).First()
+                    If i < 0 Then Continue For
+                    For Each nowe In {20, 40}
+                        Dim opis = $"{szablon.Id}, {st?.Opis}, {r}, {nowe}%"
+                        Dim przed = s.UtworzZestaw(0, st)
+                        Dim po = przed.Kopia()
+                        po.UstawKrycie(i, nowe)
+                        Dim suwakPrzed = s.Regulacje(r)
+                        Assert.Equal(ZmianaZestawuOkna.ZmianaWygladu, s.PrzyjmijZestawOkna(przed, po, Function() False, st))
+                        If przed(i).Krycie <> nowe Then Assert.True(s.Regulacje(r) <> suwakPrzed, opis)
+                        ' powrót do kroku 3 zachowuje suwak
+                        s.UstawRegulacje(True)
+                        Dim wynik = s.UtworzZestaw(0, st)
+                        For n = 0 To po.Liczba - 1
+                            Assert.True(Math.Abs(po(n).Krycie - wynik(n).Krycie) <= 1, $"{opis}, warstwa {n}: {po(n).Krycie} -> {wynik(n).Krycie}")
+                        Next
+                        sprawdzone += 1
+                    Next
+                    ' suwak na 0% ukrywa całą grupę także po zmianach w mikserze
+                    s.Regulacje(r) = 0
+                    Dim ukryte = s.UtworzZestaw(0, st)
+                    For n = 0 To warstwy.Count - 1
+                        If ZarzadcaSzablonow.RegulacjaWarstwy(warstwy(n), n) = r Then Assert.Equal(0, ukryte(n).Krycie)
+                    Next
+                    s.UstawRegulacje(False)
+                    s.ZmianyWygladu = New ZestawWarstw.ZmianyWygladu()
+                Next
+            Next
+        Next
+        Assert.True(sprawdzone > 0)
+    End Sub
+
     <Fact>
     Public Sub Wieloskalowa_TylkoStylWieloskalowyIFormatKafelkowy()
         Assert.True(StylKreatora.FormatWieloskalowy(RodzajEksportu.MBTiles))

@@ -1487,7 +1487,7 @@ Public Class FormKreatorMapy
                 Else
                     Select Case _styl.PrzyjmijZestawOkna(przed, zestaw,
                             Function() MessageBox.Show("Zmieniono skład lub kolejność warstw. Użyć tego zestawu na wszystkich powiększeniach?",
-                                                       "Własny zestaw warstw", MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes)
+                                                       "Własny zestaw warstw", MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes, stopienTytulu)
                         Case ZmianaZestawuOkna.ZmianaWygladu
                             PokazSzczegolySzablonu(_styl.Szablon, True)
                         Case ZmianaZestawuOkna.ZestawNiestandardowy

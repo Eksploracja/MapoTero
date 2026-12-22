@@ -256,6 +256,24 @@ Public Class ZestawWarstw
         Private ReadOnly _krycie As New Dictionary(Of (String, String, String), Integer)
         Private ReadOnly _ostatniaBaza As New Dictionary(Of (String, String, String), Integer)
         Private ReadOnly _tryby As New Dictionary(Of (String, String, String), TrybMieszania)
+        Private ReadOnly _suwakPrzyZmianie As New Dictionary(Of (String, String, String), Integer)
+
+        ''' <summary>
+        ''' Zapisuje różnicę krycia warstwy z grupy regulowanej suwakiem. <paramref name="suwak"/> - wartość suwaka, przy której
+        ''' różnica obowiązuje; po jego przesunięciu różnica zmienia się proporcjonalnie, więc suwak na 0% ukrywa całą grupę.
+        ''' </summary>
+        Public Sub UstawRozniceKrycia(w As WarstwaWybrana, roznica As Integer, suwak As Integer)
+            Dim klucz = KluczWarstwy(w)
+            _krycie(klucz) = Math.Clamp(roznica, -PelneKrycie, PelneKrycie)
+            _suwakPrzyZmianie(klucz) = suwak
+        End Sub
+
+        ''' <summary>Tryb mieszania ustawiony przez użytkownika albo Nothing.</summary>
+        Public Function TrybWarstwy(w As WarstwaWybrana) As TrybMieszania?
+            Dim tryb As TrybMieszania
+            If _tryby.TryGetValue(KluczWarstwy(w), tryb) Then Return tryb
+            Return Nothing
+        End Function
 
         Public Sub Zapisz(przed As ZestawWarstw, po As ZestawWarstw)
             For i = 0 To przed.Liczba - 1
@@ -281,13 +299,22 @@ Public Class ZestawWarstw
             Next
         End Sub
 
-        Public Sub Zastosuj(zestaw As ZestawWarstw)
-            For Each w In zestaw.Warstwy
+        ''' <param name="suwak">Bieżąca wartość suwaka dla warstwy o podanym indeksie (Nothing - warstwa bez suwaka).</param>
+        Public Sub Zastosuj(zestaw As ZestawWarstw, Optional suwak As Func(Of Integer, Integer?) = Nothing)
+            For i = 0 To zestaw.Liczba - 1
+                Dim w = zestaw(i)
                 Dim klucz = KluczWarstwy(w)
                 Dim delta As Integer
                 Dim tryb As TrybMieszania
                 _ostatniaBaza(klucz) = w.Krycie
-                If _krycie.TryGetValue(klucz, delta) Then w.Krycie = Math.Clamp(w.Krycie + delta, 0, PelneKrycie)
+                If _krycie.TryGetValue(klucz, delta) Then
+                    Dim suwakZmiany As Integer
+                    Dim suwakTeraz As Integer? = If(suwak Is Nothing, Nothing, suwak(i))
+                    If suwakTeraz.HasValue AndAlso _suwakPrzyZmianie.TryGetValue(klucz, suwakZmiany) AndAlso suwakZmiany > 0 Then
+                        delta = CInt(Math.Round(delta * suwakTeraz.Value / CDbl(suwakZmiany), MidpointRounding.AwayFromZero))
+                    End If
+                    w.Krycie = Math.Clamp(w.Krycie + delta, 0, PelneKrycie)
+                End If
                 If _tryby.TryGetValue(klucz, tryb) Then w.TrybMieszania = tryb
             Next
         End Sub
