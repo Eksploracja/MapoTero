@@ -98,7 +98,8 @@ Public NotInheritable Class PlanSeriiMap
     Public Shared Function BudujWieleStylowDlaObszaru(obszar As PozycjaObszaruSerii,
                                                      style As IEnumerable(Of PozycjaStyluSerii),
                                                      folderSesjiBazowy As String,
-                                                     folderWyniku As String) As List(Of DefinicjaZadaniaKolejki)
+                                                     folderWyniku As String,
+                                                     Optional zastepujIstniejace As Boolean = False) As List(Of DefinicjaZadaniaKolejki)
         If obszar Is Nothing Then Throw New ArgumentNullException(NameOf(obszar))
         If style Is Nothing Then Throw New ArgumentNullException(NameOf(style))
 
@@ -108,7 +109,7 @@ Public NotInheritable Class PlanSeriiMap
 
         For Each styl In style
             If styl Is Nothing Then Continue For
-            Dim zad = UtworzZadanieDlaPary(obszar, styl, folderSesjiBazowy, folderWyniku, zajeteSesje, zajeteSciezki)
+            Dim zad = UtworzZadanieDlaPary(obszar, styl, folderSesjiBazowy, folderWyniku, zajeteSesje, zajeteSciezki, zastepujIstniejace)
             lista.Add(zad)
         Next
         Return lista
@@ -141,7 +142,8 @@ Public NotInheritable Class PlanSeriiMap
                                                            styl As PozycjaStyluSerii,
                                                            formaty As IEnumerable(Of ParametryEksportuKolejki),
                                                            folderSesji As String,
-                                                           folderWyniku As String) As List(Of DefinicjaZadaniaKolejki)
+                                                           folderWyniku As String,
+                                                           Optional zastepujIstniejace As Boolean = False) As List(Of DefinicjaZadaniaKolejki)
         If obszar Is Nothing Then Throw New ArgumentNullException(NameOf(obszar))
         If styl Is Nothing Then Throw New ArgumentNullException(NameOf(styl))
         If formaty Is Nothing Then Throw New ArgumentNullException(NameOf(formaty))
@@ -174,7 +176,7 @@ Public NotInheritable Class PlanSeriiMap
             eksportOpcje.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
             Dim roz = NazwyWynikowSerii.RozszerzenieDlaFormatu(eksportOpcje.Rodzaj)
             If String.IsNullOrWhiteSpace(eksportOpcje.PlikDocelowy) Then
-                eksportOpcje.PlikDocelowy = NazwyWynikowSerii.UnikalnaSciezka(folderWyniku, bazaNazwy, roz, zajeteSciezki)
+                eksportOpcje.PlikDocelowy = NazwyWynikowSerii.UnikalnaSciezka(folderWyniku, bazaNazwy, roz, zajeteSciezki, zastepujIstniejace)
             Else
                 zajeteSciezki.Add(Path.GetFullPath(eksportOpcje.PlikDocelowy))
             End If
@@ -205,7 +207,8 @@ Public NotInheritable Class PlanSeriiMap
                                                  folderSesjiBazowy As String,
                                                  folderWyniku As String,
                                                  zajeteSesje As ISet(Of String),
-                                                 zajeteSciezki As ISet(Of String)) As DefinicjaZadaniaKolejki
+                                                 zajeteSciezki As ISet(Of String),
+                                                 Optional zastepujIstniejace As Boolean = False) As DefinicjaZadaniaKolejki
         Dim kopiaObszaru = obszar.Obszar.Kopia()
         If styl.PikselMetry.HasValue AndAlso styl.PikselMetry.Value > 0 Then
             kopiaObszaru.PikselMetry = styl.PikselMetry.Value
@@ -217,7 +220,7 @@ Public NotInheritable Class PlanSeriiMap
         Dim eksportOpcje = styl.Eksport.Kopia()
         eksportOpcje.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
         Dim roz = NazwyWynikowSerii.RozszerzenieDlaFormatu(eksportOpcje.Rodzaj)
-        eksportOpcje.PlikDocelowy = NazwyWynikowSerii.UnikalnaSciezka(folderWyniku, bazaNazwy, roz, zajeteSciezki)
+        eksportOpcje.PlikDocelowy = NazwyWynikowSerii.UnikalnaSciezka(folderWyniku, bazaNazwy, roz, zajeteSciezki, zastepujIstniejace)
         If String.IsNullOrWhiteSpace(eksportOpcje.NazwaMapy) Then
             eksportOpcje.NazwaMapy = $"{obszar.Nazwa} – {styl.Nazwa}"
         End If

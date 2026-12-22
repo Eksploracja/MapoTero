@@ -275,6 +275,18 @@ Public Class DomkniecieEtapowTesty
             Dim kod = SilnikCli.Uruchom(args, Nothing)
             Assert.Equal(KodWyjsciaCli.Sukces, kod)
             Assert.NotEmpty(Directory.GetFiles(wyjscie, "*.mbtiles"))
+
+            'ponowne uruchomienie: bez --nadpisz istniejąca mapa zostaje, a nowa dostaje kolejny numer
+            Dim mapa = Directory.GetFiles(wyjscie, "*.mbtiles").Single()
+            File.WriteAllText(mapa, "stara mapa")
+            Assert.Equal(KodWyjsciaCli.Sukces, SilnikCli.Uruchom(args, Nothing))
+            Assert.Equal("stara mapa", File.ReadAllText(mapa))
+            File.Delete(Directory.GetFiles(wyjscie, "*.mbtiles").Single(Function(p) p <> mapa))
+
+            'z --nadpisz mapa powstaje od nowa w tym samym pliku
+            Assert.Equal(KodWyjsciaCli.Sukces, SilnikCli.Uruchom(args.Append("--nadpisz").ToArray(), Nothing))
+            Assert.Contains(14, New CzytnikMbtiles(mapa).Poziomy)
+            Assert.Equal({mapa}, Directory.GetFiles(wyjscie, "*.mbtiles"))
         Finally
             If Directory.Exists(root) Then Directory.Delete(root, recursive:=True)
         End Try

@@ -319,9 +319,9 @@ Public NotInheritable Class SilnikCli
         Dim zadania As List(Of DefinicjaZadaniaKolejki)
         If String.Equals(seria.TrybSerii, "JednoPobranieWieleFormatow", StringComparison.OrdinalIgnoreCase) AndAlso
            seria.Style.Count > 0 AndAlso seria.Formaty.Count > 0 Then
-            zadania = PlanSeriiMap.BudujJednoPobranieWieleFormatow(pozObszaru, seria.Style(0), seria.Formaty, folderBaza, folderBaza)
+            zadania = PlanSeriiMap.BudujJednoPobranieWieleFormatow(pozObszaru, seria.Style(0), seria.Formaty, folderBaza, folderBaza, opcje.NadpiszIstniejacy)
         Else
-            zadania = PlanSeriiMap.BudujWieleStylowDlaObszaru(pozObszaru, seria.Style, folderBaza, folderBaza)
+            zadania = PlanSeriiMap.BudujWieleStylowDlaObszaru(pozObszaru, seria.Style, folderBaza, folderBaza, opcje.NadpiszIstniejacy)
         End If
         If zadania.Count = 0 Then
             Console.Error.WriteLine("Zapisana seria nie zawiera żadnych zadań do wykonania.")
@@ -347,7 +347,7 @@ Public NotInheritable Class SilnikCli
                 z.Eksport.PolitykaZapisu = If(opcje.NadpiszIstniejacy, PolitykaZapisuWyniku.ZastapIstniejace, PolitykaZapisuWyniku.TylkoNowePliki)
                 magazyn.Dodaj(z)
             Next
-            Dim wykonawca As New WykonawcaKolejki(magazyn)
+            Dim wykonawca As New WykonawcaKolejki(magazyn) With {.ZezwalajNaNadpisywanie = opcje.NadpiszIstniejacy}
             If Not opcje.TrybCichy Then
                 AddHandler wykonawca.PostepZmieniony, Sub(s, ev) Console.WriteLine($"[{ev.Stan}] {ev.ProcentZadania}% {ev.Komunikat}")
             End If

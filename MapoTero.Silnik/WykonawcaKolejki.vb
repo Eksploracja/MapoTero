@@ -60,6 +60,12 @@ Public NotInheritable Class WykonawcaKolejki
 
     Public Property KontynuujPoBledzie As Boolean = True
 
+    ''' <summary>
+    ''' Czy wykonywać zadania, które zastępują istniejące pliki. Włącza to tylko seria z wiersza poleceń z przełącznikiem
+    ''' --nadpisz, bo użytkownik podaje go świadomie. Kolejka w oknie programu zapisuje wyłącznie nowe pliki.
+    ''' </summary>
+    Public Property ZezwalajNaNadpisywanie As Boolean
+
     ''' <summary>Opcjonalny dostawca wolnego miejsca na woluminie (do testów i kontroli prognozy miejsca 4B.2).</summary>
     Public Property DostawcaWolnegoMiejsca As Func(Of String, Long?) = AddressOf DomyslneWolneMiejsce
 
@@ -390,7 +396,7 @@ Public NotInheritable Class WykonawcaKolejki
                 If zadanie.Pobieranie IsNot Nothing AndAlso zadanie.Pobieranie.Odswiez Then
                     walidacja.Bledy.Add("Pełne odświeżanie istniejącej mapy nie jest jeszcze obsługiwane w kolejce.")
                 End If
-                If zadanie.Eksport IsNot Nothing AndAlso zadanie.Eksport.PolitykaZapisu <> PolitykaZapisuWyniku.TylkoNowePliki Then
+                If Not ZezwalajNaNadpisywanie AndAlso zadanie.Eksport IsNot Nothing AndAlso zadanie.Eksport.PolitykaZapisu <> PolitykaZapisuWyniku.TylkoNowePliki Then
                     walidacja.Bledy.Add("Kolejka zapisuje wyłącznie nowe wyniki i nie nadpisuje istniejących plików.")
                 End If
             End If

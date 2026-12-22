@@ -61,10 +61,15 @@ Public NotInheritable Class NazwyWynikowSerii
         Return String.Join("_", czlony)
     End Function
 
+    ''' <summary>
+    ''' Ścieżka różna od już zajętych w serii i - gdy wyniki nie mają zastępować starych (<paramref name="zastepujIstniejace"/>) -
+    ''' od plików i folderów na dysku. Kolejne nazwy dostają numer _02, _03…
+    ''' </summary>
     Public Shared Function UnikalnaSciezka(folderDocelowy As String,
                                            bazaNazwy As String,
                                            rozszerzenie As String,
-                                           zajeteSciezki As ISet(Of String)) As String
+                                           zajeteSciezki As ISet(Of String),
+                                           Optional zastepujIstniejace As Boolean = False) As String
         Dim bezpiecznaBaza = BezpiecznaNazwa(bazaNazwy)
         Dim pelnyFolder = Path.GetFullPath(folderDocelowy)
         Dim indeks = 1
@@ -72,7 +77,7 @@ Public NotInheritable Class NazwyWynikowSerii
             Dim sufiks = If(indeks = 1, "", $"_{indeks:00}")
             Dim kandydat = Path.Combine(pelnyFolder, $"{bezpiecznaBaza}{sufiks}{rozszerzenie}")
             Dim zajeta = (zajeteSciezki IsNot Nothing AndAlso zajeteSciezki.Contains(kandydat)) OrElse
-                         File.Exists(kandydat) OrElse Directory.Exists(kandydat)
+                         (Not zastepujIstniejace AndAlso (File.Exists(kandydat) OrElse Directory.Exists(kandydat)))
             If Not zajeta Then
                 zajeteSciezki?.Add(kandydat)
                 Return kandydat
