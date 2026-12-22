@@ -254,6 +254,7 @@ Partial Public Class Form1
             _menuNowaSesja, WczytajToolStripMenuItem1, _menuOstatnie, ZapiszToolStripMenuItem, New ToolStripSeparator(),
             zaznacz, wspolrzedne, KorytarzToolStripMenuItem, poligon, UsunKorytarzToolStripMenuItem, siatka, New ToolStripSeparator(),
             _menuPobierz, OdswiezToolStripMenuItem, New ToolStripSeparator(),
+            _menuDodajDoKolejki, _menuSeriaMap, _menuKolejkaZadan, New ToolStripSeparator(),
             folderSesji, pobrane, UsunPobraneToolStripMenuItem})
         AddHandler SesjaToolStripMenuItem.DropDownOpening,
             Sub()

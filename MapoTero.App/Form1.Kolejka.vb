@@ -28,12 +28,7 @@ Partial Public Class Form1
         AddHandler _menuSeriaMap.Click, Sub() PrzygotujSerieMap()
         AddHandler _menuKolejkaZadan.Click, Sub() OtworzKolejkeZadan()
         AddHandler SesjaToolStripMenuItem.DropDownOpening, AddressOf OdswiezEtykieteKolejki
-
-        Dim indeksWstawienia = Math.Min(2, SesjaToolStripMenuItem.DropDownItems.Count)
-        SesjaToolStripMenuItem.DropDownItems.Insert(indeksWstawienia, _menuDodajDoKolejki)
-        SesjaToolStripMenuItem.DropDownItems.Insert(indeksWstawienia + 1, _menuSeriaMap)
-        SesjaToolStripMenuItem.DropDownItems.Insert(indeksWstawienia + 2, _menuKolejkaZadan)
-        SesjaToolStripMenuItem.DropDownItems.Insert(indeksWstawienia + 3, New ToolStripSeparator())
+        ' Pozycje wstawia do menu UlozMenuPracy, które układa całe menu od nowa - dodane tutaj znikały przy starcie.
     End Sub
 
     Private Sub OdswiezEtykieteKolejki(sender As Object, e As EventArgs)

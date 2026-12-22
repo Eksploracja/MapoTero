@@ -75,6 +75,10 @@ Public Class ErgonomiaInterfejsuTesty
                     Assert.Equal(Keys.F5, pobierz.ShortcutKeys)
                     Assert.Contains(pozycje, Function(p) p.Name = "OstatnieSesjeToolStripMenuItem")
                     Assert.Contains(pozycje, Function(p) p.Name = "ZaznaczObszarToolStripMenuItem")
+                    'jedyne wejście do kolejki zadań - układanie menu od nowa kasowało te pozycje (PC-16)
+                    For Each nazwa In {"DodajDoKolejkiToolStripMenuItem", "PrzygotujSerieMapToolStripMenuItem", "KolejkaZadanToolStripMenuItem"}
+                        Assert.Contains(pozycje, Function(p) p.Name = nazwa)
+                    Next
                     'zapis i odczyt sesji pod Ctrl+S / Ctrl+O zamiast Alt+Z / Alt+W, które kolidują z obsługą menu z klawiatury (ER-06)
                     Assert.DoesNotContain(pozycje, Function(p) (p.ShortcutKeys And Keys.Alt) = Keys.Alt)
                     Assert.Contains(pozycje, Function(p) p.ShortcutKeys = (Keys.Control Or Keys.O))
