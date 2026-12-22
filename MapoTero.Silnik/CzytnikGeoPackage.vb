@@ -151,12 +151,13 @@ Public NotInheritable Class CzytnikGeoPackage
         If Not GeometriaWektorowa.ObslugiwanyUklad(warstwa.Epsg) Then
             Throw New NotSupportedException(GeometriaWektorowa.OpisNieobslugiwanegoUkladu(warstwa.Epsg))
         End If
+        Dim stan = OdwolanieDoPlikuKolejki.ZPliku(plik)
         Dim wszystkie = KolumnyAtrybutow(plik, warstwa.Tabela)
         Dim etykieta = WarstwaWektorowa.DomyslnaKolumnaEtykiety(wszystkie)
         Dim kolumny = wszystkie.Take(MaksKolumnAtrybutow).ToList()
         If etykieta <> "" AndAlso Not kolumny.Contains(etykieta) Then kolumny(kolumny.Count - 1) = etykieta
 
-        Dim wynik As New WarstwaWektorowa With {.Nazwa = warstwa.Nazwa, .SciezkaPliku = plik, .NazwaWarstwyGpkg = warstwa.Tabela}
+        Dim wynik As New WarstwaWektorowa With {.Nazwa = warstwa.Nazwa, .SciezkaPliku = plik, .StanPliku = stan, .NazwaWarstwyGpkg = warstwa.Tabela}
         Dim sql = "SELECT " & Cytuj(warstwa.Kolumna) & String.Concat(kolumny.Select(Function(c) ", " & Cytuj(c))) & $" FROM {Cytuj(warstwa.Tabela)}"
         Using p = Polacz(plik), k As New SQLiteCommand(sql, p), r = k.ExecuteReader()
             While r.Read()

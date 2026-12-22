@@ -327,6 +327,61 @@ Public NotInheritable Class MetadaneKolejki
     End Function
 End Class
 
+''' <summary>Punkt notatki zapisany w zadaniu (odpowiednik <see cref="PunktWektorowy"/>). Pozycja w WGS84.</summary>
+Public NotInheritable Class PunktNakladkiKolejki
+    Public Property Szerokosc As Double
+    Public Property Dlugosc As Double
+    Public Property Etykieta As String = ""
+    Public Property Opis As String = ""
+    Public Property Ikona As IkonaPoi?
+    ''' <summary>Kolor ARGB punktu; Nothing - kolor ze stylu warstwy.</summary>
+    Public Property KolorArgb As Integer?
+
+    Public Function Kopia() As PunktNakladkiKolejki
+        Return New PunktNakladkiKolejki With {
+            .Szerokosc = Szerokosc,
+            .Dlugosc = Dlugosc,
+            .Etykieta = Etykieta,
+            .Opis = Opis,
+            .Ikona = Ikona,
+            .KolorArgb = KolorArgb
+        }
+    End Function
+End Class
+
+''' <summary>
+''' Warstwa nakładki wektorowej w zadaniu (odpowiednik <see cref="WarstwaWektorowa"/>). Obiekty z pliku kolejka wczytuje
+''' ponownie przed eksportem; notatki nie mają pliku, więc zadanie przechowuje ich punkty.
+''' </summary>
+Public NotInheritable Class NakladkaWektorowaKolejki
+    Public Property Nazwa As String = ""
+    ''' <summary>Plik nakładki; Nothing - notatki z listy <see cref="Punkty"/>.</summary>
+    Public Property Plik As OdwolanieDoPlikuKolejki
+    ''' <summary>Tabela w pliku GeoPackage; pusta dla pozostałych formatów.</summary>
+    Public Property NazwaWarstwyGpkg As String = ""
+    Public Property Widoczna As Boolean = True
+    Public Property JestNotatkami As Boolean
+    Public Property Styl As New StylWarstwyWektorowej()
+    Public Property Punkty As New List(Of PunktNakladkiKolejki)
+
+    Public Function Kopia() As NakladkaWektorowaKolejki
+        Dim k As New NakladkaWektorowaKolejki With {
+            .Nazwa = Nazwa,
+            .Plik = Plik?.Kopia(),
+            .NazwaWarstwyGpkg = NazwaWarstwyGpkg,
+            .Widoczna = Widoczna,
+            .JestNotatkami = JestNotatkami,
+            .Styl = If(Styl IsNot Nothing, Styl.Kopia(), New StylWarstwyWektorowej())
+        }
+        If Punkty IsNot Nothing Then
+            For Each p In Punkty
+                If p IsNot Nothing Then k.Punkty.Add(p.Kopia())
+            Next
+        End If
+        Return k
+    End Function
+End Class
+
 ''' <summary>
 ''' Trwała kopia parametrów eksportu mapy w chwili dodania zadania do kolejki. Wartości domyślne muszą dawać wynik sprzed
 ''' dodania pola, bo dostają je zadania zapisane starszą wersją, serie map i kreator. Nowe pole dopisz też w Kopia().
@@ -360,9 +415,11 @@ Public NotInheritable Class ParametryEksportuKolejki
     Public Property SiatkaHeksagonalna As SiatkaHeksagonalnaKolejki
     ''' <summary>Dane do opisu mapy; Nothing - opis powstaje z nazwy mapy, warstw i daty dodania zadania (serie map, kreator).</summary>
     Public Property Metadane As MetadaneKolejki
+    ''' <summary>Własne nakładki wektorowe i notatki w kolejności rysowania; pusta lista - brak.</summary>
+    Public Property NakladkiWektorowe As New List(Of NakladkaWektorowaKolejki)
 
     Public Function Kopia() As ParametryEksportuKolejki
-        Return New ParametryEksportuKolejki With {
+        Dim k As New ParametryEksportuKolejki With {
             .Rodzaj = Rodzaj,
             .TrybWykonania = TrybWykonania,
             .NazwaMapy = NazwaMapy,
@@ -386,6 +443,12 @@ Public NotInheritable Class ParametryEksportuKolejki
             .SiatkaHeksagonalna = SiatkaHeksagonalna?.Kopia(),
             .Metadane = Metadane?.Kopia()
         }
+        If NakladkiWektorowe IsNot Nothing Then
+            For Each n In NakladkiWektorowe
+                If n IsNot Nothing Then k.NakladkiWektorowe.Add(n.Kopia())
+            Next
+        End If
+        Return k
     End Function
 End Class
 
@@ -420,7 +483,7 @@ End Class
 ''' </summary>
 Public NotInheritable Class DefinicjaZadaniaKolejki
 
-    ''' <summary>2 - opcje KMZ, arkusza, georeferencji, białego tła, śladu, siatek i opisu mapy w parametrach eksportu.</summary>
+    ''' <summary>2 - opcje KMZ, arkusza, georeferencji, białego tła, śladu, siatek, opisu mapy i nakładek wektorowych w parametrach eksportu.</summary>
     Public Const AktualnaWersjaSchematu As Integer = 2
 
     Public Property WersjaSchematu As Integer = AktualnaWersjaSchematu
@@ -507,6 +570,7 @@ Public NotInheritable Class DefinicjaZadaniaKolejki
         If odczyt.Eksport Is Nothing Then odczyt.Eksport = New ParametryEksportuKolejki()
         If odczyt.Eksport.Korekcja Is Nothing Then odczyt.Eksport.Korekcja = New OpcjeKorekcjiMip()
         If odczyt.Eksport.Georeferencja Is Nothing Then odczyt.Eksport.Georeferencja = New GeoreferencjaKolejki()
+        If odczyt.Eksport.NakladkiWektorowe Is Nothing Then odczyt.Eksport.NakladkiWektorowe = New List(Of NakladkaWektorowaKolejki)
         If odczyt.StopnieSkali Is Nothing Then odczyt.StopnieSkali = New List(Of StopienSkaliKolejki)
         Return odczyt
     End Function

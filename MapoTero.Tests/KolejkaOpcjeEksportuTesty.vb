@@ -63,6 +63,10 @@ Public Class KolejkaOpcjeEksportuTesty
                 nowa = New Date(2019, 8, 7)
             ElseIf t Is GetType(DateTime) Then
                 nowa = New DateTime(2020, 2, 3, 4, 5, 6, DateTimeKind.Utc).AddTicks(7)
+            ElseIf t Is GetType(Integer?) Then
+                nowa = 17
+            ElseIf t Is GetType(IkonaPoi?) Then
+                nowa = IkonaPoi.Flaga
             ElseIf t.IsEnum Then
                 nowa = [Enum].GetValues(t).Cast(Of Object)().First(Function(w) Not w.Equals(stara))
             ElseIf t.IsGenericType AndAlso t.GetGenericTypeDefinition() Is GetType(List(Of )) Then
@@ -174,6 +178,32 @@ Public Class KolejkaOpcjeEksportuTesty
         Return PrzygotowanieZadania.UtworzZadanieEksportu(DefinicjaZadaniaKolejki.ZJson(ZadanieKolejki("C:\sesja", z).DoJson()))
     End Function
 
+    ''' <summary>Plik GPX z punktem i linią oraz notatka, obie warstwy ze stylem innym niż domyślny.</summary>
+    Private Shared Function Nakladki(folder As String) As ZestawNakladekWektorowych
+        Dim uklad = UkladWspolrzednych.PL1992
+        Dim a = uklad.DoWgs84(New PunktXY(487080, 637060)), b = uklad.DoWgs84(New PunktXY(487400, 638300))
+        Dim wsp = Function(p As PunktGeo) FormattableString.Invariant($"lat=""{p.Szerokosc}"" lon=""{p.Dlugosc}""")
+        Dim plik = Path.Combine(folder, "nakladka.gpx")
+        File.WriteAllText(plik, "<gpx version=""1.1"" xmlns=""http://www.topografix.com/GPX/1/1""><wpt " & wsp(uklad.DoWgs84(New PunktXY(487300, 637250))) &
+                          "><name>Punkt A</name></wpt><trk><name>Trasa</name><trkseg><trkpt " & wsp(a) & "/><trkpt " & wsp(b) & "/></trkseg></trk></gpx>")
+        Dim zPliku = CzytnikNakladekWektorowych.WczytajZPliku(plik)
+        zPliku.Nazwa = "Moja trasa"
+        zPliku.Styl.KolorLiniiArgb = &HFF00A0FF
+        zPliku.Styl.GruboscLiniiPx = 6.0F
+        zPliku.Styl.StylLinii = StylLiniiWektorowej.Przerywana
+        zPliku.Styl.DomyslnaIkona = IkonaPoi.Flaga
+        zPliku.Styl.RozmiarIkonyPx = 26.0F
+        zPliku.Styl.MinZoomEtykiet = 10
+        Dim notatki As New WarstwaWektorowa With {.Nazwa = "Notatki", .JestNotatkami = True}
+        notatki.Styl.DomyslnaIkona = IkonaPoi.Notatka
+        notatki.Styl.MinZoomEtykiet = 10
+        notatki.Punkty.Add(New PunktWektorowy(uklad.DoWgs84(New PunktXY(487200, 637900)), "Źródło", "Źródło przy ścieżce", IkonaPoi.Notatka, &HFFE67E22, Nothing))
+        notatki.PrzeliczAabb()
+        Dim zestaw As New ZestawNakladekWektorowych()
+        zestaw.Warstwy.AddRange({zPliku, notatki})
+        Return zestaw
+    End Function
+
     ''' <summary>Heksy w PL-2000 (inny układ niż mapa) ze wszystkimi parametrami innymi niż domyślne.</summary>
     Private Shared Function Heksy() As NakladkaHeksagonalna
         Dim uklad = UkladWspolrzednych.ZKodu(2178)
@@ -197,6 +227,40 @@ Public Class KolejkaOpcjeEksportuTesty
                 Return Piksele(m)
             End Using
         End Using
+    End Function
+
+    Private Shared Function WszystkieKafleKmz(plik As String) As Integer()
+        Dim wynik As New List(Of Integer)
+        Using z = ZipFile.OpenRead(plik)
+            For Each wpis In z.Entries.Where(Function(e) e.FullName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)).OrderBy(Function(e) e.FullName, StringComparer.Ordinal)
+                Using s = wpis.Open(), m As New MemoryStream()
+                    s.CopyTo(m)
+                    m.Position = 0
+                    wynik.AddRange(Piksele(m))
+                End Using
+            Next
+        End Using
+        Return wynik.ToArray()
+    End Function
+
+    Private Shared Function KafleMbtiles(plik As String) As Integer()
+        Dim wynik As New List(Of Integer)
+        Using pol As New SQLiteConnection("Data Source=" & plik & ";Read Only=True")
+            pol.Open()
+            Using cmd = pol.CreateCommand()
+                cmd.CommandText = "SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles ORDER BY 1, 2, 3"
+                Using r = cmd.ExecuteReader()
+                    While r.Read()
+                        wynik.AddRange({r.GetInt32(0), r.GetInt32(1), r.GetInt32(2)})
+                        Using m As New MemoryStream(DirectCast(r.GetValue(3), Byte()))
+                            wynik.AddRange(Piksele(m))
+                        End Using
+                    End While
+                End Using
+            End Using
+        End Using
+        Assert.NotEmpty(wynik)
+        Return wynik.ToArray()
     End Function
 
     ''' <summary>Wiersze zapytania do pliku MBTiles.</summary>
@@ -272,6 +336,9 @@ Public Class KolejkaOpcjeEksportuTesty
     <InlineData(GetType(SiatkaKilometrowaKolejki))>
     <InlineData(GetType(SiatkaHeksagonalnaKolejki))>
     <InlineData(GetType(MetadaneKolejki))>
+    <InlineData(GetType(NakladkaWektorowaKolejki))>
+    <InlineData(GetType(PunktNakladkiKolejki))>
+    <InlineData(GetType(StylWarstwyWektorowej))>
     <InlineData(GetType(StopienSkaliKolejki))>
     <InlineData(GetType(OpcjeKorekcjiMip))>
     <InlineData(GetType(DefinicjaZadaniaKolejki))>
@@ -317,6 +384,8 @@ Public Class KolejkaOpcjeEksportuTesty
         Assert.False(z.Zrodlo.BialePrzezroczyste)
         Assert.Null(z.SiatkaKilometrowa)
         Assert.Null(z.SiatkaHeksagonalna)
+        Assert.Empty(def.Eksport.NakladkiWektorowe)
+        Assert.Empty(z.NakladkiWektorowe.Warstwy)
     End Sub
 
     ''' <summary>Serie map, kreator i starsze zadania nie mają metadanych; ich opis nie może się zmienić.</summary>
@@ -363,6 +432,15 @@ Public Class KolejkaOpcjeEksportuTesty
                 p.PlikDocelowy = Path.Combine(folder, "mapa.sqlitedb")
                 p.SladArkusza = OdwolanieDoPlikuKolejki.ZPliku(UtworzSlad(folder))
                 p.SiatkaHeksagonalna.KodEpsg = 2178 'wartość z refleksji nie jest kodem żadnego układu
+                'trzy rodzaje warstw: plik czytany ponownie, ukryty plik (może nie istnieć) i notatki bez pliku
+                Dim ukryta = p.NakladkiWektorowe(0)
+                ukryta.Widoczna = False
+                ukryta.Punkty.Clear()
+                Dim zPliku = ukryta.Kopia(), notatki = DirectCast(Wypelniony(GetType(NakladkaWektorowaKolejki)), NakladkaWektorowaKolejki)
+                zPliku.Widoczna = True
+                zPliku.Plik = OdwolanieDoPlikuKolejki.ZPliku(p.SladArkusza.Sciezka)
+                notatki.Plik = Nothing
+                p.NakladkiWektorowe.AddRange({zPliku, notatki})
                 'te dwa parametry określają sposób wykonania i nie są opcjami okna eksportu
                 p.TrybWykonania = RodzajWykonaniaEksportu.Standardowy
                 p.PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
@@ -408,6 +486,19 @@ Public Class KolejkaOpcjeEksportuTesty
         Dim seria As New ZapisanaSeriaMap()
         seria.Formaty.Add(New ParametryEksportuKolejki With {.SladArkusza = New OdwolanieDoPlikuKolejki With {.Sciezka = "C:\prywatne\slad.gpx"}})
         Assert.DoesNotContain("slad.gpx", seria.DoJson())
+    End Sub
+
+    <Fact>
+    Public Sub ZapisanaSeria_NieZawieraNakladekWektorowych()
+        Dim seria As New ZapisanaSeriaMap()
+        Dim p As New ParametryEksportuKolejki()
+        p.NakladkiWektorowe.Add(New NakladkaWektorowaKolejki With {.Nazwa = "prywatna", .Plik = New OdwolanieDoPlikuKolejki With {.Sciezka = "C:\prywatne\dzialki.gpx"}})
+        seria.Formaty.Add(p)
+        seria.Style.Add(New PozycjaStyluSerii With {.Eksport = p})
+        Dim zapis = seria.DoJson()
+        Assert.DoesNotContain("dzialki.gpx", zapis)
+        Assert.DoesNotContain("prywatna", zapis)
+        Assert.Single(p.NakladkiWektorowe)
     End Sub
 
     <Theory>
@@ -476,6 +567,94 @@ Public Class KolejkaOpcjeEksportuTesty
                 Assert.Equal(File.ReadAllText(Path.Combine(a, "arkusz." & Georeferencja.RozszerzenieWorldFile("png"))), File.ReadAllText(Path.Combine(b, "arkusz." & Georeferencja.RozszerzenieWorldFile("png"))))
                 'biały margines powiększa arkusz, więc siatka rzeczywiście została narysowana
                 Assert.True(obraz(0) > Kolumn * Bok, obraz(0).ToString())
+            End Sub)
+    End Sub
+
+    ''' <summary>Każda nakładka z osobna musi być widoczna na mapie, inaczej równość z eksportem z okna niczego nie dowodzi.</summary>
+    Private Shared Sub SprawdzWidocznoscNakladek(folder As String, sesja As String, nakladki As ZestawNakladekWektorowych, rodzaj As RodzajEksportu,
+                                                 rozszerzenie As String, obraz As Integer(), odczyt As Func(Of String, Integer()))
+        For Each pominieta In nakladki.Warstwy
+            pominieta.Widoczna = False
+            Dim z = ZadanieOkna(sesja, Path.Combine(folder, "bez_" & nakladki.Warstwy.IndexOf(pominieta) & rozszerzenie), rodzaj)
+            z.FormatArkusza = FormatArkusza.Png
+            z.PoziomMin = 15 : z.PoziomMax = 15
+            z.NakladkiWektorowe = nakladki
+            EksportMapy.EksportujBezpiecznie(z, Nothing, CancellationToken.None)
+            pominieta.Widoczna = True
+            Assert.NotEqual(odczyt(z.Plik), obraz)
+        Next
+    End Sub
+
+    <Fact>
+    Public Sub ArkuszPng_ZNakladkaZPlikuINotatka_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim nakladki = KolejkaOpcjeEksportuTesty.Nakladki(folder)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "arkusz.png", RodzajEksportu.GeoTiff,
+                    Sub(z)
+                        z.FormatArkusza = FormatArkusza.Png
+                        z.NakladkiWektorowe = nakladki
+                    End Sub, a, b)
+                Dim obraz = PikselePliku(Path.Combine(b, "arkusz.png"))
+                Assert.Equal(PikselePliku(Path.Combine(a, "arkusz.png")), obraz)
+                SprawdzWidocznoscNakladek(folder, sesja, nakladki, RodzajEksportu.GeoTiff, ".png", obraz, AddressOf PikselePliku)
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub Kmz_ZNakladkaZPlikuINotatka_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim nakladki = KolejkaOpcjeEksportuTesty.Nakladki(folder)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "mapa.kmz", RodzajEksportu.KmzGarmin,
+                    Sub(z)
+                        z.NakladkiWektorowe = nakladki
+                        z.Metadane = Opis()
+                    End Sub, a, b)
+                PorownajKmz(a, b, NazwyPlikow(b), "50")
+                SprawdzWidocznoscNakladek(folder, sesja, nakladki, RodzajEksportu.KmzGarmin, ".kmz", WszystkieKafleKmz(Path.Combine(b, "mapa.kmz")), AddressOf WszystkieKafleKmz)
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub Mbtiles_ZNakladkaZPlikuINotatka_JestTakiSamJakZOkna()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim nakladki = KolejkaOpcjeEksportuTesty.Nakladki(folder)
+                Dim a As String = "", b As String = ""
+                EksportujObaSposoby(folder, sesja, "mapa.mbtiles", RodzajEksportu.MBTiles,
+                    Sub(z)
+                        z.PoziomMin = 15 : z.PoziomMax = 15
+                        z.NakladkiWektorowe = nakladki
+                    End Sub, a, b)
+                Dim obraz = KafleMbtiles(Path.Combine(b, "mapa.mbtiles"))
+                Assert.Equal(KafleMbtiles(Path.Combine(a, "mapa.mbtiles")), obraz)
+                SprawdzWidocznoscNakladek(folder, sesja, nakladki, RodzajEksportu.MBTiles, ".mbtiles", obraz, AddressOf KafleMbtiles)
+            End Sub)
+    End Sub
+
+    <Fact>
+    Public Sub NakladkaGeoPackage_WracaZTejSamejWarstwyPliku()
+        WFolderze(
+            Sub(folder)
+                Dim plik = CzytnikGeoPackageNakladkiTesty.UtworzPlik(folder, {637100, 487100, 637900, 487100, 637900, 487400, 637100, 487100})
+                Dim zestaw As New ZestawNakladekWektorowych()
+                For Each w In CzytnikGeoPackage.Warstwy(plik)
+                    zestaw.Warstwy.Add(CzytnikGeoPackage.WczytajJakoNakladke(plik, w))
+                Next
+                zestaw.Warstwy(0).Styl.KolumnaEtykiety = "powierzchnia"
+                Dim odczyt = PrzezZapis(New ZadanieEksportu With {.Plik = "C:\mapy\a.png", .NakladkiWektorowe = zestaw}).NakladkiWektorowe
+                Assert.Equal(2, odczyt.Warstwy.Count)
+                Assert.Equal(Json(zestaw), Json(odczyt))
+                Assert.Single(odczyt.Warstwy.Single(Function(w) w.NazwaWarstwyGpkg = "dzialki").Poligony)
             End Sub)
     End Sub
 
@@ -596,6 +775,61 @@ Public Class KolejkaOpcjeEksportuTesty
                 Assert.Equal(StanZadaniaKolejki.WymagaDecyzji, wynik.Stan)
                 Assert.Contains("slad.gpx", wynik.KomunikatStanu)
                 Assert.False(File.Exists(z.Plik))
+            End Sub)
+    End Sub
+
+    <Theory>
+    <InlineData(True)>
+    <InlineData(False)>
+    Public Sub ZmienionaLubUsunietaNakladka_WymagaDecyzjiBezMapy(usunieta As Boolean)
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim z = ZadanieOkna(sesja, Path.Combine(folder, "wynik", "mapa.kmz"), RodzajEksportu.KmzGarmin)
+                z.NakladkiWektorowe = Nakladki(folder)
+                Dim plik = z.NakladkiWektorowe.Warstwy(0).SciezkaPliku
+                Dim def = ZadanieKolejki(sesja, z)
+                If usunieta Then
+                    File.Delete(plik)
+                Else
+                    File.SetLastWriteTimeUtc(plik, def.Eksport.NakladkiWektorowe(0).Plik.ZmienionoUtc.AddMinutes(1))
+                End If
+                Dim wynik = WykonajWKolejce(folder, def)
+                Assert.Equal(StanZadaniaKolejki.WymagaDecyzji, wynik.Stan)
+                Assert.Contains("nakladka.gpx", wynik.KomunikatStanu)
+                Assert.Contains("Moja trasa", wynik.KomunikatStanu)
+                Assert.False(File.Exists(z.Plik))
+            End Sub)
+    End Sub
+
+    ''' <summary>Ukryta nakładka nie trafia na mapę, więc brak jej pliku nie może zatrzymać zadania.</summary>
+    <Fact>
+    Public Sub UkrytaNakladkaBezPliku_NieZatrzymujeZadania()
+        WFolderze(
+            Sub(folder)
+                Dim sesja = Path.Combine(folder, "sesja")
+                UtworzSesje(sesja)
+                Dim z = ZadanieOkna(sesja, Path.Combine(folder, "wynik", "mapa.kmz"), RodzajEksportu.KmzGarmin)
+                z.NakladkiWektorowe = Nakladki(folder)
+                z.NakladkiWektorowe.Warstwy(0).Widoczna = False
+                File.Delete(z.NakladkiWektorowe.Warstwy(0).SciezkaPliku)
+                Dim wynik = WykonajWKolejce(folder, ZadanieKolejki(sesja, z))
+                Assert.True(File.Exists(z.Plik), wynik.KomunikatStanu)
+            End Sub)
+    End Sub
+
+    ''' <summary>Okno rysuje obiekty z pamięci. Plik zmieniony między wczytaniem a dodaniem do kolejki dałby inną mapę.</summary>
+    <Fact>
+    Public Sub NakladkaZmienionaPoWczytaniuWOknie_NieTrafiaDoKolejki()
+        WFolderze(
+            Sub(folder)
+                Dim z As New ZadanieEksportu With {.Plik = Path.Combine(folder, "a.png"), .NakladkiWektorowe = Nakladki(folder)}
+                Dim plik = z.NakladkiWektorowe.Warstwy(0).SciezkaPliku
+                File.AppendAllText(plik, " ")
+                Assert.Contains(plik, Assert.Throws(Of IOException)(Sub() PrzygotowanieZadania.UtworzParametryEksportu(z)).Message)
+                File.Delete(plik)
+                Assert.Throws(Of FileNotFoundException)(Sub() PrzygotowanieZadania.UtworzParametryEksportu(z))
             End Sub)
     End Sub
 

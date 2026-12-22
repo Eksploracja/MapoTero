@@ -318,6 +318,7 @@ Public NotInheritable Class PrzygotowanieZadania
             .SiatkaKilometrowa = ZapiszSiatkeKilometrowa(z.SiatkaKilometrowa),
             .SiatkaHeksagonalna = ZapiszSiatkeHeksagonalna(z.SiatkaHeksagonalna),
             .Metadane = MetadaneKolejki.ZMetadanych(z.Metadane),
+            .NakladkiWektorowe = ZapiszNakladki(z.NakladkiWektorowe),
             .PolitykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki
         }
     End Function
@@ -361,6 +362,78 @@ Public NotInheritable Class PrzygotowanieZadania
                                         h.Numeracja, Color.FromArgb(h.KolorArgb), h.Krycie, h.Grubosc, h.TrybMieszania, h.UkladZgodnyZMapa)
     End Function
 
+    Private Shared Function ZapiszNakladki(zestaw As ZestawNakladekWektorowych) As List(Of NakladkaWektorowaKolejki)
+        Dim wynik As New List(Of NakladkaWektorowaKolejki)
+        If zestaw Is Nothing Then Return wynik
+        For Each w In zestaw.Warstwy
+            Dim n As New NakladkaWektorowaKolejki With {
+                .Nazwa = w.Nazwa, .NazwaWarstwyGpkg = w.NazwaWarstwyGpkg, .Widoczna = w.Widoczna, .JestNotatkami = w.JestNotatkami,
+                .Styl = w.Styl.Kopia()}
+            If Not String.IsNullOrEmpty(w.SciezkaPliku) Then
+                n.Plik = StanPlikuNakladki(w)
+            ElseIf w.Linie.Count > 0 OrElse w.Poligony.Count > 0 Then
+                Throw New InvalidOperationException($"Nakładka „{w.Nazwa}”” ma linie lub poligony, a nie ma pliku, z którego kolejka mogłaby je wczytać.")
+            Else
+                For Each p In w.Punkty
+                    n.Punkty.Add(New PunktNakladkiKolejki With {
+                        .Szerokosc = p.Pozycja.Szerokosc, .Dlugosc = p.Pozycja.Dlugosc, .Etykieta = p.Etykieta, .Opis = p.Opis,
+                        .Ikona = p.Ikona, .KolorArgb = p.KolorArgb})
+                Next
+            End If
+            wynik.Add(n)
+        Next
+        Return wynik
+    End Function
+
+    ''' <summary>
+    ''' Stan pliku z chwili wczytania nakładki. Okno rysuje obiekty z pamięci, a kolejka czyta plik ponownie, więc plik zmieniony
+    ''' od wczytania dałby inną mapę niż eksport z okna. Ukryta warstwa nie wpływa na mapę i jej plik może być dowolny.
+    ''' </summary>
+    Private Shared Function StanPlikuNakladki(w As WarstwaWektorowa) As OdwolanieDoPlikuKolejki
+        If Not w.Widoczna AndAlso w.StanPliku IsNot Nothing Then Return w.StanPliku.Kopia()
+        Dim obecny = OdwolanieDoPlikuKolejki.ZPliku(w.SciezkaPliku)
+        If w.StanPliku IsNot Nothing AndAlso (w.StanPliku.Rozmiar <> obecny.Rozmiar OrElse w.StanPliku.ZmienionoUtc <> obecny.ZmienionoUtc) Then
+            Throw New IOException($"plik nakładki „{w.Nazwa}”” zmienił się po wczytaniu: {obecny.Sciezka}. Usuń nakładkę z listy i dodaj ją ponownie.")
+        End If
+        Return obecny
+    End Function
+
+    Private Shared Function OdtworzNakladki(nakladki As List(Of NakladkaWektorowaKolejki)) As ZestawNakladekWektorowych
+        Dim zestaw As New ZestawNakladekWektorowych()
+        If nakladki Is Nothing Then Return zestaw
+        For Each n In nakladki
+            If n Is Nothing Then Continue For
+            Dim w As WarstwaWektorowa
+            If n.Plik Is Nothing Then
+                w = New WarstwaWektorowa()
+                For Each p In If(n.Punkty, New List(Of PunktNakladkiKolejki))
+                    w.Punkty.Add(New PunktWektorowy(New PunktGeo(p.Szerokosc, p.Dlugosc), p.Etykieta, p.Opis, p.Ikona, p.KolorArgb, Nothing))
+                Next
+                w.PrzeliczAabb()
+            ElseIf n.Widoczna Then
+                w = WczytajPlikNakladki(n)
+            Else
+                'pliku ukrytej warstwy nie czytamy, bo nie jest potrzebny do mapy i mogło go już nie być
+                w = New WarstwaWektorowa With {.SciezkaPliku = n.Plik.Sciezka, .StanPliku = n.Plik.Kopia()}
+            End If
+            w.Nazwa = If(n.Nazwa, "")
+            w.NazwaWarstwyGpkg = If(n.NazwaWarstwyGpkg, "")
+            w.Widoczna = n.Widoczna
+            w.JestNotatkami = n.JestNotatkami
+            w.Styl = If(n.Styl IsNot Nothing, n.Styl.Kopia(), New StylWarstwyWektorowej())
+            zestaw.Warstwy.Add(w)
+        Next
+        Return zestaw
+    End Function
+
+    Private Shared Function WczytajPlikNakladki(n As NakladkaWektorowaKolejki) As WarstwaWektorowa
+        Dim plik = n.Plik.Sciezka
+        If Not Path.GetExtension(plik).Equals(".gpkg", StringComparison.OrdinalIgnoreCase) Then Return CzytnikNakladekWektorowych.WczytajZPliku(plik)
+        Dim warstwa = CzytnikGeoPackage.Warstwy(plik).FirstOrDefault(Function(x) x.Tabela = n.NazwaWarstwyGpkg)
+        If warstwa Is Nothing Then Throw New InvalidOperationException($"W pliku {plik} nie ma warstwy „{n.NazwaWarstwyGpkg}””.")
+        Return CzytnikGeoPackage.WczytajJakoNakladke(plik, warstwa)
+    End Function
+
     ''' <summary>Opis mapy zapisany w zadaniu, a dla zadań bez niego (serie map, kreator, starsze zapisy) - opis z danych zadania.</summary>
     Private Shared Function UtworzMetadane(zadanie As DefinicjaZadaniaKolejki, nazwaMapy As String) As MetadaneMapy
         If zadanie.Eksport.Metadane IsNot Nothing Then Return zadanie.Eksport.Metadane.DoMetadanych()
@@ -386,11 +459,19 @@ Public NotInheritable Class PrzygotowanieZadania
 
     ''' <summary>
     ''' Opis pliku użytkownika, który zniknął albo zmienił się po dodaniu zadania; pusty tekst - można eksportować.
-    ''' Mapa nie może powstać bez śladu ani z inną jego treścią (decyzja autora 2026-12-22).
+    ''' Mapa nie może powstać bez śladu lub widocznej nakładki ani z inną ich treścią (decyzja autora 2026-12-22).
     ''' </summary>
     Public Shared Function ZmienionyPlik(zadanie As DefinicjaZadaniaKolejki) As String
         If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
-        Return If(zadanie.Eksport?.SladArkusza?.OpisZmiany("Plik śladu"), "")
+        If zadanie.Eksport Is Nothing Then Return ""
+        Dim zmiana = If(zadanie.Eksport.SladArkusza?.OpisZmiany("Plik śladu"), "")
+        If zmiana <> "" OrElse zadanie.Eksport.NakladkiWektorowe Is Nothing Then Return zmiana
+        For Each n In zadanie.Eksport.NakladkiWektorowe
+            If n Is Nothing OrElse Not n.Widoczna OrElse n.Plik Is Nothing Then Continue For
+            zmiana = n.Plik.OpisZmiany($"Plik nakładki „{n.Nazwa}””")
+            If zmiana <> "" Then Return zmiana
+        Next
+        Return ""
     End Function
 
     ''' <summary>
@@ -469,7 +550,8 @@ Public NotInheritable Class PrzygotowanieZadania
             .PlikSladuWydruku = If(zadanie.Eksport.SladArkusza?.Sciezka, ""),
             .SiatkaKilometrowa = OdtworzSiatkeKilometrowa(zadanie.Eksport.SiatkaKilometrowa),
             .SiatkaHeksagonalna = OdtworzSiatkeHeksagonalna(zadanie.Eksport.SiatkaHeksagonalna, uklad),
-            .Metadane = UtworzMetadane(zadanie, nazwaMapy)
+            .Metadane = UtworzMetadane(zadanie, nazwaMapy),
+            .NakladkiWektorowe = OdtworzNakladki(zadanie.Eksport.NakladkiWektorowe)
         }
 
         If zadanie.Eksport.TrybWykonania = RodzajWykonaniaEksportu.WieloskalowyZeZrodelPoziomow AndAlso

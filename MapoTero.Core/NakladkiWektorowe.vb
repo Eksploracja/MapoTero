@@ -225,6 +225,8 @@ End Class
 Public NotInheritable Class WarstwaWektorowa
     Public Property Nazwa As String = ""
     Public Property SciezkaPliku As String = ""
+    ''' <summary>Rozmiar i data pliku z chwili wczytania. Kolejka wczytuje plik ponownie, więc musi wiedzieć, czy to ta sama treść.</summary>
+    Public Property StanPliku As OdwolanieDoPlikuKolejki
     Public Property NazwaWarstwyGpkg As String = ""
     Public Property Widoczna As Boolean = True
     Public Property JestNotatkami As Boolean = False

@@ -9,6 +9,14 @@ Imports Xunit
 
 Public Class OpcjePozaKolejkaTesty
 
+    Private Shared Function ZNotatka() As ZestawNakladekWektorowych
+        Dim notatki As New WarstwaWektorowa With {.JestNotatkami = True}
+        notatki.Punkty.Add(New PunktWektorowy(New PunktGeo(52, 19), "a", "b", IkonaPoi.Notatka, Nothing, Nothing))
+        Dim zestaw As New ZestawNakladekWektorowych()
+        zestaw.Warstwy.Add(notatki)
+        Return zestaw
+    End Function
+
     <Fact>
     Public Sub DomyslnyEksport_NiczegoNiePomija()
         For Each rodzaj In [Enum].GetValues(Of RodzajEksportu)()
@@ -23,6 +31,7 @@ Public Class OpcjePozaKolejkaTesty
         Dim z As New ZadanieEksportu With {
             .Rodzaj = RodzajEksportu.KmzGarmin, .SiatkaKilometrowa = New ParametrySiatkiKilometrowej()}
         z.Nakladki.Add(New WarstwaEksportu())
+        z.NakladkiWektorowe = ZNotatka()
         Assert.Equal("nakładki z innych sesji (1)", Assert.Single(OpcjePozaKolejka.Pomijane(z)))
     End Sub
 
@@ -32,7 +41,7 @@ Public Class OpcjePozaKolejkaTesty
             For Each fa In [Enum].GetValues(Of FormatArkusza)()
                 Dim z As New ZadanieEksportu With {
                     .Rodzaj = rodzaj, .FormatArkusza = fa, .PodzialNaTomy = True, .MaksKafli = 500, .KolejnoscRysowania = 75,
-                    .PiramidyGeoTiff = False, .PlikSladuWydruku = "slad.gpx",
+                    .NakladkiWektorowe = ZNotatka(), .PiramidyGeoTiff = False, .PlikSladuWydruku = "slad.gpx",
                     .SiatkaKilometrowa = New ParametrySiatkiKilometrowej(),
                     .SiatkaHeksagonalna = New NakladkaHeksagonalna(UkladWspolrzednych.PL1992, New SiatkaHeksagonalna(New PunktXY(0, 0), 500, False), True,
                                                                    Drawing.Color.Red, 50),

@@ -555,7 +555,7 @@ Public NotInheritable Class WykonawcaKolejki
                     Next
                 End If
 
-                'pobieranie segmentów mogło trwać godziny, więc plik śladu sprawdzamy jeszcze raz tuż przed użyciem
+                'pobieranie segmentów mogło trwać godziny, więc pliki śladu i nakładek sprawdzamy jeszcze raz tuż przed użyciem
                 Dim plikPoPobraniu = PrzygotowanieZadania.ZmienionyPlik(zadanie)
                 If plikPoPobraniu <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, plikPoPobraniu)
 

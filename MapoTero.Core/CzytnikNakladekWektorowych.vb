@@ -27,6 +27,8 @@ Public NotInheritable Class CzytnikNakladekWektorowych
 
     Public Shared Function WczytajZPliku(sciezka As String) As WarstwaWektorowa
         If Not File.Exists(sciezka) Then Throw New FileNotFoundException("Nie znaleziono pliku nakładki.", sciezka)
+        'stan sprzed odczytu: zmiana w trakcie czytania ma być widoczna jako różnica
+        Dim stan = OdwolanieDoPlikuKolejki.ZPliku(sciezka)
         Dim nazwa = Path.GetFileNameWithoutExtension(sciezka)
         Dim ext = Path.GetExtension(sciezka).ToLowerInvariant()
         Dim w As WarstwaWektorowa
@@ -51,6 +53,7 @@ Public NotInheritable Class CzytnikNakladekWektorowych
                 Throw New NotSupportedException($"Nieobsługiwane rozszerzenie nakładki: {ext} (obsługiwane: .gpx, .kml, .kmz, .geojson, .json, .gpkg).")
         End Select
         w.SciezkaPliku = sciezka
+        w.StanPliku = stan
         Return w
     End Function
 

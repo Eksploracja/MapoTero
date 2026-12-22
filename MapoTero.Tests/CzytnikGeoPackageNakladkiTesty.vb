@@ -56,7 +56,7 @@ Public Class CzytnikGeoPackageNakladkiTesty
     End Sub
 
     ''' <summary>dzialki: EPSG:2180 (srs 2180) z kolumną nr_dzialki; poi: EPSG:4326 z kolumną nazwa.</summary>
-    Private Shared Function UtworzPlik(folder As String, dzialka As Double()) As String
+    Friend Shared Function UtworzPlik(folder As String, dzialka As Double()) As String
         Dim plik = Path.Combine(folder, "nakladki.gpkg")
         Using p As New SQLiteConnection("Data Source=" & plik & ";Version=3;Pooling=False;")
             p.Open()

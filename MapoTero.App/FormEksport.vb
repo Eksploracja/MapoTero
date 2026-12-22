@@ -1014,7 +1014,7 @@ Public Class FormEksport
         Try
             eksport = PrzygotowanieZadania.UtworzParametryEksportu(z)
         Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
-            MessageBox.Show(Me, "Nie udało się odczytać pliku śladu: " & OpisBledu.Z(ex),
+            MessageBox.Show(Me, "Nie udało się odczytać pliku śladu lub nakładki wektorowej: " & OpisBledu.Z(ex),
                             "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Exit Sub
         End Try

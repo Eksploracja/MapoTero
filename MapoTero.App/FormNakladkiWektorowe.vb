@@ -455,6 +455,7 @@ Friend NotInheritable Class FormNakladkiWektorowe
             Dim kopia As New WarstwaWektorowa With {
                 .Nazwa = w.Nazwa,
                 .SciezkaPliku = w.SciezkaPliku,
+                .StanPliku = w.StanPliku,
                 .NazwaWarstwyGpkg = w.NazwaWarstwyGpkg,
                 .Widoczna = w.Widoczna,
                 .JestNotatkami = w.JestNotatkami,
