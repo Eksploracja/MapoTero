@@ -108,16 +108,33 @@ Public Module Program
 
     ''' <summary>Zwraca ścieżkę podkatalogu stanu w <see cref="FolderStanu"/>; przy pierwszym użyciu przenosi stary podkatalog z głównego katalogu danych.</summary>
     Public Function PodkatalogStanu(nazwaFolderu As String) As String
+        SyncLock StareFolderyStanu
+            Return UstalPodkatalogStanu(nazwaFolderu)
+        End SyncLock
+    End Function
+
+    ''' <summary>Stare foldery, których w tym uruchomieniu programu nie udało się przenieść do <see cref="FolderStanu"/>.</summary>
+    Private ReadOnly StareFolderyStanu As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+
+    Private Function UstalPodkatalogStanu(nazwaFolderu As String) As String
         Dim baza = Path.TrimEndingDirectorySeparator(If(String.IsNullOrWhiteSpace(FolderDanych), AppContext.BaseDirectory, FolderDanych))
         Dim nowyFolder = Path.Combine(baza, "dane")
         Dim docelowy = Path.Combine(nowyFolder, nazwaFolderu)
         Dim stary = Path.Combine(baza, nazwaFolderu)
         If Not Directory.Exists(docelowy) AndAlso Directory.Exists(stary) Then
+            'Baza kolejki i rejestr biblioteki pamiętają swoją ścieżkę, więc po nieudanej próbie stary folder zostaje
+            'w użyciu do zamknięcia programu. Przeniesienie w trakcie pracy zostawiłoby je z nieistniejącym folderem.
+            If StareFolderyStanu.Contains(stary) Then Return stary
             Try
                 Directory.CreateDirectory(nowyFolder)
                 Directory.Move(stary, docelowy)
             Catch
-                'Gdy przeniesienie nie powiedzie się (np. zablokowany plik w podkatalogu), nie blokuj startu.
+                'Zablokowany plik w folderze: używaj nadal starego folderu, a następne uruchomienie ponowi przeniesienie.
+                'Nowy, pusty folder w „dane” odciąłby na stałe zadania kolejki i dane biblioteki.
+                If Not Directory.Exists(docelowy) AndAlso Directory.Exists(stary) Then
+                    StareFolderyStanu.Add(stary)
+                    Return stary
+                End If
             End Try
         End If
         Return docelowy

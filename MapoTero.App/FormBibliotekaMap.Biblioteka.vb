@@ -877,6 +877,7 @@ Partial Friend NotInheritable Class FormBibliotekaMap
         End If
         Using f As New FormEksport() With {.FolderPoczatkowy = folder, .WymagajFolderuPoczatkowego = True}
             f.ShowDialog(Me)
+            OknoPustychWarstw.PokazJakPonowic(Me, f.FolderPonowieniaPustych)
         End Using
     End Sub
 

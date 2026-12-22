@@ -28,4 +28,14 @@ Friend NotInheritable Class OknoPustychWarstw
         strona.DefaultButton = ponow
         Return TaskDialog.ShowDialog(wlasciciel, strona) Is ponow
     End Function
+
+    ''' <summary>
+    ''' Po „Ponów jeszcze raz” dla sesji, która nie jest wczytana w oknie głównym. Okno eksportu otwarte z biblioteki map
+    ''' i z eksportu do CAD zamykało się wtedy bez słowa, a segmenty nie były pobierane.
+    ''' </summary>
+    Public Shared Sub PokazJakPonowic(wlasciciel As IWin32Window, folder As String)
+        If String.IsNullOrEmpty(folder) Then Exit Sub
+        MessageBox.Show(wlasciciel, "Wczytaj sesję z folderu " & folder & " w oknie głównym i użyj przycisku pobierania - program złoży od nowa segmenty z pustą warstwą.",
+                        "Puste warstwy", MessageBoxButtons.OK, MessageBoxIcon.Information)
+    End Sub
 End Class

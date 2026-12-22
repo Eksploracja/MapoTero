@@ -216,11 +216,8 @@ Public NotInheritable Class AtlasPdf
         End If
 
         ' Przygotowanie kopii z nowymi nazwami pozostawia starą siatkę czytelną aż do podmiany plików i conf.txt.
-        Dim roboczy = Path.Combine(folder, ".siatka-" & Guid.NewGuid().ToString("N"))
-        Directory.CreateDirectory(roboczy)
-        Dim kopie = Path.Combine(roboczy, "kopie")
-        Dim zachowajKopie = False
-        Try
+        Using folderRoboczy As New FolderRoboczyEksportu(folder, FolderRoboczyEksportu.PrzedrostekSiatki)
+            Dim roboczy = folderRoboczy.Sciezka
             Dim ext = "." & Wms.RozszerzeniePliku(konfiguracja.Format)
             Dim stare As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             Dim nowe As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
@@ -241,19 +238,9 @@ Public NotInheritable Class AtlasPdf
             token.ThrowIfCancellationRequested()
             Dim pliki = nowe.Select(Function(nazwa) Path.Combine(roboczy, nazwa)).Append(noweConf)
             Dim usuwane = stare.Except(nowe, StringComparer.OrdinalIgnoreCase).Select(Function(nazwa) Path.Combine(folder, nazwa))
-            WymianaPlikowMapy.Zatwierdz(pliki, folder, kopie, usuwane)
-        Catch ex As AggregateException When Directory.Exists(kopie)
-            zachowajKopie = True
-            Throw
-        Finally
-            If Not zachowajKopie Then
-                Try
-                    Directory.Delete(roboczy, recursive:=True)
-                Catch ex As IOException
-                Catch ex As UnauthorizedAccessException
-                End Try
-            End If
-        End Try
+            WymianaPlikowMapy.Zatwierdz(pliki, folder, folderRoboczy.Kopie, usuwane)
+            folderRoboczy.OznaczJakoZatwierdzony()
+        End Using
     End Sub
 
     Public Shared Function ArkuszWPunkcieSkorowidza(plan As PlanAtlasu, rozmiarObrazu As Size, punktObrazu As PointF) As Integer

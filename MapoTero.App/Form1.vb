@@ -654,6 +654,9 @@ Public Class Form1
     Private _zamknijPoZatrzymaniuKolejki As Boolean
 
     Private Sub Form1_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
+        'okno zależne (np. kreator w trakcie generowania) odmówiło zamknięcia - WinForms i tak zgłasza to zdarzenie, a dalszy
+        'kod zwalniał silnik podglądu, zegar i pędzle okna, które działało dalej
+        If e.Cancel Then Exit Sub
         If KolejkaSesjiService.CzyPracujeJesliUtworzona Then
             If _zamknijPoZatrzymaniuKolejki Then
                 e.Cancel = True
@@ -2979,8 +2982,7 @@ Public Class Form1
         If String.Equals(Path.GetFullPath(folder).TrimEnd("\"c), Path.GetFullPath(FolderSesji).TrimEnd("\"c), StringComparison.OrdinalIgnoreCase) Then
             RozpocznijPobieranie(False)
         Else
-            MessageBox.Show(Me, "Wczytaj sesję z folderu " & folder & " i użyj przycisku pobierania - program złoży od nowa segmenty z pustą warstwą.",
-                            "Puste warstwy", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            OknoPustychWarstw.PokazJakPonowic(Me, folder)
         End If
     End Sub
 
@@ -3363,6 +3365,12 @@ Public Class Form1
                 PokazBladSesji("Trasa nie przecina obszaru pobierania - wybierz trasę ponownie albo usuń obszar wzdłuż trasy (Sesja pobierania > Usuń obszar wzdłuż trasy).") : Exit Sub
             End If
         End If
+        'przy wieloboku i kole pobierane są tylko segmenty planu - dawniej pytanie, prognoza miejsca i komunikat liczyły cały prostokąt
+        Dim obszar = BiezacyObszarPobierania()
+        Dim planObszaru = If(obszar IsNot Nothing, PlanSegmentowObszaru.Utworz(obszar, siatka, Ustawienia.Uklad), Nothing)
+        If planObszaru IsNot Nothing AndAlso planObszaru.LiczbaWybranychSegmentow > 0 Then
+            liczbaSegmentow = Math.Min(liczbaSegmentow, planObszaru.LiczbaWybranychSegmentow)
+        End If
         ' dawniej 360 000 segmentów (88–176 GB) ruszało bez pytania (ręczne testy B7); przy wznawianiu też pytamy,
         ' bo pomijanie gotowych plików nie zmniejsza wykazu segmentów
         If KontrolaObszaru.WymagaPotwierdzenia(liczbaSegmentow) Then
@@ -3408,8 +3416,6 @@ Public Class Form1
             End Try
         End If
         _dataPobrania = MetadaneMapy.TekstDaty(Date.Today)
-        Dim obszar = BiezacyObszarPobierania()
-        Dim planObszaru = If(obszar IsNot Nothing, PlanSegmentowObszaru.Utworz(obszar, siatka, Ustawienia.Uklad), Nothing)
         ' Blokada przed zapisem conf.txt: gdy folder zajmuje kolejka lub druga instancja, jej conf.txt, obszar.json
         ' i korytarz.txt nie mogą zostać podmienione w trakcie pobierania.
         Try
@@ -3503,6 +3509,8 @@ Public Class Form1
                 OdswiezToolStripMenuItem.Enabled = True
                 KorytarzToolStripMenuItem.Enabled = True
                 chkEdycjaXY.Enabled = True
+                'także po błędzie pobierania - dawniej przycisk scalania zostawał wyłączony, choć w folderze były segmenty
+                btnScalanie.Enabled = True
                 stPostep.Value = 0
                 If _postepBelki IsNot Nothing Then _postepBelki.Value = 0
                 stSegment.Text = ""
@@ -3549,7 +3557,6 @@ Public Class Form1
             End If
         End If
         'folder pobierania (FolderSesji mógł się w międzyczasie zmienić)
-        btnScalanie.Enabled = True
         _ostatniWynikPobierania = New WynikPobieraniaInfo With {
             .Nieudane = wynik.Nieudane,
             .Wszystkie = wynik.Wszystkie,
@@ -4641,6 +4648,13 @@ Public Class Form1
         Dim odp As DialogResult = MessageBox.Show(komunikatPytania, "Usuwanie plików bieżącej sesji",
                                                  MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
         If odp = DialogResult.Yes Then
+            'sesji, którą pobiera lub eksportuje kolejka albo druga kopia programu, nie wolno przenieść w trakcie pracy
+            Dim blokadaUsuwania = BlokadyZasobow.SprobujUzyskacSzczegolowo(folder, TrybBlokadyZasobu.Wylaczny)
+            If blokadaUsuwania.Stan = StanUzyskaniaBlokady.ZasobZajety Then
+                blokadaUsuwania.Dispose()
+                PokazBladSesji("Nie przeniesiono sesji do Kosza: folder jest używany przez inną operację (np. kolejkę zadań lub drugą kopię programu).")
+                Exit Sub
+            End If
             Try
                 If tylkoPliki Then
                     'paczkami jedną operacją Windows - pojedynczo ok. 70 ms na plik (przy tysiącach segmentów okno stało minutami)
@@ -4658,6 +4672,8 @@ Public Class Form1
                               If(nieprzeniesione > 0, "; nie udało się przenieść " & nieprzeniesione & " plików (np. otwartych w innym programie).", ""),
                               If(nieprzeniesione > 0, Color.Red, Color.Green))
                 Else
+                    'plik blokady leży w tym folderze, a otwartego pliku nie da się przenieść
+                    blokadaUsuwania.Dispose()
                     FileIO.FileSystem.DeleteDirectory(folder, FileIO.UIOption.OnlyErrorDialogs, FileIO.RecycleOption.SendToRecycleBin)
                     FolderSesji = FolderDownload
                     btnScalanie.Enabled = False
@@ -4666,6 +4682,7 @@ Public Class Form1
             Catch ex As Exception
                 PokazBladSesji("Nie udało się przenieść sesji do Kosza: " & OpisBledu.Z(ex))
             Finally
+                blokadaUsuwania.Dispose()
                 UniewaznijWynikPobierania()
             End Try
         End If
@@ -5203,7 +5220,8 @@ Public Class Form1
             If dlg.ShowDialog(Me) <> DialogResult.OK Then Exit Sub
             Try
                 Dim tekst = PrzekazZestawu.DoTekstu(PrzekazZestawu.ZZestawuWarstw(_zestaw, OpisWarstw()))
-                File.WriteAllText(dlg.FileName, tekst, New System.Text.UTF8Encoding(False))
+                'zapis w całości albo wcale - przerwany w połowie niszczył poprzedni plik zestawu
+                ZapisAtomowy.Bajty(dlg.FileName, New System.Text.UTF8Encoding(False).GetBytes(tekst))
                 Komunikat("Zapisano zestaw warstw (" & _zestaw.Liczba & " warstw) do pliku: " & Path.GetFileName(dlg.FileName), Color.Green)
             Catch ex As Exception
                 MessageBox.Show(Me, "Nie udało się zapisać zestawu warstw: " & OpisBledu.Z(ex), "Zestaw warstw", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)

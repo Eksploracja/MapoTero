@@ -344,6 +344,17 @@ Public NotInheritable Class PobieranieSegmentow
         Return Task.Run(Function() PobierzAsync(z, postep, token))
     End Function
 
+    Private Shared Sub UsunPlikStanu(plikStanu As String)
+        If Not File.Exists(plikStanu) Then Return
+        Try
+            File.Delete(plikStanu)
+        Catch ex As IOException
+            Debug.WriteLine(ex)
+        Catch ex As UnauthorizedAccessException
+            Debug.WriteLine(ex)
+        End Try
+    End Sub
+
     Public Shared Async Function PobierzAsync(z As ZadaniePobierania, postep As IProgress(Of PostepPobierania),
                                               token As CancellationToken) As Task(Of WynikPobierania)
         Dim s As Siatka = z.Siatka
@@ -351,17 +362,23 @@ Public NotInheritable Class PobieranieSegmentow
         Dim wynik As New WynikPobierania()
         Dim plikStanu = Path.Combine(z.Folder, StanSegmentowSesji.NazwaPliku)
         Dim idPlanu = If(z.PlanObszaru IsNot Nothing, z.PlanObszaru.IdentyfikatorPlanu, "")
-        'segmenty z pustą warstwą z poprzedniego pobrania - składane od nowa (stan sesji jest zaraz usuwany)
+        'segmenty z pustą warstwą z poprzedniego pobrania - składane od nowa
         Dim poprzedniePuste = StanSegmentowSesji.WczytajPusteWarstwy(z.Folder, s, idPlanu)
-        If File.Exists(plikStanu) Then
+        'Do końca pobierania w folderze zostaje sam wykaz tych segmentów (Wszystkie = 0, więc nie jest raportem o brakach).
+        'Dawniej plik był usuwany od razu i przerwanie przed pierwszym segmentem, błąd albo zamknięcie programu gubiły wykaz:
+        'segmenty bez podkładu wyglądały potem na dobre i nikt ich nie składał od nowa.
+        Dim zostawionoWykaz = False
+        If poprzedniePuste.Count > 0 Then
             Try
-                File.Delete(plikStanu)
+                Call New StanSegmentowSesji With {.IdentyfikatorPlanu = idPlanu, .PusteWarstwy = poprzedniePuste}.Zapisz(z.Folder)
+                zostawionoWykaz = True
             Catch ex As IOException
                 Debug.WriteLine(ex)
             Catch ex As UnauthorizedAccessException
                 Debug.WriteLine(ex)
             End Try
         End If
+        If Not zostawionoWykaz Then UsunPlikStanu(plikStanu)
 
         'łącznie (segmenty WMS i kafle WMTS) najwyżej tyle jednoczesnych zapytań do serwera, ile wątków; hamowanie przy przeciążeniu
         RegulatorZapytan.Pobieranie.Rozpocznij(z.LiczbaWatkow, Sub(tekst) postep?.Report(New PostepPobierania With {.Komunikat = tekst}))
@@ -648,6 +665,8 @@ Public NotInheritable Class PobieranieSegmentow
             End If
         Next
         wynik.PusteWarstwy = pozostalePuste
+        'wykaz z poprzedniego pobrania jest już nieaktualny; nowy stan zapisywany jest niżej tylko wtedy, gdy ma treść
+        If zostawionoWykaz AndAlso pozostalePuste.Count = 0 Then UsunPlikStanu(plikStanu)
 
         'wykaz brakujących segmentów (także po przerwaniu - scalanie ostrzeże o niekompletnym zestawie); brakujący jest
         'też segment z błędem ostatniej próby (np. zapisu plików georeferencyjnych) i - przy odświeżaniu - segment,

@@ -235,6 +235,7 @@ Public Class FormEksportCad
         Using f As New FormEksport() With {.FolderPoczatkowy = _folder, .ArkuszDomyslnie = True, .DlaCad = True}
             f.ShowDialog(Me)
             plik = f.PlikArkusza
+            OknoPustychWarstw.PokazJakPonowic(Me, f.FolderPonowieniaPustych)
         End Using
         If plik <> "" AndAlso File.Exists(plik) Then
             rbArkusz.Checked = True

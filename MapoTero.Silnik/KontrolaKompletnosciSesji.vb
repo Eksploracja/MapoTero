@@ -85,8 +85,8 @@ Public Module KontrolaKompletnosciSesji
 
         If Not siatka.Poprawna OrElse aktywnyPlan.CzyPusty Then Return raport
 
-        Dim folderSegmentow = If(trekBuddy, Path.Combine(folder, "set"), folder)
         Dim ext = Wms.RozszerzeniePliku(format)
+        Dim folderSegmentow = If(trekBuddy, FolderSegmentowTrekBuddy(folder, prefiks, ext, siatka), folder)
 
         For Each poz In aktywnyPlan.WymienSegmentyDoPobrania()
             Dim nazwa = If(trekBuddy,
@@ -108,6 +108,20 @@ Public Module KontrolaKompletnosciSesji
         raport.ZProblememWarstwy = pusteWPlanie.Count
 
         Return raport
+    End Function
+
+    ''' <summary>
+    ''' Segmenty sesji TrekBuddy leżą w podfolderze mapy (sesja\mapa\set), tak jak szuka ich eksport. Dawniej sprawdzany był
+    ''' tylko folder sesja\set, więc każda kompletna sesja TrekBuddy była zgłaszana jako pozbawiona wszystkich segmentów.
+    ''' </summary>
+    Private Function FolderSegmentowTrekBuddy(folder As String, prefiks As String, rozszerzenie As String, siatka As Siatka) As String
+        Dim folderMapy As String = Nothing
+        Try
+            folderMapy = FolderMapyTrekBuddy.Znajdz(folder, prefiks, rozszerzenie, siatka)
+        Catch ex As IOException
+            'kilka pasujących folderów - nie wiadomo, który jest właściwy; eksport zgłasza to osobnym komunikatem
+        End Try
+        Return Path.Combine(If(folderMapy, folder), "set")
     End Function
 
     Public Function OkreslStanSegmentu(plan As PlanSegmentowObszaru,

@@ -715,71 +715,63 @@ Public NotInheritable Class EksportMapy
             Throw New WyjatekKonfliktuWyniku(pelnyCel)
         End If
         Dim folder = Path.GetDirectoryName(pelnyCel)
-        Dim roboczy = Path.Combine(folder, ".mapotero-" & Guid.NewGuid().ToString("N"))
-        Directory.CreateDirectory(roboczy)
-        Dim kopie = Path.Combine(roboczy, "kopie")
-        Dim zachowajKopie As Boolean = False
         Try
-            z.Plik = Path.Combine(roboczy, Path.GetFileName(pelnyCel))
-            If eksport IsNot Nothing Then
-                eksport()
-            ElseIf z.Rodzaj = RodzajEksportu.TrekBuddy Then
-                EksportGeoTiff(z, postep, token)
-            ElseIf z.Rodzaj = RodzajEksportu.Jnx AndAlso z.Zrodlo.PrzytnijDoObszaru Then
-                EksportPrzycietegoJnx(z, postep, token)
-            Else
-                Eksportuj(z, postep, token)
-            End If
-            token.ThrowIfCancellationRequested()
-            If z.Rodzaj = RodzajEksportu.OruxMaps Then
-                Dim baza = Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)
-                Dim kalibracja = Path.Combine(z.Plik, Path.GetFileName(pelnyCel) & MapaOruxMaps.RozszerzenieKalibracji)
-                If Not File.Exists(baza) OrElse Not File.Exists(kalibracja) Then
-                    Throw New IOException("Eksport OruxMaps nie utworzył folderu mapy.")
-                End If
-                SQLiteConnection.ClearAllPools()
-                If Directory.Exists(pelnyCel) Then
-                    If politykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki Then
-                        Throw New WyjatekKonfliktuWyniku(pelnyCel)
-                    End If
-                    ' Folder użytkownika może zawierać dodatkowe pliki. Podmieniamy mapę i jej kalibrację.
-                    Dim bazaDocelowa = Path.Combine(pelnyCel, MapaOruxMaps.NazwaBazy)
-                    Dim dzienniki = {bazaDocelowa & "-wal", bazaDocelowa & "-shm", bazaDocelowa & "-journal"}.Where(AddressOf File.Exists)
-                    WymianaPlikowMapy.Zatwierdz({baza, kalibracja}, pelnyCel, kopie, dzienniki, politykaZapisu)
+            Using folderRoboczy As New FolderRoboczyEksportu(folder)
+                Dim roboczy = folderRoboczy.Sciezka
+                Dim kopie = folderRoboczy.Kopie
+                z.Plik = Path.Combine(roboczy, Path.GetFileName(pelnyCel))
+                If eksport IsNot Nothing Then
+                    eksport()
+                ElseIf z.Rodzaj = RodzajEksportu.TrekBuddy Then
+                    EksportGeoTiff(z, postep, token)
+                ElseIf z.Rodzaj = RodzajEksportu.Jnx AndAlso z.Zrodlo.PrzytnijDoObszaru Then
+                    EksportPrzycietegoJnx(z, postep, token)
                 Else
-                    Try
-                        Directory.Move(z.Plik, pelnyCel)
-                    Catch ex As IOException When politykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki AndAlso (Directory.Exists(pelnyCel) OrElse File.Exists(pelnyCel))
-                        Throw New WyjatekKonfliktuWyniku(pelnyCel)
-                    End Try
+                    Eksportuj(z, postep, token)
                 End If
-                Return {docelowy}
-            End If
-            dopiszPliki?.Invoke(z.Plik)
-            token.ThrowIfCancellationRequested()
-            Dim pliki = Directory.GetFiles(roboczy).OrderBy(Function(p) p, StringComparer.OrdinalIgnoreCase).ToArray()
-            Dim mapy = pliki.Where(Function(p) String.Equals(Path.GetExtension(p), Path.GetExtension(docelowy), StringComparison.OrdinalIgnoreCase)).
-                Select(Function(p) Path.Combine(folder, Path.GetFileName(p))).ToArray()
-            If mapy.Length = 0 Then Throw New IOException("Eksport nie utworzył żadnego pliku mapy.")
-            Dim stare As New List(Of String)
-            If z.Rodzaj = RodzajEksportu.KmzGarmin OrElse z.Rodzaj = RodzajEksportu.Kmz Then
-                stare.AddRange(IstniejaceTomyKmz(docelowy))
-                If File.Exists(docelowy) Then stare.Add(docelowy)
-            End If
-            WymianaPlikowMapy.Zatwierdz(pliki, folder, kopie, stare.Except(mapy, StringComparer.OrdinalIgnoreCase), politykaZapisu)
-            Return mapy
-        Catch ex As AggregateException When Directory.Exists(kopie)
-            zachowajKopie = True
-            Throw
+                token.ThrowIfCancellationRequested()
+                If z.Rodzaj = RodzajEksportu.OruxMaps Then
+                    Dim baza = Path.Combine(z.Plik, MapaOruxMaps.NazwaBazy)
+                    Dim kalibracja = Path.Combine(z.Plik, Path.GetFileName(pelnyCel) & MapaOruxMaps.RozszerzenieKalibracji)
+                    If Not File.Exists(baza) OrElse Not File.Exists(kalibracja) Then
+                        Throw New IOException("Eksport OruxMaps nie utworzył folderu mapy.")
+                    End If
+                    SQLiteConnection.ClearAllPools()
+                    If Directory.Exists(pelnyCel) Then
+                        If politykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki Then
+                            Throw New WyjatekKonfliktuWyniku(pelnyCel)
+                        End If
+                        ' Folder użytkownika może zawierać dodatkowe pliki. Podmieniamy mapę i jej kalibrację.
+                        Dim bazaDocelowa = Path.Combine(pelnyCel, MapaOruxMaps.NazwaBazy)
+                        Dim dzienniki = {bazaDocelowa & "-wal", bazaDocelowa & "-shm", bazaDocelowa & "-journal"}.Where(AddressOf File.Exists)
+                        WymianaPlikowMapy.Zatwierdz({baza, kalibracja}, pelnyCel, kopie, dzienniki, politykaZapisu)
+                    Else
+                        Try
+                            Directory.Move(z.Plik, pelnyCel)
+                        Catch ex As IOException When politykaZapisu = PolitykaZapisuWyniku.TylkoNowePliki AndAlso (Directory.Exists(pelnyCel) OrElse File.Exists(pelnyCel))
+                            Throw New WyjatekKonfliktuWyniku(pelnyCel)
+                        End Try
+                    End If
+                    folderRoboczy.OznaczJakoZatwierdzony()
+                    Return {docelowy}
+                End If
+                dopiszPliki?.Invoke(z.Plik)
+                token.ThrowIfCancellationRequested()
+                Dim pliki = Directory.GetFiles(roboczy).OrderBy(Function(p) p, StringComparer.OrdinalIgnoreCase).ToArray()
+                Dim mapy = pliki.Where(Function(p) String.Equals(Path.GetExtension(p), Path.GetExtension(docelowy), StringComparison.OrdinalIgnoreCase)).
+                    Select(Function(p) Path.Combine(folder, Path.GetFileName(p))).ToArray()
+                If mapy.Length = 0 Then Throw New IOException("Eksport nie utworzył żadnego pliku mapy.")
+                Dim stare As New List(Of String)
+                If z.Rodzaj = RodzajEksportu.KmzGarmin OrElse z.Rodzaj = RodzajEksportu.Kmz Then
+                    stare.AddRange(IstniejaceTomyKmz(docelowy))
+                    If File.Exists(docelowy) Then stare.Add(docelowy)
+                End If
+                WymianaPlikowMapy.Zatwierdz(pliki, folder, kopie, stare.Except(mapy, StringComparer.OrdinalIgnoreCase), politykaZapisu)
+                folderRoboczy.OznaczJakoZatwierdzony()
+                Return mapy
+            End Using
         Finally
             z.Plik = docelowy
-            If Not zachowajKopie Then
-                Try
-                    Directory.Delete(roboczy, recursive:=True)
-                Catch ex As IOException
-                Catch ex As UnauthorizedAccessException
-                End Try
-            End If
         End Try
     End Function
 

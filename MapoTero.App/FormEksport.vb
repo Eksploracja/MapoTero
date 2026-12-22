@@ -1001,6 +1001,18 @@ Public Class FormEksport
                             "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Exit Sub
         End Try
+        Dim odmowa = OpcjePozaKolejka.PowodOdmowy(z, conf.TrekBuddy)
+        If odmowa <> "" Then
+            MessageBox.Show(Me, odmowa, "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Exit Sub
+        End If
+        Dim pomijane = OpcjePozaKolejka.Pomijane(z)
+        If pomijane.Count > 0 AndAlso
+           MessageBox.Show(Me, "Kolejka nie zapamiętuje tych ustawień i zapisze mapę bez nich:" & vbCrLf & "• " & String.Join(vbCrLf & "• ", pomijane) &
+                           vbCrLf & vbCrLf & "Dodać zadanie mimo to? Mapę ze wszystkimi ustawieniami zapisze przycisk eksportu.",
+                           "Kolejka zadań", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then
+            Exit Sub
+        End If
         Dim planSesji = UtworzPlanSesji()
         'bez obrysu kolejka wymagałaby wszystkich segmentów prostokąta, także tych celowo niepobranych
         Dim geometria = If(planSesji IsNot Nothing AndAlso planSesji.Obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat,

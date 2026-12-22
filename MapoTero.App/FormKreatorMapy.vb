@@ -3491,7 +3491,9 @@ Public Class FormKreatorMapy
         Try
             Dim liczbySegmentow = Await Task.Run(Function() _zadaniaPobierania.Select(Function(zp) If(zp.Korytarz IsNot Nothing,
                 CLng(zp.Korytarz.Segmenty(zp.Siatka, zp.Uklad).Count), zp.Siatka.LiczbaSegmentow)).ToList(), token)
-            If IsDisposed OrElse token.IsCancellationRequested Then Exit Function
+            If IsDisposed Then Exit Function
+            'przerwanie idzie do obsługi „Operacja została przerwana” - samo wyjście zostawiało okno bez opisu i bez „Ponów”
+            token.ThrowIfCancellationRequested()
             sumaSegmentow = liczbySegmentow.Sum()
             Dim pomiar As New PomiarPostepu(sumaSegmentow)
             Dim pobranePrzed As Long = 0
@@ -3656,7 +3658,8 @@ Public Class FormKreatorMapy
             If korytarz IsNot Nothing Then
                 Dim z = _zadaniaPobierania(0)
                 maska = Await Task.Run(Function() korytarz.UtworzMaske(z.Siatka.Obszar, z.Uklad), token)
-                If IsDisposed OrElse token.IsCancellationRequested Then Exit Function
+                If IsDisposed Then Exit Function
+                token.ThrowIfCancellationRequested()
             End If
 
             Dim wynikCad As WynikZapisuCad = Nothing

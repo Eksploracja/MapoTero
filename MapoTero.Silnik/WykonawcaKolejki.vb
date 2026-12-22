@@ -109,10 +109,9 @@ Public NotInheritable Class WykonawcaKolejki
                 Throw New WyjatekKonfliktuWyniku(cel)
             End If
             Dim folder = Path.GetDirectoryName(cel)
-            Dim roboczy = Path.Combine(folder, ".mapotero-" & Guid.NewGuid().ToString("N"))
-            Directory.CreateDirectory(roboczy)
-            Dim kopie = Path.Combine(roboczy, "kopie")
-            Try
+            Using folderRoboczy As New FolderRoboczyEksportu(folder)
+                Dim roboczy = folderRoboczy.Sciezka
+                Dim kopie = folderRoboczy.Kopie
                 kompilacja.Opcje.PlikDocelowy = Path.Combine(roboczy, Path.GetFileName(cel))
                 Dim postepMbtiles = New PostepBezposredni(Of RaportPostepuKompilacji)(
                     Sub(r)
@@ -123,13 +122,9 @@ Public NotInheritable Class WykonawcaKolejki
                 Dim wynikPlik = KompilatorMbtiles.KompilujAsync(kompilacja.Warstwy, kompilacja.Opcje, postepMbtiles, token).GetAwaiter().GetResult()
                 token.ThrowIfCancellationRequested()
                 WymianaPlikowMapy.Zatwierdz({wynikPlik}, folder, kopie, polityka:=def.Eksport.PolitykaZapisu)
+                folderRoboczy.OznaczJakoZatwierdzony()
                 Return {cel}
-            Finally
-                Try
-                    If Directory.Exists(roboczy) Then Directory.Delete(roboczy, recursive:=True)
-                Catch
-                End Try
-            End Try
+            End Using
         End If
 
         Dim zadanieEksportu = PrzygotowanieZadania.UtworzZadanieEksportu(def)
@@ -146,10 +141,9 @@ Public NotInheritable Class WykonawcaKolejki
             Throw New WyjatekKonfliktuWyniku(cel)
         End If
         Dim folderDoc = Path.GetDirectoryName(cel)
-        Dim roboczy = Path.Combine(folderDoc, ".mapotero-cad-" & Guid.NewGuid().ToString("N"))
-        Directory.CreateDirectory(roboczy)
-        Dim kopie = Path.Combine(roboczy, "kopie")
-        Try
+        Using folderRoboczy As New FolderRoboczyEksportu(folderDoc, FolderRoboczyEksportu.PrzedrostekCad)
+            Dim roboczy = folderRoboczy.Sciezka
+            Dim kopie = folderRoboczy.Kopie
             token.ThrowIfCancellationRequested()
             Dim plikRoboczy = Path.Combine(roboczy, Path.GetFileName(cel))
             Dim zad = EksportCad.ZSesji(folder, conf, styl, wstawSegmenty:=True)
@@ -159,13 +153,9 @@ Public NotInheritable Class WykonawcaKolejki
             EksportCad.ZapiszPliki(zad, plikRoboczy, True, True, False, NarzedziaTekstu.KodowanieSystemowe())
             Dim plikiRob = {plikRoboczy, Path.ChangeExtension(plikRoboczy, ".scr")}.Where(AddressOf File.Exists).ToArray()
             WymianaPlikowMapy.Zatwierdz(plikiRob, folderDoc, kopie, polityka:=def.Eksport.PolitykaZapisu)
+            folderRoboczy.OznaczJakoZatwierdzony()
             Return plikiRob.Select(Function(p) Path.Combine(folderDoc, Path.GetFileName(p))).ToArray()
-        Finally
-            Try
-                If Directory.Exists(roboczy) Then Directory.Delete(roboczy, recursive:=True)
-            Catch
-            End Try
-        End Try
+        End Using
     End Function
 
     Private Shared Function WykonajEksportAtlasuKolejki(def As DefinicjaZadaniaKolejki, postep As IProgress(Of Integer), token As CancellationToken) As String()
@@ -186,10 +176,9 @@ Public NotInheritable Class WykonawcaKolejki
             Throw New WyjatekKonfliktuWyniku(cel)
         End If
         Dim folderDoc = Path.GetDirectoryName(cel)
-        Dim roboczy = Path.Combine(folderDoc, ".mapotero-atlas-" & Guid.NewGuid().ToString("N"))
-        Directory.CreateDirectory(roboczy)
-        Dim kopie = Path.Combine(roboczy, "kopie")
-        Try
+        Using folderRoboczy As New FolderRoboczyEksportu(folderDoc, FolderRoboczyEksportu.PrzedrostekAtlasu)
+            Dim roboczy = folderRoboczy.Sciezka
+            Dim kopie = folderRoboczy.Kopie
             Dim plikRoboczy = Path.Combine(roboczy, Path.GetFileName(cel))
             Dim skala = PlanAtlasu.SugerowanaSkala(210, 297, siatka.Obszar, Nothing, True, True, False, 10, 0)
             Dim plan As New PlanAtlasu(210, 297, skala, siatka.Obszar)
@@ -202,13 +191,9 @@ Public NotInheritable Class WykonawcaKolejki
             Dim postepStron = New PostepBezposredni(Of Integer)(Sub(n) postep?.Report(CInt(Math.Min(100, n * 100 \ Math.Max(1, plan.Arkusze.Count)))))
             AtlasPdf.Zapisz(plikRoboczy, zad, plan, uklad, Nothing, postepStron, token, zeSkorowidzem:=True, dpi:=150)
             WymianaPlikowMapy.Zatwierdz({plikRoboczy}, folderDoc, kopie, polityka:=def.Eksport.PolitykaZapisu)
+            folderRoboczy.OznaczJakoZatwierdzony()
             Return {cel}
-        Finally
-            Try
-                If Directory.Exists(roboczy) Then Directory.Delete(roboczy, recursive:=True)
-            Catch
-            End Try
-        End Try
+        End Using
     End Function
 
     Private Shared Function DomyslnePobieranieAsync(def As DefinicjaZadaniaKolejki,
