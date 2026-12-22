@@ -387,12 +387,25 @@ Public NotInheritable Class CzytnikNakladekWektorowych
 
         Dim rodzina As RodzinaUkladuPoligonu
         Dim zamien As Boolean
-        RozpoznajUklad(crsTekst, minX, minY, maxX, maxY, rodzina, zamien)
+        Dim zgadywany As Boolean
+        RozpoznajUklad(crsTekst, minX, minY, maxX, maxY, rodzina, zamien, zgadywany)
         Dim doWgs = Function(p As Punkt2D) As PunktGeo
                         Dim q = If(zamien, New Punkt2D(p.Polnoc, p.Wschod), p)
                         Dim g = ZestawPoligonow.PunktDoWgs84(rodzina, q)
                         Return New PunktGeo(g.Polnoc, g.Wschod)
                     End Function
+
+        Dim srodek As New Punkt2D((minX + maxX) / 2.0, (minY + maxY) / 2.0)
+        If zgadywany AndAlso rodzina = RodzinaUkladuPoligonu.Utm34N Then
+            w.OstrzezenieUkladu = "Plik nie podaje strefy UTM, więc program przyjął strefę 34N. Jeśli dane są w strefie 33N lub 35N, " &
+                                  "obiekty trafią kilkaset kilometrów obok. Zapisz wtedy plik w WGS84 (EPSG:4326)."
+        ElseIf (Not WOkolicyPolski(doWgs(srodek)) AndAlso WOkolicyPolski(doWgs(New Punkt2D(srodek.Polnoc, srodek.Wschod)))) OrElse
+               (rodzina = RodzinaUkladuPoligonu.Pl2000Strefa5 AndAlso
+                Math.Abs(srodek.Wschod - 5500000.0) > 150000.0 AndAlso Math.Abs(srodek.Polnoc - 5500000.0) <= 150000.0) Then
+            ' w strefie 5 wschód i północ mają podobne wartości; właściwy wschód leży do ok. 110 km od południka 15°
+            w.OstrzezenieUkladu = "Położenie obiektów z tego pliku jest nietypowe, a po zamianie kolejności współrzędnych byłoby zwykłe dla Polski. " &
+                                  "Plik ma prawdopodobnie odwróconą kolejność osi. Zapisz go ponownie w WGS84 (EPSG:4326), długość przed szerokością."
+        End If
 
         For Each c In cechy
             Dim kol = DomyslnaWartoscEtykiety(c.Atrybuty)
@@ -417,6 +430,10 @@ Public NotInheritable Class CzytnikNakladekWektorowych
         Return w
     End Function
 
+    Private Shared Function WOkolicyPolski(p As PunktGeo) As Boolean
+        Return p.Szerokosc >= 48.5 AndAlso p.Szerokosc <= 55.5 AndAlso p.Dlugosc >= 13.5 AndAlso p.Dlugosc <= 24.6
+    End Function
+
     Private Shared Function DomyslnaWartoscEtykiety(at As Dictionary(Of String, String)) As String
         Dim k = WarstwaWektorowa.DomyslnaKolumnaEtykiety(at.Keys)
         If k = "" Then Return String.Empty
@@ -428,7 +445,7 @@ Public NotInheritable Class CzytnikNakladekWektorowych
     ''' i nagłówka crs - bez duplikowania heurystyki. Niewspierany układ z nagłówka zgłasza InvalidDataException.
     ''' </summary>
     Private Shared Sub RozpoznajUklad(crsTekst As String, minX As Double, minY As Double, maxX As Double, maxY As Double,
-                                      ByRef rodzina As RodzinaUkladuPoligonu, ByRef zamien As Boolean)
+                                      ByRef rodzina As RodzinaUkladuPoligonu, ByRef zamien As Boolean, ByRef zgadywany As Boolean)
         Const eps As Double = 0.000001
         Dim f = Function(d As Double) As String
                     Return d.ToString("R", CultureInfo.InvariantCulture)
@@ -446,6 +463,7 @@ Public NotInheritable Class CzytnikNakladekWektorowych
         sb.Append("]]}")
         Dim zestaw = ParserPoligonu.ParsujGeoJson(sb.ToString())
         rodzina = zestaw.WykrytyUklad
+        zgadywany = zestaw.ZrodloWykryciaUkladu.StartsWith("Heurystyka", StringComparison.Ordinal)
         Dim srX = (minX + maxX) / 2.0, srY = (minY + maxY) / 2.0
         Select Case rodzina
             Case RodzinaUkladuPoligonu.Pl2000Strefa6, RodzinaUkladuPoligonu.Pl2000Strefa7, RodzinaUkladuPoligonu.Pl2000Strefa8

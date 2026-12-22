@@ -217,6 +217,29 @@ Public Class NakladkiWektoroweTesty
         Next
     End Sub
 
+    ''' <summary>Ostrzeżenie tylko wtedy, gdy położenie jest zgadywane albo wskazuje na odwrócone osie (PE-07, PE-08).</summary>
+    <Theory>
+    <InlineData("[52.2,21.0]", 0, "osi")>
+    <InlineData("[21.0,52.2]", 0, "")>
+    <InlineData("[5700000,5560000]", 2176, "osi")>
+    <InlineData("[5560000,5700000]", 2176, "")>
+    <InlineData("[5900000,5450000]", 2176, "osi")>
+    <InlineData("[5450000,5900000]", 2176, "")>
+    <InlineData("[500000,5800000]", 0, "UTM")>
+    <InlineData("[500000,5800000]", 32633, "")>
+    <InlineData("[637000,486000]", 0, "")>
+    <InlineData("[637000,486000]", 2180, "")>
+    <InlineData("[2.35,48.85]", 0, "")>
+    Public Sub GeoJson_OstrzezenieOUkladzie(wsp As String, epsg As Integer, fragment As String)
+        Dim crs = If(epsg = 0, "", """crs"":{""type"":""name"",""properties"":{""name"":""EPSG:" & epsg.ToString(CultureInfo.InvariantCulture) & """}},")
+        Dim w = CzytnikNakladekWektorowych.ParsujGeoJson("{""type"":""Point""," & crs & """coordinates"":" & wsp & "}")
+        If fragment = "" Then
+            Assert.Equal("", w.OstrzezenieUkladu)
+        Else
+            Assert.Contains(fragment, w.OstrzezenieUkladu)
+        End If
+    End Sub
+
     ''' <summary>Poza Polską wschód Web Mercator bywa większy niż północ - to nie jest zamiana osi.</summary>
     <Fact>
     Public Sub GeoJson_WebMercatorZNaglowkiem_PozaPolska_BezZamianyOsi()

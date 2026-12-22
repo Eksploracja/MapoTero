@@ -575,6 +575,10 @@ Friend NotInheritable Class FormNakladkiWektorowe
                     End If
                     _zestawRoboczy.Warstwy.Add(warstwa)
                     ostatniIndeks = _zestawRoboczy.Warstwy.Count - 1
+                    If warstwa.OstrzezenieUkladu <> "" Then
+                        MessageBox.Show(Me, $"Sprawdź położenie nakładki {Path.GetFileName(plik)}." & Environment.NewLine & Environment.NewLine &
+                                        warstwa.OstrzezenieUkladu, "Nakładki wektorowe", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    End If
                 Catch ex As Exception
                     MessageBox.Show(Me, $"Nie udało się wczytać pliku {Path.GetFileName(plik)}: {OpisBledu.Z(ex)}",
                                     "Nakładki wektorowe", MessageBoxButtons.OK, MessageBoxIcon.Error)

@@ -236,6 +236,8 @@ Public NotInheritable Class WarstwaWektorowa
     Public Property Styl As New StylWarstwyWektorowej()
     ''' <summary>Zasięg wszystkich obiektów (Wschod = długość, Polnoc = szerokość); Nothing - warstwa pusta.</summary>
     Public Property Aabb As ZakresAABB?
+    ''' <summary>Uwaga dla użytkownika, gdy położenie obiektów wynika ze zgadywania układu lub kolejności osi; pusta, gdy nie ma wątpliwości.</summary>
+    Public Property OstrzezenieUkladu As String = ""
 
     Private Shared ReadOnly KolumnyEtykiet() As String = {"numer_dzialki", "nr_dzialki", "id_dzialki", "numer", "name", "nazwa", "label", "title", "etykieta", "opis"}
 
