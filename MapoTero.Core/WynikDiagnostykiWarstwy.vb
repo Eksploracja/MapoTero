@@ -76,6 +76,8 @@ Public NotInheritable Class WynikDiagnostykiWarstwy
     Public Property Zalecenie As String = ""
     Public ReadOnly Property Kroki As New List(Of KrokDiagnostyki)()
     Public Property BajtyObrazu As Byte()
+    ''' <summary>Nazwa serwera i klucze z adresu warstwy - teksty, których raport nie może zawierać. Nie są pokazywane.</summary>
+    Public ReadOnly Property TekstyUkrywane As New List(Of String)()
 
     Public Function EtykietaStatusu() As String
         Select Case Status
@@ -100,20 +102,20 @@ Public NotInheritable Class WynikDiagnostykiWarstwy
         End If
         sb.AppendLine()
 
-        Dim usluga = NazwaUslugi() & If(Not String.IsNullOrWhiteSpace(WersjaUslugi), " " & WersjaUslugi.Trim(), "")
+        Dim usluga = NazwaUslugi() & If(Not String.IsNullOrWhiteSpace(WersjaUslugi), " " & OczyscIdentyfikator(WersjaUslugi), "")
         sb.AppendLine("Rodzaj usługi: " & usluga)
         sb.AppendLine("Warstwa: " & OczyscIdentyfikator(NazwaWarstwy))
         If Not String.IsNullOrWhiteSpace(NazwaWyswietlana) AndAlso Not String.Equals(NazwaWyswietlana, NazwaWarstwy, StringComparison.Ordinal) Then
             sb.AppendLine("Nazwa wyświetlana: " & OczyscIdentyfikator(NazwaWyswietlana))
         End If
         If Not String.IsNullOrWhiteSpace(Crs) Then sb.AppendLine("Układ: " & Crs.Trim())
-        If Not String.IsNullOrWhiteSpace(ZestawMacierzy) Then sb.AppendLine("Zestaw macierzy: " & ZestawMacierzy.Trim())
-        If Not String.IsNullOrWhiteSpace(PoziomKafla) Then sb.AppendLine("Poziom kafla: " & PoziomKafla.Trim())
+        If Not String.IsNullOrWhiteSpace(ZestawMacierzy) Then sb.AppendLine("Zestaw macierzy: " & OczyscIdentyfikator(ZestawMacierzy))
+        If Not String.IsNullOrWhiteSpace(PoziomKafla) Then sb.AppendLine("Poziom kafla: " & OczyscIdentyfikator(PoziomKafla))
         If Not String.IsNullOrWhiteSpace(SkalaOpis) Then sb.AppendLine("Rozdzielczość/skala: " & SkalaOpis.Trim())
         If SzerokoscPx > 0 AndAlso WysokoscPx > 0 Then
             sb.AppendLine("Rozmiar próbki: " & SzerokoscPx & " × " & WysokoscPx & " px")
         End If
-        If Not String.IsNullOrWhiteSpace(FormatObrazu) Then sb.AppendLine("Format: " & FormatObrazu.Trim())
+        If Not String.IsNullOrWhiteSpace(FormatObrazu) Then sb.AppendLine("Format: " & OczyscIdentyfikator(FormatObrazu))
         If IgnorujSsl Then sb.AppendLine("Certyfikat SSL: wyłączona weryfikacja w definicji źródła")
         sb.AppendLine()
 
@@ -137,18 +139,20 @@ Public NotInheritable Class WynikDiagnostykiWarstwy
         End Select
     End Function
 
-    Private Shared Function OczyscIdentyfikator(tekst As String) As String
+    Private Function OczyscIdentyfikator(tekst As String) As String
         If String.IsNullOrWhiteSpace(tekst) Then Return ""
         Dim wynik = MetadaneMapy.MaskujSekrety(tekst.Trim())
         wynik = WzorzecUrl.Replace(wynik, "[ukryty-adres]")
+        wynik = MetadaneMapy.UkryjTeksty(wynik, TekstyUkrywane, "[ukryte]")
         wynik = WzorzecSekretu.Replace(wynik, "$1=***")
         Return wynik
     End Function
 
-    Private Shared Function OczyscTekstRaportu(tekst As String) As String
+    Private Function OczyscTekstRaportu(tekst As String) As String
         If String.IsNullOrWhiteSpace(tekst) Then Return ""
         Dim wynik = MetadaneMapy.MaskujSekrety(tekst.Trim())
         wynik = WzorzecUrl.Replace(wynik, "[ukryty-adres]")
+        wynik = MetadaneMapy.UkryjTeksty(wynik, TekstyUkrywane, "[ukryte]")
         wynik = WzorzecSekretu.Replace(wynik, "$1=***")
         wynik = WzorzecWspolrzednych.Replace(wynik, "[współrzędna]")
         Return wynik

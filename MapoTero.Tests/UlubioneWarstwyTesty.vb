@@ -3,6 +3,8 @@
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
 Imports System.IO
+Imports System.Threading
+Imports System.Threading.Tasks
 Imports MapoTero.Core
 Imports Xunit
 
@@ -125,6 +127,55 @@ Public Class UlubioneWarstwyTesty
             If File.Exists(plik) Then File.SetAttributes(plik, FileAttributes.Normal)
             UsunFolder(plik)
         End Try
+    End Sub
+
+    ''' <summary>Antywirus, kopia zapasowa albo druga kopia programu trzymają plik otwarty przez ułamek sekundy.</summary>
+    <Fact>
+    Public Sub ChwilowaBlokadaPlikuNieOdrzucaZmiany()
+        Dim plik = TymczasowyPlik()
+        Try
+            UlubioneWarstwy.ZastosujZmianeNaPliku(plik, Function(l) l.Dodaj(New OdnosnikWarstwy("z1", "A", TypUslugiMapowej.Wms, "A")))
+            Dim blokada = New FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.None)
+            Dim zwolnienie = Task.Run(Sub()
+                                          Thread.Sleep(120)
+                                          blokada.Dispose()
+                                      End Sub)
+            Dim wynik = UlubioneWarstwy.ZastosujZmianeNaPliku(plik, Function(l) l.Dodaj(New OdnosnikWarstwy("z2", "B", TypUslugiMapowej.Wms, "B")))
+            zwolnienie.Wait()
+
+            Assert.Equal("", wynik.Blad)
+            Assert.Equal(2, UlubioneWarstwy.Wczytaj(plik).Lista.Liczba)
+        Finally
+            UsunFolder(plik)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub PlikZablokowanyNieJestZglaszanyJakoUszkodzony()
+        Dim plik = TymczasowyPlik()
+        Try
+            File.WriteAllText(plik, "{ ""Wersja"": 1, ""Pozycje"": [] }")
+            Using New FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.None)
+                Dim odczyt = UlubioneWarstwy.Wczytaj(plik)
+                Assert.NotEqual(StanOdczytuListyWarstw.Uszkodzony, odczyt.Stan)
+                Assert.NotEqual(StanOdczytuListyWarstw.Ok, odczyt.Stan)
+                Assert.True(odczyt.Lista.CzyZablokowanyZapis)
+            End Using
+        Finally
+            UsunFolder(plik)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub NazwaWarstwyZeSpacjaNaKoncuJestDostepna()
+        Dim p As New PlikWarstw With {.Adres = "https://example.test/wms?", .Typ = TypUslugiMapowej.Wms}
+        p.Warstwy.Add(New WarstwaMapy With {.Nazwa = "orto "})
+        Dim indeks As New IndeksWarstwZbiorow()
+        indeks.DodajZbior("z", p)
+
+        Dim dop = indeks.Dopasuj(New OdnosnikWarstwy("z", "orto ", TypUslugiMapowej.Wms, "Orto"))
+        Assert.True(dop.Dostepna)
+        Assert.Equal("orto ", dop.Warstwa.Nazwa)
     End Sub
 
 End Class

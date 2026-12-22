@@ -15,6 +15,7 @@
 
 Imports System.Collections.Generic
 Imports System.Globalization
+Imports System.Linq
 
 ''' <summary>
 ''' Opis mapy zapisywany w plikach eksportu (MBTiles, KMZ, OruxMaps): nazwa z datą pobrania, źródło danych
@@ -85,16 +86,53 @@ Public Class MetadaneMapy
         End Get
     End Property
 
+    ''' <summary>Nazwy parametrów adresu, których wartość jest kluczem, tokenem albo hasłem.</summary>
+    Private Const NazwaParametruZSekretem As String =
+        "(?:[\w.\-]*(?:key|token|secret|signature|password|passwd|pwd|haslo|hasło|klucz)|pass|auth|sig|app_id|app_code|client_id)"
+
     ''' <summary>
-    ''' Źródło danych wg adresu serwera WMS / WMTS: instytucja udostępniająca dane dla znanych serwerów,
-    ''' a dla pozostałych - nazwa serwera. Pusty tekst, gdy adres jest pusty.
+    ''' Klucze i hasła występujące w adresie: wartości parametrów, hasło sprzed znaku @ i długie losowe człony ścieżki.
+    ''' Serwery powtarzają je w treści błędów bez nazwy parametru, więc samo maskowanie adresów ich nie usuwa.
     ''' </summary>
+    Public Shared Function SekretyZAdresu(adres As String) As List(Of String)
+        Dim wynik As New HashSet(Of String)(StringComparer.Ordinal)
+        If String.IsNullOrWhiteSpace(adres) Then Return wynik.ToList()
+        Dim dodaj = Sub(wartosc As String)
+                        For Each w In {wartosc, Uri.UnescapeDataString(wartosc), Uri.UnescapeDataString(wartosc.Replace("+"c, " "c))}
+                            If w.Trim().Length >= 4 Then wynik.Add(w)
+                        Next
+                    End Sub
+        For Each m As System.Text.RegularExpressions.Match In System.Text.RegularExpressions.Regex.Matches(
+            adres, "[?&]" & NazwaParametruZSekretem & "=([^&#\s]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            dodaj(m.Groups(1).Value)
+        Next
+        Dim logowanie = System.Text.RegularExpressions.Regex.Match(adres, "://[^:@/\s]+:([^@/\s]+)@")
+        If logowanie.Success Then dodaj(logowanie.Groups(1).Value)
+        Dim sciezka = System.Text.RegularExpressions.Regex.Match(adres, "://[^/?#]+(/[^?#]*)")
+        If sciezka.Success Then
+            For Each czlon In sciezka.Groups(1).Value.Split("/"c)
+                If czlon.Length >= 20 AndAlso czlon.Any(AddressOf Char.IsDigit) AndAlso czlon.Any(AddressOf Char.IsLetter) AndAlso
+                   czlon.All(Function(c) Char.IsLetterOrDigit(c) OrElse c = "-"c OrElse c = "_"c) Then dodaj(czlon)
+            Next
+        End If
+        Return wynik.ToList()
+    End Function
+
+    ''' <summary>Zastępuje podane teksty (najdłuższe najpierw) znakiem zastępczym, bez rozróżniania wielkości liter.</summary>
+    Public Shared Function UkryjTeksty(tekst As String, ukrywane As IEnumerable(Of String), Optional zastepczy As String = "***") As String
+        If String.IsNullOrEmpty(tekst) OrElse ukrywane Is Nothing Then Return If(tekst, "")
+        For Each u In ukrywane.Where(Function(x) Not String.IsNullOrWhiteSpace(x)).OrderByDescending(Function(x) x.Length)
+            tekst = tekst.Replace(u, zastepczy, StringComparison.OrdinalIgnoreCase)
+        Next
+        Return tekst
+    End Function
+
     ''' <summary>Maskuje klucze API i tokeny w adresie URL przed zapisaniem do logów lub raportów błędów.</summary>
     Public Shared Function MaskujSekrety(adres As String) As String
         If String.IsNullOrWhiteSpace(adres) Then Return ""
         Dim wynik As String = System.Text.RegularExpressions.Regex.Replace(
             adres,
-            "([?&](?:key|api[_-]?key|apikey|token|access_token|auth|secret|signature|sig|app_id|app_code|client_id|subscription-key)=)([^&\s]+)",
+            "([?&]" & NazwaParametruZSekretem & "=)([^&\s]+)",
             "$1***",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase)
         wynik = System.Text.RegularExpressions.Regex.Replace(

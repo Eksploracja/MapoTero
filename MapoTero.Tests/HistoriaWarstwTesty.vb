@@ -3,6 +3,7 @@
 'as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
 Imports System.IO
+Imports System.Linq
 Imports MapoTero.Core
 Imports Xunit
 
@@ -90,6 +91,57 @@ Public Class HistoriaWarstwTesty
             Assert.Equal(StanOdczytuListyWarstw.Ok, odczyt.Stan)
             Assert.False(odczyt.Historia.Wlaczona)
             Assert.Equal(0, odczyt.Historia.Liczba)
+        Finally
+            UsunFolder(plik)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub ZestawJestPokazywanyOdWarstwyNaWierzchu()
+        Dim zestaw As New ZestawWarstw()
+        zestaw.Dodaj("podklad", adres:="https://a.test/wms?", zbior:="z")
+        zestaw.Dodaj("srodek", adres:="https://a.test/wms?", zbior:="z")
+        zestaw.Dodaj("wierzch", adres:="https://a.test/wms?", zbior:="z")
+        Dim h As New HistoriaWarstw()
+        h.ZarejestrujZestaw(zestaw.Warstwy, Function(w) New OdnosnikWarstwy(w.Zbior, w.Nazwa, TypUslugiMapowej.Wms, w.Nazwa))
+
+        Assert.Equal({"wierzch", "srodek", "podklad"}, h.Wpisy.Select(Function(w) w.Odnosnik.Warstwa).ToArray())
+    End Sub
+
+    ''' <summary>Dwie kopie programu: druga miała w pamięci starą listę i jej zapis kasował wpisy oraz wyłączenie historii z pierwszej.</summary>
+    <Fact>
+    Public Sub DrugaKopiaProgramuNieKasujeWpisowAniUstawienia()
+        Dim plik = TymczasowyPlik()
+        Try
+            Dim a = New OdnosnikWarstwy("z", "A", TypUslugiMapowej.Wms, "A")
+            Dim b = New OdnosnikWarstwy("z", "B", TypUslugiMapowej.Wms, "B")
+            HistoriaWarstw.ZastosujZmianeNaPliku(plik, Function(h) h.Zarejestruj(a))
+            Dim druga = HistoriaWarstw.ZastosujZmianeNaPliku(plik, Function(h) h.Zarejestruj(b))
+            Assert.Equal("", druga.Blad)
+            Assert.Equal(2, druga.Historia.Liczba)
+
+            HistoriaWarstw.ZastosujZmianeNaPliku(plik, Function(h)
+                                                           h.Wlaczona = False
+                                                           Return True
+                                                       End Function)
+            Dim poWylaczeniu = HistoriaWarstw.ZastosujZmianeNaPliku(plik, Function(h) h.Zarejestruj(New OdnosnikWarstwy("z", "C", TypUslugiMapowej.Wms, "C")))
+            Assert.False(poWylaczeniu.Zmieniono)
+            Assert.False(poWylaczeniu.Historia.Wlaczona)
+            Assert.Equal(2, HistoriaWarstw.Wczytaj(plik).Historia.Liczba)
+        Finally
+            UsunFolder(plik)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub UszkodzonyPlikHistoriiNieJestNadpisywanyIZwracaBlad()
+        Dim plik = TymczasowyPlik()
+        Try
+            File.WriteAllText(plik, "{ uszkodzony")
+            Dim wynik = HistoriaWarstw.ZastosujZmianeNaPliku(plik, Function(h) h.Zarejestruj(New OdnosnikWarstwy("z", "A", TypUslugiMapowej.Wms, "A")))
+            Assert.Contains("uszkodzony", wynik.Blad)
+            Assert.False(wynik.Zapisano)
+            Assert.Equal("{ uszkodzony", File.ReadAllText(plik))
         Finally
             UsunFolder(plik)
         End Try

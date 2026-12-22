@@ -98,7 +98,9 @@ Public Module Program
                 Directory.CreateDirectory(nowyFolder)
                 File.Move(stary, docelowy)
             Catch
-                'Gdy przeniesienie nie powiedzie się (np. blokada pliku), nie blokuj działania programu.
+                'Plik zablokowany: czytaj i zapisuj go nadal w starym miejscu. Utworzenie nowego pliku w folderze „dane”
+                'odcięłoby na stałe stary plik z ulubionymi. Następne wywołanie ponowi przeniesienie.
+                If Not File.Exists(docelowy) AndAlso File.Exists(stary) Then Return stary
             End Try
         End If
         Return docelowy

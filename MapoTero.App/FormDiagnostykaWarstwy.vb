@@ -337,11 +337,9 @@ Public NotInheritable Class FormDiagnostykaWarstwy
 
         If wynik.BajtyObrazu IsNot Nothing AndAlso wynik.BajtyObrazu.Length > 0 Then
             Try
-                Using ms As New MemoryStream(wynik.BajtyObrazu)
-                    Using tymczasowy As New Bitmap(ms)
-                        _obrazProbki = New Bitmap(tymczasowy)
-                    End Using
-                End Using
+                Dim bladKodeka As Boolean = False
+                _obrazProbki = DekoderWebp.DekodujZBajtow(wynik.BajtyObrazu, bladKodeka)
+                If _obrazProbki Is Nothing Then Throw New InvalidDataException()
                 ' Nie ustawiamy _picProbka.Image, bo zdarzenie Paint rysuje po Image i zakryłoby próbkę —
                 ' szachownicę oraz skalowany obraz rysuje PicProbka_Paint w poprawnej kolejności.
                 _btnPowieksz.Enabled = True

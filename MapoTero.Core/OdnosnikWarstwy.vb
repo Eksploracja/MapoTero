@@ -93,7 +93,8 @@ Public NotInheritable Class IndeksWarstwZbiorow
         Dim mapa As New Dictionary(Of String, WarstwaMapy)(StringComparer.Ordinal)
         For Each w In plik.Warstwy
             If String.IsNullOrWhiteSpace(w?.Nazwa) Then Continue For
-            If Not mapa.ContainsKey(w.Nazwa) Then mapa(w.Nazwa) = w
+            ' OdnosnikWarstwy obcina spacje z nazwy, więc klucz indeksu też musi być bez nich
+            mapa.TryAdd(w.Nazwa.Trim(), w)
         Next
         _zbiory(nazwaZbioru.Trim()) = New WpisZbioru With {
             .Nazwa = nazwaZbioru.Trim(),

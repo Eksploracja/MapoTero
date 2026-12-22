@@ -5,7 +5,6 @@
 Imports System.Collections.Generic
 Imports System.IO
 Imports System.Linq
-Imports System.Text
 Imports System.Text.Json
 Imports System.Text.Json.Serialization
 
@@ -17,6 +16,13 @@ End Class
 Public NotInheritable Class WynikOdczytuHistorii
     Public Property Historia As New HistoriaWarstw()
     Public Property Stan As StanOdczytuListyWarstw = StanOdczytuListyWarstw.Ok
+    Public Property Blad As String = ""
+End Class
+
+Public NotInheritable Class WynikZapisuHistorii
+    Public Property Historia As New HistoriaWarstw()
+    Public Property Zapisano As Boolean
+    Public Property Zmieniono As Boolean
     Public Property Blad As String = ""
 End Class
 
@@ -96,6 +102,17 @@ Public NotInheritable Class HistoriaWarstw
         Return True
     End Function
 
+    ''' <summary>
+    ''' Rejestruje cały zestaw warstw. <see cref="ZestawWarstw"/> trzyma warstwy od spodu (indeks 0 to podkład),
+    ''' a historia pokazuje grupę od góry, więc kolejność trzeba odwrócić.
+    ''' </summary>
+    Public Function ZarejestrujZestaw(warstwyOdSpodu As IEnumerable(Of WarstwaWybrana),
+                                      utworzOdnosnik As Func(Of WarstwaWybrana, OdnosnikWarstwy),
+                                      Optional czasUtc As DateTime? = Nothing) As Boolean
+        If warstwyOdSpodu Is Nothing OrElse utworzOdnosnik Is Nothing Then Return False
+        Return ZarejestrujGrupe(warstwyOdSpodu.Reverse().Select(utworzOdnosnik).ToList(), czasUtc)
+    End Function
+
     Public Function Usun(odn As OdnosnikWarstwy) As Boolean
         Return UsunWewnetrznie(odn)
     End Function
@@ -115,7 +132,7 @@ Public NotInheritable Class HistoriaWarstw
         End If
 
         Try
-            Dim tresc As String = File.ReadAllText(sciezka, Encoding.UTF8)
+            Dim tresc As String = PlikListyWarstw.Czytaj(sciezka)
             If String.IsNullOrWhiteSpace(tresc) Then
                 wynik.Stan = StanOdczytuListyWarstw.Uszkodzony
                 wynik.Blad = "Plik historii warstw jest pusty."
@@ -155,8 +172,10 @@ Public NotInheritable Class HistoriaWarstw
             wynik.Stan = StanOdczytuListyWarstw.Ok
             Return wynik
         Catch ex As Exception
-            wynik.Stan = StanOdczytuListyWarstw.Uszkodzony
-            wynik.Blad = OpisBledu.Z(ex)
+            Dim brakDostepu = PlikListyWarstw.CzyBrakDostepu(ex)
+            wynik.Stan = If(brakDostepu, StanOdczytuListyWarstw.Niedostepny, StanOdczytuListyWarstw.Uszkodzony)
+            wynik.Blad = If(brakDostepu, "Nie można odczytać pliku historii warstw: " & OpisBledu.Z(ex) & ".",
+                            "Plik historii warstw jest uszkodzony.")
             wynik.Historia._zablokowanyZapis = True
             Return wynik
         End Try
@@ -167,9 +186,6 @@ Public NotInheritable Class HistoriaWarstw
             Throw New InvalidOperationException("Zapis historii warstw jest zablokowany, aby nie nadpisać uszkodzonego pliku lub pliku z nowszej wersji.")
         End If
         If String.IsNullOrWhiteSpace(sciezka) Then Throw New ArgumentException("Brak ścieżki pliku.", NameOf(sciezka))
-
-        Dim folder = Path.GetDirectoryName(Path.GetFullPath(sciezka))
-        If Not String.IsNullOrEmpty(folder) Then Directory.CreateDirectory(folder)
 
         Dim dto As New PlikHistoriiDto With {
             .Wersja = AktualnaWersja,
@@ -183,19 +199,28 @@ Public NotInheritable Class HistoriaWarstw
             }).ToList()
         }
 
-        Dim tmp = sciezka & "." & Guid.NewGuid().ToString("N") & ".tmp"
-        Try
-            File.WriteAllText(tmp, JsonSerializer.Serialize(dto, OpcjeJson), New UTF8Encoding(False))
-            File.Move(tmp, sciezka, overwrite:=True)
-        Finally
-            If File.Exists(tmp) Then
-                Try
-                    File.Delete(tmp)
-                Catch
-                End Try
-            End If
-        End Try
+        PlikListyWarstw.Zapisz(sciezka, JsonSerializer.Serialize(dto, OpcjeJson))
     End Sub
+
+    ''' <summary>
+    ''' Wykonuje jedną zmianę na aktualnej treści pliku pod blokadą międzyprocesową. Dawniej każda kopia programu
+    ''' zapisywała całą historię z własnej pamięci, więc kasowała wpisy i ustawienie zapisane przez drugą kopię.
+    ''' </summary>
+    Public Shared Function ZastosujZmianeNaPliku(sciezka As String, akcja As Func(Of HistoriaWarstw, Boolean)) As WynikZapisuHistorii
+        Dim wynik As New WynikZapisuHistorii()
+        If akcja Is Nothing OrElse String.IsNullOrWhiteSpace(sciezka) Then Return wynik
+        wynik.Blad = PlikListyWarstw.PodBlokada(sciezka, "MapoTero_Historia_", "historii warstw",
+            Function()
+                Dim odczyt = Wczytaj(sciezka)
+                wynik.Historia = odczyt.Historia
+                If odczyt.Historia.CzyZablokowanyZapis Then Return odczyt.Blad
+                wynik.Zmieniono = akcja(odczyt.Historia)
+                If wynik.Zmieniono Then odczyt.Historia.Zapisz(sciezka)
+                wynik.Zapisano = True
+                Return ""
+            End Function)
+        Return wynik
+    End Function
 
     Private Function UsunWewnetrznie(odn As OdnosnikWarstwy) As Boolean
         If odn Is Nothing Then Return False

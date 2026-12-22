@@ -9,7 +9,7 @@ Imports System.IO
 Imports System.Net
 Imports System.Net.Http
 Imports System.Runtime.InteropServices
-Imports System.Text
+Imports System.Text.RegularExpressions
 Imports System.Threading
 Imports System.Threading.Tasks
 Imports System.Xml.Linq
@@ -54,7 +54,7 @@ Public NotInheritable Class DiagnostykaWarstwy
         wynik.NazwaWyswietlana = If(parametry.NazwaWyswietlana, "")
         wynik.IgnorujSsl = plik.IgnorujSsl
         wynik.Crs = "EPSG:" & parametry.Uklad.Epsg
-        wynik.SkalaOpis = FormatujPiksel(parametry.RozmiarPiksela)
+        wynik.SkalaOpis = FormatujPiksel(parametry.RozmiarPiksela, parametry.Uklad.Geograficzny)
 
         If String.IsNullOrWhiteSpace(plik.Adres) Then
             wynik.Status = StatusDiagnostykiWarstwy.ProblemKonfiguracji
@@ -95,12 +95,22 @@ Public NotInheritable Class DiagnostykaWarstwy
                 wynik.Status = StatusDiagnostykiWarstwy.BladUslugi
                 wynik.Komunikat = "Przekroczono łączny limit czasu diagnostyki (" & lacznyLimit & " s)."
                 wynik.Zalecenie = "Sprawdź połączenie z internetem lub spróbuj ponownie później."
+            Catch ex As Exception
+                wynik.Status = StatusDiagnostykiWarstwy.NieRozstrzygnieto
+                wynik.Komunikat = "Nie udało się dokończyć sprawdzania: " & OpisBledu.Z(ex)
+                wynik.Zalecenie = "Sprawdź adres serwera w definicji zbioru map."
             Finally
                 stoper.Stop()
                 wynik.CzasOdpowiedziMs = CInt(Math.Min(Integer.MaxValue, stoper.ElapsedMilliseconds))
             End Try
         End Using
 
+        ' Serwery powtarzają klucz lub hasło w treści błędu, a komunikat trafia i do okna, i do raportu
+        Dim sekrety = MetadaneMapy.SekretyZAdresu(plik.Adres)
+        wynik.Komunikat = MetadaneMapy.UkryjTeksty(MetadaneMapy.MaskujSekrety(wynik.Komunikat), sekrety)
+        wynik.TekstyUkrywane.AddRange(sekrety)
+        Dim serwer = Regex.Match(plik.Adres, "://(?:[^@/?#]*@)?(?:[^/:?#]*\}\.?)?([^/:?#{}]+)")
+        If serwer.Success AndAlso serwer.Groups(1).Value.Length >= 4 Then wynik.TekstyUkrywane.Add(serwer.Groups(1).Value)
         Return wynik
     End Function
 
@@ -132,18 +142,20 @@ Public NotInheritable Class DiagnostykaWarstwy
         Dim ukladWCatalogu As Boolean? = Nothing
         If odpCap IsNot Nothing AndAlso odpCap.KodHttp >= 200 AndAlso odpCap.KodHttp < 300 AndAlso odpCap.Bajty IsNot Nothing AndAlso odpCap.Bajty.Length > 0 Then
             Try
-                Dim xmlTekst = DekodujTekstXml(odpCap.Bajty)
-                Dim cap = WmsCapabilities.Wczytaj(xmlTekst, adresCap)
+                Dim cap As UslugaWmsInfo
+                Using ms As New MemoryStream(odpCap.Bajty)
+                    cap = WmsCapabilities.Wczytaj(ms, adresCap)
+                End Using
                 wynik.OpisUslugiPotwierdzony = True
                 If Not String.IsNullOrWhiteSpace(cap.Wersja) Then wynik.WersjaUslugi = cap.Wersja
                 wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Odczyt opisu usługi (GetCapabilities)", .Stan = StanKrokuDiagnostyki.Ok})
-                Dim znaleziona = cap.Warstwy.FirstOrDefault(Function(w) String.Equals(w.Nazwa, parametry.NazwaWarstwy, StringComparison.Ordinal))
+                Dim znaleziona = cap.WszystkieWarstwyDoPobrania().FirstOrDefault(Function(w) String.Equals(w.Nazwa, parametry.NazwaWarstwy, StringComparison.Ordinal))
                 If znaleziona IsNot Nothing Then
                     warstwaWCatalogu = True
                     wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Warstwa istnieje w katalogu usługi", .Stan = StanKrokuDiagnostyki.Ok})
-                    If znaleziona.ObslugiwaneCrs.Count > 0 Then
+                    If MaDeklaracjeUkladu(znaleziona) Then
                         Dim oczekiwany = "EPSG:" & parametry.Uklad.Epsg
-                        ukladWCatalogu = znaleziona.ObslugiwaneCrs.Any(Function(u) String.Equals(u, oczekiwany, StringComparison.OrdinalIgnoreCase))
+                        ukladWCatalogu = znaleziona.ObslugujeEpsg(parametry.Uklad.Epsg)
                         wynik.Kroki.Add(New KrokDiagnostyki With {
                             .Tytul = If(ukladWCatalogu.Value, "Układ współrzędnych jest obsługiwany", "Układ " & oczekiwany & " nie figuruje na liście usługi"),
                             .Stan = If(ukladWCatalogu.Value, StanKrokuDiagnostyki.Ok, StanKrokuDiagnostyki.Ostrzezenie)
@@ -191,8 +203,9 @@ Public NotInheritable Class DiagnostykaWarstwy
 
         Dim usluga As UslugaWmts
         Try
-            Dim xml = DekodujTekstXml(odpCap.Bajty)
-            usluga = UslugaWmts.Wczytaj(xml, adresCap)
+            Using ms As New MemoryStream(odpCap.Bajty)
+                usluga = UslugaWmts.Wczytaj(XDocument.Load(ms), adresCap)
+            End Using
             wynik.OpisUslugiPotwierdzony = True
             wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Odczyt opisu usługi WMTS", .Stan = StanKrokuDiagnostyki.Ok})
         Catch ex As Exception
@@ -244,9 +257,9 @@ Public NotInheritable Class DiagnostykaWarstwy
                                                 klient As KlientHttpDiagnostykiDelegate,
                                                 ct As CancellationToken) As Task
         Dim plik = parametry.Plik
-        Dim usl = KafleXyz.UtworzUslugeZbioru(plik.Adres, {parametry.NazwaWarstwy}, plik, plik.EfektywnyTyp)
         Dim plan As PlanWmts
         Try
+            Dim usl = KafleXyz.UtworzUslugeZbioru(plik.Adres, {parametry.NazwaWarstwy}, plik, plik.EfektywnyTyp)
             Dim polowa = Math.Max(0.1, parametry.RozmiarPiksela) * 128.0
             Dim zasieg = New Zasieg(parametry.PunktTestowy.X - polowa, parametry.PunktTestowy.Y - polowa,
                                     parametry.PunktTestowy.X + polowa, parametry.PunktTestowy.Y + polowa)
@@ -292,7 +305,8 @@ Public NotInheritable Class DiagnostykaWarstwy
             wynik.Komunikat = "Nie otrzymano odpowiedzi."
             Exit Sub
         End If
-        If odp.KodHttp > 0 Then wynik.KodHttp = odp.KodHttp
+        ' Bez kodu próbki raport podawałby kod wcześniejszej odpowiedzi z opisem usługi (np. 200 przy braku kafla)
+        wynik.KodHttp = If(odp.KodHttp > 0, odp.KodHttp, CType(Nothing, Integer?))
 
         If odp.PrzekroczonoCzas Then
             wynik.Status = StatusDiagnostykiWarstwy.BladUslugi
@@ -307,10 +321,26 @@ Public NotInheritable Class DiagnostykaWarstwy
             Exit Sub
         End If
 
-        If odp.KodHttp = 404 Then
+        Dim komunikatSerwera = WyciagnijWyjatekXml(odp.Bajty)
+        Dim brakKafla = wynik.RodzajUslugi <> TypUslugiMapowej.Wms AndAlso
+                        (odp.KodHttp = 404 OrElse (odp.KodHttp >= 400 AndAlso komunikatSerwera.Contains("TileOutOfRange", StringComparison.OrdinalIgnoreCase)))
+        If Not brakKafla AndAlso odp.KodHttp >= 400 AndAlso komunikatSerwera <> "" AndAlso odp.KodHttp <> 401 AndAlso odp.KodHttp <> 403 AndAlso odp.KodHttp <> 429 Then
+            OpiszWyjatekUslugi(komunikatSerwera, "Serwer zwrócił błąd HTTP " & odp.KodHttp & ".", wynik)
+            Exit Sub
+        End If
+
+        If odp.KodHttp = 404 AndAlso wynik.RodzajUslugi = TypUslugiMapowej.Wms Then
+            wynik.Status = StatusDiagnostykiWarstwy.ProblemKonfiguracji
+            wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Pod tym adresem nie ma usługi (HTTP 404)", .Stan = StanKrokuDiagnostyki.Blad})
+            wynik.Komunikat = "Serwer nie znalazł usługi WMS pod adresem zapisanym w zbiorze map (HTTP 404)."
+            wynik.Zalecenie = "Sprawdź adres serwera w definicji zbioru map — usługa mogła zostać przeniesiona."
+            Exit Sub
+        End If
+
+        If brakKafla Then
             wynik.Status = StatusDiagnostykiWarstwy.BrakWidocznychDanych
-            wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Serwer odpowiedział kodem 404 (brak kafla)", .Stan = StanKrokuDiagnostyki.Ostrzezenie})
-            wynik.Komunikat = "Brak kafla w sprawdzanym miejscu i poziomie powiększenia (HTTP 404)."
+            wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Serwer odpowiedział kodem " & odp.KodHttp & " (brak kafla)", .Stan = StanKrokuDiagnostyki.Ostrzezenie})
+            wynik.Komunikat = "Brak kafla w sprawdzanym miejscu i poziomie powiększenia (HTTP " & odp.KodHttp & ")."
             wynik.Zalecenie = "Przesuń test w inne miejsce albo zmień rozdzielczość."
             Exit Sub
         End If
@@ -325,18 +355,25 @@ Public NotInheritable Class DiagnostykaWarstwy
         Dim szerPx As Integer, wysPx As Integer
         Dim bladFormatu = KafleXyz.DiagnozujOdpowiedzKafla(odp.Bajty, odp.ContentType, szerPx, wysPx, adresZapytania)
         If Not String.IsNullOrEmpty(bladFormatu) Then
-            Dim komunikatSerwera = WyciagnijWyjatekXml(odp.Bajty)
-            If Not String.IsNullOrEmpty(komunikatSerwera) AndAlso KlientCapabilities.CzyBladNieznanejWarstwy(komunikatSerwera) Then
-                wynik.Status = StatusDiagnostykiWarstwy.ProblemKonfiguracji
-                wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Serwer odrzucił nazwę warstwy", .Stan = StanKrokuDiagnostyki.Blad})
-                wynik.Komunikat = "Usługa zgłosiła błąd nieznanej warstwy: " & komunikatSerwera
-                wynik.Zalecenie = "Sprawdź techniczną nazwę warstwy w pliku zbioru map."
+            If komunikatSerwera <> "" Then
+                OpiszWyjatekUslugi(komunikatSerwera, bladFormatu, wynik)
             Else
-                wynik.Status = If(String.IsNullOrEmpty(komunikatSerwera), StatusDiagnostykiWarstwy.ProblemKonfiguracji, StatusDiagnostykiWarstwy.BladUslugi)
+                wynik.Status = StatusDiagnostykiWarstwy.ProblemKonfiguracji
                 wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Nieoczekiwana odpowiedź zamiast obrazu", .Stan = StanKrokuDiagnostyki.Blad})
-                wynik.Komunikat = If(String.IsNullOrEmpty(komunikatSerwera), bladFormatu, bladFormatu & " (" & komunikatSerwera & ")")
+                wynik.Komunikat = bladFormatu
                 wynik.Zalecenie = "Sprawdź konfigurację formatu, układu współrzędnych lub adres usługi."
             End If
+            Exit Sub
+        End If
+
+        ' Rozmiar pochodzi z nagłówka pliku, więc obraz ucięty w połowie trzeba jeszcze spróbować odczytać
+        Dim bladKodeka As Boolean = False
+        Dim czyPusta = SprawdzCzyPustyObraz(odp.Bajty, bladKodeka)
+        If Not czyPusta.HasValue Then
+            wynik.Status = StatusDiagnostykiWarstwy.BladUslugi
+            wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Nie udało się odczytać pobranego obrazu", .Stan = StanKrokuDiagnostyki.Blad})
+            wynik.Komunikat = If(bladKodeka, DekoderWebp.KomunikatBrakuKodeka, "Serwer zwrócił uszkodzony lub niepełny obraz.")
+            wynik.Zalecenie = If(bladKodeka, "", "Sprawdź ponownie. Jeśli błąd się powtarza, zmień format obrazu.")
             Exit Sub
         End If
 
@@ -346,9 +383,8 @@ Public NotInheritable Class DiagnostykaWarstwy
         wynik.BajtyObrazu = odp.Bajty
         wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Pobrano prawidłowy obraz (" & szerPx & "×" & wysPx & " px)", .Stan = StanKrokuDiagnostyki.Ok})
 
-        Dim czyPusta As Boolean = SprawdzCzyPustyObraz(odp.Bajty)
-        wynik.CzyJednolityLubPusty = czyPusta
-        If czyPusta Then
+        wynik.CzyJednolityLubPusty = czyPusta.Value
+        If czyPusta.Value Then
             wynik.Status = StatusDiagnostykiWarstwy.BrakWidocznychDanych
             wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Próbka jest pusta, jednolita lub całkowicie przezroczysta", .Stan = StanKrokuDiagnostyki.Ostrzezenie})
             wynik.Komunikat = "Serwer zwrócił poprawny obraz, ale w sprawdzanym miejscu nie widać treści (próbka jest jednolita lub przezroczysta)."
@@ -368,6 +404,29 @@ Public NotInheritable Class DiagnostykaWarstwy
         End If
     End Sub
 
+    Private Shared Sub OpiszWyjatekUslugi(komunikatSerwera As String, opis As String, wynik As WynikDiagnostykiWarstwy)
+        If KlientCapabilities.CzyBladNieznanejWarstwy(komunikatSerwera) Then
+            wynik.Status = StatusDiagnostykiWarstwy.ProblemKonfiguracji
+            wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Serwer odrzucił nazwę warstwy", .Stan = StanKrokuDiagnostyki.Blad})
+            wynik.Komunikat = "Usługa zgłosiła błąd nieznanej warstwy: " & komunikatSerwera
+            wynik.Zalecenie = "Sprawdź techniczną nazwę warstwy w pliku zbioru map."
+        Else
+            wynik.Status = StatusDiagnostykiWarstwy.BladUslugi
+            wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Usługa zwróciła komunikat o błędzie zamiast obrazu", .Stan = StanKrokuDiagnostyki.Blad})
+            wynik.Komunikat = opis & " (" & komunikatSerwera & ")"
+            wynik.Zalecenie = "Sprawdź konfigurację formatu, układu współrzędnych lub adres usługi."
+        End If
+    End Sub
+
+    ''' <summary>Czy warstwa albo jej grupa nadrzędna podaje w opisie usługi jakikolwiek układ współrzędnych.</summary>
+    Private Shared Function MaDeklaracjeUkladu(warstwa As WarstwaWmsInfo) As Boolean
+        While warstwa IsNot Nothing
+            If warstwa.ObslugiwaneCrs.Count > 0 Then Return True
+            warstwa = warstwa.Rodzic
+        End While
+        Return False
+    End Function
+
     Private Shared Sub ZastosujBladHttpLubTransportu(odp As OdpowiedzHttpDiagnostyki, wynik As WynikDiagnostykiWarstwy, domyslnyOpis As String)
         If odp.KodHttp = 429 Then
             wynik.Status = StatusDiagnostykiWarstwy.BladUslugi
@@ -384,6 +443,11 @@ Public NotInheritable Class DiagnostykaWarstwy
             wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Błąd po stronie serwera (HTTP " & odp.KodHttp & ")", .Stan = StanKrokuDiagnostyki.Blad})
             wynik.Komunikat = "Usługa zgłosiła błąd wewnętrzny (HTTP " & odp.KodHttp & ")."
             wynik.Zalecenie = "Awaria leży po stronie serwera mapowego — spróbuj ponownie później."
+        ElseIf odp.KodHttp >= 400 Then
+            wynik.Status = StatusDiagnostykiWarstwy.ProblemKonfiguracji
+            wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Serwer odrzucił zapytanie (HTTP " & odp.KodHttp & ")", .Stan = StanKrokuDiagnostyki.Blad})
+            wynik.Komunikat = domyslnyOpis & If(domyslnyOpis.Contains("HTTP"), "", " (HTTP " & odp.KodHttp & ")")
+            wynik.Zalecenie = "Sprawdź adres serwera, nazwę warstwy, układ współrzędnych i format w definicji zbioru map."
         Else
             wynik.Status = StatusDiagnostykiWarstwy.BladUslugi
             wynik.Kroki.Add(New KrokDiagnostyki With {.Tytul = "Błąd połączenia z usługą", .Stan = StanKrokuDiagnostyki.Blad})
@@ -392,44 +456,48 @@ Public NotInheritable Class DiagnostykaWarstwy
         End If
     End Sub
 
-    Private Shared Function SprawdzCzyPustyObraz(bajty As Byte()) As Boolean
+    ''' <summary>Czy obraz jest pusty lub jednolity; Nothing - obrazu nie da się odczytać. WebP wymaga dekodera programu, bo GDI+ go nie zna.</summary>
+    Private Shared Function SprawdzCzyPustyObraz(bajty As Byte(), ByRef bladKodeka As Boolean) As Boolean?
         Try
-            Using ms As New MemoryStream(bajty)
-                Using bmp As New Bitmap(ms)
-                    Dim w = bmp.Width
-                    Dim h = bmp.Height
-                    If w <= 0 OrElse h <= 0 Then Return True
-                    Dim rect As New Rectangle(0, 0, w, h)
-                    Dim dane = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
-                    Try
-                        Dim liczba = Math.Abs(dane.Stride) \ 4 * h
-                        Dim piksele(w * h - 1) As Integer
-                        If dane.Stride = w * 4 Then
-                            Marshal.Copy(dane.Scan0, piksele, 0, piksele.Length)
-                        Else
-                            For y As Integer = 0 To h - 1
-                                Marshal.Copy(IntPtr.Add(dane.Scan0, y * dane.Stride), piksele, y * w, w)
-                            Next
-                        End If
-                        Return PustaWarstwa.CzyPusta(piksele)
-                    Finally
-                        bmp.UnlockBits(dane)
-                    End Try
-                End Using
+            Using bmp = DekoderWebp.DekodujZBajtow(bajty, bladKodeka)
+                If bmp Is Nothing Then Return Nothing
+                Dim w = bmp.Width
+                Dim h = bmp.Height
+                Dim dane = bmp.LockBits(New Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
+                Try
+                    Dim piksele(w * h - 1) As Integer
+                    For y As Integer = 0 To h - 1
+                        Marshal.Copy(IntPtr.Add(dane.Scan0, y * dane.Stride), piksele, y * w, w)
+                    Next
+                    Return PustaWarstwa.CzyPusta(piksele)
+                Finally
+                    bmp.UnlockBits(dane)
+                End Try
             End Using
         Catch
-            Return False
+            Return Nothing
         End Try
     End Function
 
+    ''' <summary>
+    ''' Treść wyjątku usługi (WMS ServiceException, OWS Exception) razem z kodem z atrybutu. Dokument czytany jest z bajtów,
+    ''' więc działa kodowanie z deklaracji XML. Kod jest potrzebny, bo np. GeoServer podaje LayerNotDefined tylko w atrybucie.
+    ''' </summary>
     Private Shared Function WyciagnijWyjatekXml(bajty As Byte()) As String
-        If bajty Is Nothing OrElse bajty.Length = 0 Then Return ""
+        If bajty Is Nothing OrElse bajty.Length = 0 OrElse bajty.Length > 1024 * 1024 Then Return ""
         Try
-            Dim tekst = DekodujTekstXml(bajty, Math.Min(bajty.Length, 8192)).TrimStart()
-            If Not tekst.StartsWith("<", StringComparison.Ordinal) Then Return ""
-            Dim doc = XDocument.Parse(tekst)
-            Dim elem = doc.Descendants().FirstOrDefault(Function(e) e.Name.LocalName = "ServiceException" OrElse e.Name.LocalName = "ExceptionText")
-            Return If(elem?.Value, "").Trim()
+            Dim doc As XDocument
+            Using ms As New MemoryStream(bajty)
+                doc = XDocument.Load(ms)
+            End Using
+            Dim elem = doc.Descendants().FirstOrDefault(Function(e) e.Name.LocalName = "ServiceException" OrElse e.Name.LocalName = "Exception")
+            If elem Is Nothing Then Return ""
+            Dim tresc = String.Join(" ", elem.Value.Split(DirectCast(Nothing, Char()), StringSplitOptions.RemoveEmptyEntries))
+            Dim kod = If(elem.Attribute("code")?.Value, If(elem.Attribute("exceptionCode")?.Value, "")).Trim()
+            If kod <> "" AndAlso tresc.IndexOf(kod, StringComparison.OrdinalIgnoreCase) < 0 Then
+                tresc = If(tresc = "", kod, kod & ": " & tresc)
+            End If
+            Return If(tresc.Length > 300, tresc.Substring(0, 300) & "…", tresc)
         Catch
             Return ""
         End Try
@@ -476,6 +544,9 @@ Public NotInheritable Class DiagnostykaWarstwy
             End Using
         Catch ex As OperationCanceledException
             Throw
+        Catch ex As Exception When ct.IsCancellationRequested
+            ' przerwane połączenie zgłasza czasem IOException - to nadal anulowanie albo limit czasu, nie błąd serwera
+            Throw New OperationCanceledException(ct)
         Catch ex As Exception
             Return New OdpowiedzHttpDiagnostyki With {.BladTransportu = OpisBledu.Z(ex)}
         End Try
@@ -488,15 +559,9 @@ Public NotInheritable Class DiagnostykaWarstwy
         Return Math.Max(minPiksel, piksel) * 128.0
     End Function
 
-    Private Shared Function DekodujTekstXml(bajty As Byte(), Optional dlugosc As Integer = -1) As String
-        If bajty Is Nothing OrElse bajty.Length = 0 Then Return ""
-        Dim n = If(dlugosc > 0, Math.Min(dlugosc, bajty.Length), bajty.Length)
-        Return Encoding.UTF8.GetString(bajty, 0, n).TrimStart(ChrW(&HFEFF))
-    End Function
-
-    Private Shared Function FormatujPiksel(piksel As Double) As String
+    Private Shared Function FormatujPiksel(piksel As Double, geograficzny As Boolean) As String
         If piksel <= 0 Then Return ""
-        If piksel < 0.01 Then Return piksel.ToString("0.######", Globalization.CultureInfo.CurrentCulture) & "°/px"
+        If geograficzny Then Return piksel.ToString("0.######", Globalization.CultureInfo.CurrentCulture) & "°/px"
         Return piksel.ToString("0.##", Globalization.CultureInfo.CurrentCulture) & " m/px"
     End Function
 End Class

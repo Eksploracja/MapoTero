@@ -5,17 +5,16 @@
 Imports System.Collections.Generic
 Imports System.IO
 Imports System.Linq
-Imports System.Security.Cryptography
-Imports System.Text
 Imports System.Text.Json
 Imports System.Text.Json.Serialization
-Imports System.Threading
 
 Public Enum StanOdczytuListyWarstw
     Ok = 0
     BrakPliku = 1
     Uszkodzony = 2
     NowszaWersja = 3
+    ''' <summary>Pliku nie dało się otworzyć (blokada, uprawnienia) - treść może być poprawna.</summary>
+    Niedostepny = 4
 End Enum
 
 Public NotInheritable Class WynikOdczytuUlubionych
@@ -112,7 +111,7 @@ Public NotInheritable Class UlubioneWarstwy
         End If
 
         Try
-            Dim tresc As String = File.ReadAllText(sciezka, Encoding.UTF8)
+            Dim tresc As String = PlikListyWarstw.Czytaj(sciezka)
             If String.IsNullOrWhiteSpace(tresc) Then
                 wynik.Stan = StanOdczytuListyWarstw.Uszkodzony
                 wynik.Blad = "Plik ulubionych warstw jest pusty."
@@ -145,8 +144,10 @@ Public NotInheritable Class UlubioneWarstwy
             wynik.Stan = StanOdczytuListyWarstw.Ok
             Return wynik
         Catch ex As Exception
-            wynik.Stan = StanOdczytuListyWarstw.Uszkodzony
-            wynik.Blad = OpisBledu.Z(ex)
+            Dim brakDostepu = PlikListyWarstw.CzyBrakDostepu(ex)
+            wynik.Stan = If(brakDostepu, StanOdczytuListyWarstw.Niedostepny, StanOdczytuListyWarstw.Uszkodzony)
+            wynik.Blad = If(brakDostepu, "Nie można odczytać pliku ulubionych warstw: " & OpisBledu.Z(ex) & ".",
+                            "Plik ulubionych warstw jest uszkodzony.")
             wynik.Lista._zablokowanyZapis = True
             Return wynik
         End Try
@@ -158,9 +159,6 @@ Public NotInheritable Class UlubioneWarstwy
         End If
         If String.IsNullOrWhiteSpace(sciezka) Then Throw New ArgumentException("Brak ścieżki pliku.", NameOf(sciezka))
 
-        Dim folder = Path.GetDirectoryName(Path.GetFullPath(sciezka))
-        If Not String.IsNullOrEmpty(folder) Then Directory.CreateDirectory(folder)
-
         Dim dto As New PlikUlubionychDto With {
             .Wersja = AktualnaWersja,
             .Pozycje = _pozycje.Select(Function(p) New PozycjaDto With {
@@ -171,18 +169,7 @@ Public NotInheritable Class UlubioneWarstwy
             }).ToList()
         }
 
-        Dim tmp = sciezka & "." & Guid.NewGuid().ToString("N") & ".tmp"
-        Try
-            File.WriteAllText(tmp, JsonSerializer.Serialize(dto, OpcjeJson), New UTF8Encoding(False))
-            File.Move(tmp, sciezka, overwrite:=True)
-        Finally
-            If File.Exists(tmp) Then
-                Try
-                    File.Delete(tmp)
-                Catch
-                End Try
-            End If
-        End Try
+        PlikListyWarstw.Zapisz(sciezka, JsonSerializer.Serialize(dto, OpcjeJson))
     End Sub
 
     ''' <summary>
@@ -193,65 +180,17 @@ Public NotInheritable Class UlubioneWarstwy
         Dim wynik As New WynikZapisuUlubionych()
         If akcja Is Nothing OrElse String.IsNullOrWhiteSpace(sciezka) Then Return wynik
 
-        Dim nazwaMuteksu As String
-        Try
-            nazwaMuteksu = NazwaMuteksuDlaSciezki(sciezka)
-        Catch ex As Exception
-            wynik.Blad = OpisBledu.Z(ex)
-            Return wynik
-        End Try
-        Try
-            Using mtx As New Mutex(False, nazwaMuteksu)
-                Dim przejeto As Boolean = False
-                Try
-                    Try
-                        przejeto = mtx.WaitOne(TimeSpan.FromSeconds(2))
-                    Catch ex As AbandonedMutexException
-                        przejeto = True
-                    End Try
-                    If Not przejeto Then
-                        wynik.Blad = "Plik ulubionych jest chwilowo zajęty przez inną instancję programu."
-                        Return wynik
-                    End If
-
-                    Dim odczyt = Wczytaj(sciezka)
-                    wynik.Lista = odczyt.Lista
-                    If odczyt.Stan = StanOdczytuListyWarstw.Uszkodzony OrElse odczyt.Stan = StanOdczytuListyWarstw.NowszaWersja Then
-                        wynik.Blad = odczyt.Blad
-                        Return wynik
-                    End If
-
-                    Dim zmieniono As Boolean = akcja(odczyt.Lista)
-                    wynik.Zmieniono = zmieniono
-                    If zmieniono Then
-                        odczyt.Lista.Zapisz(sciezka)
-                    End If
-                    wynik.Zapisano = True
-                    Return wynik
-                Catch ex As Exception
-                    wynik.Blad = OpisBledu.Z(ex)
-                    Return wynik
-                Finally
-                    If przejeto Then
-                        Try
-                            mtx.ReleaseMutex()
-                        Catch
-                        End Try
-                    End If
-                End Try
-            End Using
-        Catch ex As Exception
-            wynik.Blad = OpisBledu.Z(ex)
-            Return wynik
-        End Try
-    End Function
-
-    Private Shared Function NazwaMuteksuDlaSciezki(sciezka As String) As String
-        Dim pelna = Path.GetFullPath(sciezka).ToLowerInvariant()
-        Using sha = SHA256.Create()
-            Dim skrot = Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(pelna))).Substring(0, 16)
-            Return "MapoTero_Ulubione_" & skrot
-        End Using
+        wynik.Blad = PlikListyWarstw.PodBlokada(sciezka, "MapoTero_Ulubione_", "ulubionych",
+            Function()
+                Dim odczyt = Wczytaj(sciezka)
+                wynik.Lista = odczyt.Lista
+                If odczyt.Lista.CzyZablokowanyZapis Then Return odczyt.Blad
+                wynik.Zmieniono = akcja(odczyt.Lista)
+                If wynik.Zmieniono Then odczyt.Lista.Zapisz(sciezka)
+                wynik.Zapisano = True
+                Return ""
+            End Function)
+        Return wynik
     End Function
 
     Private Shared ReadOnly OpcjeJson As JsonSerializerOptions = UtworzOpcje()

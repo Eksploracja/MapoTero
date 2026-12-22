@@ -8,6 +8,7 @@ Imports System.IO
 Imports System.Text
 Imports System.Threading
 Imports System.Threading.Tasks
+Imports System.Linq
 Imports MapoTero.Core
 Imports Xunit
 
@@ -280,6 +281,121 @@ Public Class DiagnostykaWarstwyTesty
         Assert.Equal(TypUslugiMapowej.Wmts, wynik.RodzajUslugi)
         Assert.True(wynik.OpisUslugiPotwierdzony)
         Assert.Equal("EPSG:2180", wynik.ZestawMacierzy)
+    End Function
+
+    Private Shared Function KlientStaly(kod As Integer, typ As String, bajty As Byte(), Optional opis As Byte() = Nothing) As KlientHttpDiagnostykiDelegate
+        Return Function(url, ssl, ct)
+                   If url.Contains("GetCapabilities", StringComparison.OrdinalIgnoreCase) Then
+                       Return Task.FromResult(New OdpowiedzHttpDiagnostyki With {
+                           .KodHttp = If(opis Is Nothing, 503, 200), .ContentType = "text/xml", .Bajty = opis})
+                   End If
+                   Return Task.FromResult(New OdpowiedzHttpDiagnostyki With {.KodHttp = kod, .ContentType = typ, .Bajty = bajty})
+               End Function
+    End Function
+
+    <Fact>
+    Public Async Function RaportIKomunikatNieZawierajaKluczaAniSerwera() As Task
+        Dim par = ParametryWms()
+        par.Plik.Adres = "https://jan:tajneHaslo9@mapy.firma.test/wms?mapkey=Sekret%2B12345&layers="
+        Dim xml = "<ServiceExceptionReport><ServiceException>Key Sekret+12345 rejected for user jan:tajneHaslo9 at mapy.firma.test</ServiceException></ServiceExceptionReport>"
+        Dim wynik = Await DiagnostykaWarstwy.SprawdzAsync(par, CancellationToken.None, KlientStaly(200, "text/xml", Encoding.UTF8.GetBytes(xml)))
+
+        Assert.Contains("rejected", wynik.Komunikat)
+        Assert.DoesNotContain("Sekret", wynik.Komunikat)
+        Assert.DoesNotContain("tajneHaslo9", wynik.Komunikat)
+        Dim raport = wynik.GenerujRaportBezpieczny()
+        Assert.DoesNotContain("Sekret", raport)
+        Assert.DoesNotContain("tajneHaslo9", raport)
+        Assert.DoesNotContain("firma.test", raport)
+    End Function
+
+    <Fact>
+    Public Sub RaportCzysciTakzePolaPodanePrzezSerwer()
+        Dim wynik As New WynikDiagnostykiWarstwy With {
+            .NazwaWarstwy = "orto",
+            .ZestawMacierzy = "https://a.test/tms?token=abc123def",
+            .PoziomKafla = "https://a.test/12?key=abc123def",
+            .WersjaUslugi = "1.0 https://a.test/?key=abc123def",
+            .FormatObrazu = "x https://a.test/?key=abc123def"}
+        Dim raport = wynik.GenerujRaportBezpieczny()
+        Assert.DoesNotContain("abc123def", raport)
+        Assert.DoesNotContain("a.test", raport)
+    End Sub
+
+    <Theory>
+    <InlineData("password")>
+    <InlineData("haslo")>
+    <InlineData("mapkey")>
+    <InlineData("authtoken")>
+    <InlineData("x-api-key")>
+    Public Sub MaskowanieAdresuObejmujeInneNazwyKluczy(nazwa As String)
+        Dim adres = MetadaneMapy.MaskujSekrety("https://a.test/wms?" & nazwa & "=abc123&layers=orto")
+        Assert.DoesNotContain("abc123", adres)
+        Assert.Contains("layers=orto", adres)
+    End Sub
+
+    <Theory>
+    <InlineData(200)>
+    <InlineData(400)>
+    Public Async Function KodLayerNotDefinedWAtrybucieJestRozpoznany(kod As Integer) As Task
+        Dim xml = "<ServiceExceptionReport><ServiceException code=""LayerNotDefined"">Could not find orto</ServiceException></ServiceExceptionReport>"
+        Dim wynik = Await DiagnostykaWarstwy.SprawdzAsync(ParametryWms(), CancellationToken.None, KlientStaly(kod, "text/xml", Encoding.UTF8.GetBytes(xml)))
+        Assert.Equal(StatusDiagnostykiWarstwy.ProblemKonfiguracji, wynik.Status)
+        Assert.Contains("nieznanej warstwy", wynik.Komunikat)
+    End Function
+
+    <Fact>
+    Public Async Function Wms404NieJestBrakiemKafla() As Task
+        Dim wynik = Await DiagnostykaWarstwy.SprawdzAsync(ParametryWms(), CancellationToken.None, KlientStaly(404, "text/html", Encoding.UTF8.GetBytes("<html>Not found</html>")))
+        Assert.Equal(StatusDiagnostykiWarstwy.ProblemKonfiguracji, wynik.Status)
+        Assert.DoesNotContain("kafl", wynik.Komunikat)
+        Assert.Contains("adres", wynik.Zalecenie)
+    End Function
+
+    <Fact>
+    Public Async Function UszkodzonyObrazNieJestPoprawnaOdpowiedzia() As Task
+        Dim uciety = UtworzPng().Take(40).ToArray()
+        Dim wynik = Await DiagnostykaWarstwy.SprawdzAsync(ParametryWms(), CancellationToken.None, KlientStaly(200, "image/png", uciety))
+        Assert.Equal(StatusDiagnostykiWarstwy.BladUslugi, wynik.Status)
+        Assert.Null(wynik.BajtyObrazu)
+    End Function
+
+    <Fact>
+    Public Async Function OpisUslugiWWindows1250IUkladUrnSaRozpoznane() As Task
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)
+        Dim par = ParametryWms()
+        par.NazwaWarstwy = "działki"
+        Dim xml = "<?xml version=""1.0"" encoding=""windows-1250""?><WMS_Capabilities version=""1.3.0""><Capability><Layer>" &
+                  "<Layer><Name>działki</Name><CRS>urn:ogc:def:crs:EPSG::2180</CRS></Layer></Layer></Capability></WMS_Capabilities>"
+        Dim wynik = Await DiagnostykaWarstwy.SprawdzAsync(par, CancellationToken.None, KlientStaly(200, "image/png", UtworzPng(), Encoding.GetEncoding(1250).GetBytes(xml)))
+        Assert.Contains(wynik.Kroki, Function(k) k.Tytul = "Warstwa istnieje w katalogu usługi")
+        Assert.Contains(wynik.Kroki, Function(k) k.Tytul = "Układ współrzędnych jest obsługiwany")
+    End Function
+
+    <Fact>
+    Public Async Function NieoczekiwanyWyjatekDajeWynikBezKlucza() As Task
+        Dim par = ParametryWms()
+        par.Plik.Adres = "https://a.test/wms?token=Sekret12345&layers="
+        Dim klient As KlientHttpDiagnostykiDelegate = Function(url, ssl, ct) Task.FromException(Of OdpowiedzHttpDiagnostyki)(New InvalidOperationException("zły adres " & url))
+        Dim wynik = Await DiagnostykaWarstwy.SprawdzAsync(par, CancellationToken.None, klient)
+        Assert.Equal(StatusDiagnostykiWarstwy.NieRozstrzygnieto, wynik.Status)
+        Assert.DoesNotContain("Sekret12345", wynik.Komunikat)
+        Assert.Equal("orto", wynik.NazwaWarstwy)
+    End Function
+
+    ''' <summary>GeoWebCache odpowiada na kafel spoza zakresu kodem 400 i wyjątkiem TileOutOfRange - to brak kafla, a nie awaria.</summary>
+    <Theory>
+    <InlineData(400)>
+    <InlineData(404)>
+    Public Async Function WyjatekTileOutOfRangeOznaczaBrakKafla(kod As Integer) As Task
+        Dim p As New PlikWarstw With {.Adres = "https://example.test/{z}/{x}/{y}.png", .Typ = TypUslugiMapowej.Xyz, .ZMin = 0, .ZMax = 18}
+        p.Warstwy.Add(New WarstwaMapy With {.Nazwa = "osm"})
+        Dim par = ParametryWms()
+        par.Plik = p
+        par.NazwaWarstwy = "osm"
+        Dim xml = "<ExceptionReport><Exception exceptionCode=""TileOutOfRange""><ExceptionText>Column 5 is out of range</ExceptionText></Exception></ExceptionReport>"
+        Dim wynik = Await DiagnostykaWarstwy.SprawdzAsync(par, CancellationToken.None, KlientStaly(kod, "text/xml", Encoding.UTF8.GetBytes(xml)))
+        Assert.Equal(StatusDiagnostykiWarstwy.BrakWidocznychDanych, wynik.Status)
     End Function
 
 End Class

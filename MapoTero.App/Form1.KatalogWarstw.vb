@@ -97,16 +97,17 @@ Partial Public Class Form1
         Dim odczytU = UlubioneWarstwy.Wczytaj(SciezkaUlubionych())
         _ulubione = odczytU.Lista
         UstawDomyslneRozwiniecieUlubionych()
-        If (odczytU.Stan = StanOdczytuListyWarstw.Uszkodzony OrElse odczytU.Stan = StanOdczytuListyWarstw.NowszaWersja) AndAlso Not _ostrzezenieUlubionychPokazane Then
+        If odczytU.Lista.CzyZablokowanyZapis AndAlso Not _ostrzezenieUlubionychPokazane Then
             _ostrzezenieUlubionychPokazane = True
-            Komunikat("Uwaga: " & odczytU.Blad & " Plik ulubionych pozostał nienaruszony.", Color.DarkOrange)
+            'Color.Red: tylko ten kolor chroni komunikat przed zastąpieniem przy starcie programu
+            Komunikat("Uwaga: " & odczytU.Blad & " Plik ulubionych pozostał nienaruszony.", Color.Red)
         End If
 
         Dim odczytH = HistoriaWarstw.Wczytaj(SciezkaHistorii())
         _historia = odczytH.Historia
-        If (odczytH.Stan = StanOdczytuListyWarstw.Uszkodzony OrElse odczytH.Stan = StanOdczytuListyWarstw.NowszaWersja) AndAlso Not _ostrzezenieHistoriiPokazane Then
+        If odczytH.Historia.CzyZablokowanyZapis AndAlso Not _ostrzezenieHistoriiPokazane Then
             _ostrzezenieHistoriiPokazane = True
-            Komunikat("Uwaga: " & odczytH.Blad & " Plik historii pozostał nienaruszony.", Color.DarkOrange)
+            Komunikat("Uwaga: " & odczytH.Blad & " Plik historii pozostał nienaruszony.", Color.Red)
         End If
     End Sub
 
@@ -174,6 +175,7 @@ Partial Public Class Form1
         End If
 
         _widokKatalogu = nowy
+        PonowOdczytNiedostepnychList()
         OdswiezNaglowekWidokuKatalogu()
         BudujDrzewo()
 
@@ -191,8 +193,7 @@ Partial Public Class Form1
 
     Private Sub BtnWidokKatalogu_Click(sender As Object, e As EventArgs)
         If _menuWidokuKatalogu Is Nothing Then
-            _menuWidokuKatalogu = New ContextMenuStrip()
-            AddHandler _menuWidokuKatalogu.Opening, AddressOf MenuWidokuKatalogu_Opening
+            _menuWidokuKatalogu = MenuBudowanePrzyOtwarciu.Utworz(AddressOf MenuWidokuKatalogu_Opening)
         End If
         _menuWidokuKatalogu.Show(_btnWidokKatalogu, New Point(0, _btnWidokKatalogu.Height))
     End Sub
@@ -408,8 +409,7 @@ Partial Public Class Form1
     End Sub
 
     Private Sub InicjalizujMenuKatalogu()
-        _menuKataloguWarstw = New ContextMenuStrip()
-        AddHandler _menuKataloguWarstw.Opening, AddressOf MenuKataloguWarstw_Opening
+        _menuKataloguWarstw = MenuBudowanePrzyOtwarciu.Utworz(AddressOf MenuKataloguWarstw_Opening)
     End Sub
 
     Private Sub TvWarstwy_MouseDownDlaMenu(sender As Object, e As MouseEventArgs)
@@ -530,11 +530,7 @@ Partial Public Class Form1
                 Dim odn = cel.Odnosnik
                 Dim mUsunHist As New ToolStripMenuItem("Usuń z historii")
                 AddHandler mUsunHist.Click, Sub()
-                                                If _historia.Usun(odn) Then
-                                                    ZapiszHistorieBezpiecznie()
-                                                    OdswiezNaglowekWidokuKatalogu()
-                                                    BeginInvoke(Sub() BudujDrzewo())
-                                                End If
+                                                If ZmienHistorieZMenu(Function(h) h.Usun(odn)) Then BeginInvoke(Sub() BudujDrzewo())
                                             End Sub
                 _menuKataloguWarstw.Items.Add(mUsunHist)
             End If
@@ -543,20 +539,21 @@ Partial Public Class Form1
             AddHandler mWyczysc.Click, Sub()
                                            If MessageBox.Show(Me, "Czy wyczyścić listę ostatnio używanych warstw? Ulubione warstwy pozostaną bez zmian.",
                                                               "Historia warstw", MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes Then
-                                               If _historia.Wyczysc() Then
-                                                   ZapiszHistorieBezpiecznie()
-                                                   OdswiezNaglowekWidokuKatalogu()
-                                                   BudujDrzewo()
-                                               End If
+                                               If ZmienHistorieZMenu(Function(h) h.Wyczysc()) Then BudujDrzewo()
                                            End If
                                        End Sub
             _menuKataloguWarstw.Items.Add(mWyczysc)
 
             Dim mZapamietuj As New ToolStripMenuItem("Zapamiętuj używane warstwy") With {.Checked = _historia.Wlaczona}
             AddHandler mZapamietuj.Click, Sub()
-                                              _historia.Wlaczona = Not _historia.Wlaczona
-                                              ZapiszHistorieBezpiecznie()
-                                              If _widokKatalogu = WidokKatalogu.Ostatnie Then BudujDrzewo()
+                                              Dim wlacz = Not _historia.Wlaczona
+                                              Dim zapisano = ZmienHistorieZMenu(
+                                                  Function(h)
+                                                      If h.Wlaczona = wlacz Then Return False
+                                                      h.Wlaczona = wlacz
+                                                      Return True
+                                                  End Function)
+                                              If zapisano AndAlso _widokKatalogu = WidokKatalogu.Ostatnie Then BudujDrzewo()
                                           End Sub
             _menuKataloguWarstw.Items.Add(mZapamietuj)
         End If
@@ -570,10 +567,8 @@ Partial Public Class Form1
 
     Private Sub PrzelaczUlubiona(odn As OdnosnikWarstwy, dodac As Boolean)
         If odn Is Nothing Then Exit Sub
-        If _ulubione.CzyZablokowanyZapis Then
-            Komunikat("Nie zmieniono ulubionych: istniejący plik ulubionych jest chroniony przed nadpisaniem.", Color.DarkOrange)
-            Exit Sub
-        End If
+        ' Ochronę uszkodzonego pliku sprawdza ZastosujZmianeNaPliku na aktualnej treści - plik zajęty tylko przy starcie
+        ' nie może blokować ulubionych do końca pracy programu
         Dim byloPusto = (_ulubione.Liczba = 0)
         Dim wynik = UlubioneWarstwy.ZastosujZmianeNaPliku(SciezkaUlubionych(),
             Function(lista) If(dodac, lista.Dodaj(odn), lista.Usun(odn)))
@@ -633,32 +628,52 @@ Partial Public Class Form1
     End Sub
 
     Private Sub ZarejestrujUzycieWarstwyWHistorii(w As WarstwaWDrzewie)
-        If _odtwarzanieSesji OrElse Not _historia.Wlaczona OrElse w Is Nothing Then Exit Sub
+        If _odtwarzanieSesji OrElse w Is Nothing Then Exit Sub
         Dim odn = OdnosnikDlaWarstwy(w)
         If odn Is Nothing Then Exit Sub
-        If _historia.Zarejestruj(odn) Then
-            ZapiszHistorieBezpiecznie()
-            OdswiezNaglowekWidokuKatalogu()
-        End If
+        ZarejestrujWHistorii(Function(h) h.Zarejestruj(odn))
     End Sub
 
     Private Sub ZarejestrujZestawWHistorii(warstwy As IEnumerable(Of WarstwaWybrana))
-        If _odtwarzanieSesji OrElse Not _historia.Wlaczona OrElse warstwy Is Nothing Then Exit Sub
-        Dim odnosniki = warstwy.Select(AddressOf OdnosnikDlaWarstwyKompozycji).Where(Function(x) x IsNot Nothing).ToList()
-        If odnosniki.Count = 0 Then Exit Sub
-        If _historia.ZarejestrujGrupe(odnosniki) Then
-            ZapiszHistorieBezpiecznie()
-            OdswiezNaglowekWidokuKatalogu()
-        End If
+        If _odtwarzanieSesji OrElse warstwy Is Nothing Then Exit Sub
+        Dim lista = warstwy.ToList()
+        If lista.Count = 0 Then Exit Sub
+        ZarejestrujWHistorii(Function(h) h.ZarejestrujZestaw(lista, AddressOf OdnosnikDlaWarstwyKompozycji))
     End Sub
 
-    Private Sub ZapiszHistorieBezpiecznie()
-        If _historia.CzyZablokowanyZapis Then Exit Sub
-        Try
-            _historia.Zapisz(SciezkaHistorii())
-        Catch
-            ' Awaria zapisu historii nie może cofnąć udanej operacji na mapie.
-        End Try
+    Private Sub ZarejestrujWHistorii(akcja As Func(Of HistoriaWarstw, Boolean))
+        Dim wynik = HistoriaWarstw.ZastosujZmianeNaPliku(SciezkaHistorii(), akcja)
+        If wynik.Blad = "" Then
+            _historia = wynik.Historia
+        Else
+            ' Awaria zapisu historii nie może cofnąć udanej operacji na mapie - wpis zostaje na liście w pamięci.
+            akcja(_historia)
+        End If
+        OdswiezNaglowekWidokuKatalogu()
+    End Sub
+
+    ''' <summary>Polecenie z menu historii. Nieudany zapis jest zgłaszany, bo po restarcie wróciłaby stara lista.</summary>
+    Private Function ZmienHistorieZMenu(akcja As Func(Of HistoriaWarstw, Boolean)) As Boolean
+        Dim wynik = HistoriaWarstw.ZastosujZmianeNaPliku(SciezkaHistorii(), akcja)
+        If wynik.Blad <> "" Then
+            Komunikat("Nie udało się zapisać historii warstw: " & wynik.Blad, Color.Red)
+            Return False
+        End If
+        _historia = wynik.Historia
+        OdswiezNaglowekWidokuKatalogu()
+        Return True
+    End Function
+
+    ''' <summary>Plik zajęty przy starcie dawał pustą listę do końca pracy programu - przy zmianie widoku czytany jest ponownie.</summary>
+    Private Sub PonowOdczytNiedostepnychList()
+        If _ulubione.CzyZablokowanyZapis Then
+            Dim odczyt = UlubioneWarstwy.Wczytaj(SciezkaUlubionych())
+            If odczyt.Stan = StanOdczytuListyWarstw.Ok Then _ulubione = odczyt.Lista
+        End If
+        If _historia.CzyZablokowanyZapis Then
+            Dim odczyt = HistoriaWarstw.Wczytaj(SciezkaHistorii())
+            If odczyt.Stan = StanOdczytuListyWarstw.Ok Then _historia = odczyt.Historia
+        End If
     End Sub
 
     Private Function CzyWezelUlubiony(wezel As TreeNode) As Boolean
