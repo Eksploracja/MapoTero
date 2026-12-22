@@ -12,6 +12,8 @@ Imports System.Data.SQLite
 Imports System.Globalization
 Imports System.IO
 Imports System.Linq
+Imports System.Security.Cryptography
+Imports System.Text
 Imports System.Text.Json
 Imports System.Threading
 Imports MapoTero.Core
@@ -75,6 +77,8 @@ Public NotInheritable Class IndeksBiblioteki
     Private ReadOnly _folderKonfiguracji As String
     Private ReadOnly _folderDanychOdtwarzalnych As String
     Private ReadOnly _sciezkaBazy As String
+    Private ReadOnly _sciezkaListy As String
+    Private ReadOnly _nazwaMuteksuListy As String
     Private ReadOnly _blokadaZapisu As New SemaphoreSlim(1, 1)
 
     Public Sub New(folderKonfiguracjiBiblioteki As String, folderIndeksuOdtwarzalnego As String)
@@ -88,6 +92,9 @@ Public NotInheritable Class IndeksBiblioteki
         _folderKonfiguracji = ZarzadcaLokalizacji.NormalizujSciezke(folderKonfiguracjiBiblioteki)
         _folderDanychOdtwarzalnych = ZarzadcaLokalizacji.NormalizujSciezke(folderIndeksuOdtwarzalnego)
         _sciezkaBazy = Path.Combine(_folderDanychOdtwarzalnych, "biblioteka.sqlite")
+        _sciezkaListy = Path.Combine(_folderKonfiguracji, "lokalizacje.json")
+        _nazwaMuteksuListy = "MapoTero_Lokalizacje_" & Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(_sciezkaListy.ToLowerInvariant())))
     End Sub
 
     Public ReadOnly Property SciezkaBazy As String
@@ -128,25 +135,124 @@ Public NotInheritable Class IndeksBiblioteki
         Return nowy
     End Function
 
-    ''' <summary>Zapisuje listę obserwowanych lokalizacji niezależnie od odbudowywalnego indeksu SQLite.</summary>
+    ''' <summary>Zapisuje całą listę obserwowanych lokalizacji niezależnie od odbudowywalnego indeksu SQLite.</summary>
     Public Sub ZapiszLokalizacje(lokalizacje As IEnumerable(Of LokalizacjaBiblioteki))
-        Directory.CreateDirectory(_folderKonfiguracji)
         Dim lista = If(lokalizacje, Enumerable.Empty(Of LokalizacjaBiblioteki)()).ToList()
-        Dim sciezka = Path.Combine(_folderKonfiguracji, "lokalizacje.json")
-        ZapisAtomowy.Bajty(sciezka, JsonSerializer.SerializeToUtf8Bytes(lista, OpcjeJson))
+        PodBlokadaListy(Sub() ZapiszPlikListy(lista))
     End Sub
 
-    ''' <summary>Wczytuje trwałą listę obserwowanych lokalizacji.</summary>
+    ''' <summary>
+    ''' Wczytuje trwałą listę obserwowanych lokalizacji. Uszkodzony plik jest odkładany do kopii, a błąd dostępu przerywa odczyt:
+    ''' pusta lista w obu przypadkach kończyła się zapisem samego folderu domyślnego i utratą folderów użytkownika.
+    ''' </summary>
     Public Function WczytajLokalizacje() As List(Of LokalizacjaBiblioteki)
-        Dim sciezka = Path.Combine(_folderKonfiguracji, "lokalizacje.json")
-        If Not File.Exists(sciezka) Then Return New List(Of LokalizacjaBiblioteki)()
+        Dim lista As List(Of LokalizacjaBiblioteki) = Nothing
+        PodBlokadaListy(Sub() lista = OdczytajPlikListy())
+        Return lista
+    End Function
+
+    ''' <summary>Ścieżka kopii uszkodzonej listy folderów odłożonej przez ten obiekt (pusta, gdy lista była poprawna).</summary>
+    Public Property KopiaUszkodzonejListy As String = ""
+
+    ''' <summary>Dopisuje folder do listy zapisanej na dysku, zachowując zmiany z drugiej kopii programu.</summary>
+    Public Sub DodajLokalizacje(lokalizacja As LokalizacjaBiblioteki)
+        If lokalizacja Is Nothing Then Throw New ArgumentNullException(NameOf(lokalizacja))
+        ZmienListe(
+            Sub(lista)
+                If Not lista.Any(Function(l) String.Equals(l.OstatniaSciezka, lokalizacja.OstatniaSciezka, StringComparison.OrdinalIgnoreCase)) Then
+                    lista.Add(lokalizacja)
+                End If
+            End Sub)
+    End Sub
+
+    ''' <summary>Zapisuje nową ścieżkę folderu wskazaną przez użytkownika.</summary>
+    Public Sub ZapiszZmienionaLokalizacje(lokalizacja As LokalizacjaBiblioteki)
+        If lokalizacja Is Nothing Then Throw New ArgumentNullException(NameOf(lokalizacja))
+        ZmienListe(
+            Sub(lista)
+                Dim indeks = lista.FindIndex(Function(l) CzyToSamoId(l, lokalizacja))
+                If indeks >= 0 Then lista(indeks) = lokalizacja Else lista.Add(lokalizacja)
+            End Sub)
+    End Sub
+
+    Public Sub UsunLokalizacjeZListy(idLokalizacji As String)
+        ZmienListe(Sub(lista) lista.RemoveAll(Function(l) String.Equals(l.IdLokalizacji, idLokalizacji, StringComparison.OrdinalIgnoreCase)))
+    End Sub
+
+    ''' <summary>
+    ''' Zapisuje wynik skanu (stan, datę, literę dysku) tylko dla folderów, które nadal są na liście. Zapis całej listy
+    ''' z pamięci okna przywracał foldery odłączone i kasował dodane w tym czasie przez drugą kopię programu.
+    ''' </summary>
+    Public Sub AktualizujStanLokalizacji(lokalizacje As IEnumerable(Of LokalizacjaBiblioteki))
+        Dim zmienione = If(lokalizacje, Enumerable.Empty(Of LokalizacjaBiblioteki)()).ToList()
+        ZmienListe(
+            Sub(lista)
+                For Each wpis In lista
+                    Dim nowa = zmienione.FirstOrDefault(Function(l) CzyToSamoId(l, wpis))
+                    If nowa Is Nothing Then Continue For
+                    If nowa.OstatniSkanUtc.HasValue AndAlso
+                       (Not wpis.OstatniSkanUtc.HasValue OrElse nowa.OstatniSkanUtc.Value > wpis.OstatniSkanUtc.Value) Then
+                        wpis.OstatniSkanUtc = nowa.OstatniSkanUtc
+                    End If
+                    'Inny wolumin albo ścieżka względna oznacza, że druga kopia programu zmieniła położenie folderu.
+                    If String.Equals(wpis.IdWoluminu, nowa.IdWoluminu, StringComparison.OrdinalIgnoreCase) AndAlso
+                       String.Equals(wpis.SciezkaWzgledna, nowa.SciezkaWzgledna, StringComparison.OrdinalIgnoreCase) Then
+                        wpis.OstatniaSciezka = nowa.OstatniaSciezka
+                        wpis.NazwaWoluminu = nowa.NazwaWoluminu
+                        wpis.Stan = nowa.Stan
+                    End If
+                Next
+            End Sub)
+    End Sub
+
+    Private Shared Function CzyToSamoId(a As LokalizacjaBiblioteki, b As LokalizacjaBiblioteki) As Boolean
+        Return String.Equals(a.IdLokalizacji, b.IdLokalizacji, StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    Private Sub ZmienListe(zmiana As Action(Of List(Of LokalizacjaBiblioteki)))
+        PodBlokadaListy(
+            Sub()
+                Dim lista = OdczytajPlikListy()
+                zmiana(lista)
+                ZapiszPlikListy(lista)
+            End Sub)
+    End Sub
+
+    Private Function OdczytajPlikListy() As List(Of LokalizacjaBiblioteki)
+        If Not File.Exists(_sciezkaListy) Then Return New List(Of LokalizacjaBiblioteki)()
         Try
-            Dim lista = JsonSerializer.Deserialize(Of List(Of LokalizacjaBiblioteki))(File.ReadAllText(sciezka))
-            Return If(lista, New List(Of LokalizacjaBiblioteki)())
-        Catch
+            Dim lista = JsonSerializer.Deserialize(Of List(Of LokalizacjaBiblioteki))(File.ReadAllText(_sciezkaListy))
+            Return If(lista, New List(Of LokalizacjaBiblioteki)()).Where(Function(l) l IsNot Nothing).ToList()
+        Catch ex As JsonException
+            Dim kopia = Path.Combine(_folderKonfiguracji,
+                                     $"lokalizacje.uszkodzony-{DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)}.json")
+            File.Move(_sciezkaListy, kopia)
+            KopiaUszkodzonejListy = kopia
             Return New List(Of LokalizacjaBiblioteki)()
         End Try
     End Function
+
+    Private Sub ZapiszPlikListy(lista As List(Of LokalizacjaBiblioteki))
+        Directory.CreateDirectory(_folderKonfiguracji)
+        ZapisAtomowy.Bajty(_sciezkaListy, JsonSerializer.SerializeToUtf8Bytes(lista, OpcjeJson))
+    End Sub
+
+    Private Sub PodBlokadaListy(akcja As Action)
+        Using mtx As New Mutex(False, _nazwaMuteksuListy)
+            Dim przejeto As Boolean
+            Try
+                przejeto = mtx.WaitOne(TimeSpan.FromSeconds(5))
+            Catch ex As AbandonedMutexException
+                przejeto = True
+            End Try
+            If Not przejeto Then Throw New IOException("Lista folderów biblioteki jest zajęta przez inną operację programu. Spróbuj ponownie za chwilę.")
+            Try
+                akcja()
+            Finally
+                mtx.ReleaseMutex()
+            End Try
+        End Using
+    End Sub
 
     ''' <summary>Zapewnia poprawną bazę SQLite; przy uszkodzeniu odbudowuje pusty schemat bez utraty lokalizacji.</summary>
     Public Sub ZapewnijBaze()
@@ -182,19 +288,21 @@ Public NotInheritable Class IndeksBiblioteki
 
     ''' <summary>
     ''' Zapisuje wynik skanu dla podanej lokalizacji z przyrostowym pomijaniem niezmienionych metadanych.
-    ''' Gdy skan został przerwany, nie nadpisuje poprzednich zatwierdzonych wpisów.
+    ''' Gdy skan został przerwany (także w trakcie odczytu metadanych), nie nadpisuje poprzednich zatwierdzonych wpisów.
+    ''' Wpisy z folderów pominiętych przez skaner (brak dostępu, odłączony dysk) zostają bez zmian.
     ''' </summary>
     Public Function ZapiszRaportSkanowania(lokalizacja As LokalizacjaBiblioteki,
                                            raport As RaportSkanowaniaMap,
-                                           Optional odczytajPonownie As Boolean = False) As WynikAktualizacjiIndeksu
+                                           Optional odczytajPonownie As Boolean = False,
+                                           Optional ct As CancellationToken = Nothing) As WynikAktualizacjiIndeksu
         If lokalizacja Is Nothing Then Throw New ArgumentNullException(NameOf(lokalizacja))
         If raport Is Nothing Then Throw New ArgumentNullException(NameOf(raport))
 
-        If raport.Anulowano Then
+        If raport.Anulowano OrElse ct.IsCancellationRequested Then
             Return New WynikAktualizacjiIndeksu With {.PominietoZPowoduAnulowania = True}
         End If
 
-        _blokadaZapisu.Wait()
+        _blokadaZapisu.Wait(ct)
         Try
             ZapewnijBaze()
 
@@ -214,8 +322,14 @@ Public NotInheritable Class IndeksBiblioteki
                 ' Przygotowanie nowych/zaktualizowanych opracowań przed krótką transakcją zapisu.
                 Dim gotoweRekordy As New List(Of RekordOpracowaniaBiblioteki)()
                 Dim najnowszeCzasySesji = ObliczNajnowszeCzasySesjiUtc(sesjeLokalizacji, plikiLokalizacji)
+                Dim pominiete = If(raport.PominieteLokalizacje, Array.Empty(Of String)()).
+                    Select(AddressOf ZarzadcaLokalizacji.NormalizujSciezke).ToList()
+                Dim czyPominieta = Function(sciezka As String) pominiete.Any(Function(x) ZarzadcaLokalizacji.CzyZagniezdzona(sciezka, x))
+                Dim dawnaGeoreferencja = WczytajZapamietanePlikiGeoreferencji(p, lokalizacja.IdLokalizacji)
+                Dim obecnaGeoreferencja = OpiszPlikiGeoreferencji(lokalizacja, plikiLokalizacji)
 
                 For Each s In sesjeLokalizacji
+                    If ct.IsCancellationRequested Then Return New WynikAktualizacjiIndeksu With {.PominietoZPowoduAnulowania = True}
                     Dim wzgledna = ZarzadcaLokalizacji.SciezkaWzglednaDlaPliku(lokalizacja, s.FolderSesji)
                     Dim rozmiar = s.RozmiarSegmentowBajty + s.RozmiarKafliPomocniczychBajty + s.RozmiarKonfiguracjiIGeoBajty
                     Dim modyfikacja As DateTime = DateTime.MinValue
@@ -223,9 +337,14 @@ Public NotInheritable Class IndeksBiblioteki
                     Dim poprzednie As RekordOpracowaniaBiblioteki = Nothing
                     istniejaceOpracowania.TryGetValue(KluczOpracowania(RodzajOpracowaniaBiblioteki.Sesja, wzgledna), poprzednie)
 
-                    If Not odczytajPonownie AndAlso poprzednie IsNot Nothing AndAlso
-                       poprzednie.RozmiarBajty = rozmiar AndAlso
-                       poprzednie.ModyfikacjaUtc = modyfikacja Then
+                    'Folder sesji bez dostępu ma w raporcie zerowy rozmiar, więc obowiązuje poprzedni wpis.
+                    Dim bezZmian = poprzednie IsNot Nothing AndAlso
+                                   (czyPominieta(s.FolderSesji) OrElse
+                                    (Not odczytajPonownie AndAlso
+                                     poprzednie.RozmiarBajty = rozmiar AndAlso
+                                     poprzednie.ModyfikacjaUtc = modyfikacja AndAlso
+                                     Not CzyOdczytDoPowtorzenia(poprzednie)))
+                    If bezZmian Then
                         poprzednie.StanDostepnosci = lokalizacja.Stan
                         gotoweRekordy.Add(poprzednie)
                     Else
@@ -237,6 +356,7 @@ Public NotInheritable Class IndeksBiblioteki
 
                 For Each f In plikiLokalizacji
                     If f.Klasyfikacja.Kategoria <> KategoriaPlikuMapy.GotoweOpracowanie Then Continue For
+                    If ct.IsCancellationRequested Then Return New WynikAktualizacjiIndeksu With {.PominietoZPowoduAnulowania = True}
                     Dim wzgledna = ZarzadcaLokalizacji.SciezkaWzglednaDlaPliku(lokalizacja, f.PelnaSciezka)
                     Dim modyfikacja = NajnowszyCzasPlikuLubTowarzyszacychUtc(f.PelnaSciezka, f.OstatniaModyfikacjaUtc)
                     Dim poprzednie As RekordOpracowaniaBiblioteki = Nothing
@@ -244,15 +364,34 @@ Public NotInheritable Class IndeksBiblioteki
 
                     If Not odczytajPonownie AndAlso poprzednie IsNot Nothing AndAlso
                        poprzednie.RozmiarBajty = f.RozmiarBajty AndAlso
-                       poprzednie.ModyfikacjaUtc = modyfikacja Then
+                       poprzednie.ModyfikacjaUtc = modyfikacja AndAlso
+                       Not CzyOdczytDoPowtorzenia(poprzednie) AndAlso
+                       (Not CzyTiff(wzgledna) OrElse
+                        PodpisGeoreferencji(wzgledna, dawnaGeoreferencja) = PodpisGeoreferencji(wzgledna, obecnaGeoreferencja)) Then
                         poprzednie.StanDostepnosci = lokalizacja.Stan
                         gotoweRekordy.Add(poprzednie)
                     Else
-                        licznikOdczytowMetadanych += 1
-                        Dim meta = MetadaneBiblioteki.OdczytajPlikMapy(f.PelnaSciezka)
+                        Dim meta As MetadaneOpracowaniaBiblioteki
+                        If f.CzyTylkoWChmurze Then
+                            'Otwarcie pliku kazałoby usłudze chmury pobrać całą mapę.
+                            meta = MetadaneBiblioteki.DlaPlikuTylkoWChmurze(f.PelnaSciezka)
+                        Else
+                            licznikOdczytowMetadanych += 1
+                            meta = MetadaneBiblioteki.OdczytajPlikMapy(f.PelnaSciezka)
+                        End If
                         gotoweRekordy.Add(ZbudujRekordZMetadanych(lokalizacja, wzgledna, f.PelnaSciezka, f.RozmiarBajty, modyfikacja, meta, poprzednie))
                     End If
                 Next
+
+                If pominiete.Count > 0 Then
+                    Dim zapisane As New HashSet(Of String)(gotoweRekordy.Select(Function(r) KluczOpracowania(r.Rodzaj, r.SciezkaWzgledna)), StringComparer.OrdinalIgnoreCase)
+                    For Each stary In istniejaceOpracowania
+                        If zapisane.Contains(stary.Key) Then Continue For
+                        If Not czyPominieta(ZarzadcaLokalizacji.PelnaSciezkaDlaPliku(lokalizacja, stary.Value.SciezkaWzgledna)) Then Continue For
+                        stary.Value.StanDostepnosci = lokalizacja.Stan
+                        gotoweRekordy.Add(stary.Value)
+                    Next
+                End If
 
                 Using tx = p.BeginTransaction()
                     UpsertLokalizacji(p, tx, lokalizacja)
@@ -494,6 +633,54 @@ Public NotInheritable Class IndeksBiblioteki
         Return wynik
     End Function
 
+    ''' <summary>
+    ''' Wpis po nieudanym odczycie (plik zajęty lub dostępny tylko w chmurze) ma tę samą datę i rozmiar co plik,
+    ''' więc bez ponowienia błąd zostawałby w bibliotece na stałe.
+    ''' </summary>
+    Private Shared Function CzyOdczytDoPowtorzenia(r As RekordOpracowaniaBiblioteki) As Boolean
+        If String.IsNullOrEmpty(r.Uwaga) Then Return False
+        If r.Rodzaj = RodzajOpracowaniaBiblioteki.Sesja Then Return Not r.ZasiegWgs84.Poprawny
+        Return Not r.SzerokoscPx.HasValue AndAlso Not r.ZoomMin.HasValue
+    End Function
+
+    Private Shared Function CzyTiff(sciezka As String) As Boolean
+        Dim rozsz = Path.GetExtension(sciezka)
+        Return rozsz.Equals(".tif", StringComparison.OrdinalIgnoreCase) OrElse rozsz.Equals(".tiff", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    Private Shared Function WczytajZapamietanePlikiGeoreferencji(p As SQLiteConnection, idLokalizacji As String) As Dictionary(Of String, String)
+        Dim wynik As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        Using k As New SQLiteCommand("SELECT SciezkaWzgledna, RozmiarBajty, ModyfikacjaUtc FROM Pliki WHERE IdLokalizacji = @id AND Kategoria = @kat;", p)
+            k.Parameters.AddWithValue("@id", idLokalizacji)
+            k.Parameters.AddWithValue("@kat", CInt(KategoriaPlikuMapy.Georeferencja))
+            Using r = k.ExecuteReader()
+                While r.Read()
+                    wynik(r.GetString(0)) = r.GetInt64(1).ToString(CultureInfo.InvariantCulture) & "|" & r.GetString(2)
+                End While
+            End Using
+        End Using
+        Return wynik
+    End Function
+
+    Private Shared Function OpiszPlikiGeoreferencji(lokalizacja As LokalizacjaBiblioteki, pliki As IEnumerable(Of WpisZeskanowanegoPliku)) As Dictionary(Of String, String)
+        Dim wynik As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        For Each f In pliki
+            If f.Klasyfikacja.Kategoria <> KategoriaPlikuMapy.Georeferencja Then Continue For
+            wynik(ZarzadcaLokalizacji.SciezkaWzglednaDlaPliku(lokalizacja, f.PelnaSciezka)) =
+                f.RozmiarBajty.ToString(CultureInfo.InvariantCulture) & "|" & f.OstatniaModyfikacjaUtc.ToString("O", CultureInfo.InvariantCulture)
+        Next
+        Return wynik
+    End Function
+
+    ''' <summary>Rozmiary i daty plików georeferencji rastra. Sama najnowsza data nie wykrywa dodania ani podmiany na plik starszy od rastra.</summary>
+    Private Shared Function PodpisGeoreferencji(wzglednaTiff As String, pliki As Dictionary(Of String, String)) As String
+        Return String.Join(";", {".tfw", ".tifw", ".tiffw", ".wld", ".prj"}.Select(
+            Function(ext)
+                Dim opis As String = Nothing
+                Return If(pliki.TryGetValue(Path.ChangeExtension(wzglednaTiff, ext), opis), opis, "")
+            End Function))
+    End Function
+
     Private Shared Function KluczOpracowania(rodzaj As RodzajOpracowaniaBiblioteki, sciezkaWzgledna As String) As String
         Return CInt(rodzaj).ToString(CultureInfo.InvariantCulture) & "|" & sciezkaWzgledna
     End Function
@@ -694,6 +881,55 @@ Public NotInheritable Class IndeksBiblioteki
             .DataKontroliKompletnosciUtc = dataKontr,
             .CzyArchiwalne = Convert.ToInt32(r("CzyArchiwalne"), CultureInfo.InvariantCulture) <> 0
         }
+    End Function
+
+    ''' <summary>
+    ''' Usuwa z indeksu foldery, których nie ma już na liście. Zostawały po odbudowie uszkodzonej listy i po skanie,
+    ''' który skończył się po odłączeniu folderu.
+    ''' </summary>
+    Public Sub UsunWpisySpozaListy(lokalizacje As IEnumerable(Of LokalizacjaBiblioteki))
+        If lokalizacje Is Nothing OrElse Not File.Exists(_sciezkaBazy) Then Return
+        Dim znane As New HashSet(Of String)(lokalizacje.Select(Function(l) l.IdLokalizacji), StringComparer.OrdinalIgnoreCase)
+        Dim zbedne As New List(Of String)()
+        Using p = OtworzPolaczenie(tylkoDoOdczytu:=True)
+            Using k As New SQLiteCommand("SELECT IdLokalizacji FROM Lokalizacje UNION SELECT IdLokalizacji FROM Opracowania;", p)
+                Using r = k.ExecuteReader()
+                    While r.Read()
+                        If Not znane.Contains(r.GetString(0)) Then zbedne.Add(r.GetString(0))
+                    End While
+                End Using
+            End Using
+        End Using
+        For Each id In zbedne
+            UsunLokalizacje(id)
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Pomija powtórzenia tej samej mapy, gdy użytkownik obserwuje folder i jego podfolder. Kolejność listy się nie zmienia,
+    ''' a z powtórzeń zostaje wpis dostępny, przy równym stanie - z folderu nadrzędnego.
+    ''' </summary>
+    Public Shared Function BezPowtorzen(rekordy As IEnumerable(Of RekordOpracowaniaBiblioteki)) As List(Of RekordOpracowaniaBiblioteki)
+        Dim wynik As New List(Of RekordOpracowaniaBiblioteki)()
+        Dim pozycje As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+        For Each r In rekordy
+            Dim klucz = KluczOpracowania(r.Rodzaj, r.PelnaSciezka)
+            Dim indeks As Integer
+            If String.IsNullOrEmpty(r.PelnaSciezka) Then
+                wynik.Add(r)
+            ElseIf Not pozycje.TryGetValue(klucz, indeks) Then
+                pozycje(klucz) = wynik.Count
+                wynik.Add(r)
+            Else
+                Dim dotychczasowy = wynik(indeks)
+                Dim lepszaDostepnosc = (r.StanDostepnosci = StanLokalizacji.Dostepna).CompareTo(dotychczasowy.StanDostepnosci = StanLokalizacji.Dostepna)
+                If lepszaDostepnosc > 0 OrElse
+                   (lepszaDostepnosc = 0 AndAlso r.SciezkaWzgledna.Length > dotychczasowy.SciezkaWzgledna.Length) Then
+                    wynik(indeks) = r
+                End If
+            End If
+        Next
+        Return wynik
     End Function
 
     Public Sub UsunLokalizacje(idLokalizacji As String)

@@ -64,6 +64,24 @@ Public NotInheritable Class MetadaneBiblioteki
         Return OdczytajInnyFormat(sciezkaPliku)
     End Function
 
+    ''' <summary>Opis pliku dostępnego tylko w chmurze: sam format i nazwa, bez otwierania pliku.</summary>
+    Public Shared Function DlaPlikuTylkoWChmurze(sciezkaPliku As String) As MetadaneOpracowaniaBiblioteki
+        Dim wynik = OdczytajInnyFormat(sciezkaPliku)
+        Select Case Path.GetExtension(sciezkaPliku).ToLowerInvariant()
+            Case ".mbtiles" : wynik.Format = "MBTiles"
+            Case ".tif", ".tiff" : wynik.Format = "GeoTIFF"
+        End Select
+        wynik.Uwaga = "Plik jest dostępny tylko w chmurze, więc program nie odczytał jego zasięgu. Pobierz plik na dysk i odśwież bibliotekę."
+        Return wynik
+    End Function
+
+    ''' <summary>Błędna georeferencja (np. metry opisane jako stopnie) daje wartości, do których mapa zasięgów nie może się przybliżyć.</summary>
+    Private Shared Function CzyWZakresieSwiata(z As ProstokatGeo) As Boolean
+        Const zapas As Double = 0.01
+        Return z.Poludnie >= -90 - zapas AndAlso z.Polnoc <= 90 + zapas AndAlso
+               z.Zachod >= -180 - zapas AndAlso z.Wschod <= 180 + zapas
+    End Function
+
     ''' <summary>Odczytuje metadane sesji pobierania na podstawie conf.txt, korytarz.txt i opcjonalnie obszar.json.</summary>
     Public Shared Function OdczytajSesje(folderSesji As String) As MetadaneOpracowaniaBiblioteki
         Dim zFolder = ZarzadcaLokalizacji.NormalizujSciezke(folderSesji)
@@ -128,8 +146,12 @@ Public NotInheritable Class MetadaneBiblioteki
                 If zasiegSesji.Poprawny Then
                     Dim prostokat As ProstokatGeo = Nothing
                     If SprobujPrzeliczycZasiegNaWgs84(conf.UkladEpsg, zasiegSesji, prostokat) Then
-                        wynik.ZasiegWgs84 = prostokat
-                        wynik.ZrodloZasiegu = ZrodloZasieguBiblioteki.ObszarPlanowanySesji
+                        If CzyWZakresieSwiata(prostokat) Then
+                            wynik.ZasiegWgs84 = prostokat
+                            wynik.ZrodloZasiegu = ZrodloZasieguBiblioteki.ObszarPlanowanySesji
+                        Else
+                            wynik.Uwaga = "Nie ustalono położenia (współrzędne sesji są poza zakresem długości i szerokości geograficznej)."
+                        End If
                     ElseIf Not wynik.CzyCrsObslugiwany Then
                         wynik.Uwaga = $"Układ EPSG:{conf.UkladEpsg} nie jest obsługiwany przez mapę zasięgów."
                     End If
@@ -204,6 +226,10 @@ Public NotInheritable Class MetadaneBiblioteki
             Dim prostokat As ProstokatGeo = Nothing
             If SprobujPrzeliczycGeoTiffNaWgs84(geo, meta.Szerokosc, meta.Wysokosc, prostokat) Then
                 wynik.CzyCrsObslugiwany = True
+                If Not CzyWZakresieSwiata(prostokat) Then
+                    wynik.Uwaga = "Nie ustalono położenia (współrzędne z georeferencji są poza zakresem długości i szerokości geograficznej)."
+                    Return wynik
+                End If
                 wynik.ZasiegWgs84 = prostokat
                 wynik.ZrodloZasiegu = ZrodloZasieguBiblioteki.MetadanePliku
                 If meta.CzyWysokosciowyNmt Then

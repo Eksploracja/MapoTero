@@ -326,7 +326,7 @@ Public NotInheritable Class SkanerZasobowMap
         Return (atrybuty And FileAttributes.ReparsePoint) = FileAttributes.ReparsePoint
     End Function
 
-    Private Shared Function CzyPlikTylkoWChmurze(atrybuty As FileAttributes) As Boolean
+    Friend Shared Function CzyPlikTylkoWChmurze(atrybuty As FileAttributes) As Boolean
         If (atrybuty And AtrybutOffline) = AtrybutOffline Then Return True
         Dim raw = CInt(atrybuty)
         Return (raw And AtrybutRecallOnOpen) <> 0 OrElse (raw And AtrybutRecallOnDataAccess) <> 0

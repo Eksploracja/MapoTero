@@ -32,6 +32,7 @@ Partial Friend NotInheritable Class FormBibliotekaMap
     Private ReadOnly _btnWiecejFiltrow As New Button() With {.Text = "Więcej filtrów ▾", .AutoSize = True}
     Private ReadOnly _btnWyczyscFiltry As New LinkLabel() With {.Text = "Wyczyść filtry", .AutoSize = True, .Margin = New Padding(8, 6, 4, 0), .Visible = False}
     Private _blokujFiltry As Boolean
+    Private _idFolderowWFiltrze As New List(Of String)()
 
     ' Rozwijany wiersz filtrów
     Private ReadOnly _panelWiecejFiltrow As New FlowLayoutPanel() With {.Dock = DockStyle.Top, .AutoSize = True, .Padding = New Padding(8, 0, 8, 6), .WrapContents = True, .Visible = False}
@@ -288,14 +289,17 @@ Partial Friend NotInheritable Class FormBibliotekaMap
         Dim poprzednieBlokowanie = _blokujFiltry
         _blokujFiltry = True
         Try
-            Dim poprzedni = _cmbLokalizacja.SelectedIndex
+            'Filtr trzyma się folderu, a nie numeru: po odłączeniu folderu ten sam numer wskazywał następny.
+            Dim nr = _cmbLokalizacja.SelectedIndex - 1
+            Dim poprzednieId = If(nr >= 0 AndAlso nr < _idFolderowWFiltrze.Count, _idFolderowWFiltrze(nr), "")
+            _idFolderowWFiltrze = _lokalizacje.Select(Function(l) l.IdLokalizacji).ToList()
             _cmbLokalizacja.Items.Clear()
             _cmbLokalizacja.Items.Add("Wszystkie foldery")
             For Each l In _lokalizacje
                 Dim status = If(l.Stan = StanLokalizacji.Dostepna, "", $" [{LogikaStanuBiblioteki.OpisStanuLokalizacji(l.Stan)}]")
                 _cmbLokalizacja.Items.Add(l.OstatniaSciezka & status)
             Next
-            _cmbLokalizacja.SelectedIndex = If(poprzedni >= 0 AndAlso poprzedni < _cmbLokalizacja.Items.Count, poprzedni, 0)
+            _cmbLokalizacja.SelectedIndex = If(poprzednieId = "", 0, _idFolderowWFiltrze.IndexOf(poprzednieId) + 1)
         Finally
             _blokujFiltry = poprzednieBlokowanie
         End Try
@@ -370,7 +374,7 @@ Partial Friend NotInheritable Class FormBibliotekaMap
             .PunktGeo = punktGeo
         }
 
-        Dim przefiltrowane = _wszystkieRekordy.Where(
+        Dim przefiltrowane = If(kryteria.IdLokalizacji = "", _rekordyBezPowtorzen, _wszystkieRekordy).Where(
             Function(r)
                 Dim p As New PozycjaFiltruBiblioteki With {
                     .Nazwa = r.Nazwa,
@@ -431,9 +435,9 @@ Partial Friend NotInheritable Class FormBibliotekaMap
         Next
         _lstMapy.EndUpdate()
 
-        Dim liczbaMap = _wszystkieRekordy.Where(Function(r) r.Rodzaj = RodzajOpracowaniaBiblioteki.GotowaMapa).Count()
-        Dim liczbaSesji = _wszystkieRekordy.Where(Function(r) r.Rodzaj = RodzajOpracowaniaBiblioteki.Sesja).Count()
-        _lblPodsumowanie.Text = LogikaStanuBiblioteki.FormatujPodsumowanie(_widoczneRekordy.Count, _wszystkieRekordy.Count, liczbaMap, liczbaSesji)
+        Dim liczbaMap = _rekordyBezPowtorzen.Where(Function(r) r.Rodzaj = RodzajOpracowaniaBiblioteki.GotowaMapa).Count()
+        Dim liczbaSesji = _rekordyBezPowtorzen.Where(Function(r) r.Rodzaj = RodzajOpracowaniaBiblioteki.Sesja).Count()
+        _lblPodsumowanie.Text = LogikaStanuBiblioteki.FormatujPodsumowanie(_widoczneRekordy.Count, _rekordyBezPowtorzen.Count, liczbaMap, liczbaSesji)
 
         OdswiezPustyStan()
         Dim unused = OdswiezSzczegolyWybranejAsync()
@@ -811,7 +815,7 @@ Partial Friend NotInheritable Class FormBibliotekaMap
 
     Private Sub PrzejdzDoOpracowaniaLubFolderu(pelnaSciezka As String, czyFolder As Boolean)
         Dim znormalizowana = ZarzadcaLokalizacji.NormalizujSciezke(pelnaSciezka)
-        Dim cel = _wszystkieRekordy.FirstOrDefault(
+        Dim cel = _rekordyBezPowtorzen.FirstOrDefault(
             Function(x) String.Equals(ZarzadcaLokalizacji.NormalizujSciezke(x.PelnaSciezka), znormalizowana, StringComparison.OrdinalIgnoreCase))
 
         If cel IsNot Nothing Then
@@ -923,7 +927,7 @@ Partial Friend NotInheritable Class FormBibliotekaMap
 
     Private Async Function ZmienLokalizacjeWybranejAsync() As Task
         Dim r = WybranyRekord()
-        If r Is Nothing Then Return
+        If r Is Nothing OrElse CzySkanBlokujeZmianeFolderow() Then Return
         Dim lokalizacja = _lokalizacje.FirstOrDefault(Function(l) String.Equals(l.IdLokalizacji, r.IdLokalizacji, StringComparison.OrdinalIgnoreCase))
         If lokalizacja Is Nothing Then
             OtworzFoldery()

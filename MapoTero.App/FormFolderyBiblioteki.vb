@@ -45,6 +45,7 @@ Friend NotInheritable Class FormFolderyBiblioteki
     }
 
     Private _trwaSkan As Boolean
+    Private _sprawdzaDostepnosc As Boolean
 
     <DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
     Friend Property CzyZmienionoLokalizacje As Boolean
@@ -118,7 +119,6 @@ Friend NotInheritable Class FormFolderyBiblioteki
         _lstFoldery.BeginUpdate()
         _lstFoldery.Items.Clear()
         For Each l In _lokalizacje
-            _zarzadcaLokalizacji.OdswiezStanLokalizacji(l)
             Dim ostatniSkan = If(l.OstatniSkanUtc.HasValue,
                                  l.OstatniSkanUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture),
                                  "Nigdy")
@@ -134,6 +134,44 @@ Friend NotInheritable Class FormFolderyBiblioteki
         _lstFoldery.EndUpdate()
         OdswiezPrzyciski()
     End Sub
+
+    Protected Overrides Async Sub OnShown(e As EventArgs)
+        MyBase.OnShown(e)
+        Await SprawdzDostepnoscAsync()
+    End Sub
+
+    ''' <summary>Sprawdza foldery w tle, na kopiach: odłączony dysk sieciowy odpowiada nawet po kilkudziesięciu sekundach.</summary>
+    Private Async Function SprawdzDostepnoscAsync() As Task
+        If _sprawdzaDostepnosc Then Return
+        _sprawdzaDostepnosc = True
+        Try
+            Dim kopie = _lokalizacje.Select(
+                Function(l) New LokalizacjaBiblioteki With {
+                    .IdLokalizacji = l.IdLokalizacji, .IdWoluminu = l.IdWoluminu, .NumerSeryjny = l.NumerSeryjny,
+                    .NazwaWoluminu = l.NazwaWoluminu, .SciezkaWzgledna = l.SciezkaWzgledna, .OstatniaSciezka = l.OstatniaSciezka,
+                    .Stan = l.Stan}).ToList()
+            Await Task.Run(
+                Sub()
+                    For Each k In kopie
+                        _zarzadcaLokalizacji.OdswiezStanLokalizacji(k)
+                    Next
+                End Sub)
+            If Me.IsDisposed OrElse Me.Disposing OrElse _trwaSkan Then Return
+            For Each k In kopie
+                Dim l = _lokalizacje.FirstOrDefault(Function(x) String.Equals(x.IdLokalizacji, k.IdLokalizacji, StringComparison.OrdinalIgnoreCase))
+                'Użytkownik mógł w tym czasie wskazać inną ścieżkę.
+                If l Is Nothing OrElse l.IdWoluminu <> k.IdWoluminu OrElse l.SciezkaWzgledna <> k.SciezkaWzgledna Then Continue For
+                l.OstatniaSciezka = k.OstatniaSciezka
+                l.NazwaWoluminu = k.NazwaWoluminu
+                l.Stan = k.Stan
+            Next
+            OdswiezListe()
+        Catch
+            'Zostaje ostatni znany stan folderów.
+        Finally
+            _sprawdzaDostepnosc = False
+        End Try
+    End Function
 
     Private Function WybranaLokalizacja() As LokalizacjaBiblioteki
         If _lstFoldery.SelectedItems.Count = 0 Then Return Nothing
@@ -161,8 +199,13 @@ Friend NotInheritable Class FormFolderyBiblioteki
                                 "Dodaj folder", MessageBoxButtons.OK, MessageBoxIcon.Information)
                 Return
             End If
+            Try
+                _indeks?.DodajLokalizacje(nowa)
+            Catch ex As Exception
+                PokazBladZapisu(Me, ex)
+                Return
+            End Try
             _lokalizacje.Add(nowa)
-            _indeks?.ZapiszLokalizacje(_lokalizacje)
             CzyZmienionoLokalizacje = True
             OdswiezListe()
         End Using
@@ -190,6 +233,11 @@ Friend NotInheritable Class FormFolderyBiblioteki
         Using fbd As New FolderBrowserDialog() With {.Description = $"Wskaż nową ścieżkę dla lokalizacji: {wybrana.OstatniaSciezka}"}
             If fbd.ShowDialog(wlasciciel) <> DialogResult.OK Then Return False
             Dim kandydat = zarzadca.UtworzLokalizacje(fbd.SelectedPath)
+            If lokalizacje.Any(Function(l) l IsNot wybrana AndAlso String.Equals(l.OstatniaSciezka, kandydat.OstatniaSciezka, StringComparison.OrdinalIgnoreCase)) Then
+                MessageBox.Show(wlasciciel, "Ten folder jest już na liście obserwowanych lokalizacji.",
+                                "Zmień lokalizację", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Return False
+            End If
             Dim zgodnyWolumin = Not String.IsNullOrEmpty(wybrana.IdWoluminu) AndAlso
                                 String.Equals(wybrana.IdWoluminu, kandydat.IdWoluminu, StringComparison.OrdinalIgnoreCase)
             Dim opisPotwierdzenia = If(zgodnyWolumin,
@@ -198,13 +246,21 @@ Friend NotInheritable Class FormFolderyBiblioteki
             If MessageBox.Show(wlasciciel, opisPotwierdzenia, "Zmień lokalizację",
                                MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return False
 
+            kandydat.IdLokalizacji = wybrana.IdLokalizacji
+            kandydat.OstatniSkanUtc = wybrana.OstatniSkanUtc
+            kandydat.CzyGlownyFolderPobierania = wybrana.CzyGlownyFolderPobierania
+            Try
+                indeks?.ZapiszZmienionaLokalizacje(kandydat)
+            Catch ex As Exception
+                PokazBladZapisu(wlasciciel, ex)
+                Return False
+            End Try
             wybrana.OstatniaSciezka = kandydat.OstatniaSciezka
             wybrana.SciezkaWzgledna = kandydat.SciezkaWzgledna
             wybrana.IdWoluminu = kandydat.IdWoluminu
             wybrana.NumerSeryjny = kandydat.NumerSeryjny
             wybrana.NazwaWoluminu = kandydat.NazwaWoluminu
             wybrana.Stan = StanLokalizacji.Dostepna
-            indeks?.ZapiszLokalizacje(lokalizacje)
             Return True
         End Using
     End Function
@@ -212,11 +268,21 @@ Friend NotInheritable Class FormFolderyBiblioteki
     Private Sub OdlaczFolder()
         Dim wybrana = WybranaLokalizacja()
         If wybrana Is Nothing Then Return
-        _lokalizacje.Remove(wybrana)
-        _indeks?.UsunLokalizacje(wybrana.IdLokalizacji)
-        _indeks?.ZapiszLokalizacje(_lokalizacje)
+        Try
+            'Najpierw trwała lista: wpisy, które zostaną w indeksie, program usunie przy następnym otwarciu biblioteki.
+            _indeks?.UsunLokalizacjeZListy(wybrana.IdLokalizacji)
+            _lokalizacje.Remove(wybrana)
+            _indeks?.UsunLokalizacje(wybrana.IdLokalizacji)
+        Catch ex As Exception
+            PokazBladZapisu(Me, ex)
+        End Try
         CzyZmienionoLokalizacje = True
         OdswiezListe()
+    End Sub
+
+    Private Shared Sub PokazBladZapisu(wlasciciel As IWin32Window, ex As Exception)
+        MessageBox.Show(wlasciciel, "Nie udało się zapisać listy folderów: " & OpisBledu.Z(ex),
+                        "Foldery biblioteki", MessageBoxButtons.OK, MessageBoxIcon.Warning)
     End Sub
 
     Private Async Function SkanujWybranyAsync() As Task

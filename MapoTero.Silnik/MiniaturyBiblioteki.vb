@@ -65,31 +65,8 @@ Public NotInheritable Class MiniaturyBiblioteki
         Try
             If ct.IsCancellationRequested OrElse _disposed Then Return Nothing
 
-            Dim plikCache = If(String.IsNullOrEmpty(_folderMiniatur), "", Path.Combine(_folderMiniatur, rekord.IdOpracowania & ".png"))
-            Dim bmp As Bitmap = Nothing
-
-            If plikCache <> "" AndAlso File.Exists(plikCache) AndAlso File.GetLastWriteTimeUtc(plikCache) >= rekord.ModyfikacjaUtc Then
-                Try
-                    Using fs As New FileStream(plikCache, FileMode.Open, FileAccess.Read, FileShare.Read)
-                        Using tymcz As New Bitmap(fs)
-                            bmp = New Bitmap(tymcz)
-                        End Using
-                    End Using
-                Catch
-                    bmp = Nothing
-                End Try
-            End If
-
-            If bmp Is Nothing Then
-                bmp = WygenerujMiniature(rekord, ct)
-                If bmp IsNot Nothing AndAlso plikCache <> "" Then
-                    Try
-                        Directory.CreateDirectory(_folderMiniatur)
-                        bmp.Save(plikCache, System.Drawing.Imaging.ImageFormat.Png)
-                    Catch
-                    End Try
-                End If
-            End If
+            'Wolny semafor nie zmienia wątku, więc bez Task.Run odczyt dużej mapy blokował okno biblioteki.
+            Dim bmp = Await Task.Run(Function() WczytajZDyskuLubWygeneruj(rekord, ct)).ConfigureAwait(False)
 
             If bmp Is Nothing Then Return Nothing
 
@@ -122,8 +99,38 @@ Public NotInheritable Class MiniaturyBiblioteki
         End Try
     End Function
 
+    Private Function WczytajZDyskuLubWygeneruj(rekord As RekordOpracowaniaBiblioteki, ct As CancellationToken) As Bitmap
+        Dim plikCache = If(String.IsNullOrEmpty(_folderMiniatur), "", Path.Combine(_folderMiniatur, rekord.IdOpracowania & ".png"))
+        Dim bmp As Bitmap = Nothing
+
+        If plikCache <> "" AndAlso File.Exists(plikCache) AndAlso File.GetLastWriteTimeUtc(plikCache) >= rekord.ModyfikacjaUtc Then
+            Try
+                Using fs As New FileStream(plikCache, FileMode.Open, FileAccess.Read, FileShare.Read)
+                    Using tymcz As New Bitmap(fs)
+                        bmp = New Bitmap(tymcz)
+                    End Using
+                End Using
+            Catch
+                bmp = Nothing
+            End Try
+        End If
+
+        If bmp Is Nothing Then
+            bmp = WygenerujMiniature(rekord, ct)
+            If bmp IsNot Nothing AndAlso plikCache <> "" Then
+                Try
+                    Directory.CreateDirectory(_folderMiniatur)
+                    bmp.Save(plikCache, System.Drawing.Imaging.ImageFormat.Png)
+                Catch
+                End Try
+            End If
+        End If
+        Return bmp
+    End Function
+
     Private Shared Function WygenerujMiniature(rekord As RekordOpracowaniaBiblioteki, ct As CancellationToken) As Bitmap
         If ct.IsCancellationRequested OrElse Not File.Exists(rekord.PelnaSciezka) Then Return Nothing
+        If SkanerZasobowMap.CzyPlikTylkoWChmurze(File.GetAttributes(rekord.PelnaSciezka)) Then Return Nothing
 
         If rekord.Format.Equals("MBTiles", StringComparison.OrdinalIgnoreCase) Then
             Return WygenerujZMBTiles(rekord.PelnaSciezka)
