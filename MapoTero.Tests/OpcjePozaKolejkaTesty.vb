@@ -18,10 +18,9 @@ Public Class OpcjePozaKolejkaTesty
     End Function
 
     <Fact>
-    Public Sub DomyslnyEksport_NiczegoNiePomija()
+    Public Sub DomyslnyEksport_JestPrzyjmowany()
         For Each rodzaj In [Enum].GetValues(Of RodzajEksportu)()
             Dim z As New ZadanieEksportu With {.Rodzaj = rodzaj}
-            Assert.Empty(OpcjePozaKolejka.Pomijane(z))
             Assert.Equal("", OpcjePozaKolejka.PowodOdmowy(z, sesjaTrekBuddy:=False))
         Next
     End Sub
@@ -40,7 +39,7 @@ Public Class OpcjePozaKolejkaTesty
     End Sub
 
     <Fact>
-    Public Sub OpcjeZapisywaneWZadaniu_NieSaPomijaneAniOdrzucane()
+    Public Sub OpcjeZapisywaneWZadaniu_NieSaOdrzucane()
         For Each rodzaj In [Enum].GetValues(Of RodzajEksportu)()
             For Each fa In [Enum].GetValues(Of FormatArkusza)()
                 Dim z As New ZadanieEksportu With {
@@ -51,7 +50,6 @@ Public Class OpcjePozaKolejkaTesty
                                                                    Drawing.Color.Red, 50),
                     .Georeferencja = New OpcjeGeoreferencji With {.Map = True, .Kml = True}}
                 z.Nakladki.Add(New WarstwaEksportu With {.Krycie = 0.5})
-                Assert.Empty(OpcjePozaKolejka.Pomijane(z))
                 Assert.Equal("", OpcjePozaKolejka.PowodOdmowy(z, sesjaTrekBuddy:=False))
             Next
         Next

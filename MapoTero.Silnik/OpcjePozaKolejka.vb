@@ -22,10 +22,4 @@ Public Module OpcjePozaKolejka
         Return ""
     End Function
 
-    ''' <summary>Włączone opcje eksportu, bez których kolejka zapisze mapę (nazwy do pytania w oknie).</summary>
-    Public Function Pomijane(z As ZadanieEksportu) As List(Of String)
-        If z Is Nothing Then Throw New ArgumentNullException(NameOf(z))
-        Return New List(Of String)
-    End Function
-
 End Module

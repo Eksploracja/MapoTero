@@ -1009,18 +1009,13 @@ Public Class FormEksport
         Dim eksport As ParametryEksportuKolejki
         Try
             eksport = PrzygotowanieZadania.UtworzParametryEksportu(z)
-        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
-            MessageBox.Show(Me, "Nie udało się odczytać pliku śladu lub nakładki wektorowej: " & OpisBledu.Z(ex),
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException OrElse
+                                   TypeOf ex Is InvalidOperationException
+            'także plik zmieniony po wczytaniu nakładki, więc tekst nie mówi o nieudanym odczycie
+            MessageBox.Show(Me, "Nie dodano eksportu do kolejki, bo nie można użyć pliku śladu lub nakładki wektorowej:" & vbCrLf & OpisBledu.Z(ex),
                             "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Exit Sub
         End Try
-        Dim pomijane = OpcjePozaKolejka.Pomijane(z)
-        If pomijane.Count > 0 AndAlso
-           MessageBox.Show(Me, "Kolejka nie zapamiętuje tych ustawień i zapisze mapę bez nich:" & vbCrLf & "• " & String.Join(vbCrLf & "• ", pomijane) &
-                           vbCrLf & vbCrLf & "Dodać zadanie mimo to? Mapę ze wszystkimi ustawieniami zapisze przycisk eksportu.",
-                           "Kolejka zadań", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then
-            Exit Sub
-        End If
         Dim planSesji = UtworzPlanSesji()
         'bez obrysu kolejka wymagałaby wszystkich segmentów prostokąta, także tych celowo niepobranych
         Dim geometria = If(planSesji IsNot Nothing AndAlso planSesji.Obszar.Rodzaj <> RodzajObszaruPobierania.Prostokat,
