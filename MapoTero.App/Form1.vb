@@ -669,8 +669,12 @@ Public Class Form1
             _zamknijPoZatrzymaniuKolejki = True
             Komunikat("Wstrzymywanie kolejki po bieżącym zadaniu — program zamknie się automatycznie po jego ukończeniu.", Color.DarkOrange)
             Dim handler As EventHandler(Of RaportZbiorczyKolejki) = Nothing
+            Dim poBledzie As EventHandler = Nothing
+            'przebieg zakończony wyjątkiem nie ma raportu - bez tego program zamknąłby się dopiero po następnym przebiegu
+            poBledzie = Sub(s, a) handler(s, Nothing)
             handler = Sub(s, r)
                           RemoveHandler KolejkaSesjiService.Instancja.PrzebiegZakonczony, handler
+                          RemoveHandler KolejkaSesjiService.Instancja.PrzebiegNieudany, poBledzie
                           If Not Me.IsDisposed AndAlso Me.IsHandleCreated Then
                               Try
                                   Me.BeginInvoke(New Action(Sub()
@@ -682,9 +686,11 @@ Public Class Form1
                           End If
                       End Sub
             AddHandler KolejkaSesjiService.Instancja.PrzebiegZakonczony, handler
+            AddHandler KolejkaSesjiService.Instancja.PrzebiegNieudany, poBledzie
             KolejkaSesjiService.Instancja.Wstrzymaj(TrybZatrzymaniaKolejki.PoZadaniu)
             If Not KolejkaSesjiService.CzyPracujeJesliUtworzona Then
                 RemoveHandler KolejkaSesjiService.Instancja.PrzebiegZakonczony, handler
+                RemoveHandler KolejkaSesjiService.Instancja.PrzebiegNieudany, poBledzie
                 _zamknijPoZatrzymaniuKolejki = False
                 e.Cancel = False
             Else

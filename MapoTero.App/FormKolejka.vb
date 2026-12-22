@@ -269,8 +269,8 @@ Friend NotInheritable Class FormKolejka
 
     Private Sub OdswiezPrzyciski()
         Dim pracuje = _serwis.CzyPracuje
-        Dim saOczekujace = _serwis.PobierzZadania().Any(Function(z) z.Stan = StanZadaniaKolejki.Oczekuje)
-        _btnUruchom.Enabled = Not pracuje AndAlso saOczekujace
+        'metoda działa przy każdym zdarzeniu postępu, więc w trakcie pracy nie czyta bazy
+        _btnUruchom.Enabled = Not pracuje AndAlso _serwis.PobierzZadania().Any(Function(z) z.Stan = StanZadaniaKolejki.Oczekuje)
         _btnWstrzymajPo.Enabled = pracuje
         _btnPrzerwij.Enabled = pracuje
         _btnRaport.Enabled = (_serwis.OstatniRaport IsNot Nothing)
@@ -332,7 +332,9 @@ Friend NotInheritable Class FormKolejka
         If z Is Nothing OrElse Not RegulyStanuKolejki.CzyMoznaEdytowac(z.Stan) Then Return
         Using dlg As New FormDodajZadanie(z, trybEdycjiNazwy:=True)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
-                _serwis.ZaktualizujZadanie(dlg.Zadanie)
+                If Not _serwis.ZaktualizujZadanie(dlg.Zadanie) Then
+                    PokazUwage("Zmian nie zapisano, bo zadanie zostało w międzyczasie uruchomione, ukończone lub usunięte.")
+                End If
             End If
         End Using
     End Sub
@@ -344,14 +346,11 @@ Friend NotInheritable Class FormKolejka
 
     Private Sub WznowWybrane(sender As Object, e As EventArgs)
         Dim id = WybraneIdZadania()
-        If id Is Nothing Then Return
-        Dim z = _serwis.Magazyn.Pobierz(id)
-        If z Is Nothing Then Return
-        If RegulyStanuKolejki.CzyMoznaWznowic(z.Stan) OrElse RegulyStanuKolejki.CzyMoznaPonowic(z.Stan) Then
-            z.Stan = StanZadaniaKolejki.Oczekuje
-            z.KomunikatStanu = "Przygotowane do ponownego wykonania."
-            _serwis.ZaktualizujZadanie(z)
-        End If
+        If id IsNot Nothing Then _serwis.WznowZadanie(id)
+    End Sub
+
+    Private Sub PokazUwage(tekst As String)
+        MessageBox.Show(Me, tekst, "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Information)
     End Sub
 
     Private Sub PowielWybrane(sender As Object, e As EventArgs)
@@ -365,6 +364,8 @@ Friend NotInheritable Class FormKolejka
         kopia.Stan = StanZadaniaKolejki.Oczekuje
         kopia.KomunikatStanu = ""
         kopia.IdZadaniaNadrzednego = ""
+        kopia.Kolejnosc = 0 'nowy numer na końcu listy; z numerem oryginału zadań nie dało się przesuwać
+        kopia.UtworzonoUtc = DateTime.UtcNow
         Using dlg As New FormDodajZadanie(kopia, trybEdycjiNazwy:=False)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 _serwis.DodajZadanie(dlg.Zadanie)
@@ -374,12 +375,21 @@ Friend NotInheritable Class FormKolejka
 
     Private Sub AnulujWybrane(sender As Object, e As EventArgs)
         Dim id = WybraneIdZadania()
-        If id IsNot Nothing Then _serwis.AnulujZadanie(id)
+        If id Is Nothing OrElse _serwis.AnulujZadanie(id) Then Return
+        Dim z = _serwis.Magazyn.Pobierz(id)
+        If z IsNot Nothing AndAlso RegulyStanuKolejki.CzyAktywne(z.Stan) Then
+            PokazUwage("To zadanie wykonuje inna uruchomiona kopia programu. Anuluj je w tamtym oknie.")
+        End If
     End Sub
 
     Private Sub UsunWybrane(sender As Object, e As EventArgs)
         Dim id = WybraneIdZadania()
-        If id IsNot Nothing Then _serwis.UsunZadanie(id)
+        If id Is Nothing Then Return
+        Try
+            _serwis.UsunZadanie(id)
+        Catch ex As InvalidOperationException
+            PokazUwage(OpisBledu.Z(ex))
+        End Try
     End Sub
 
     Private Sub OtworzFolderWybranego(czyWynik As Boolean)

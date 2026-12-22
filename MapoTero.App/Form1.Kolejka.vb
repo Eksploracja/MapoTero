@@ -65,8 +65,10 @@ Partial Public Class Form1
     End Function
 
     Private Sub OtworzKolejkeZadan()
+        Dim kolejka = KolejkaSesjiService.SprobujOtworzyc(Me)
+        If kolejka Is Nothing Then Return
         If _oknoKolejki Is Nothing OrElse _oknoKolejki.IsDisposed Then
-            _oknoKolejki = New FormKolejka(KolejkaSesjiService.Instancja,
+            _oknoKolejki = New FormKolejka(kolejka,
                                            Function() BudujDefinicjeZadaniaZBiezacegoWidoku(RodzajOperacjiKolejki.PobierzIEksportuj))
         End If
         If Not _oknoKolejki.Visible Then
@@ -77,17 +79,21 @@ Partial Public Class Form1
     End Sub
 
     Private Sub DodajBiezaceDoKolejki()
+        Dim kolejka = KolejkaSesjiService.SprobujOtworzyc(Me)
+        If kolejka Is Nothing Then Return
         Dim def = BudujDefinicjeZadaniaZBiezacegoWidoku(RodzajOperacjiKolejki.PobierzIEksportuj)
         If def Is Nothing Then Return
         Using dlg As New FormDodajZadanie(def, trybEdycjiNazwy:=False)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
-                KolejkaSesjiService.Instancja.DodajZadanie(dlg.Zadanie)
+                kolejka.DodajZadanie(dlg.Zadanie)
                 OtworzKolejkeZadan()
             End If
         End Using
     End Sub
 
     Private Sub PrzygotujSerieMap()
+        Dim kolejka = KolejkaSesjiService.SprobujOtworzyc(Me)
+        If kolejka Is Nothing Then Return
         Dim def = BudujDefinicjeZadaniaZBiezacegoWidoku(RodzajOperacjiKolejki.PobierzIEksportuj)
         If def Is Nothing Then Return
         Dim sciezkaObszarow = Program.SciezkaPlikuStanu("moje_obszary.json")
@@ -95,7 +101,7 @@ Partial Public Class Form1
         Using dlg As New FormSeriaMap(def, zapisane, ZrodlaMapSesji())
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 For Each zad In dlg.PlanowaneZadania
-                    KolejkaSesjiService.Instancja.DodajZadanie(zad)
+                    kolejka.DodajZadanie(zad)
                 Next
                 OtworzKolejkeZadan()
             End If

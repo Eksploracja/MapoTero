@@ -46,6 +46,9 @@ Public NotInheritable Class WykonawcaKolejki
     Private ReadOnly _wykonajEksport As Func(Of DefinicjaZadaniaKolejki, IProgress(Of Integer), CancellationToken, String())
     Private ReadOnly _wykonajPobieranie As Func(Of DefinicjaZadaniaKolejki, IProgress(Of PostepPobierania), CancellationToken, Task(Of WynikPobierania))
 
+    Private Const SzacowanyRozmiarSegmentu As Long = 131072L
+    Private Const KomunikatSprawdzania As String = "Sprawdzanie konfiguracji i zasobów..."
+
     Private _pracuje As Boolean
     Private _zatrzymajPoZadaniu As Boolean
     Private _ctsPrzebiegu As CancellationTokenSource
@@ -105,7 +108,7 @@ Public NotInheritable Class WykonawcaKolejki
             Dim kopie = Path.Combine(roboczy, "kopie")
             Try
                 kompilacja.Opcje.PlikDocelowy = Path.Combine(roboczy, Path.GetFileName(cel))
-                Dim postepMbtiles = New Progress(Of RaportPostepuKompilacji)(
+                Dim postepMbtiles = New PostepBezposredni(Of RaportPostepuKompilacji)(
                     Sub(r)
                         If postep IsNot Nothing AndAlso r IsNot Nothing Then
                             postep.Report(Math.Max(0, Math.Min(100, r.Procent)))
@@ -190,7 +193,7 @@ Public NotInheritable Class WykonawcaKolejki
                 .Nazwa = If(String.IsNullOrWhiteSpace(def.Eksport.NazwaMapy), def.Nazwa, def.Eksport.NazwaMapy),
                 .KorekcjaMip = def.Eksport.Korekcja
             }
-            Dim postepStron = New Progress(Of Integer)(Sub(n) postep?.Report(CInt(Math.Min(100, n * 100 \ Math.Max(1, plan.Arkusze.Count)))))
+            Dim postepStron = New PostepBezposredni(Of Integer)(Sub(n) postep?.Report(CInt(Math.Min(100, n * 100 \ Math.Max(1, plan.Arkusze.Count)))))
             AtlasPdf.Zapisz(plikRoboczy, zad, plan, uklad, Nothing, postepStron, token, zeSkorowidzem:=True, dpi:=150)
             WymianaPlikowMapy.Zatwierdz({plikRoboczy}, folderDoc, kopie, polityka:=def.Eksport.PolitykaZapisu)
             Return {cel}
@@ -221,25 +224,32 @@ Public NotInheritable Class WykonawcaKolejki
 
     Public Function AnulujZadanie(idZadania As String) As Boolean
         If String.IsNullOrWhiteSpace(idZadania) Then Return False
-        SyncLock _blokadaSterowania
-            If _pracuje AndAlso String.Equals(_aktywneZadanieId, idZadania, StringComparison.Ordinal) Then
-                _anulowanoAktywneZadanie = True
-                If _ctsAktywnegoZadania IsNot Nothing Then _ctsAktywnegoZadania.Cancel()
-                Return True
-            End If
-        End SyncLock
+        If AnulujAktywne(idZadania) Then Return True
 
-        Dim zadanie = _magazyn.Pobierz(idZadania)
-        If zadanie Is Nothing OrElse Not RegulyStanuKolejki.CzyMoznaAnulowac(zadanie.Stan) Then Return False
-        _magazyn.ZmienStan(idZadania, StanZadaniaKolejki.Anulowane, "Anulowane przez użytkownika.")
-        ZglosPostep(idZadania, StanZadaniaKolejki.Anulowane, 0, "Anulowane przez użytkownika.")
-        Return True
+        ' Stan aktywny zadania, którego nie wykonuje ten program, oznacza pracę drugiej instancji - stąd nie da się jej przerwać.
+        If _magazyn.SprobujZmienicStan(idZadania,
+                                       Function(s) RegulyStanuKolejki.CzyMoznaAnulowac(s) AndAlso Not RegulyStanuKolejki.CzyAktywne(s),
+                                       StanZadaniaKolejki.Anulowane, "Anulowane przez użytkownika.") Then
+            ZglosPostep(idZadania, StanZadaniaKolejki.Anulowane, 0, "Anulowane przez użytkownika.")
+            Return True
+        End If
+        ' Między oboma sprawdzeniami wykonawca mógł właśnie rozpocząć to zadanie.
+        Return AnulujAktywne(idZadania)
+    End Function
+
+    Private Function AnulujAktywne(idZadania As String) As Boolean
+        SyncLock _blokadaSterowania
+            If Not _pracuje OrElse Not String.Equals(_aktywneZadanieId, idZadania, StringComparison.Ordinal) Then Return False
+            _anulowanoAktywneZadanie = True
+            _ctsAktywnegoZadania?.Cancel()
+            Return True
+        End SyncLock
     End Function
 
     Public Function WznowZadanie(idZadania As String) As Boolean
-        Dim zadanie = _magazyn.Pobierz(idZadania)
-        If zadanie Is Nothing OrElse Not RegulyStanuKolejki.CzyMoznaWznowic(zadanie.Stan) Then Return False
-        _magazyn.ZmienStan(idZadania, StanZadaniaKolejki.Oczekuje, "Przygotowane do wznowienia.")
+        If Not _magazyn.SprobujZmienicStan(idZadania,
+                                           Function(s) RegulyStanuKolejki.CzyMoznaWznowic(s) OrElse RegulyStanuKolejki.CzyMoznaPonowic(s),
+                                           StanZadaniaKolejki.Oczekuje, "Przygotowane do wznowienia.") Then Return False
         ZglosPostep(idZadania, StanZadaniaKolejki.Oczekuje, 0, "Przygotowane do wznowienia.")
         Return True
     End Function
@@ -273,7 +283,21 @@ Public NotInheritable Class WykonawcaKolejki
                 End If
             End If
 
-            Await Task.Run(Sub() WykonajPetle(podsumowanie, ctsLokalny.Token), CancellationToken.None).ConfigureAwait(False)
+            Await Task.Run(Sub()
+                               ' Kolejka jest zablokowana dla tego przebiegu, więc stany aktywne pozostały po awarii innej instancji.
+                               _magazyn.NaprawPrzerwaneZadania()
+                               Try
+                                   WykonajPetle(podsumowanie, ctsLokalny.Token)
+                               Catch
+                                   ' Błąd zapisu stanu zostawiał zadanie jako wykonywane, bez możliwości wznowienia ani usunięcia.
+                                   Try
+                                       _magazyn.NaprawPrzerwaneZadania()
+                                   Catch exNaprawy As Exception
+                                       ' Baza nadal niedostępna - naprawi ją następne uruchomienie; ważniejszy jest pierwotny błąd.
+                                   End Try
+                                   Throw
+                               End Try
+                           End Sub, CancellationToken.None).ConfigureAwait(False)
         Finally
             blokadaKolejki?.Dispose()
             SyncLock _blokadaSterowania
@@ -321,11 +345,11 @@ Public NotInheritable Class WykonawcaKolejki
                     _ctsAktywnegoZadania = ctsZadania
                 End SyncLock
                 Try
-                    ' Ponowne sprawdzenie w bazie zamyka okno wyścigu między wyborem zadania a AnulujZadanie z innego wątku.
+                    ' Przejęcie zadania w jednej transakcji: anulowanie, zmiana parametrów lub usunięcie z innego wątku albo
+                    ' programu następuje w całości przed nim albo jest już odrzucane. Definicja jest czytana dopiero potem.
+                    If Not _magazyn.SprobujZmienicStan(nastepne.Id, AddressOf RegulyStanuKolejki.CzyMoznaUruchomic,
+                                                       StanZadaniaKolejki.Sprawdzanie, KomunikatSprawdzania) Then Continue While
                     Dim aktualne = _magazyn.Pobierz(nastepne.Id)
-                    If aktualne Is Nothing OrElse aktualne.Stan <> StanZadaniaKolejki.Oczekuje Then
-                        Continue While
-                    End If
                     stanKoncowy = WykonajPojedynczeZadanie(aktualne, ctsZadania.Token)
                 Finally
                     SyncLock _blokadaSterowania
@@ -359,7 +383,7 @@ Public NotInheritable Class WykonawcaKolejki
         Dim blokady As WynikWieluBlokadZasobow = Nothing
 
         Try
-            UstawStan(zadanie.Id, StanZadaniaKolejki.Sprawdzanie, 0, "Sprawdzanie konfiguracji i zasobów...")
+            ZglosPostep(zadanie.Id, StanZadaniaKolejki.Sprawdzanie, 0, KomunikatSprawdzania)
 
             Dim walidacja = WalidacjaZadaniaKolejki.Waliduj(zadanie, tylkoWydaniePierwsze:=False)
             If walidacja.CzyPoprawne Then
@@ -434,29 +458,6 @@ Public NotInheritable Class WykonawcaKolejki
                 wymaganiaBlokad.Add((folderWyniku, TrybBlokadyZasobu.Wylaczny))
             End If
 
-            ' 4B.2: Wielowoluminowa kontrola wolnego miejsca przed uruchomieniem zadania.
-            If DostawcaWolnegoMiejsca IsNot Nothing Then
-                Dim szacSeg As Long = 0
-                For Each pobranie In pobrania
-                    Dim s = PrzygotowanieZadania.UtworzSiatke(pobranie.Obszar)
-                    If s.Poprawna Then szacSeg += CLng(Math.Min(Integer.MaxValue, s.LiczbaSegmentow)) * 131072L
-                Next
-                Dim szacWynik As Long = If(zawieraEksport, Math.Max(1048576L, szacSeg), 0L)
-                Dim prognoza = PrognozaMiejsca.Oblicz(
-                    New ZadanieZapotrzebowaniaMiejsca With {
-                        .FolderSesji = folderSesji,
-                        .SciezkaPlikuWynikowego = If(zawieraEksport, Path.GetFullPath(zadanie.Eksport.PlikDocelowy), ""),
-                        .NoweSegmentyBajty = szacSeg,
-                        .PlikWynikowyBajty = szacWynik,
-                        .PlikiRoboczeBajty = szacWynik \ 2
-                    }, DostawcaWolnegoMiejsca)
-                Dim niedobor = prognoza.FirstOrDefault(Function(w) w.CzyNiedobor)
-                If niedobor IsNot Nothing Then
-                    Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji,
-                                        $"Brak wystarczającego wolnego miejsca na dysku {niedobor.KorzenWoluminu} ({niedobor.Opis}).")
-                End If
-            End If
-
             blokady = BlokadyZasobow.SprobujUzyskacWiele(wymaganiaBlokad)
             If Not blokady.CzySukces Then
                 Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, blokady.Opis)
@@ -471,11 +472,38 @@ Public NotInheritable Class WykonawcaKolejki
                 Next
             End If
 
+            ' 4B.2: Wielowoluminowa kontrola wolnego miejsca przed uruchomieniem zadania.
+            If DostawcaWolnegoMiejsca IsNot Nothing Then
+                ' Liczą się tylko brakujące segmenty z planu obszaru. Dawniej wznowienie prawie gotowej mapy albo mapa z wąskim
+                ' obrysem potrzebowały miejsca na cały prostokąt i zadanie nie dawało się uruchomić.
+                Dim noweSegmenty As Long = 0, wszystkieSegmenty As Long = 0
+                For Each pobranie In pobrania
+                    Dim raportMiejsca = PrzygotowanieZadania.SprawdzKompletnosc(pobranie)
+                    noweSegmenty += raportMiejsca.Brakujace
+                    wszystkieSegmenty += raportMiejsca.Wymagane
+                Next
+                Dim szacWynik As Long = If(zawieraEksport, Math.Max(1048576L, wszystkieSegmenty * SzacowanyRozmiarSegmentu), 0L)
+                Dim prognoza = PrognozaMiejsca.Oblicz(
+                    New ZadanieZapotrzebowaniaMiejsca With {
+                        .FolderSesji = folderSesji,
+                        .SciezkaPlikuWynikowego = If(zawieraEksport, Path.GetFullPath(zadanie.Eksport.PlikDocelowy), ""),
+                        .NoweSegmentyBajty = noweSegmenty * SzacowanyRozmiarSegmentu,
+                        .PlikWynikowyBajty = szacWynik,
+                        .PlikiRoboczeBajty = szacWynik \ 2
+                    }, DostawcaWolnegoMiejsca)
+                Dim niedobor = prognoza.FirstOrDefault(Function(w) w.CzyNiedobor)
+                If niedobor IsNot Nothing Then
+                    Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji,
+                                        $"Brak wystarczającego wolnego miejsca na dysku {niedobor.KorzenWoluminu} ({niedobor.Opis}).")
+                End If
+            End If
+
             For nr = 0 To pobrania.Count - 1
                 Dim indeks = nr
                 UstawStan(zadanie.Id, StanZadaniaKolejki.Pobieranie, indeks * 100 \ pobrania.Count,
                           If(pobrania.Count > 1, $"Pobieranie segmentów stopnia {indeks + 1} z {pobrania.Count}...", "Pobieranie segmentów..."))
-                Dim postepPob = New Progress(Of PostepPobierania)(
+                ' Progress(Of T) przekazywałby zdarzenia do puli wątków i spóźniony postęp zastępowałby w oknie stan końcowy.
+                Dim postepPob = New PostepBezposredni(Of PostepPobierania)(
                     Sub(p)
                         Dim proc = If(p.Wszystkie > 0, CInt(Math.Min(100, p.Pobrane * 100L \ p.Wszystkie)), 0)
                         proc = (indeks * 100 + proc) \ pobrania.Count
@@ -508,6 +536,10 @@ Public NotInheritable Class WykonawcaKolejki
 
             If zawieraEksport Then
                 UstawStan(zadanie.Id, StanZadaniaKolejki.Kontrola, 0, "Kontrola kompletności przed eksportem...")
+                If Not zawieraPobieranie Then
+                    Dim konfliktSesji = PrzygotowanieZadania.KonfliktSiatkiSesji(zadanie)
+                    If konfliktSesji <> "" Then Return ZakonczProbe(zadanie.Id, startUtc, StanZadaniaKolejki.WymagaDecyzji, konfliktSesji)
+                End If
                 If zadanie.Eksport.TrybWykonania = RodzajWykonaniaEksportu.Standardowy Then
                     Dim raport = PrzygotowanieZadania.SprawdzKompletnosc(zadanie)
                     If raport.Brakujace > 0 Then
@@ -529,7 +561,7 @@ Public NotInheritable Class WykonawcaKolejki
                 End If
 
                 UstawStan(zadanie.Id, StanZadaniaKolejki.Eksport, 0, "Trwa eksport mapy...")
-                Dim postep = New Progress(Of Integer)(
+                Dim postep = New PostepBezposredni(Of Integer)(
                     Sub(procent)
                         ZglosPostep(zadanie.Id, StanZadaniaKolejki.Eksport, Math.Max(0, Math.Min(100, procent)), "Trwa eksport mapy...")
                     End Sub)

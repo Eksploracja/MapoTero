@@ -990,6 +990,8 @@ Public Class FormEksport
 
     Private Sub DodajEksportDoKolejki(sender As Object, e As EventArgs)
         If _sesja Is Nothing Then Exit Sub
+        Dim kolejka = KolejkaSesjiService.SprobujOtworzyc(Me)
+        If kolejka Is Nothing Then Exit Sub
         Dim z = UtworzZadanie()
         Dim conf As KonfiguracjaSesji
         Try
@@ -1038,7 +1040,7 @@ Public Class FormEksport
         }
         Using dlg As New FormDodajZadanie(def, trybEdycjiNazwy:=False)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
-                KolejkaSesjiService.Instancja.DodajZadanie(dlg.Zadanie)
+                kolejka.DodajZadanie(dlg.Zadanie)
                 Komunikat("Dodano eksport do kolejki zadań: " & dlg.Zadanie.Nazwa, Color.DarkGreen)
             End If
         End Using

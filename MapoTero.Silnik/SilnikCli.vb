@@ -328,7 +328,9 @@ Public NotInheritable Class SilnikCli
             Return KodWyjsciaCli.BledneArgumenty
         End If
 
-        Dim tymczBaza = Path.Combine(Path.GetTempPath(), $"mapotero_cli_seria_{Guid.NewGuid():N}.sqlite")
+        'własny podfolder, bo wykonawca blokuje cały folder bazy - w samym %TEMP% druga seria uruchomiona równolegle była odrzucana
+        Dim folderKolejki = Path.Combine(Path.GetTempPath(), $"mapotero_cli_seria_{Guid.NewGuid():N}")
+        Dim tymczBaza = Path.Combine(folderKolejki, "kolejka.sqlite")
         Try
             Dim magazyn As New MagazynKolejki(tymczBaza)
             For Each z In zadania
@@ -350,7 +352,7 @@ Public NotInheritable Class SilnikCli
                 AddHandler wykonawca.PostepZmieniony, Sub(s, ev) Console.WriteLine($"[{ev.Stan}] {ev.ProcentZadania}% {ev.Komunikat}")
             End If
             Using rejestracja = ct.Register(Sub() wykonawca.Wstrzymaj(TrybZatrzymaniaKolejki.PrzerwijIWstrzymaj))
-                Dim podsumowanie = Await wykonawca.UruchomAsync().ConfigureAwait(False)
+                Dim podsumowanie = Await wykonawca.UruchomAsync(ct).ConfigureAwait(False)
                 If ct.IsCancellationRequested Then Return KodWyjsciaCli.AnulowanoPrzezUzytkownika
                 If podsumowanie.Bledy > 0 OrElse podsumowanie.WymagajaDecyzji > 0 Then
                     Console.Error.WriteLine($"Seria zakończona częściowo: gotowe={podsumowanie.Gotowe}, błędy={podsumowanie.Bledy}, wymaga decyzji={podsumowanie.WymagajaDecyzji}.")
@@ -360,7 +362,7 @@ Public NotInheritable Class SilnikCli
             End Using
         Finally
             Try
-                If File.Exists(tymczBaza) Then File.Delete(tymczBaza)
+                If Directory.Exists(folderKolejki) Then Directory.Delete(folderKolejki, recursive:=True)
             Catch
             End Try
         End Try

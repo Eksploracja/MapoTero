@@ -3046,7 +3046,9 @@ Public Class FormKreatorMapy
                             "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Exit Sub
         End If
-        KolejkaSesjiService.Instancja.DodajZadanie(def)
+        Dim kolejka = KolejkaSesjiService.SprobujOtworzyc(Me)
+        If kolejka Is Nothing Then Exit Sub
+        kolejka.DodajZadanie(def)
         MessageBox.Show(Me, $"Dodano zadanie '{def.Nazwa}' do kolejki zadań.", "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Information)
     End Sub
 

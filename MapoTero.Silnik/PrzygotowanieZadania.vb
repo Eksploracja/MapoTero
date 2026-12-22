@@ -245,6 +245,35 @@ Public NotInheritable Class PrzygotowanieZadania
         Return ""
     End Function
 
+    ''' <summary>
+    ''' Przed samym eksportem: sprawdza, czy foldery sesji nadal zawierają mapę o siatce i układzie z zadania. Po dodaniu zadania
+    ''' użytkownik mógł pobrać do folderu inną mapę, a pliki segmentów mają te same nazwy, więc eksport umieściłby ją w złym
+    ''' miejscu. Folder bez conf.txt nie jest sprawdzany. Pusty tekst - można eksportować.
+    ''' </summary>
+    Public Shared Function KonfliktSiatkiSesji(zadanie As DefinicjaZadaniaKolejki) As String
+        For Each sesja In UtworzListePobran(zadanie)
+            Dim plikConf = Path.Combine(sesja.FolderSesji, "conf.txt")
+            If Not File.Exists(plikConf) Then Continue For
+            Dim conf As KonfiguracjaSesji
+            Try
+                conf = KonfiguracjaSesji.Wczytaj(plikConf, NarzedziaTekstu.KodowanieSystemowe())
+            Catch ex As Exception
+                Return $"Nie można odczytać pliku conf.txt w folderze sesji {sesja.FolderSesji}: {OpisBledu.Z(ex)}"
+            End Try
+            Dim a = UtworzSiatke(sesja.Obszar), b = conf.SiatkaSesji()
+            'zadania CAD i atlasu mogą nie mieć własnego obszaru - biorą siatkę wprost z conf.txt
+            If Not a.Poprawna Then Continue For
+            Dim tolerancja = a.RozmiarPiksela * 0.01
+            If conf.UkladEpsg <> sesja.Obszar.KodEpsg OrElse a.BokSegmentuPx <> b.BokSegmentuPx OrElse
+               a.LiczbaKolumn <> b.LiczbaKolumn OrElse a.LiczbaWierszy <> b.LiczbaWierszy OrElse
+               Math.Abs(a.RozmiarPiksela - b.RozmiarPiksela) > a.RozmiarPiksela * 0.000001 OrElse
+               Math.Abs(a.Obszar.XDol - b.Obszar.XDol) > tolerancja OrElse Math.Abs(a.Obszar.YLewy - b.Obszar.YLewy) > tolerancja Then
+                Return $"Folder sesji {sesja.FolderSesji} zawiera teraz inną mapę niż w chwili dodania zadania (inny obszar, skala lub układ). Dodaj eksport ponownie."
+            End If
+        Next
+        Return ""
+    End Function
+
     Public Shared Function SprawdzKompletnosc(zadanie As DefinicjaZadaniaKolejki) As RaportKompletnosciSesji
         If zadanie Is Nothing Then Throw New ArgumentNullException(NameOf(zadanie))
         Dim uklad = UkladWspolrzednych.ZKodu(zadanie.Obszar.KodEpsg)

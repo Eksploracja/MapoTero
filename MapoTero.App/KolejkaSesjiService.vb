@@ -10,7 +10,9 @@ Imports System
 Imports System.Collections.Generic
 Imports System.Diagnostics
 Imports System.Linq
+Imports System.Threading
 Imports System.Threading.Tasks
+Imports System.Windows.Forms
 Imports MapoTero.Core
 
 ''' <summary>
@@ -18,7 +20,8 @@ Imports MapoTero.Core
 ''' </summary>
 Friend NotInheritable Class KolejkaSesjiService
 
-    Private Shared ReadOnly _leniwca As New Lazy(Of KolejkaSesjiService)(Function() New KolejkaSesjiService())
+    ' PublicationOnly nie zapamiętuje wyjątku: po chwilowym błędzie dostępu do bazy następna próba może się udać bez restartu programu.
+    Private Shared ReadOnly _leniwca As New Lazy(Of KolejkaSesjiService)(Function() New KolejkaSesjiService(), LazyThreadSafetyMode.PublicationOnly)
     Private ReadOnly _magazyn As MagazynKolejki
     Private ReadOnly _wykonawca As WykonawcaKolejki
     Private _ostatniRaport As RaportZbiorczyKolejki
@@ -29,9 +32,22 @@ Friend NotInheritable Class KolejkaSesjiService
         End Get
     End Property
 
+    ''' <summary>Kolejka zadań albo Nothing, gdy jej pliku nie da się otworzyć (użytkownik widzi wtedy powód).</summary>
+    Public Shared Function SprobujOtworzyc(okno As IWin32Window) As KolejkaSesjiService
+        Try
+            Return Instancja
+        Catch ex As Exception
+            MessageBox.Show(okno, "Nie można otworzyć kolejki zadań." & Environment.NewLine & Environment.NewLine & OpisBledu.Z(ex),
+                            "Kolejka zadań", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return Nothing
+        End Try
+    End Function
+
     Public Event KolejkaZmieniona As EventHandler
     Public Event PostepZmieniony As EventHandler(Of PostepKolejkiEventArgs)
     Public Event PrzebiegZakonczony As EventHandler(Of RaportZbiorczyKolejki)
+    ''' <summary>Przebieg zakończył się wyjątkiem, więc nie ma raportu.</summary>
+    Public Event PrzebiegNieudany As EventHandler
 
     Private Sub New()
         If String.IsNullOrWhiteSpace(Program.FolderDanych) Then Program.UstalFolderyProgramu()
@@ -89,17 +105,17 @@ Friend NotInheritable Class KolejkaSesjiService
         RaiseEvent KolejkaZmieniona(Me, EventArgs.Empty)
     End Sub
 
-    Public Sub ZaktualizujZadanie(zadanie As DefinicjaZadaniaKolejki)
-        _magazyn.Zaktualizuj(zadanie)
+    ''' <summary>False - zadanie zostało w międzyczasie uruchomione, ukończone lub usunięte i zmian nie zapisano.</summary>
+    Public Function ZaktualizujZadanie(zadanie As DefinicjaZadaniaKolejki) As Boolean
+        Dim ok = _magazyn.Zaktualizuj(zadanie)
         RaiseEvent KolejkaZmieniona(Me, EventArgs.Empty)
-    End Sub
+        Return ok
+    End Function
 
     Public Sub UsunZadanie(idZadania As String)
-        Dim aktualne = _magazyn.Pobierz(idZadania)
-        If aktualne IsNot Nothing AndAlso RegulyStanuKolejki.CzyAktywne(aktualne.Stan) Then
+        If Not _magazyn.Usun(idZadania) AndAlso _magazyn.Pobierz(idZadania) IsNot Nothing Then
             Throw New InvalidOperationException("Nie można usunąć zadania, które jest aktualnie wykonywane.")
         End If
-        _magazyn.Usun(idZadania)
         RaiseEvent KolejkaZmieniona(Me, EventArgs.Empty)
     End Sub
 
@@ -113,10 +129,8 @@ Friend NotInheritable Class KolejkaSesjiService
         Dim zadania = _magazyn.PobierzWszystkie()
         Dim licznik = 0
         For Each z In zadania
-            If RegulyStanuKolejki.CzyMoznaPonowic(z.Stan) OrElse z.Stan = StanZadaniaKolejki.Wstrzymane Then
-                _magazyn.ZmienStan(z.Id, StanZadaniaKolejki.Oczekuje, "Przygotowane do ponowienia.")
-                licznik += 1
-            End If
+            If _magazyn.SprobujZmienicStan(z.Id, Function(s) RegulyStanuKolejki.CzyMoznaPonowic(s) OrElse s = StanZadaniaKolejki.Wstrzymane,
+                                           StanZadaniaKolejki.Oczekuje, "Przygotowane do ponowienia.") Then licznik += 1
         Next
         If licznik > 0 Then RaiseEvent KolejkaZmieniona(Me, EventArgs.Empty)
         Return licznik
@@ -137,17 +151,7 @@ Friend NotInheritable Class KolejkaSesjiService
         If cel < 0 OrElse cel >= lista.Count Then Return False
 
         If Not ZaleznosciZadan.CzyMoznaPrzesunac(lista, idZadania, cel) Then Return False
-        Dim biezace = lista(indeks)
-        Dim sasiad = lista(cel)
-        If Not RegulyStanuKolejki.CzyMoznaZmienicKolejnosc(sasiad.Stan) Then
-            Return False
-        End If
-
-        Dim tymczasowa = biezace.Kolejnosc
-        biezace.Kolejnosc = sasiad.Kolejnosc
-        sasiad.Kolejnosc = tymczasowa
-        _magazyn.Zaktualizuj(biezace)
-        _magazyn.Zaktualizuj(sasiad)
+        If Not _magazyn.ZamienKolejnosc(idZadania, lista(cel).Id) Then Return False
         RaiseEvent KolejkaZmieniona(Me, EventArgs.Empty)
         Return True
     End Function
@@ -163,6 +167,15 @@ Friend NotInheritable Class KolejkaSesjiService
             Dim zadaniePrzebiegu = _wykonawca.UruchomAsync()
             RaiseEvent KolejkaZmieniona(Me, EventArgs.Empty)
             Await zadaniePrzebiegu
+        Catch
+            ' Bez tych zdarzeń okno kolejki nadal pokazywałoby pracę, a zamykanie programu czekałoby na raport.
+            RaiseEvent PrzebiegNieudany(Me, EventArgs.Empty)
+            Try
+                RaiseEvent KolejkaZmieniona(Me, EventArgs.Empty)
+            Catch exOdswiezania As Exception
+                ' Lista też czyta bazę kolejki; użytkownik ma zobaczyć pierwotny błąd.
+            End Try
+            Throw
         Finally
             stoper.Stop()
         End Try
