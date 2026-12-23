@@ -1,13 +1,13 @@
 ---
 title: Scalanie segmentów
 nav_order: 11
-description: "Złączenie pobranych segmentów w jeden duży arkusz GeoTIFF, JPEG lub PNG z plikami kalibracji (format Arkusz w oknie Eksport mapy)."
+description: "Złączenie pobranych segmentów w jeden duży arkusz GeoTIFF, GeoPDF, JPEG lub PNG z plikami kalibracji (format Arkusz w oknie Eksport mapy)."
 ---
 
 # Scalanie segmentów
 {: .no_toc }
 
-Złączenie pobranych segmentów w jeden duży arkusz GeoTIFF, JPEG lub PNG z plikami kalibracji (format *Arkusz* w oknie *Eksport mapy*).
+Złączenie pobranych segmentów w jeden duży arkusz GeoTIFF, GeoPDF, JPEG lub PNG z plikami kalibracji (format *Arkusz* w oknie *Eksport mapy*).
 {: .fs-5 .fw-300 }
 
 **Gdzie w programie:** menu *Eksport > Zapisz jako jeden arkusz (GeoTIFF, JPEG, PNG)…* (<kbd>Ctrl</kbd>+<kbd>L</kbd>) albo okno *Eksport mapy* (<kbd>Ctrl</kbd>+<kbd>E</kbd>) z wybranym formatem *Arkusz*<br>
@@ -57,6 +57,7 @@ Jeśli sesja była pobierana wzdłuż trasy (korytarz GPX/KML), brak segmentów 
 |---|---|---|
 | **GeoTIFF (bezstratny)** | QGIS, ArcGIS, Global Mapper, archiwum bez utraty jakości | kompresja Deflate, wbudowana georeferencja, może zachować przezroczyste tło, automatyczny BigTIFF powyżej 4 GB |
 | **GeoTIFF (kompresja JPEG)** *(domyślny)* | mniejsze pliki GeoTIFF dla ortofotomap, Avenza Maps | wbudowana georeferencja, kompresja stratna (pole *Jakość JPEG*), białe tło zamiast przezroczystości |
+| **GeoPDF (ISO 32000)** | Avenza Maps, QGIS, wygodne udostępnianie i druk pojedynczego arkusza | plik `%PDF-1.7` z osadzoną georeferencją układu współrzędnych i zasięgu (zob. [GeoPDF](../eksport/formaty/#geopdf-iso-32000)) |
 | **JPEG** | szybki podgląd, programy CAD (z plikiem `.jpgw`), zdjęcia | maksymalny bok obrazu **65 500 px**, białe tło zamiast przezroczystości |
 | **PNG** | nakładki, mapy z przezroczystym tłem do grafiki lub CAD | bezstratny, może zachować przezroczystość, wymaga pliku kalibracji obok obrazu (`.pngw`, `.map` lub `.tab`) |
 
@@ -82,7 +83,7 @@ jeśli arkusz ma wstawiać program CAD bez obsługi GeoTIFF.
 
 ## Atlas PDF do druku
 
-Aby przygotować wielostronicowy wydruk z pobranej sesji, wybierz *Eksport > Atlas PDF do druku…*. Atlas jest dostępny również z okna eksportu arkusza oraz z szybkiego kreatora. Wybierz format papieru, skalę i ewentualną zakładkę, a w podglądzie sprawdź skorowidz oraz poszczególne arkusze. Możesz dodać opisy, podziałkę, siatkę współrzędnych lub heksagonalną, ramkę i inne pobrane warstwy z korektą obrazu. Dla trasy arkusze obracają się zgodnie z jej przebiegiem. Drukuj gotowy PDF w rozmiarze rzeczywistym (100%).
+Aby przygotować wielostronicowy wydruk z pobranej sesji, wybierz *Eksport > Atlas PDF do druku…*. Atlas jest dostępny również z okna eksportu arkusza oraz z szybkiego kreatora. Wybierz format papieru, skalę i ewentualną zakładkę, a w podglądzie sprawdź skorowidz oraz poszczególne arkusze. Możesz dodać opisy, podziałkę, siatkę współrzędnych lub heksagonalną, ramkę i inne pobrane warstwy z korektą obrazu. Przycisk **Nakładki wektorowe…** pozwala wypalić na arkuszach własne pliki GPX, KML, KMZ, GeoJSON, GeoPackage oraz notatki (zob. [Nakładki wektorowe](../eksport/nakladki-wektorowe/)). Każdy wygenerowany plik zapisuje georeferencję **GeoPDF (ISO 32000)** dla wszystkich arkuszy (w tym obróconych wzdłuż trasy) oraz strony skorowidza, dzięki czemu otworzysz go ze współrzędnymi w **Avenza Maps** i **QGIS**. Dla trasy arkusze obracają się zgodnie z jej przebiegiem. Drukuj gotowy PDF w rozmiarze rzeczywistym (100%).
 
 Podgląd atlasu przed pobraniem mapy topograficznej WMTS może różnić się skalą od końcowego pliku; program wyświetla wtedy ostrzeżenie. Podczas zapisu <kbd>Esc</kbd>, **Anuluj** i zamknięcie okna pytają o potwierdzenie przerwania.
 

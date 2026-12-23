@@ -10,7 +10,7 @@ description: "Lokalna biblioteka pobranych sesji i gotowych map, mapa zasięgów
 Okno *Moje mapy* zbiera w jednym miejscu pobrane sesje, gotowe pliki eksportów i informacje o zajętym miejscu na dysku. Pozwala wyszukiwać mapy po nazwie lub warstwie, obejrzeć ich zasięgi na jednej mapie oraz bezpiecznie wyczyścić bufory tymczasowe.
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** menu *Moje mapy > Moje mapy…* oraz *Moje mapy > Miejsce na dysku…* (skrót do zakładki dysku). Także menu *Zmień ▾ > Znajdź moje mapy w tym obszarze…* w karcie *Obszar pobierania*.  
+**Gdzie w programie:** menu *Narzędzia > Moje mapy…* oraz *Narzędzia > Miejsce na dysku…* (skrót do zakładki dysku). Także menu *Zmień ▾ > Znajdź moje mapy w tym obszarze…* w karcie *Obszar pobierania*.  
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -22,7 +22,7 @@ Okno *Moje mapy* zbiera w jednym miejscu pobrane sesje, gotowe pliki eksportów 
 
 ## Najkrótsza droga
 
-1. Otwórz menu *Moje mapy > Moje mapy…*.
+1. Otwórz menu *Narzędzia > Moje mapy…*.
 2. Przy pierwszym uruchomieniu program indeksuje folder pobrań i zapisuje lokalny indeks w pliku SQLite.
 3. Na liście **Biblioteka** wyszukaj mapę po nazwie albo warstwie. Możesz też przełączyć się na zakładkę **Mapa zasięgów** i kliknąć obrys interesującego Cię terenu.
 4. Dwuklik wiersza lub obrysu otwiera wybraną mapę albo wczytuje jej sesję do okna głównego.
@@ -30,6 +30,10 @@ Okno *Moje mapy* zbiera w jednym miejscu pobrane sesje, gotowe pliki eksportów 
 ---
 
 ## Zakładka Biblioteka
+
+![Okno Moje mapy — zakładka Biblioteka]({{ '/pomoc/obrazy/18-moje-mapy.png' | relative_url }}){: loading="lazy" width="1046" height="693"}
+
+*Rysunek 1. Okno Moje mapy z listą zaindeksowanych sesji i gotowych map oraz przełącznikami widoków.*
 
 Zakładka pokazuje wszystkie odnalezione sesje pobierania (foldery z plikiem `conf.txt`) oraz gotowe pliki map (`MBTiles`, `GeoPackage`, `GeoTIFF`, `SQLiteDB`, `KMZ`, `JNX`, `OruxMaps`, `PDF`).
 

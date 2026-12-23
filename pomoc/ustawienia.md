@@ -22,7 +22,7 @@ Wszystkie opcje okna *Ustawienia*: co robi każda, jaka jest wartość domyślna
 
 ## Jak działa okno
 
-![Okno Ustawienia z ponumerowanymi grupami opcji]({{ '/pomoc/obrazy/07-ustawienia.png' | relative_url }}){: loading="lazy" width="782" height="458"}
+![Okno Ustawienia z ponumerowanymi grupami opcji]({{ '/pomoc/obrazy/07-ustawienia.png' | relative_url }}){: loading="lazy" width="830" height="454"}
 
 *Rysunek 1. Okno Ustawienia programu MapoTero z ponumerowanymi grupami opcji.*
 

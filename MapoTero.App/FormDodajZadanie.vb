@@ -95,15 +95,28 @@ Friend NotInheritable Class FormDodajZadanie
         panelPlik.Controls.Add(_btnPrzegladaj, 1, 0)
         uklad.Controls.Add(panelPlik, 0, 5)
 
+        Dim pasekDolny As New TableLayoutPanel() With {.Dock = DockStyle.Bottom, .ColumnCount = 2, .RowCount = 1, .AutoSize = True, .Padding = New Padding(0, 10, 0, 0)}
+        pasekDolny.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+        pasekDolny.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+        Dim btnPomoc As New Button() With {.Name = "btnPomoc", .Text = "Pomoc", .AutoSize = True, .Anchor = AnchorStyles.Left}
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.Kolejka)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.Kolejka)
+                                End If
+                            End Sub
         Dim panelPrzyciskow As New FlowLayoutPanel() With {
-            .Dock = DockStyle.Bottom,
+            .Dock = DockStyle.Fill,
             .FlowDirection = FlowDirection.RightToLeft,
-            .AutoSize = True,
-            .Padding = New Padding(0, 10, 0, 0)
+            .AutoSize = True
         }
         panelPrzyciskow.Controls.Add(_btnAnuluj)
         panelPrzyciskow.Controls.Add(_btnZapisz)
-        uklad.Controls.Add(panelPrzyciskow, 0, 7)
+        pasekDolny.Controls.Add(btnPomoc, 0, 0)
+        pasekDolny.Controls.Add(panelPrzyciskow, 1, 0)
+        uklad.Controls.Add(pasekDolny, 0, 7)
 
         Controls.Add(uklad)
         AcceptButton = _btnZapisz

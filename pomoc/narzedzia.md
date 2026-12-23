@@ -1,13 +1,13 @@
 ---
 title: Narzędzia dodatkowe
 nav_order: 16
-description: "Szybki kreator mapy, wyszukiwarka działek i miejscowości ULDK, transfer Wi-Fi z kodem QR, konwertery OziExplorer i GeoTIFF, profil wysokościowy NMT oraz…"
+description: "Szybki kreator mapy, wyszukiwarka działek i miejscowości ULDK, historyczne ortofotomapy, transfer Wi-Fi z kodem QR, konwertery OziExplorer i GeoTIFF, profil…"
 ---
 
 # Narzędzia dodatkowe
 {: .no_toc }
 
-Szybki kreator mapy, wyszukiwarka działek i miejscowości ULDK, transfer Wi-Fi z kodem QR, konwertery OziExplorer i GeoTIFF, profil wysokościowy NMT oraz korekta obrazów i podgląd Garmin MIP.
+Szybki kreator mapy, wyszukiwarka działek i miejscowości ULDK, historyczne ortofotomapy (Geoportal), transfer Wi-Fi z kodem QR, konwertery OziExplorer i GeoTIFF, profil wysokościowy NMT oraz korekta obrazów i podgląd Garmin MIP.
 {: .fs-5 .fw-300 }
 
 **Gdzie w programie:** menu *Narzędzia*  
@@ -33,13 +33,13 @@ Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręc
    * **Systemy GIS i aplikacje mobilne (QGIS, QField, Avenza Maps):** arkusz GeoTIFF w układzie PL-1992 (albo baza kafelkowa GeoPackage `.gpkg`),
    * **Projekt CAD (AutoCAD, ZWCAD, BricsCAD):** podkład rastrowy w wybranym pasie PL-2000 (strefy 5–8) lub PL-1992 ze skryptem wpasowania (`.scr`).
 2. **Obszar:** wskaż interesujący Cię teren:
-   * Prostokąt zaznaczony bezpośrednio na mapie (jeśli zaznaczyłeś obszar przed otwarciem kreatora, sprawdź i potwierdź przejęty zasięg; możesz też zmienić jego granice),
+   * Prostokąt zaznaczony bezpośrednio na mapie (jeśli wczytano poprzedni obszar lub zaznaczyłeś go przed otwarciem kreatora, mapa pokazuje Polskę do czasu potwierdzenia przyciskiem **Użyj obszaru z okna głównego**; możesz też zaznaczyć nowy obszar),
    * Miejscowość, adres, współrzędne (WGS84, PL-1992 lub PL-2000) albo działka ewidencyjna z promieniem (w km) lub prostokątem według granic z rejestru ULDK GUGiK (z bezpiecznym marginesem),
    * Pas wzdłuż trasy wycieczki (plik GPX, KML, KMZ albo wektor GeoPackage `.gpkg` wybrany przyciskiem lub przeciągnięty na okno). Przycisk **Profil…** pozwala od razu obejrzeć profil wysokościowy wczytanego śladu.
 3. **Szablon:** wybierz gotową kompozycję dopasowaną do celu i aktywności:
    * **Szlaki piesze (GUGiK):** mapa topograficzna GUGiK z cieniowaniem rzeźby terenu i szlakami pieszymi,
    * **Góry i pogranicze:** OpenTopoMap z warstwicami i cieniowaniem, także po czeskiej i słowackiej stronie granicy,
-   * **Trasy rowerowe i MTB:** sieć szlaków rowerowych na podkładzie OSMapa z cieniowaniem rzeźby terenu,
+   * **Rower i MTB:** sieć szlaków rowerowych na podkładzie OSMapa z cieniowaniem rzeźby terenu — możesz osobno zaznaczyć **Trasy rowerowe** oraz **Trasy MTB** (przy największym oddaleniu plik zawiera samą topografię GUGiK),
    * **Dziedzictwo kulturowe:** rzeźba terenu LiDAR z prześwitującą mapą topograficzną i zabytkami Narodowego Instytutu Dziedzictwa (rejestr i ewidencja zabytków nieruchomych oraz stanowisk archeologicznych),
    * **Mapy WIG 1918–1939:** archiwalne arkusze Wojskowego Instytutu Geograficznego uzupełnione mapami 1:25 000 tam, gdzie brakuje arkuszy WIG,
    * **Mapy niemieckie do 1945:** *Messtischblatt* 1:25 000 i *Karte des Deutschen Reiches* 1:100 000,
@@ -47,9 +47,9 @@ Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręc
    * **Moje warstwy z okna głównego:** kompozycja wybrana aktualnie w oknie głównym programu.
    * Suwaki w panelu po prawej regulują krycie warstw (np. cieniowania i szlaków), przycisk **Mikser warstw…** otwiera pełny mikser, a przycisk **Zapisz jako szablon…** utrwala własny zestaw na liście szablonów (**Usuń szablon** go usuwa).
 4. **Zapis:** sprawdzenie szacunków i generowanie mapy:
-   * Wybierasz szczegółowość mapy, strukturę pliku (wielopoziomowa piramida powiększeń albo pojedynczy raster), nazwę mapy i folder docelowy w osobnych polach oraz opcje zaawansowane (korektę obrazu, własny zakres powiększeń, rozmiar piksela, układ CAD, podział KMZ na tomy, a dla formatów wieloskalowych przycisk **Dodaj skale…** / **Ustawienia skal…** oraz **Zakresy powiększeń i warstwy…**),
+   * Wybierasz szczegółowość mapy, strukturę pliku (wielopoziomowa piramida powiększeń albo pojedynczy raster), nazwę mapy i folder docelowy w osobnych polach oraz opcje zaawansowane (korektę obrazu, własny zakres powiększeń, rozmiar piksela, układ CAD, siatkę współrzędnych i heksagonalną, podział KMZ na tomy, a dla formatów wieloskalowych przycisk **Dodaj skale…** / **Ustawienia skal…** oraz **Zakresy powiększeń i warstwy…**),
    * Program szacuje liczbę segmentów, rozmiar i czas,
-   * Kliknięcie **Generuj mapę** pobiera dane i zapisuje wynik z szacowanym czasem do końca, a po ukończeniu udostępnia przyciski **Pokaż w folderze** oraz **Przejdź do mapy w oknie głównym**.
+   * Kliknięcie **Generuj mapę** pobiera dane i zapisuje wynik z szacowanym czasem do końca, a po ukończeniu udostępnia przyciski **Pokaż w folderze**, **Podgląd mapy** (dla zapisanego MBTiles, bez internetu) oraz **Przejdź do mapy w oknie głównym**.
 
 W kroku wyboru stylu **Wybierz w oknie…** przy stylu *Moje warstwy z okna głównego* pozwala zmienić zestaw w oknie głównym. Podczas zaznaczania tam obszaru zakończ pracę przyciskiem **Gotowe**, zanim rozpoczniesz pobieranie lub zmienisz sesję. W krokach 2–4 zamknięcie kreatora klawiszem <kbd>Esc</kbd> albo krzyżykiem wymaga potwierdzenia; <kbd>Esc</kbd> w polu wyszukiwania czyści tekst.
 
@@ -69,7 +69,7 @@ Formaty MBTiles, GeoPackage, SQLiteDB i JNX mogą być tworzone jako **mapy wiel
 
 ![Wyszukiwarka miejscowości i działek katastralnych ULDK]({{ '/pomoc/obrazy/16-szukaj-dzialki.png' | relative_url }}){: loading="lazy" width="562" height="454"}
 
-*Rysunek 2. Okno zintegrowanej wyszukiwarki miejscowości, adresów i działek ewidencyjnych ULDK.*
+*Rysunek 1. Okno zintegrowanej wyszukiwarki miejscowości, adresów i działek ewidencyjnych ULDK.*
 
 Wyszukiwarka pozwala szybko ustawić mapę i siatkę pobierania na miejscowości, adresie (Nominatim), współrzędnych (WGS84, PL-1992, PL-2000) albo wybranej działce ewidencyjnej ULDK GUGiK (z obrysem działki i regulowanym buforem). Szczegółową instrukcję wyszukiwania i przykłady zapytań opisuje rozdział [Wyszukiwarka miejscowości i działek katastralnych](../obszar/zaznaczanie/#wyszukiwarka-miejscowości-adresów-i-działek-katastralnych).
 
@@ -81,7 +81,7 @@ Wyszukiwarka pozwala szybko ustawić mapę i siatkę pobierania na miejscowości
 
 ![Bezpośredni transfer mapy na telefon przez sieć Wi-Fi i kod QR]({{ '/pomoc/obrazy/16-wyslij-telefon.png' | relative_url }}){: loading="lazy" width="462" height="557"}
 
-*Rysunek 3. Wbudowany serwer Wi-Fi wyświetla kod QR umożliwiający natychmiastowe pobranie mapy na smartfon.*
+*Rysunek 2. Wbudowany serwer Wi-Fi wyświetla kod QR umożliwiający natychmiastowe pobranie mapy na smartfon.*
 
 Narzędzie rozwiązuje problem niewygodnego podłączania kabli USB i wysyłania wielogigabajtowych map do chmury:
 1. Po wygenerowaniu pliku `.mbtiles`, `.gpkg`, `.kmz`, `.tif`, `.sqlitedb` lub `.tar` program uruchamia lekki serwer w lokalnej sieci Wi-Fi i wyświetla na ekranie duży kod QR (własny generator bez zewnętrznych zależności).
@@ -97,7 +97,7 @@ Narzędzie rozwiązuje problem niewygodnego podłączania kabli USB i wysyłania
 
 ![Konwerter kalibrowanych map OziExplorer]({{ '/pomoc/obrazy/16-konwerter-ozi.png' | relative_url }}){: loading="lazy" width="552" height="576"}
 
-*Rysunek 4. Konwerter kalibrowanych map OziExplorer do formatów mobilnych i GPS.*
+*Rysunek 3. Konwerter kalibrowanych map OziExplorer do formatów mobilnych i GPS.*
 
 Narzędzie przetwarza kalibrowane skany papierowych map turystycznych i archiwalnych (pliki `.map` wraz z rastrami JPG, PNG, TIF lub BMP) do nowoczesnych formatów mobilnych: **Garmin BirdsEye (JNX v4)**, **Garmin Custom Maps (KMZ)**, **MBTiles**, **GeoPackage**, **SQLiteDB** oraz **OruxMaps**:
 * **Automatyczna transformacja Datum (elipsoid historycznych):** program automatycznie wykrywa i przelicza historyczne elipsoidy odniesienia do współczesnej WGS84:
@@ -117,7 +117,7 @@ Narzędzie przetwarza kalibrowane skany papierowych map turystycznych i archiwal
 
 ![Okno konwertera map GeoTIFF]({{ '/pomoc/obrazy/16-konwerter-geotiff.png' | relative_url }}){: loading="lazy" width="556" height="457"}
 
-*Rysunek 5. Okno konwersji pliku GeoTIFF do formatów map mobilnych i odbiorników Garmin.*
+*Rysunek 4. Okno konwersji pliku GeoTIFF do formatów map mobilnych i odbiorników Garmin.*
 
 Przekształca pojedynczy plik GeoTIFF (`.tif` lub `.tiff`, na przykład arkusz wyeksportowany wcześniej z MapoTero albo wyrenderowany w QGIS) w gotową mapę mobilną lub paczkę dla odbiornika Garmin:
 
@@ -127,6 +127,23 @@ Przekształca pojedynczy plik GeoTIFF (`.tif` lub `.tiff`, na przykład arkusz w
 
 {: .wskazowka }
 Aby zapisać kafelkowany plik GeoTIFF z wewnętrznymi piramidami powiększeń (Cloud-Optimized GeoTIFF), wybierz w oknie [Eksport mapy]({{ '/pomoc/eksport/' | relative_url }}) format **Arkusz** i zaznacz opcję *piramidy w GeoTIFF*.
+
+---
+
+## Historyczne ortofotomapy (Geoportal)
+
+**Gdzie:** menu *Narzędzia > Historyczne ortofotomapy (Geoportal)…*
+
+![Okno Historyczne ortofotomapy (Geoportal)]({{ '/pomoc/obrazy/16-orto-archiwalne.png' | relative_url }}){: loading="lazy" width="898" height="670"}
+
+*Rysunek 5. Okno Historyczne ortofotomapy (Geoportal) z listą roczników, podglądem i narzędziem porównywania lat.*
+
+Narzędzie sprawdza w skorowidzu WFS GUGiK, z jakich lat dostępne są zdjęcia lotnicze dla wybranego obszaru, pozwala porównać wybrane roczniki na podglądzie i dodać je prosto do listy *Wybrane warstwy* w oknie głównym.
+
+1. **Lista nalotów i pokrycie obszaru:** dla bardzo dużych zasięgów badanie ogranicza się do wycinka `20 × 20 km` wokół środka obszaru. Kolumna **Pokrycie** pokazuje, jaką część zaznaczonego prostokąta obejmują arkusze z danego roku (gdy pokrycie wynosi mniej niż 100%, usługa WMS-T uzupełnia braki najnowszym starszym zdjęciem). Zaznacz pola wyboru przy kilku latach, aby dodać całą serię do wybranych warstw (np. do porównania zmian przez zmianę krycia), albo zaznacz jeden wiersz i kliknij **Dodaj do wybranych warstw**.
+2. **Podgląd i porównywanie lat (Przed / Po):** lista **Zakres** ustawia stałą skalę podglądu (*Cały obszar* z ramką zasięgu, `~300 m`, `~150 m`, `~75 m` albo *Natywny*), dzięki czemu przełączanie lat nie zmienia kadru i korzysta z pamięci podręcznej. Obraz możesz przesuwać lewym przyciskiem myszy i przybliżać przyciskami lupy (**100%**, **200%**, **400%**) lub kółkiem myszy; przycisk **100%** przywraca środek kadru. Kliknij **Przypnij do porównania**, aby utrwalić jeden rocznik, a po wybraniu drugiego przesuwaj suwak podziału (kurtynę) albo przytrzymaj prawy przycisk myszy na podglądzie, by chwilowo zobaczyć przypięty rok.
+3. **Usługi WMS-T i układy współrzędnych:** zdjęcia standardowej rozdzielczości od 1995 r. korzystają z usługi `StandardResolutionTime` (układy PL-1992, PL-2000 oraz WGS84). Zdjęcia wysokiej rozdzielczości (5–10 cm) od 2012 r. korzystają z usługi `HighResolutionTime`, która działa wyłącznie w układach PL-1992 i WGS84 — przy innym układzie sesji program zaproponuje przełączenie na PL-1992.
+4. **Archiwalia sprzed 1995 r., CIR i oryginalne pliki GeoTIFF:** starsze zdjęcia sprzed 1995 r. oraz obrazy w podczerwieni (CIR) nie są udostępniane w usługach WMS-T. Możesz wyświetlić i pobrać ich oryginalne arkusze przyciskiem **Linki GeoTIFF…**, a następnie przetworzyć je do mapy mobilnej [Konwerterem map GeoTIFF](#konwerter-map-geotiff) w menu *Eksport*.
 
 ---
 

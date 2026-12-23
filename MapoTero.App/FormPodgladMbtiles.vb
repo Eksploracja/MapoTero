@@ -47,7 +47,16 @@ Friend NotInheritable Class FormPodgladMbtiles
         AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         AutoScaleMode = AutoScaleMode.Dpi
         Dim pasek As New ToolStrip With {.GripStyle = ToolStripGripStyle.Hidden, .BackColor = StylOkien.TloNaglowka}
-        pasek.Items.AddRange({New ToolStripLabel("Poziom z"), _poziom, New ToolStripSeparator(), _dopasuj})
+        Dim btnPomoc As New ToolStripButton("Pomoc") With {.Alignment = ToolStripItemAlignment.Right}
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.PodgladMbtiles)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.PodgladMbtiles)
+                                End If
+                            End Sub
+        pasek.Items.AddRange({New ToolStripLabel("Poziom z"), _poziom, New ToolStripSeparator(), _dopasuj, btnPomoc})
         Dim stopka As New StatusStrip With {.BackColor = StylOkien.TloStopki}
         stopka.Items.Add(_status)
         Controls.AddRange({_mapa, pasek, stopka})

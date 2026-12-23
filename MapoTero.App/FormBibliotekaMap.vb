@@ -34,7 +34,7 @@ Partial Friend NotInheritable Class FormBibliotekaMap
     Private ReadOnly _tabZasiegi As New TabPage("Mapa zasięgów")
     Private ReadOnly _tabDysk As New TabPage("Miejsce na dysku")
 
-    Private ReadOnly _panelStopka As New Panel() With {.Dock = DockStyle.Bottom, .Height = 26, .Padding = New Padding(8, 2, 8, 2)}
+    Private ReadOnly _panelStopka As New Panel() With {.Dock = DockStyle.Bottom, .Height = 36, .Padding = New Padding(8, 3, 8, 3)}
     Private ReadOnly _lblStatusStopka As New Label() With {.Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft, .AutoEllipsis = True}
     Private ReadOnly _pasekPostepuStopka As New ProgressBar() With {.Dock = DockStyle.Right, .Width = 140, .Style = ProgressBarStyle.Marquee, .MarqueeAnimationSpeed = 30, .Visible = False}
 
@@ -107,8 +107,26 @@ Partial Friend NotInheritable Class FormBibliotekaMap
                                                    End Sub
 
         PodepnijPasekFiltrowDoBiezacejZakladki()
-        _panelStopka.Controls.Add(_lblStatusStopka)
-        _panelStopka.Controls.Add(_pasekPostepuStopka)
+        Dim ukladStopki As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 3, .RowCount = 1}
+        ukladStopki.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+        ukladStopki.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+        ukladStopki.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+        _pasekPostepuStopka.Dock = DockStyle.None
+        _pasekPostepuStopka.Anchor = AnchorStyles.Right
+        _pasekPostepuStopka.Margin = New Padding(8, 0, 8, 0)
+        Dim btnPomoc As New Button() With {.Name = "btnPomoc", .Text = "Pomoc", .AutoSize = True, .Anchor = AnchorStyles.Right}
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.MojeMapy)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.MojeMapy)
+                                End If
+                            End Sub
+        ukladStopki.Controls.Add(_lblStatusStopka, 0, 0)
+        ukladStopki.Controls.Add(_pasekPostepuStopka, 1, 0)
+        ukladStopki.Controls.Add(btnPomoc, 2, 0)
+        _panelStopka.Controls.Add(ukladStopki)
         Me.Controls.Add(_zakladki)
         Me.Controls.Add(_panelStopka)
     End Sub

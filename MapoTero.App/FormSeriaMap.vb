@@ -207,13 +207,27 @@ Friend NotInheritable Class FormSeriaMap
         _lstPodglad.Columns.Add("Plik wynikowy", 260)
         uklad.Controls.Add(_lstPodglad, 0, 4)
 
+        Dim pasekDolny As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .AutoSize = True}
+        pasekDolny.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+        pasekDolny.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+        Dim btnPomoc As New Button() With {.Name = "btnPomoc", .Text = "Pomoc", .AutoSize = True, .Anchor = AnchorStyles.Left, .Margin = New Padding(0, 3, 8, 3)}
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.Kolejka)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.Kolejka)
+                                End If
+                            End Sub
         Dim panelPrzyciskow As New FlowLayoutPanel() With {.Dock = DockStyle.Fill, .FlowDirection = FlowDirection.RightToLeft, .AutoSize = True}
         panelPrzyciskow.Controls.Add(_btnAnuluj)
         panelPrzyciskow.Controls.Add(_btnDodaj)
         panelPrzyciskow.Controls.Add(_btnWczytajSerie)
         panelPrzyciskow.Controls.Add(_btnZapiszSerie)
         panelPrzyciskow.Controls.Add(_btnPodglad)
-        uklad.Controls.Add(panelPrzyciskow, 0, 5)
+        pasekDolny.Controls.Add(btnPomoc, 0, 0)
+        pasekDolny.Controls.Add(panelPrzyciskow, 1, 0)
+        uklad.Controls.Add(pasekDolny, 0, 5)
 
         Controls.Add(uklad)
         AcceptButton = _btnDodaj

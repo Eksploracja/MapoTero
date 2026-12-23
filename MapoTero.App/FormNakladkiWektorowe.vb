@@ -313,11 +313,11 @@ Friend NotInheritable Class FormNakladkiWektorowe
     End Function
 
     Private Sub PodlaczZdarzenia(pomoc As Button)
-        AddHandler pomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.Eksport)
+        AddHandler pomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.NakladkiWektorowe)
         AddHandler KeyDown, Sub(s, e)
                                 If e.KeyCode = Keys.F1 Then
                                     e.Handled = True
-                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.Eksport)
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.NakladkiWektorowe)
                                 End If
                             End Sub
 

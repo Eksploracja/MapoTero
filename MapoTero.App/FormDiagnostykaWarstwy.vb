@@ -191,8 +191,9 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         }
         glowny.Controls.Add(_lblZalecenie, 0, 3)
 
-        Dim dol As New TableLayoutPanel With {.Dock = DockStyle.Bottom, .ColumnCount = 5, .RowCount = 1, .AutoSize = True}
+        Dim dol As New TableLayoutPanel With {.Dock = DockStyle.Bottom, .ColumnCount = 6, .RowCount = 1, .AutoSize = True}
         dol.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+        dol.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         dol.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         dol.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         dol.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
@@ -207,21 +208,32 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         AddHandler _chkSrodekWidoku.CheckedChanged, Sub() RozpocznijTest()
         dol.Controls.Add(_chkSrodekWidoku, 0, 0)
 
+        Dim btnPomoc As New Button With {.Name = "btnPomoc", .Text = "Pomoc", .AutoSize = True, .Margin = New Padding(0, 0, 6, 0)}
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.DiagnostykaWarstwy)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.DiagnostykaWarstwy)
+                                End If
+                            End Sub
+        dol.Controls.Add(btnPomoc, 1, 0)
+
         _btnKopiuj = New Button With {.Text = "Kopiuj raport", .AutoSize = True, .Enabled = False, .Margin = New Padding(0, 0, 6, 0)}
         AddHandler _btnKopiuj.Click, AddressOf BtnKopiuj_Click
-        dol.Controls.Add(_btnKopiuj, 1, 0)
+        dol.Controls.Add(_btnKopiuj, 2, 0)
 
         _btnAnuluj = New Button With {.Text = "Anuluj", .AutoSize = True, .Enabled = False, .Margin = New Padding(0, 0, 6, 0)}
         AddHandler _btnAnuluj.Click, Sub() _cts?.Cancel()
-        dol.Controls.Add(_btnAnuluj, 2, 0)
+        dol.Controls.Add(_btnAnuluj, 3, 0)
 
         _btnPonow = New Button With {.Text = "Sprawdź ponownie", .AutoSize = True, .Enabled = False, .Margin = New Padding(0, 0, 6, 0)}
         AddHandler _btnPonow.Click, Sub() RozpocznijTest()
-        dol.Controls.Add(_btnPonow, 3, 0)
+        dol.Controls.Add(_btnPonow, 4, 0)
 
         _btnZamknij = New Button With {.Text = "Zamknij", .AutoSize = True, .DialogResult = DialogResult.Cancel, .Margin = New Padding(0)}
         AddHandler _btnZamknij.Click, Sub() Close()
-        dol.Controls.Add(_btnZamknij, 4, 0)
+        dol.Controls.Add(_btnZamknij, 5, 0)
         CancelButton = _btnZamknij
 
         glowny.Controls.Add(dol, 0, 4)

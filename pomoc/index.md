@@ -57,6 +57,7 @@ Skrócony opis obsługi znajdziesz również bezpośrednio w programie (menu *Po
 | uruchomić wiele pobrań i eksportów po kolei albo przygotować serię map | [Kolejka zadań i serie map](kolejka-zadan/) |
 | wyeksportować georeferencyjny PDF (GeoPDF ISO 32000) dla Avenza Maps i QGIS | [Wybór formatu: GeoPDF](eksport/formaty/#geopdf-iso-32000) |
 | wypalić własne pliki GPX, KML, GeoJSON, GeoPackage i notatki na mapie | [Nakładki wektorowe](eksport/nakladki-wektorowe/) |
+| obejrzeć historyczne ortofotomapy z różnych lat i porównać je na podglądzie | [Historyczne ortofotomapy (Geoportal)](narzedzia/#historyczne-ortofotomapy-geoportal) |
 | obejrzeć zapisany plik MBTiles bez internetu | [Okno główne: pasek menu](okno-glowne/#pasek-menu) |
 
 ---

@@ -32,6 +32,10 @@ Nakładki wektorowe pozwalają nanieść na eksportowaną mapę własne punkty P
 
 ## Najkrótsza droga
 
+![Okno Nakładki wektorowe]({{ '/pomoc/obrazy/20-nakladki-wektorowe.png' | relative_url }}){: loading="lazy" width="862" height="622"}
+
+*Rysunek 1. Okno Nakładki wektorowe z listą warstw, ustawieniami stylu oraz podglądem na żywo.*
+
 1. Otwórz *Eksport > Eksportuj mapę (telefon, Garmin, GIS)…* (<kbd>Ctrl</kbd>+<kbd>E</kbd>) albo *Atlas PDF*.
 2. Kliknij **Nakładki wektorowe…**.
 3. Kliknij **Dodaj plik…** i wskaż plik GPX, KML, KMZ, GeoJSON lub GeoPackage. Możesz też dodać własny tekst przyciskiem **Dodaj notatkę…**.

@@ -31,6 +31,10 @@ Kolejka zadań wykonuje po kolei wiele pobrań i eksportów bez pilnowania każd
 
 ## Okno Kolejka zadań
 
+![Okno Kolejka zadań]({{ '/pomoc/obrazy/19-kolejka-zadan.png' | relative_url }}){: loading="lazy" width="846" height="513"}
+
+*Rysunek 1. Okno Kolejka zadań z przyciskami sterowania, zarządzania listą i podglądu postępu.*
+
 Kolejka uruchamia zadania jedno po drugim, sprawdzając wolne miejsce na dysku i blokując zasoby, z których akurat korzysta inne okno. Przy polityce bez nadpisywania zapisuje nowe pliki obok istniejących, zamiast je zastępować.
 
 | Przycisk lub polecenie | Działanie |
@@ -49,6 +53,14 @@ Menu kontekstowe wiersza (prawy przycisk myszy) zawiera polecenia *Zmień nazwę
 
 {: .informacja }
 Jeśli zamkniesz program podczas pracy kolejki, pojawi się pytanie o wstrzymanie po bieżącym zadaniu i bezpieczne zamknięcie. Po kolejnym uruchomieniu zadania czekają na wznowienie.
+
+---
+
+## Dodawanie eksportu z okna Eksport mapy
+
+W oknie [Eksport mapy](../eksport/) możesz kliknąć **Do kolejki…** zamiast natychmiastowego eksportu. Zadanie zapisuje pełny zestaw ustawień używanych przez przycisk **Eksportuj mapę**: format arkusza, podział KMZ na tomy, pliki georeferencji, usuwanie białego tła, siatkę kilometrową i heksagonalną, ślad trasy oraz nakładki wektorowe i nakładki z innych sesji. Kolejka nie przyjmuje sesji pobranych w dawnym trybie TrekBuddy.
+
+* **Stan „Wymaga decyzji”:** jeśli po dodaniu zadania plik śladu, plik widocznej nakładki wektorowej albo folder nakładki z innej sesji zmieni się lub zniknie, zadanie zatrzymuje się w stanie **Wymaga decyzji** z nazwą tego pliku lub folderu, a mapa nie powstaje. Przywróć brakujący plik i użyj **Wznów / ponów** albo dodaj eksport ponownie.
 
 ---
 
@@ -71,6 +83,8 @@ Zapisany plik serii `*.mapotero-seria.json` możesz uruchomić bez ręcznego prz
 ```text
 MapoTero.exe --seria "C:\Mapy\wycieczka.mapotero-seria.json"
 ```
+
+Opcjonalna flaga `--nadpisz` pozwala zastępować istniejące pliki wynikowe bez pytania (pozostałe flagi wiersza poleceń opisuje rozdział [Formaty plików](../formaty-plikow/)).
 
 ---
 

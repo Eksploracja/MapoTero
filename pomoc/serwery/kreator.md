@@ -22,7 +22,7 @@ próbkę obrazu i zapisuje nowy zbiór map na liście programu.
 {:toc}
 </details>
 
-![Okno Kreator dodawania serwera mapowego]({{ '/pomoc/obrazy/13-kreator-serwerow.png' | relative_url }}){: loading="lazy" width="862" height="617"}
+![Okno Kreator dodawania serwera mapowego]({{ '/pomoc/obrazy/13-kreator-serwerow.png' | relative_url }}){: loading="lazy" width="862" height="644"}
 
 *Rysunek 1. Okno kreatora dodawania serwerów WMS, WMTS, XYZ i TMS.*
 

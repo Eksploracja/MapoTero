@@ -103,11 +103,29 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         _lstPliki.Columns.Add("Rozmiar", 90, HorizontalAlignment.Right)
         _lstPliki.Columns.Add("Ścieżka", 450)
 
-        Dim dol As New FlowLayoutPanel() With {
+        Dim pasekDolny As New TableLayoutPanel() With {
             .Dock = DockStyle.Bottom,
-            .FlowDirection = FlowDirection.RightToLeft,
+            .ColumnCount = 2,
+            .RowCount = 1,
             .AutoSize = True,
             .Padding = New Padding(10)
+        }
+        pasekDolny.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+        pasekDolny.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+        Dim btnPomoc As New Button() With {.Name = "btnPomoc", .Text = "Pomoc", .AutoSize = True, .Anchor = AnchorStyles.Left}
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.MojeMapy)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.MojeMapy)
+                                End If
+                            End Sub
+
+        Dim dol As New FlowLayoutPanel() With {
+            .Dock = DockStyle.Fill,
+            .FlowDirection = FlowDirection.RightToLeft,
+            .AutoSize = True
         }
         AddHandler _btnZamknij.Click, Sub() Me.Close()
         AddHandler _btnWyczysc.Click, Async Sub() Await WykonajCzyszczenieAsync()
@@ -125,10 +143,12 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         dol.Controls.Add(_btnZamknij)
         dol.Controls.Add(_btnWyczysc)
         dol.Controls.Add(_btnGMapPrzyStarcie)
+        pasekDolny.Controls.Add(btnPomoc, 0, 0)
+        pasekDolny.Controls.Add(dol, 1, 0)
 
         Me.Controls.Add(_lstPliki)
         Me.Controls.Add(gora)
-        Me.Controls.Add(dol)
+        Me.Controls.Add(pasekDolny)
     End Sub
 
     Private Sub OdswiezPlan()

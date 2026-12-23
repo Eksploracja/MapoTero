@@ -130,18 +130,30 @@ Friend NotInheritable Class FormKolejka
             .Dock = DockStyle.Bottom,
             .AutoSize = True,
             .Padding = New Padding(10),
-            .ColumnCount = 2,
+            .ColumnCount = 3,
             .RowCount = 3
         }
+        panelDolny.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         panelDolny.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
         panelDolny.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
 
         panelDolny.Controls.Add(_lblBiezace, 0, 0)
-        panelDolny.SetColumnSpan(_lblBiezace, 2)
+        panelDolny.SetColumnSpan(_lblBiezace, 3)
         panelDolny.Controls.Add(_pasekPostepu, 0, 1)
-        panelDolny.SetColumnSpan(_pasekPostepu, 2)
-        panelDolny.Controls.Add(_lblPodsumowanie, 0, 2)
-        panelDolny.Controls.Add(_btnPracujWTle, 1, 2)
+        panelDolny.SetColumnSpan(_pasekPostepu, 3)
+        Dim btnPomoc As New Button() With {.Name = "btnPomoc", .Text = "Pomoc", .AutoSize = True, .Margin = New Padding(0, 0, 10, 0), .Anchor = AnchorStyles.Left}
+        AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.Kolejka)
+        KeyPreview = True
+        AddHandler KeyDown, Sub(s, e)
+                                If e.KeyCode = Keys.F1 AndAlso e.Modifiers = Keys.None AndAlso Not e.Handled Then
+                                    e.Handled = True
+                                    FormPomocMbtiles.Pokaz(Me, TematPomocy.Kolejka)
+                                End If
+                            End Sub
+        panelDolny.Controls.Add(btnPomoc, 0, 2)
+        _lblPodsumowanie.Anchor = AnchorStyles.Left
+        panelDolny.Controls.Add(_lblPodsumowanie, 1, 2)
+        panelDolny.Controls.Add(_btnPracujWTle, 2, 2)
 
         Dim pasekZadania As New FlowLayoutPanel() With {
             .Dock = DockStyle.Bottom,

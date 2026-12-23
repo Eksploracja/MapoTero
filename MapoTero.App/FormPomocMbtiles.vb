@@ -58,6 +58,16 @@ Public Enum TematPomocy
     KonwerterMapy
     ''' <summary>Atlas PDF do druku wielostronicowego.</summary>
     AtlasPdf
+    ''' <summary>Nakładki wektorowe wypalane na mapach i w Atlasie PDF.</summary>
+    NakladkiWektorowe
+    ''' <summary>Biblioteka map, mapa zasięgów i analiza miejsca na dysku.</summary>
+    MojeMapy
+    ''' <summary>Kolejka zadań i serie map.</summary>
+    Kolejka
+    ''' <summary>Wbudowany podgląd zapisanych plików MBTiles offline.</summary>
+    PodgladMbtiles
+    ''' <summary>Diagnostyka pojedynczej warstwy katalogu.</summary>
+    DiagnostykaWarstwy
 End Enum
 
 ''' <summary>
@@ -137,6 +147,11 @@ Public Class FormPomocMbtiles
             Case TematPomocy.OrtoArchiwalne : PomocOrtoArchiwalne()
             Case TematPomocy.KonwerterMapy : PomocKonwerterMapy()
             Case TematPomocy.AtlasPdf : PomocAtlasPdf()
+            Case TematPomocy.NakladkiWektorowe : PomocNakladkiWektorowe()
+            Case TematPomocy.MojeMapy : PomocMojeMapy()
+            Case TematPomocy.Kolejka : PomocKolejka()
+            Case TematPomocy.PodgladMbtiles : PomocPodgladMbtiles()
+            Case TematPomocy.DiagnostykaWarstwy : PomocDiagnostykaWarstwy()
             Case Else : PomocMbtiles()
         End Select
     End Sub
@@ -154,6 +169,7 @@ Public Class FormPomocMbtiles
         DodajNaglowek1("1. Formaty wynikowe arkusza")
         DodajPunktor("GeoTIFF / BigTIFF (bezstratny Deflate): branżowy standard GIS (QGIS, ArcGIS, CAD). Posiada bezpośrednio zaszytą georeferencję w nagłówkach pliku.")
         DodajPunktor("GeoTIFF (kompresja JPEG): wysoka jakość wizualna przy wielokrotnie mniejszym rozmiarze pliku na dysku (zalecane dla dużych arkuszy ortofotomapy).")
+        DodajPunktor("GeoPDF (ISO 32000): georeferencyjny plik PDF (%PDF-1.7) dla Avenza Maps, QGIS oraz wygodnego druku i udostępniania.")
         DodajPunktor("JPEG: uniwersalny obraz z osobnymi plikami kalibracji (World File .jgw, KML, MAP, TAB). Maksymalny wymiar boku to 65 500 pikseli.")
         DodajPunktor("PNG: format z obsługą pełnej przezroczystości (kanał alfa). Idealny, gdy pobrano warstwy nakładkowe (np. same granice, rzeki lub cieniowanie rzeźby).")
 
@@ -165,7 +181,7 @@ Public Class FormPomocMbtiles
 
         DodajNaglowek1("3. Wskazówki i rozwiązywanie problemów")
         DodajPunktor("Plik error.txt w folderze oznacza, że nie pobrano wszystkich segmentów - okno ostrzega o nim, a w arkuszu brakujące segmenty będą białymi polami. Uzupełnij je przyciskiem Pobierz w oknie głównym.")
-        DodajPunktor("Na arkusz można nałożyć warstwy z innych folderów (grupa Warstwy i przezroczystość) i poprawić obraz polem Korekta obrazu.")
+        DodajPunktor("Na arkusz można nałożyć warstwy z innych folderów (grupa Warstwy i przezroczystość), własne nakładki wektorowe (przycisk Nakładki wektorowe…), siatki współrzędnych i heksagonalną oraz poprawić obraz polem Korekta obrazu.")
 
         DodajStopkeOnline(_urlOnline)
     End Sub
@@ -183,19 +199,24 @@ Public Class FormPomocMbtiles
         DodajPunktor("MBTiles: mapa kafelkowa dla Locus Map i OruxMaps. Dla OsmAnd wybierz SQLiteDB.")
         DodajPunktor("GeoPackage (.gpkg): otwarty standard OGC kafelkowej mapy rastrowej dla mobilnego GIS (QField, Mergin Maps, SW Maps) i QGIS.")
         DodajPunktor("OruxMaps: folder z bazą kafli i plikiem XML gotowy do wrzucenia do katalogu map OruxMaps.")
-        DodajPunktor("Arkusz (scalanie segmentów): jeden plik GeoTIFF, JPEG albo PNG z georeferencją (QGIS, Avenza Maps, QField, druk). Rysunek DXF, skrypt SCR i program LISP dla programów CAD tworzy przycisk Eksport do CAD... (lub menu Eksport > Eksport do CAD).")
+        DodajPunktor("Arkusz (scalanie segmentów): jeden plik GeoTIFF, GeoPDF (ISO 32000 dla Avenza Maps i QGIS), JPEG albo PNG z georeferencją. Rysunek DXF, skrypt SCR i program LISP dla programów CAD tworzy przycisk Eksport do CAD... (lub menu Eksport > Eksport do CAD).")
         DodajPunktor("TrekBuddy / Locus Map: archiwum .tar z kaflami 512 px, plikiem .map i listą .set - z dowolnej pobranej sesji.")
 
         DodajNaglowek1("2. Piramida powiększeń (powiększenie od - do)")
         DodajPunktor("Dla formatów kafelkowych (JNX, MBTiles, GeoPackage, SQLiteDB) program generuje automatyczną piramidę powiększeń od poziomu przeglądowego do szczegółowego.")
         DodajPunktor("Suwakiem jakości możesz dobrać optymalny kompromis między ostrością a rozmiarem pliku (zalecane 75-85%).")
 
-        DodajNaglowek1("3. Filtr MIP dla ekranów Garmin")
+        DodajNaglowek1("3. Nakładki wektorowe, siatki i kolejka zadań")
+        DodajPunktor("Przycisk Nakładki wektorowe… pozwala wypalić na mapie własne pliki GPX, KML, KMZ, GeoJSON, GeoPackage (punkty POI, ślady, poligony z etykietami) oraz krótkie notatki.")
+        DodajPunktor("Dla Arkusza i jednoskalowych map KMZ możesz włączyć siatkę współrzędnych (PL-1992, PL-2000, UTM, WGS84) oraz siatkę heksagonalną z numeracją pól.")
+        DodajPunktor("Przycisk Do kolejki… zapisuje zadanie eksportu z bieżącymi ustawieniami okna (format, georeferencja, siatki, ślad, nakładki). Po zapisie MBTiles kliknij Podgląd mapy, aby obejrzeć kafle bez internetu.")
+
+        DodajNaglowek1("4. Filtr MIP dla ekranów Garmin")
         DodajPunktor("Opcja korekcji MIP optymalizuje kontrast, nasycenie i ostrość splotową dla ekranów transflektywnych Garmina, zapewniając doskonałą czytelność w pełnym słońcu.")
         DodajPunktor("Przycisk 'Korekta obrazu...' obok pola Korekta obrazu pozwala wybrać profil i obejrzeć efekt na próbce mapy przed eksportem.")
 
-        DodajNaglowek1("4. Dostosowanie do ekranu")
-        DodajPunktor("Okno eksportu automatycznie dopasowuje swoją wysokość do rozdzielczości ekranu, włączając w razie potrzeby pionowy pasek przewijania.")
+        DodajNaglowek1("5. Dostosowanie do ekranu")
+        DodajPunktor("Na niskim ekranie przewijają się wyłącznie opcje eksportu, a przyciski Eksportuj mapę, Do kolejki… i Zamknij pozostają stale widoczne u dołu okna.")
 
         DodajStopkeOnline(_urlOnline)
     End Sub
@@ -267,43 +288,18 @@ Public Class FormPomocMbtiles
         DodajStopkeOnline(_urlOnline)
     End Sub
 
-    Private Sub PomocImportOzi()
-        Me.Text = "Pomoc i instrukcja - Konwerter kalibracji OziExplorer (.map)"
-        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/narzedzia/#konwerter-map-oziexplorer-map"
-
-        DodajTytul("Konwerter skalibrowanych map OziExplorer (.map)")
-        DodajAkapit("Narzędzie konwertuje kalibrowane skany papierowych map turystycznych i archiwalnych (pliki .map wraz z obrazem) " &
-                    "do nowoczesnych formatów mobilnych Garmin BirdsEye (JNX v4), Garmin KMZ oraz baz MBTiles.")
-
-        DodajNaglowek1("1. Automatyczna transformacja historycznych układów (Datum)")
-        DodajPunktor("Program automatycznie wykrywa i poprawnie transformuje historyczne polskie i europejskie układy odniesienia:" & vbCrLf &
-                     "  • Borowa Góra (historyczne mapy WIG 1:100k i 1:25k)," & vbCrLf &
-                     "  • Potsdam / Rauenberg (mapy niemieckie Messtischblatt 1:25k i Großblatt)," & vbCrLf &
-                     "  • Pulkovo 1942 / Układ 1965 / Układ 1942 (mapy topograficzne z okresu PRL).")
-        DodajPunktor("Współrzędne są precyzyjnie przeliczane do elipsoidy WGS84, dzięki czemu mapa nie jest przesunięta względem śladów GPS.")
-
-        DodajNaglowek1("Formaty wynikowe i korekta obrazu")
-        DodajPunktor("Garmin BirdsEye (JNX), Garmin Custom Maps (KMZ), MBTiles, GeoPackage (.gpkg), SQLiteDB (OsmAnd, Locus Map) i OruxMaps (folder mapy) - bazy kafli zapisuje ten sam kod co okno Eksport mapy.")
-        DodajPunktor("Pole Korekta obrazu i przycisk Korekta obrazu... działają jak w oknie eksportu (podgląd na próbce ze skanu).")
-
-        DodajNaglowek1("2. Tryb pojedynczy i wsadowy (Batch)")
-        DodajPunktor("Możesz wybrać pojedynczy plik .map albo cały folder zawierający dziesiątki arkuszy.")
-        DodajPunktor("W trybie wsadowym konwerter przetworzy całą serię arkuszy jeden po drugim.")
-
-        DodajStopkeOnline(_urlOnline)
-    End Sub
-
     Private Sub PomocKorytarz()
         Me.Text = "Pomoc i instrukcja - Obszar wzdłuż trasy (korytarz)"
         _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/obszar/korytarz/"
 
-        DodajTytul("Obszar pobierania wzdłuż trasy (Korytarz GPX/KML)")
+        DodajTytul("Obszar pobierania wzdłuż trasy (Korytarz GPX/KML/GPKG)")
         DodajAkapit("Zamiast pobierać wielki prostokątny obszar terenu (z którego większość to niepotrzebne połacie), " &
                     "korytarz ogranicza pobieranie mapy wyłącznie do wąskiego pasa terenu wzdłuż planowanej trasy wędrówki lub spływu.")
 
         DodajNaglowek1("1. Obsługiwane pliki tras")
         DodajPunktor("Pliki GPX (.gpx): ślady (trk), trasy (rte) oraz punkty trasy (wpt).")
         DodajPunktor("Pliki Google Earth (.kml / .kmz): ścieżki LineString oraz gx:Track.")
+        DodajPunktor("Pliki GeoPackage (.gpkg): wybrane warstwy liniowe lub poligonowe (np. z QGIS).")
 
         DodajNaglowek1("2. Szerokość bufora korytarza")
         DodajPunktor("Wpisz szerokość korytarza w metrach (np. 500 m, 1000 m lub 2000 m).")
@@ -332,7 +328,7 @@ Public Class FormPomocMbtiles
 
     Private Sub PomocKorektaObrazu()
         Me.Text = "Pomoc i instrukcja - Korekta obrazu (profil i podgląd)"
-        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/narzedzia/#korekta-obrazów-mip"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/narzedzia/#podgląd-mip-ekrany-garmin-memory-in-pixel"
 
         DodajTytul("Korekta obrazu - profil, kontrast, nasycenie i ostrość")
         DodajAkapit("Okno pozwala dobrać parametry obrazu wyjściowego i natychmiast porównać efekt na próbce z bieżącej mapy (Po korekcji / Oryginał).")
@@ -503,9 +499,9 @@ Public Class FormPomocMbtiles
 
         DodajNaglowek1("1. Krok po kroku")
         DodajPunktor("Krok 1: Cel. Wybierz, gdzie będziesz używać mapy: telefon lub tablet (MBTiles, SQLiteDB), odbiornik Garmin, wydruk, program GIS albo projekt CAD (gotowy rysunek DXF, skrypt SCR / LISP i podkład JPEG, PNG lub GeoTIFF z world file i .prj w wybranej strefie PL-2000 5–8 lub PL-1992). Program dobierze format pliku i parametry.")
-        DodajPunktor("Krok 2: Obszar. Gdy przed otwarciem kreatora zaznaczysz obszar na mapie prawym przyciskiem myszy, kreator pominie ten krok (wrócisz do niego, klikając Obszar na pasku kroków). Wyszukaj miejscowość i wybierz promień, zaznacz prostokąt na mapie albo wskaż plik trasy GPX/KML/KMZ (program pobierze tylko pas wzdłuż trasy). Plik trasy można przeciągnąć myszą na okno. W polu wyszukiwania można wkleić współrzędne punktu, np. 50.0614, 19.9366 (WGS84) albo X Y w PL-1992 lub PL-2000, albo działkę: identyfikator TERYT lub 'działka Wieliczka 123/4' (obszar to działka z pasem 150 m). Pozycja wg granic na liście promieni bierze prostokąt miejscowości z wyszukiwarki. Przycisk Profil... pokazuje profil wysokościowy wczytanej trasy.")
-        DodajPunktor("Krok 3: Styl. Gotowe zestawy warstw z podglądem: turystyka piesza, góry z poziomicami (także za granicą), rower i MTB, dziedzictwo kulturowe z zabytkami NID (rejestr i ewidencja), mapy WIG 1918–1939, mapy niemieckie do 1945, działki EGiB albo własne warstwy z okna głównego. Suwaki regulują krycie cieniowania, szlaków, mapy topograficznej i zabytków (krycie z okna zaawansowanego jest nadrzędne); w dziedzictwie kulturowym pola wyboru włączają zabytki archeologiczne i nieruchome; pod treścią kroku widać ograniczenia pokrycia map historycznych. Przycisk w rogu podglądu otwiera duży podgląd w skali 1:1. Zapisz jako mój styl zapisuje bieżącą kompozycję pod własną nazwą (kategoria Moje style), Usuń mój styl ją usuwa.")
-        DodajPunktor("Krok 4: Zapis. Wybierz format (zalecany jest zaznaczony), sprawdź szacowany rozmiar i czas, a potem kliknij Generuj mapę. Korekta obrazu jest domyślnie wyłączona: zaznacz pole Korekta obrazu albo kliknij przycisk Korekta obrazu…, żeby ją ustawić (okno podpowiada profil, np. Garmin MIP; przycisk Resetuj korektę przywraca obraz bez zmian).")
+        DodajPunktor("Krok 2: Obszar. Gdy wczytano poprzedni obszar lub zaznaczyłeś go przed otwarciem kreatora, mapa pokazuje Polskę do czasu potwierdzenia przyciskiem Użyj obszaru z okna głównego (możesz też zaznaczyć nowy obszar). Wyszukaj miejscowość i wybierz promień, zaznacz prostokąt na mapie albo wskaż plik trasy GPX/KML/KMZ/GPKG (program pobierze tylko pas wzdłuż trasy). Plik trasy można przeciągnąć myszą na okno. W polu wyszukiwania można wkleić współrzędne punktu, np. 50.0614, 19.9366 (WGS84) albo X Y w PL-1992 lub PL-2000, albo działkę: identyfikator TERYT lub 'działka Wieliczka 123/4' (obszar to działka z pasem 150 m). Pozycja wg granic na liście promieni bierze prostokąt miejscowości z wyszukiwarki. Przycisk Profil... pokazuje profil wysokościowy wczytanej trasy.")
+        DodajPunktor("Krok 3: Styl. Gotowe zestawy warstw z podglądem: turystyka piesza, góry z poziomicami (także za granicą), rower i MTB (osobne przełączniki dla tras rowerowych i MTB), dziedzictwo kulturowe z zabytkami NID (rejestr i ewidencja), mapy WIG 1918–1939, mapy niemieckie do 1945, działki EGiB albo własne warstwy z okna głównego. Suwaki regulują krycie cieniowania, szlaków, mapy topograficznej i zabytków (krycie z okna zaawansowanego jest nadrzędne); w dziedzictwie kulturowym pola wyboru włączają zabytki archeologiczne i nieruchome; pod treścią kroku widać ograniczenia pokrycia map historycznych. Przycisk w rogu podglądu otwiera duży podgląd w skali 1:1. Zapisz jako mój styl zapisuje bieżącą kompozycję pod własną nazwą (kategoria Moje style), Usuń mój styl ją usuwa.")
+        DodajPunktor("Krok 4: Zapis. Wybierz format (zalecany jest zaznaczony), sprawdź szacowany rozmiar i czas, a potem kliknij Generuj mapę. Po zapisie MBTiles możesz od razu otworzyć Podgląd mapy bez internetu. Korekta obrazu jest domyślnie wyłączona: zaznacz pole Korekta obrazu albo kliknij przycisk Korekta obrazu…, żeby ją ustawić (okno podpowiada profil, np. Garmin MIP; przycisk Resetuj korektę przywraca obraz bez zmian).")
 
         DodajNaglowek1("2. Wskazówki")
         DodajPunktor("Rozmiar piksela jest dobrany do rozdzielczości danych stylu. Opis obok pola podaje odpowiadającą skalę wydruku. Jeśli piksel jest mniejszy niż dane, kreator to pokaże - mniejszy piksel tylko powiększa plik.")
@@ -513,7 +509,7 @@ Public Class FormPomocMbtiles
         DodajPunktor("Każde powiększenie gotowej mapy ma ten sam wybrany zasięg. W MBTiles i SQLiteDB fragmenty kafli poza nim są przezroczyste. Kafle JPEG dla Garmina mieszczą się w prostokącie wpisanym w obszar.")
         DodajPunktor("Wydruk: kreator podaje rozmiar arkusza GeoTIFF w centymetrach i najmniejszy format papieru A. Po zakończeniu przycisk Otwórz mapę otwiera plik w programie przypisanym w Windows.")
         DodajPunktor("Mapa wieloskalowa (MBTiles, SQLiteDB i Garmin JNX): style topograficzne i historyczne przy oddalaniu przełączają się na mapy w mniejszej skali, np. 1:10 000, 1:50 000, 1:100 000. Kreator pobiera każdą skalę osobno. Przycisk Ustawienia skal... (lub Dodaj skale... dla stylów jednoskalowych i własnych warstw) pozwala dodać lub wyłączyć skalę, zmienić jej piksel, powiększenia i warstwy.")
-        DodajPunktor("Opcje zaawansowane (korekta obrazu, zakres powiększeń, ustawienia Garmin, MBTiles wieloskalowy) są zwinięte - zwykle nie trzeba ich zmieniać.")
+        DodajPunktor("Opcje zaawansowane (korekta obrazu, zakres powiększeń, siatki współrzędnych i heksagonalna, ustawienia Garmin, MBTiles wieloskalowy) są zwinięte - zwykle nie trzeba ich zmieniać.")
         DodajPunktor("Podczas pobierania kreator pokazuje pozostały czas liczony z rzeczywistej prędkości pobierania.")
         DodajPunktor("Gdy części fragmentów nie uda się pobrać, program najpierw automatycznie próbuje uzupełnić braki (wolniej i mniejszą liczbą wątków), a potem pokazuje dokładną liczbę brakujących segmentów, przyczynę błędów oraz przycisk Ponów pobieranie (informujący, ile braków udało się uzupełnić). Wstecz wraca do ustawień bez utraty wyborów.")
         DodajPunktor("Pobrane segmenty kreator zapisuje w folderze download (podfolder Kreator_...). Przycisk Przejdź do mapy w oknie głównym wczytuje je jako sesję.")
@@ -532,15 +528,19 @@ Public Class FormPomocMbtiles
                     "stopień przezroczystości (krycie od 0 do 100%) oraz algorytm łączenia pikseli (tryb mieszania).")
 
         DodajNaglowek1("1. Tryby mieszania warstw")
-        DodajPunktor("Zwykły (Normal): standardowe nakładanie z kryciem. Warstwa przykrywa elementy leżące pod nią zgodnie z wartością suwaka.")
-        DodajPunktor("Mnożenie (Multiply): ciemne elementy warstwy przyciemniają tło, biel staje się przezroczysta. Idealny do nakładania skanów starych map (np. WIG) lub granic na ortofotomapę.")
-        DodajPunktor("Ekran (Screen): rozjaśnia podkład; czerń staje się przezroczysta. Doskonały do nakładania jasnych elementów i etykiet na ciemniejsze podkłady.")
-        DodajPunktor("Nakładka (Overlay): łączy mnożenie i ekran, zwiększając ogólny kontrast kompozycji.")
-        DodajPunktor("Rozjaśnianie (Lighten) / Ściemnianie (Darken): zachowuje jaśniejsze lub ciemniejsze piksele między warstwami.")
-        DodajPunktor("Miękkie światło (Soft Light): subtelne, plastyczne doświetlenie podkładu.")
-        DodajPunktor("Rzeźba terenu (Hillshade): specjalny tryb mnożenia z zachowaniem nasycenia kolorów (HSV). Rekomendowany do łączenia cieniowania rzeźby terenu ISOK z barwną ortofotomapą, dając spektakularny efekt trójwymiarowości.")
+        DodajPunktor("1 Zwykły (Normal): standardowe nakładanie z kryciem. Warstwa przykrywa elementy leżące pod nią zgodnie z wartością suwaka.")
+        DodajPunktor("2 Mnożenie (Multiply): ciemne elementy warstwy przyciemniają tło, biel staje się przezroczysta. Idealny do nakładania skanów starych map (np. WIG) lub granic na ortofotomapę.")
+        DodajPunktor("3 Ciemniej (Darken) / 4 Jaśniej (Lighten): zachowuje ciemniejsze lub jaśniejsze piksele między warstwami.")
+        DodajPunktor("5 Ekran (Screen): rozjaśnia podkład; czerń staje się przezroczysta. Doskonały do nakładania jasnych elementów i etykiet na ciemniejsze podkłady.")
+        DodajPunktor("6 Nakładka (Overlay): łączy mnożenie i ekran, zwiększając ogólny kontrast kompozycji.")
+        DodajPunktor("7 Rzeźba terenu (Hillshade): specjalny tryb mnożenia z zachowaniem nasycenia kolorów (HSV). Rekomendowany do łączenia cieniowania rzeźby terenu ISOK z barwną ortofotomapą.")
+        DodajPunktor("8 Tylko w lukach: warstwa uzupełniająca pod mapą z brakującym zasięgiem. Jest pobierana wyłącznie dla segmentów, w których mapa nad nią ma przezroczyste luki (biel nie jest uznawana za lukę).")
 
-        DodajNaglowek1("2. Podgląd na żywo i lupa rastrowa")
+        DodajNaglowek1("2. Układanie automatyczne i ostrzeżenia")
+        DodajPunktor("Przycisk 'Ułóż automatycznie' sortuje warstwy (podkłady, cieniowanie, hipsometria, nakładki) i dobiera domyślne krycie oraz tryb mieszania (np. Mnożenie 70% dla cieniowania na mapie z przewagą białego papieru).")
+        DodajPunktor("Program sprawdza próbkę podglądu i ostrzega pod listą warstw, gdy któraś warstwa jest całkowicie zasłonięta albo ma niekorzystny tryb mieszania.")
+
+        DodajNaglowek1("3. Podgląd na żywo i lupa rastrowa")
         DodajPunktor("Przycisk 'Odśwież podgląd' wczytuje rzeczywisty wycinek terenu w bieżącej konfiguracji warstw.")
         DodajPunktor("Przyciski +, - oraz 1:1 (lub kółko myszy nad podglądem) pozwalają przybliżać i oddalać próbkę w lupie rastrowej.")
         DodajPunktor("Przycisk 'Korekta obrazu...' pozwala dodatkowo nałożyć profil korekcji kolorystycznej (np. Garmin MIP, wyostrzanie, podbicie kontrastu).")
@@ -550,7 +550,7 @@ Public Class FormPomocMbtiles
 
     Private Sub PomocOrtoArchiwalne()
         Me.Text = "Pomoc i instrukcja - Historyczne ortofotomapy (Geoportal)"
-        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/narzedzia/#historyczne-ortofotomapy-geoportal"
 
         DodajTytul("Historyczne ortofotomapy z Geoportalu (GUGiK)")
         DodajAkapit("Narzędzie sprawdza w skorowidzu WFS Geoportalu, z których lat dostępne są zdjęcia lotnicze dla wybranego obszaru, pokazuje podgląd wycinka i dodaje wybrane roczniki do listy warstw w oknie głównym.")
@@ -600,20 +600,108 @@ Public Class FormPomocMbtiles
 
     Private Sub PomocAtlasPdf()
         Me.Text = "Pomoc i instrukcja - Atlas PDF do druku"
-        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/eksport/"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/scalanie/#atlas-pdf-do-druku"
 
         DodajTytul("Atlas PDF do druku wielostronicowego")
-        DodajAkapit("Tworzy gotowy do druku wielostronicowy atlas PDF (lub serię plików JPEG/PNG) z pobranej sesji mapy i opcjonalnego śladu GPX/KML/GPKG.")
+        DodajAkapit("Tworzy gotowy do druku wielostronicowy atlas PDF (lub serię plików JPEG/PNG) z pobranej sesji mapy i opcjonalnego śladu GPX/KML/GPKG. Każdy zapisany PDF zawiera georeferencję GeoPDF (ISO 32000) dla Avenza Maps i QGIS.")
 
         DodajNaglowek1("1. Źródło mapy i układ arkuszy")
         DodajPunktor("Wskaż folder pobranej sesji (z plikiem conf.txt). Opcjonalnie dodaj trasę GPX/KML/KMZ albo warstwę liniową GeoPackage, aby wygenerować tylko arkusze wzdłuż szlaku.")
         DodajPunktor("Przycisk Warstwy i korekta… pozwala nałożyć dodatkowe sesje (np. szlaki lub cieniowanie rzeźby), ustawić krycie, tryby mieszania i korektę obrazu.")
+        DodajPunktor("Przycisk Nakładki wektorowe… pozwala wypalić na arkuszach własne pliki GPX, KML, KMZ, GeoJSON, GeoPackage oraz notatki.")
         DodajPunktor("Wybierz rozmiar papieru (A5–A1 lub własny), orientację i skalę (automatyczną, z listy lub własny mianownik).")
 
-        DodajNaglowek1("2. Skorowidz, siatka współrzędnych i podgląd")
-        DodajPunktor("Możesz włączyć stronę skorowidza z obrysami arkuszy, podziałkę liniową, zakładkę między stronami, margines na oprawę oraz siatkę PL-1992, PL-2000 lub UTM.")
+        DodajNaglowek1("2. Skorowidz, siatki i podgląd")
+        DodajPunktor("Możesz włączyć stronę skorowidza z obrysami arkuszy, podziałkę liniową, zakładkę między stronami, margines na oprawę, siatkę współrzędnych (PL-1992, PL-2000, UTM, WGS84) oraz siatkę heksagonalną z numeracją pól.")
+        DodajPunktor("Wszystkie arkusze (także obrócone wzdłuż trasy) oraz strona skorowidza zachowują współrzędne w standardzie GeoPDF (ISO 32000).")
         DodajPunktor("Opcja Wypełnij puste obszary mapą (przycisk Dopełnij…) dociąga brakujące fragmenty wokół trasy lub prostokąta obszaru, aby brzegi kartek nie były białe.")
         DodajPunktor("Przy drukowaniu w przeglądarce PDF wybierz skalowanie 100% (rozmiar rzeczywisty), aby zachować dokładną skalę mapy.")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
+    Private Sub PomocNakladkiWektorowe()
+        Me.Text = "Pomoc i instrukcja - Nakładki wektorowe"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/eksport/nakladki-wektorowe/"
+
+        DodajTytul("Nakładki wektorowe (GPX, KML, GeoJSON, GeoPackage)")
+        DodajAkapit("Pozwala wypalić na eksportowanej mapie lub w Atlasie PDF własne punkty POI, ślady wycieczek, poligony z numerami działek oraz krótkie notatki.")
+
+        DodajNaglowek1("1. Obsługiwane pliki")
+        DodajPunktor("GPX (.gpx): punkty, trasy i ślady.")
+        DodajPunktor("KML i KMZ (.kml, .kmz): punkty, linie (LineString, gx:Track), poligony i opisy.")
+        DodajPunktor("GeoJSON (.geojson, .json): obiekty punktowe, liniowe i powierzchniowe. Jeśli układ lub kolejność współrzędnych budzi wątpliwości, program poprosi o sprawdzenie położenia nakładki.")
+        DodajPunktor("GeoPackage (.gpkg): wybrane warstwy wektorowe (np. działki z kolumną etykiet).")
+
+        DodajNaglowek1("2. Styl i własne notatki")
+        DodajPunktor("Przyciskiem Dodaj plik… dodasz warstwę z dysku, a Dodaj notatkę… utworzy krótki punkt z etykietą. Zapisz notatki… zapisuje je do ponownego użycia.")
+        DodajPunktor("Kolejność rysowania zmienisz przyciskami ▲ i ▼ (najwyższa warstwa na liście rysuje się na wierzchu).")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
+    Private Sub PomocMojeMapy()
+        Me.Text = "Pomoc i instrukcja - Moje mapy i miejsce na dysku"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/moje-mapy/"
+
+        DodajTytul("Moje mapy i miejsce na dysku")
+        DodajAkapit("Zbiera w jednym miejscu wszystkie pobrane sesje, gotowe pliki eksportów, interaktywną mapę zasięgów oraz analizę zajętego miejsca na dysku.")
+
+        DodajNaglowek1("1. Zakładka Biblioteka")
+        DodajPunktor("Pokazuje sesje pobierania (foldery z conf.txt) oraz gotowe mapy (MBTiles, GeoPackage, GeoTIFF, SQLiteDB, KMZ, JNX, OruxMaps, PDF) wraz z powiązaniami między nimi.")
+        DodajPunktor("Przycisk Foldery… pozwala zarządzać obserwowanymi katalogami. Dwuklik wiersza otwiera mapę lub wczytuje sesję.")
+
+        DodajNaglowek1("2. Zakładka Mapa zasięgów")
+        DodajPunktor("Wyświetla obrysy wszystkich zaindeksowanych map i sesji na jednym widoku. Kliknięcie nakładających się obrysów otwiera listę wyboru.")
+        DodajPunktor("Opcjonalny przełącznik włącza podkład OpenStreetMap online; bez niego mapa zasięgów działa lokalnie.")
+
+        DodajNaglowek1("3. Zakładka Miejsce na dysku i zwalnianie buforów")
+        DodajPunktor("Po kliknięciu Analizuj pokazuje osobno zajętość sesji, gotowych eksportów oraz odtwarzalnych buforów.")
+        DodajPunktor("Okno czyszczenia buforów usuwa wyłącznie dane tymczasowe (miniatury, podgląd galerii, kafle WMTS zakończonych sesji i opcjonalnie bufor map tła przy starcie) — gotowe mapy i segmenty zostają nietknięte.")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
+    Private Sub PomocKolejka()
+        Me.Text = "Pomoc i instrukcja - Kolejka zadań i serie map"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/kolejka-zadan/"
+
+        DodajTytul("Kolejka zadań i serie map")
+        DodajAkapit("Wykonuje kolejno wiele pobrań i eksportów bez pilnowania każdego etapu. Stan kolejki zapisuje się w kolejka.sqlite, więc zadania możesz wstrzymać i wznowić po restarcie programu.")
+
+        DodajNaglowek1("1. Zarządzanie zadaniami")
+        DodajPunktor("Przycisk + Dodaj z okna głównego dodaje bieżącą sesję; przycisk Do kolejki… w oknie Eksport mapy zapisuje pełne ustawienia eksportu (format, siatki, ślad, nakładki).")
+        DodajPunktor("Pod listą zadań znajdziesz przyciski Edytuj… (także dwuklik), Wyżej, Niżej, Wznów / ponów oraz Usuń z listy (klawisz Delete, zawsze z potwierdzeniem).")
+        DodajPunktor("Stan Wymaga decyzji pojawia się, gdy plik śladu, widocznej nakładki albo folder nakładki z innej sesji zmienił się lub zniknął po dodaniu zadania.")
+
+        DodajNaglowek1("2. Przygotuj serię map i CLI")
+        DodajPunktor("Okno Przygotuj serię map… tworzy serię zadań dla wielu stylów (domyślnie zaznaczona jest bieżąca kompozycja), wielu obszarów lub wielu formatów wynikowych.")
+        DodajPunktor("Zapisany plik *.mapotero-seria.json uruchomisz z wiersza poleceń: MapoTero.exe --seria ""plik.mapotero-seria.json"" (opcjonalnie z flagą --nadpisz).")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
+    Private Sub PomocPodgladMbtiles()
+        Me.Text = "Pomoc i instrukcja - Podgląd pliku MBTiles"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/eksport/#ważne-możliwości-eksportu"
+
+        DodajTytul("Podgląd zapisanej mapy MBTiles offline")
+        DodajAkapit("Pozwala sprawdzić zawartość zapisanego pliku .mbtiles całkowicie bez połączenia z internetem.")
+        DodajPunktor("Przesuwaj mapę lewym przyciskiem myszy.")
+        DodajPunktor("Zmieniaj poziom powiększenia kółkiem myszy albo listą Poziom z na górnym pasku.")
+        DodajPunktor("Przycisk Pokaż cały zasięg dopasowuje widok do granic zapisanej mapy. W miejscach bez kafli widać neutralne tło.")
+
+        DodajStopkeOnline(_urlOnline)
+    End Sub
+
+    Private Sub PomocDiagnostykaWarstwy()
+        Me.Text = "Pomoc i instrukcja - Sprawdź działanie warstwy"
+        _urlOnline = "https://eksploracja.github.io/MapoTero/pomoc/okno-glowne/#katalog-map-i-lista-warstw"
+
+        DodajTytul("Sprawdź działanie warstwy")
+        DodajAkapit("Testuje pojedynczą warstwę katalogu w bieżącym obszarze lub na środku widoku mapy i pomaga szybko rozpoznać błędy serwera, braku zasięgu lub układu współrzędnych.")
+        DodajPunktor("Pokaże listę sprawdzonych kroków, podgląd pobranej próbki (z przyciskiem Powiększ próbkę…) oraz wskazówkę, co zrobić w razie problemu.")
+        DodajPunktor("Przycisk Kopiuj raport kopiuje bezpieczny opis diagnostyczny bez kluczy w adresach i bez współrzędnych — gotowy do wklejenia w zgłoszeniu błędu.")
 
         DodajStopkeOnline(_urlOnline)
     End Sub
