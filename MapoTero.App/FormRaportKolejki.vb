@@ -54,6 +54,7 @@ Friend NotInheritable Class FormRaportKolejki
         Controls.Add(_txtRaport)
         Controls.Add(panelDolny)
         AcceptButton = _btnZamknij
+        StylOkien.StylDialogu(Me)
         'pole tekstowe z fokusem po otwarciu okna zaznacza cały raport
         ActiveControl = _btnZamknij
 

@@ -58,6 +58,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         Font = New Font("Segoe UI", 9.0F)
 
         ZbudujUklad(maZaznaczonyObszar)
+        StylOkien.StylDialogu(Me)
         AddHandler Shown, Sub() RozpocznijTest()
         AddHandler FormClosed, AddressOf Okno_FormClosed
     End Sub
@@ -391,6 +392,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         }
             Dim pic As New PictureBox With {.Dock = DockStyle.Fill, .SizeMode = PictureBoxSizeMode.Zoom, .Image = _obrazProbki}
             okno.Controls.Add(pic)
+            StylOkien.StylDialogu(okno)
             okno.ShowDialog(Me)
         End Using
     End Sub

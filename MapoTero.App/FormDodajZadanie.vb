@@ -60,6 +60,7 @@ Friend NotInheritable Class FormDodajZadanie
         _lblPlikDocelowy.Text = $"Plik docelowy: {nazwaFormatu}"
 
         ZbudujUklad()
+        StylOkien.StylDialogu(Me, _btnZapisz)
         WypelnijPola()
     End Sub
 

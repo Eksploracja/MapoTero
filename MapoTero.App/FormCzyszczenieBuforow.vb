@@ -68,6 +68,7 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         Me.AutoScaleMode = AutoScaleMode.Font
 
         ZbudujUklad()
+        StylOkien.StylDialogu(Me, _btnWyczysc)
         OdswiezPlan()
     End Sub
 

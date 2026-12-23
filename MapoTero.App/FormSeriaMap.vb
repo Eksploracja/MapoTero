@@ -61,6 +61,7 @@ Friend NotInheritable Class FormSeriaMap
         Size = New Size(780, 560)
 
         ZbudujUklad()
+        StylOkien.StylDialogu(Me, _btnDodaj, pokazIkone:=True)
         PodlaczZdarzenia()
         WypelnijWyborPozycji()
         OdswiezPodglad()

@@ -73,6 +73,7 @@ Friend NotInheritable Class FormFolderyBiblioteki
         Me.CancelButton = _btnZamknij
 
         ZbudujOkno()
+        StylOkien.StylDialogu(Me)
         OdswiezListe()
     End Sub
 

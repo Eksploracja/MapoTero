@@ -104,9 +104,23 @@ Public Module StylOkien
         End If
     End Sub
 
-    ''' <summary>Ujednolica okno dialogowe (ikona paska tytułu oraz opcjonalny przycisk głównej akcji).</summary>
+    Private ReadOnly _ikonaProgramu As New Lazy(Of Icon)(
+        Function() TryCast(New System.ComponentModel.ComponentResourceManager(GetType(Form1)).GetObject("$this.Icon"), Icon))
+
+    ''' <summary>Ikona programu (ta sama co w oknie głównym), wspólna dla wszystkich okien.</summary>
+    Public ReadOnly Property IkonaProgramu As Icon
+        Get
+            Return _ikonaProgramu.Value
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Ujednolica okno dialogowe: ikona paska tytułu oraz opcjonalny przycisk głównej akcji.
+    ''' Ikonę programu dostaje każde okno, także z ukrytą ikoną paska tytułu, bo Windows pokazuje ją na pasku zadań.
+    ''' </summary>
     Public Sub StylDialogu(form As Form, Optional glownyPrzycisk As Button = Nothing, Optional pokazIkone As Boolean = False)
         If form Is Nothing Then Return
+        If IkonaProgramu IsNot Nothing Then form.Icon = IkonaProgramu
         form.ShowIcon = pokazIkone
         If glownyPrzycisk IsNot Nothing Then StylGlownegoPrzycisku(glownyPrzycisk)
     End Sub

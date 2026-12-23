@@ -82,6 +82,7 @@ Friend NotInheritable Class FormKolejka
         Size = New Size(860, 520)
 
         ZbudujUklad()
+        StylOkien.StylDialogu(Me, _btnUruchom, pokazIkone:=True)
         PodlaczZdarzenia()
         OdswiezListe()
     End Sub
