@@ -203,8 +203,8 @@
         "dependencies": {
           "EntityFramework": "[6.4.4, )",
           "GMap.NET.WinForms": "[2.1.7, )",
-          "MapoTero.Core": "[3.20.0, )",
-          "MapoTero.Silnik": "[3.20.0, )",
+          "MapoTero.Core": "[3.21.0, )",
+          "MapoTero.Silnik": "[3.21.0, )",
           "System.Data.SQLite": "[1.0.119, )",
           "System.Data.SQLite.EF6": "[1.0.119, )",
           "System.Data.SqlClient": "[4.9.0, )",
@@ -222,7 +222,7 @@
       "mapotero.silnik": {
         "type": "Project",
         "dependencies": {
-          "MapoTero.Core": "[3.20.0, )",
+          "MapoTero.Core": "[3.21.0, )",
           "System.Data.SQLite.Core": "[1.0.119, )"
         }
       }

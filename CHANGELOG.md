@@ -2,6 +2,37 @@
 
 Pełna lista zmian w kolejnych wydaniach programu **MapoTero**.
 
+## 3.21 (2026-12-23)
+
+* **Katalog warstw — Ulubione, Ostatnie i diagnostyka warstwy:**
+  * Widoki **Ulubione** (`★`) i **Ostatnie** (`◷`) w nagłówku katalogu warstw oraz menu kontekstowe (`Shift+F10`) z porządkowaniem ulubionych i zarządzaniem historią (bezpieczne także przy dwóch równolegle uruchomionych kopiach programu).
+  * Okno **Sprawdź działanie warstwy…** z miniaturą próbki i bezpiecznym raportem diagnostycznym.
+  * Wskazywanie kolejnego kroku w pustej sesji: wyróżnienie nagłówka *Katalog warstw*, a po wyborze warstwy przycisku *Zaznacz obszar*.
+* **Rysowanie i edycja obszarów na mapie:**
+  * Rysowanie i edycja własnych obrysów: wielobok (także wieloczęściowy i z wykluczeniami/otworami), ręczny korytarz, koło oraz bufory wokół punktów GPX, zapisywane w `obszar.json` i w *Moich obszarach*.
+  * Podgląd wczytanego poligonu podaje pełne nazwy układów współrzędnych (np. `PL-1992 (EPSG:2180)`), ostrzeżenie o geometrii sesji pojawia się także przy starcie programu, a wznawianie sesji wzdłuż trasy i eksport z poligonem w układzie metrowym działają poprawnie.
+* **Biblioteka map „Moje mapy” i zarządzanie miejscem na dysku:**
+  * Nowe okno **Narzędzia → Moje mapy… / Miejsce na dysku…** z lokalnym indeksem sesji, MBTiles i GeoTIFF, dwustronnymi powiązaniami eksportów z sesjami, zarządzaniem folderami i odczytem w tle.
+  * Interaktywna **Mapa zasięgów** ze współdzielonymi filtrami, przełącznikiem rodzaju, legendą kolorów, wyborem nakładających się map po kliknięciu, otwieraniem dwuklikiem i opcjonalnym podkładem OpenStreetMap.
+  * Zakładka **Miejsce na dysku** z wyborem woluminu, czytelnymi nazwami buforów, kontrolowanym zwalnianiem miejsca oraz ochroną kafli trwającego pobierania.
+* **Kolejka zadań i serie map:**
+  * Okna **Sesja pobierania → Kolejka zadań…** i **Przygotuj serię map…** z możliwością wstrzymania i wznowienia po restarcie programu, ochroną przed drugą kopią programu i eksportem innej mapy oraz obsługą parametru `--nadpisz` w serii z wiersza poleceń (`--seria`).
+  * Przycisk **Do kolejki…** w oknie *Eksport mapy* zapisuje pełne ustawienia eksportu: format arkusza, tomy KMZ, georeferencję, białe tło, siatkę kilometrową i heksagonalną, opis mapy, ślad oraz nakładki wektorowe i nakładki z innych sesji; kolejka pozwala też zapisać tę samą mapę w kilku formatach arkusza.
+  * Wygodniejsza obsługa listy zadań (przyciski *Edytuj…*, *Wyżej*, *Niżej*, *Wznów / ponów*, *Usuń z listy*, edycja dwuklikiem, potwierdzenie przed każdym usunięciem) oraz domyślne zaznaczenie tylko bieżącej kompozycji w oknie *Przygotuj serię map*.
+* **Georeferencyjny PDF (GeoPDF ISO 32000) i nakładki wektorowe:**
+  * Eksport georeferencyjnego PDF (GeoPDF ISO 32000) dla Avenza Maps i QGIS – w *Atlasie PDF* oraz jako pojedynczy arkusz w *Eksporcie mapy*.
+  * Wypalanie własnych nakładek wektorowych (GPX w tym ślady `gx:Track`, KML, KMZ, GeoJSON z ostrzeżeniem o wątpliwym położeniu/układzie, GeoPackage z poprawnymi datami, punkty POI, ślady, poligony/działki z etykietami i notatki) na wszystkie formaty map i w Atlasie PDF.
+* **Spójny wygląd okien, pomoc (`F1`) i usprawnienia kreatora:**
+  * Ujednolicony wygląd wszystkich okien narzędzi (ikona programu, przyciski, kolory błędów, ostrzeżeń i potwierdzeń, m.in. czytelniejszy komunikat o niewykrytym odbiorniku Garmin), pełny podgląd stylu nakładek oraz lepsza obsługa niskich ekranów w oknach eksportu, kolejki i serii map.
+  * Przycisk **Pomoc** i obsługa klawisza `F1` we wszystkich nowych oknach, zaktualizowana instrukcja wbudowana oraz podręcznik online (46 stron, nowe zrzuty ekranu).
+  * Szybki kreator mapy pokazuje nazwy warstw z katalogu zamiast nazw technicznych, ostrzega przed pustym podglądem, synchronizuje suwak krycia z mikserem i używa 70% domyślnego krycia zabytków w stylu *Zabytki i archeologia (NID)*; mikser warstw ma podpisane kolumny, spójny wygląd z oknem głównym i ostrzeżenie o zasłoniętej warstwie.
+  * Poprawki m.in. drzewa warstw po „Nowej sesji”, listy podpowiedzi w wyszukiwarce miejsc, usuwania ukrytych folderów roboczych przy kolejnym eksporcie oraz ręczny audyt okien z raportami w GitHub Actions.
+* **Nowszy SQLite, prostsza deinstalacja i bezpieczniejszy proces wydania:**
+  * Nowszy silnik SQLite (3.46.1) do otwierania map MBTiles, GeoPackage i SQLiteDB oraz usunięcie nieużywanego `sni.dll` z paczki.
+  * Bufor kafli mapy bazowej przeniesiony do `%LocalAppData%\MapoTero` (zamiast wspólnego `%LocalAppData%\GMap.NET`), co upraszcza deinstalację; zaktualizowana polityka prywatności i instrukcja deinstalacji pod wniosek SignPath.
+  * Bezpieczniejszy proces wydania w GitHub Actions: rozdzielone zadania kompilacji i publikacji, pliki blokady NuGet (`packages.lock.json`), poświadczenie pochodzenia (build provenance) oraz zwięzły opis wydania z pełną historią w `CHANGELOG.md`.
+* **Stabilność i testy:** ponad 1800 testów automatycznych (.NET 10 x64), w tym testy okien uruchamiane na izolowanym ukrytym pulpicie.
+
 ## 3.20 (2026-12-11)
 
 * **Nowe okno powitalne („Jak chcesz zacząć?”):** czytelne karty wyboru między *Szybkim kreatorem mapy* (zalecanym) a *Oknem głównym (trybem zaawansowanym)* przy pierwszym uruchomieniu oraz w menu *Pomoc → Sposób pracy przy starcie…*.
