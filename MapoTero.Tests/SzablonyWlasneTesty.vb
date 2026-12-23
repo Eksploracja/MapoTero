@@ -21,7 +21,7 @@ Public Class SzablonyWlasneTesty
     Public Sub ZapisIOdczyt_ZachowujeSkaleWarstwyITryby()
         Dim folder = NowyFolder()
         Try
-            Dim plik = Global.MapoTero.Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)
+            Dim plik = Path.Combine(folder, SzablonyWlasne.NazwaPliku)
             Dim wielo As New SzablonMapy(SzablonyWlasne.NoweId(), "Moje WIG – łąki", SzablonyWlasne.KategoriaWlasna, "opis ąę", "⭐", 2.0,
                                          ProfilKorektyRastra.StareMapyKontrast, CelMapy.OdbiornikGarmin) With {.ProbkaLat = 52.4, .ProbkaLon = 20.7, .ProbkaPiksel = 6}
             wielo.DodajStopien("1:25 000", 2.0, New WarstwaSzablonu("mapy_historyczne_IHPAN", "wig25k_2180", 80, True, TrybMieszania.Zwykly, "WIG 25k").ZGrupa("Arkusze"),
@@ -66,7 +66,7 @@ Public Class SzablonyWlasneTesty
     Public Sub BrakPliku_PustaLista_UszkodzonyPlik_Wyjatek()
         Dim folder = NowyFolder()
         Try
-            Dim plik = Global.MapoTero.Program.SciezkaPlikuStanu(SzablonyWlasne.NazwaPliku)
+            Dim plik = Path.Combine(folder, SzablonyWlasne.NazwaPliku)
             Assert.Empty(SzablonyWlasne.Wczytaj(plik))
             File.WriteAllText(plik, "{ to nie jest json")
             Assert.ThrowsAny(Of Exception)(Function() SzablonyWlasne.Wczytaj(plik))

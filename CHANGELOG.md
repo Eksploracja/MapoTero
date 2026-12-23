@@ -31,7 +31,7 @@ Pełna lista zmian w kolejnych wydaniach programu **MapoTero**.
   * Nowszy silnik SQLite (3.46.1) do otwierania map MBTiles, GeoPackage i SQLiteDB oraz usunięcie nieużywanego `sni.dll` z paczki.
   * Bufor kafli mapy bazowej przeniesiony do `%LocalAppData%\MapoTero` (zamiast wspólnego `%LocalAppData%\GMap.NET`), co upraszcza deinstalację; zaktualizowana polityka prywatności i instrukcja deinstalacji pod wniosek SignPath.
   * Bezpieczniejszy proces wydania w GitHub Actions: rozdzielone zadania kompilacji i publikacji, pliki blokady NuGet (`packages.lock.json`), poświadczenie pochodzenia (build provenance) oraz zwięzły opis wydania z pełną historią w `CHANGELOG.md`.
-* **Stabilność i testy:** ponad 1800 testów automatycznych (.NET 10 x64), w tym testy okien uruchamiane na izolowanym ukrytym pulpicie.
+* **Stabilność i testy:** ponad 2050 testów automatycznych (.NET 10 x64), w tym testy okien uruchamiane na izolowanym ukrytym pulpicie.
 
 ## 3.20 (2026-12-11)
 

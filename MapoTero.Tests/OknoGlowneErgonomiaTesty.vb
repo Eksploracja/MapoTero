@@ -659,7 +659,11 @@ Public Class OknoGlowneErgonomiaTesty
         WWatkuSta(
             Sub(f)
                 f.WindowState = FormWindowState.Normal
-                f.Width = f.LogicalToDeviceUnits(1215)
+                Dim docelowaSzerokosc = f.LogicalToDeviceUnits(1215)
+                f.Width = docelowaSzerokosc
+                ' Na ekranie 1024×768 (np. runner GitHub Actions) Windows ogranicza szerokość okna poniżej 1215 px,
+                ' więc zwężamy panel boczny, aby dolna belka miała taką samą szerokość jak na ekranie 1366×768.
+                If f.Width < docelowaSzerokosc Then f.Panel2.Width = f.LogicalToDeviceUnits(218)
                 f.NowaSesja(pytaj:=False)
                 Application.DoEvents()
                 Dim wskazowka = Kontrolka(Of Label)(f, "stanSesjiWskazowka")
