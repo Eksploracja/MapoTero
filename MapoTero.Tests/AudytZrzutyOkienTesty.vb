@@ -66,6 +66,12 @@ Public Class AudytZrzutyOkienTesty
     Private ReadOnly _zamkniete As New HashSet(Of IntPtr)()
     Private _okno As String = ""
 
+    'dziennik na bieżąco: gdy okno zatrzyma test, ostatni wpis wskazuje, które
+    Private Sub Postep(t As String)
+        Directory.CreateDirectory(_folder)
+        File.AppendAllText(Path.Combine(_folder, "postep.txt"), $"{Date.Now:HH:mm:ss} {t}{Environment.NewLine}")
+    End Sub
+
     Private Sub Zglos(t As String)
         _r.AppendLine("   - " & t)
     End Sub
@@ -247,16 +253,20 @@ Public Class AudytZrzutyOkienTesty
         Next
     End Function
 
-    Private Shared ReadOnly Pomijane As New Regex("pomoc online|podręcznik|forum|przegląd|github|strona|otwórz folder|eksplorator|^pobierz|pobierz ponownie|zakończ|wyjście|usuń pobrane|sprawdź aktualiz|zgłoś|galeri|przeglądark|wyślij|garmin|telefon",
+    Private Shared ReadOnly Pomijane As New Regex("pomoc online|podręcznik|forum|przegląd|github|strona|otwórz folder|eksplorator|^pobierz|pobierz ponownie|zakończ|wyjście|usuń pobrane|sprawdź aktualiz|zgłoś|galeri|przeglądark|wyślij|garmin|telefon|wesprzyj|moje mapy|miejsce na dysku",
                                                   RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
 
     <FaktZrzutow>
     Public Sub ZrzutyIPomiaryOkien()
+        WykonajNaUkrytymPulpicie(AddressOf Przebieg, "audyt_zrzuty", "raport.txt", wyczyscFolder:=True)
+    End Sub
+
+    Private Sub WykonajNaUkrytymPulpicie(przebieg As Action(Of String), nazwaSesji As String, plikRaportu As String, wyczyscFolder As Boolean)
         Dim baza = AppContext.BaseDirectory.TrimEnd("\"c)
-        Dim sesja = Path.Combine(baza, "download", "audyt_zrzuty")
+        Dim sesja = Path.Combine(baza, "download", nazwaSesji)
         If Directory.Exists(sesja) Then Directory.Delete(sesja, True)
         Directory.CreateDirectory(sesja)
-        If Directory.Exists(_folder) Then Directory.Delete(_folder, True)
+        If wyczyscFolder AndAlso Directory.Exists(_folder) Then Directory.Delete(_folder, True)
         Directory.CreateDirectory(_folder)
         Dim lastsettings = Path.Combine(baza, "lastsettings.txt")
         If File.Exists(lastsettings) Then File.Delete(lastsettings)
@@ -293,12 +303,12 @@ Public Class AudytZrzutyOkienTesty
                     Application.SetDefaultFont(New Font("Microsoft Sans Serif", 8.25!, FontStyle.Regular, GraphicsUnit.Point))
                     Application.EnableVisualStyles()
                     Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException)
-                    AddHandler Application.ThreadException, Sub(s, e) Zglos($"wyjątek wątku po '{_akcja}': {e.Exception.GetType().Name}: {e.Exception.Message}")
+                    AddHandler Application.ThreadException, Sub(s, e) Zglos($"wyjątek wątku po '{_akcja}': {e.Exception.GetType().Name}: {e.Exception.Message} {e.Exception.StackTrace}")
                     Global.MapoTero.Form1.TrybTestowyBezSieci = True
                     Dim zegar As New System.Windows.Forms.Timer() With {.Interval = 100}
                     AddHandler zegar.Tick, Sub() Straz()
                     zegar.Start()
-                    Przebieg(sesja)
+                    przebieg(sesja)
                     zegar.Stop()
                 Catch ex As Exception
                     blad = ex
@@ -307,7 +317,7 @@ Public Class AudytZrzutyOkienTesty
         t.Start()
         t.Join()
         If blad IsNot Nothing Then _r.AppendLine("PRZERWANE: " & blad.ToString())
-        File.WriteAllText(Path.Combine(_folder, "raport.txt"), _r.ToString(), Encoding.UTF8)
+        File.WriteAllText(Path.Combine(_folder, plikRaportu), _r.ToString(), Encoding.UTF8)
         Try : Directory.Delete(sesja, True) : Catch : End Try
         If File.Exists(lastsettings) Then File.Delete(lastsettings)
     End Sub
@@ -348,6 +358,7 @@ Public Class AudytZrzutyOkienTesty
         For Each mi In liscie
             If Pomijane.IsMatch(mi.Text) Then Continue For
             _akcja = "menu: " & mi.Text.Replace("&", "")
+            Postep(_akcja)
             Try
                 mi.PerformClick()
             Catch ex As Exception
@@ -460,6 +471,7 @@ Public Class AudytZrzutyOkienTesty
         proby.Add(Tuple.Create(Of String, Func(Of Form))("Podgląd warstwy", Function() New Global.MapoTero.FormPodgladWarstwy()))
         For Each p In proby
             _akcja = p.Item1
+            Postep(_akcja)
             Dim f As Form = Nothing
             Try
                 f = p.Item2.Invoke()
