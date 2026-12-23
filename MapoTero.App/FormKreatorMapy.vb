@@ -221,7 +221,7 @@ Public Class FormKreatorMapy
     Public Sub New(form1 As Form1)
         ' Styl przed InitializeComponent - zdarzenia kontrolek z projektanta już z niego korzystają
         If form1 IsNot Nothing Then
-            _styl = New StylKreatora(Function() form1.ZrodlaMapSesji(), Function() form1.WybranyZestaw())
+            _styl = New StylKreatora(Function() form1.ZrodlaMapSesji(), Function() form1.WybranyZestaw(), Function(w) form1.NazwaWarstwy(w))
         Else
             _styl = New StylKreatora()
         End If
@@ -1137,7 +1137,7 @@ Public Class FormKreatorMapy
         btnOtworzWieloskalowy.Visible = mbtiles AndAlso Not mozliwaWieloskalowa
         lblWieloskalowyOpis.Visible = mbtiles AndAlso Not mozliwaWieloskalowa
         If mbtiles Then
-            lblWieloskalowyOpis.Text = "Warstwy: " & StylKreatora.OpisZestawu(zestaw) & vbCrLf & "Zakresy powiększeń warstw, krycie, mieszanie i podgląd kafli."
+            lblWieloskalowyOpis.Text = "Warstwy: " & _styl.OpisWarstw(zestaw) & vbCrLf & "Zakresy powiększeń warstw, krycie, mieszanie i podgląd kafli."
         End If
 
         UstawSciezkeDocelowa()
@@ -1549,8 +1549,7 @@ Public Class FormKreatorMapy
             _deltaPrzeciaganiaStylu = Point.Empty
             _bazaPrzeciaganiaStylu = Point.Empty
             ZastosujZoomStylu()
-            lblStanPodgladuStyl.Text = _styl.OpisSkaliPodgladu(_stopienPodgladu, _pikselPodgladuStylu) & $" · {_pikselPodgladuStylu:0.##} m/px"
-            lblStanPodgladuStyl.ForeColor = StylOkien.SukcesTekst
+            UstawStatusPodgladuStylu(zestaw, Nothing)
             Exit Sub
         End If
 
@@ -1614,19 +1613,7 @@ Public Class FormKreatorMapy
             _bazaPrzeciaganiaStylu = Point.Empty
             ZastosujZoomStylu()
 
-            If _bazaPodgladuStylu Is Nothing Then
-                lblStanPodgladuStyl.Text = "Brak podglądu z serwera"
-                lblStanPodgladuStyl.ForeColor = StylOkien.BladTekst
-            ElseIf wynik.Item2.Count > 0 Then
-                ' Część warstw nie przyszła - podgląd nie wygląda tak, jak obiecuje opis stylu
-                lblStanPodgladuStyl.Text = "Niepełny podgląd: " & wynik.Item2.Count & " warstw bez odpowiedzi"
-                lblStanPodgladuStyl.ForeColor = StylOkien.OstrzezenieTekst
-                _podpowiedzi.SetToolTip(lblStanPodgladuStyl, String.Join(vbCrLf, wynik.Item2))
-            Else
-                lblStanPodgladuStyl.Text = _styl.OpisSkaliPodgladu(_stopienPodgladu, _pikselPodgladuStylu) & $" · {_pikselPodgladuStylu:0.##} m/px"
-                lblStanPodgladuStyl.ForeColor = StylOkien.SukcesTekst
-                _podpowiedzi.SetToolTip(lblStanPodgladuStyl, "")
-            End If
+            UstawStatusPodgladuStylu(zestaw, wynik.Item2)
         Catch ex As OperationCanceledException
         Catch ex As ObjectDisposedException
             'okno zamknięte w trakcie pobierania podglądu
@@ -1635,6 +1622,21 @@ Public Class FormKreatorMapy
             lblStanPodgladuStyl.Text = "Błąd podglądu: " & OpisBledu.Z(ex)
             lblStanPodgladuStyl.ForeColor = StylOkien.BladTekst
         End Try
+    End Sub
+
+    Private Sub UstawStatusPodgladuStylu(zestaw As ZestawWarstw, bledy As ICollection(Of String))
+        Dim status = _styl.OcenStatusPodgladu(zestaw, _bazaPodgladuStylu IsNot Nothing, bledy,
+                                              AddressOf _silnikPodgladuStylu.StanWarstwy, _stopienPodgladu, _pikselPodgladuStylu)
+        lblStanPodgladuStyl.Text = status.Tekst
+        Select Case status.Rodzaj
+            Case RodzajStatusuPodgladu.Blad
+                lblStanPodgladuStyl.ForeColor = StylOkien.BladTekst
+            Case RodzajStatusuPodgladu.Ostrzezenie
+                lblStanPodgladuStyl.ForeColor = StylOkien.OstrzezenieTekst
+            Case Else
+                lblStanPodgladuStyl.ForeColor = StylOkien.SukcesTekst
+        End Select
+        _podpowiedzi.SetToolTip(lblStanPodgladuStyl, status.Podpowiedz)
     End Sub
 
     Private Sub ZastosujZoomStylu()
@@ -3262,7 +3264,7 @@ Public Class FormKreatorMapy
                 _plikDocelowyCadDxf = plikDocelowy
                 _cadZLisp = CzyCadZLisp()
                 Dim zrodlo = MetadaneMapy.ZrodloDanych(zestaw(0).Adres)
-                _opisMapyCad = "Mapa: " & If(_styl.Szablon?.Nazwa, "Kreator") & " (" & StylKreatora.OpisZestawu(zestaw) & ")" &
+                _opisMapyCad = "Mapa: " & If(_styl.Szablon?.Nazwa, "Kreator") & " (" & _styl.OpisWarstw(zestaw) & ")" &
                                If(zrodlo <> "", ", źródło: " & zrodlo, "") & vbLf &
                                "Pobrano: " & DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) &
                                ", układ: " & ukladDocelowy.Nazwa & " (MapoTero)"

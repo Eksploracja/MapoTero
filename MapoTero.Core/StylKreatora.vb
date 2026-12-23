@@ -12,6 +12,26 @@ Public Enum ZmianaZestawuOkna
     ZestawNiestandardowy
 End Enum
 
+''' <summary>Poziom komunikatu statusu podglądu próbki w kroku 3 kreatora.</summary>
+Public Enum RodzajStatusuPodgladu
+    Gotowy = 0
+    Ostrzezenie = 1
+    Blad = 2
+End Enum
+
+''' <summary>Tekst, rodzaj i podpowiedź statusu podglądu próbki stylu w kreatorze.</summary>
+Public NotInheritable Class StatusPodgladuStylu
+    Public ReadOnly Property Rodzaj As RodzajStatusuPodgladu
+    Public ReadOnly Property Tekst As String
+    Public ReadOnly Property Podpowiedz As String
+
+    Public Sub New(rodzaj As RodzajStatusuPodgladu, tekst As String, Optional podpowiedz As String = "")
+        Me.Rodzaj = rodzaj
+        Me.Tekst = If(tekst, "")
+        Me.Podpowiedz = If(podpowiedz, "")
+    End Sub
+End Class
+
 ''' <summary>
 ''' Styl mapy wybrany w kroku 3 szybkiego kreatora: szablon, zestaw niestandardowy (po oknie „Warstwy - zaawansowane”
 ''' albo narzędziu MBTiles wieloskalowy), zmiany wyglądu warstw wspólne dla skal, plan skal z okna „Ustawienia skal”,
@@ -24,6 +44,7 @@ Public Class StylKreatora
 
     Private ReadOnly _zrodlaSesji As Func(Of IEnumerable(Of KeyValuePair(Of String, PlikWarstw)))
     Private ReadOnly _zestawOknaGlownego As Func(Of ZestawWarstw)
+    Private ReadOnly _nazwaWarstwy As Func(Of WarstwaWybrana, String)
     Private ReadOnly _zrodla As New Dictionary(Of String, PlikWarstw)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly _brakujaceZbiory As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly _blokadaZrodel As New Object()
@@ -32,10 +53,13 @@ Public Class StylKreatora
 
     ''' <param name="zrodlaSesji">Pliki zbiorów map wczytane w oknie głównym (Nothing - tylko pliki z folderu warstwy).</param>
     ''' <param name="zestawOknaGlownego">Warstwy wybrane w oknie głównym - styl <see cref="IdWlasnegoZestawu"/>.</param>
+    ''' <param name="nazwaWarstwy">Przyjazna nazwa wyświetlana warstwy (np. z katalogu warstw); Nothing - nazwa techniczna z serwera.</param>
     Public Sub New(Optional zrodlaSesji As Func(Of IEnumerable(Of KeyValuePair(Of String, PlikWarstw))) = Nothing,
-                   Optional zestawOknaGlownego As Func(Of ZestawWarstw) = Nothing)
+                   Optional zestawOknaGlownego As Func(Of ZestawWarstw) = Nothing,
+                   Optional nazwaWarstwy As Func(Of WarstwaWybrana, String) = Nothing)
         _zrodlaSesji = zrodlaSesji
         _zestawOknaGlownego = zestawOknaGlownego
+        _nazwaWarstwy = nazwaWarstwy
     End Sub
 
     Public Property Szablon As SzablonMapy
@@ -377,19 +401,35 @@ Public Class StylKreatora
         PlanWlasny = planRoboczy
     End Sub
 
-    ''' <summary>Warstwy zestawu z kryciem, np. „TOPO + ISOK_Cien (60%)”.</summary>
-    Public Shared Function OpisZestawu(zestaw As ZestawWarstw) As String
+    ''' <summary>Przyjazna nazwa warstwy (z delegatu katalogu albo nazwa techniczna z serwera).</summary>
+    Public Function NazwaWarstwy(w As WarstwaWybrana) As String
+        If w Is Nothing Then Return ""
+        Dim nazwa = If(_nazwaWarstwy IsNot Nothing, _nazwaWarstwy(w), Nothing)
+        Return If(String.IsNullOrWhiteSpace(nazwa), w.Nazwa, nazwa)
+    End Function
+
+    ''' <summary>Warstwy zestawu z kryciem, np. „TOPO + ISOK_Cien (60%)”. Gdy podano <paramref name="nazwaWarstwy"/>, używa nazw przyjaznych.</summary>
+    Public Shared Function OpisZestawu(zestaw As ZestawWarstw, Optional nazwaWarstwy As Func(Of WarstwaWybrana, String) = Nothing) As String
         If zestaw Is Nothing OrElse zestaw.Liczba = 0 Then Return ""
-        Return String.Join(" + ", zestaw.Warstwy.Select(Function(w) w.Nazwa & If(w.Krycie < 100, " (" & w.Krycie & "%)", "")))
+        Return String.Join(" + ", zestaw.Warstwy.Select(Function(w)
+                                                            Dim nazwa = If(nazwaWarstwy IsNot Nothing, nazwaWarstwy(w), Nothing)
+                                                            If String.IsNullOrWhiteSpace(nazwa) Then nazwa = w.Nazwa
+                                                            Return nazwa & If(w.Krycie < 100, " (" & w.Krycie & "%)", "")
+                                                        End Function))
+    End Function
+
+    ''' <summary>Opis warstw zestawu z przyjaznymi nazwami z katalogu warstw tego stylu.</summary>
+    Public Function OpisWarstw(zestaw As ZestawWarstw) As String
+        Return OpisZestawu(zestaw, _nazwaWarstwy)
     End Function
 
     ''' <summary>Skład stylu pod jego opisem w kroku 3.</summary>
     Public Function OpisSkladu() As String
         If Szablon Is Nothing Then Return ""
-        If ZestawNiestandardowy IsNot Nothing Then Return OpisZestawu(ZestawNiestandardowy)
+        If ZestawNiestandardowy IsNot Nothing Then Return OpisWarstw(ZestawNiestandardowy)
         If PlanWlasny IsNot Nothing AndAlso PlanWlasny.Count > 0 Then
             Dim najdokladniejszy = PlanWlasny.OrderBy(Function(ps) ps.Piksel).First()
-            Dim opis = OpisZestawu(UtworzZestawStopnia(najdokladniejszy))
+            Dim opis = OpisWarstw(UtworzZestawStopnia(najdokladniejszy))
             Dim glowne = PlanWlasny.Where(Function(ps) ps.Stopien Is Nothing OrElse Not ps.Stopien.Opcjonalny).ToList()
             If glowne.Count > 1 Then
                 opis &= vbCrLf & "Skale: " & String.Join(" → ", glowne.Select(Function(ps) ps.Stopien?.Opis))
@@ -398,7 +438,7 @@ Public Class StylKreatora
         End If
         If CzyWlasnyZestaw Then
             Dim z = ZestawZOknaGlownego()
-            Return If(z IsNot Nothing AndAlso z.Liczba > 0, OpisZestawu(z), "(w oknie głównym nie wybrano jeszcze żadnej warstwy)")
+            Return If(z IsNot Nothing AndAlso z.Liczba > 0, OpisWarstw(z), "(w oknie głównym nie wybrano jeszcze żadnej warstwy)")
         End If
         Return Szablon.OpisSkladnikow() & If(Szablon.Wieloskalowy, vbCrLf & "Skale: " & Szablon.OpisSkal(), "")
     End Function
@@ -523,6 +563,56 @@ Public Class StylKreatora
             End If
         End If
         Return If(st Is Nothing, "Podgląd gotowy", "Skala " & st.Opis)
+    End Function
+
+    ''' <summary>
+    ''' Ocenia tekst i poziom komunikatu podglądu próbki w kroku 3. Uwzględnia puste białe obrazy (brak pokrycia
+    ''' warstwy w wybranym miejscu przy odpowiedzi HTTP 200), żeby pusty podgląd nie pokazywał zielonego „Podgląd gotowy”.
+    ''' </summary>
+    Public Function OcenStatusPodgladu(zestaw As ZestawWarstw,
+                                       czyMaObraz As Boolean,
+                                       bledy As ICollection(Of String),
+                                       stanWarstwy As Func(Of WarstwaWybrana, InfoStanuPodgladuWarstwy),
+                                       stopienPodgladu As StopienSkali,
+                                       pikselPodgladu As Double) As StatusPodgladuStylu
+        Dim listaBledow = If(bledy Is Nothing, New List(Of String)(), bledy.Where(Function(b) Not String.IsNullOrWhiteSpace(b)).ToList())
+        If Not czyMaObraz Then
+            Return New StatusPodgladuStylu(RodzajStatusuPodgladu.Blad, "Brak podglądu z serwera", String.Join(vbCrLf, listaBledow))
+        End If
+
+        Dim puste As New List(Of WarstwaWybrana)()
+        If zestaw IsNot Nothing AndAlso stanWarstwy IsNot Nothing Then
+            For Each w In zestaw.Warstwy
+                Dim info = stanWarstwy(w)
+                If info IsNot Nothing AndAlso info.Stan = StanPodgladuWarstwy.PustyObraz Then
+                    puste.Add(w)
+                End If
+            Next
+        End If
+
+        Dim opisPustych = If(puste.Count > 0,
+                             "Serwer zwrócił pusty obraz (brak danych w wybranym miejscu) dla: " &
+                             String.Join(", ", puste.Select(Function(w) NazwaWarstwy(w))) & ".",
+                             "")
+
+        If listaBledow.Count > 0 Then
+            Dim podpowiedz = String.Join(vbCrLf, listaBledow)
+            If opisPustych <> "" Then podpowiedz &= vbCrLf & opisPustych
+            Return New StatusPodgladuStylu(RodzajStatusuPodgladu.Ostrzezenie,
+                                           "Niepełny podgląd: " & listaBledow.Count & " warstw bez odpowiedzi",
+                                           podpowiedz)
+        End If
+
+        Dim pikselTekst = $"{pikselPodgladu:0.##} m/px"
+        If puste.Count > 0 Then
+            Dim komunikat = If(zestaw IsNot Nothing AndAlso puste.Count = zestaw.Liczba,
+                               "Brak danych w wybranym miejscu · " & pikselTekst,
+                               $"Brak danych: {puste.Count} z {zestaw.Liczba} warstw · {pikselTekst}")
+            Return New StatusPodgladuStylu(RodzajStatusuPodgladu.Ostrzezenie, komunikat, opisPustych)
+        End If
+
+        Return New StatusPodgladuStylu(RodzajStatusuPodgladu.Gotowy,
+                                       OpisSkaliPodgladu(stopienPodgladu, pikselPodgladu) & " · " & pikselTekst)
     End Function
 
     ''' <summary>

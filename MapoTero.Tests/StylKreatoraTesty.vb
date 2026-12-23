@@ -423,4 +423,71 @@ Public Class StylKreatoraTesty
         Assert.Equal(st100.Warstwy.Count, s.PlanWlasny(1).WarstwyEfektywne.Count)
     End Sub
 
+    <Fact>
+    Public Sub OpisSkladu_ZestawOknaGlownego_UzywaPrzyjaznychNazwWarstw()
+        Dim z As New ZestawWarstw()
+        z.Dodaj("wig25k_2180", 100, "https://example.invalid/wms", "mapy_historyczne_IHPAN", 2.0, TypUslugiMapowej.Wms)
+        z.Dodaj("ISOK_Cien", 45, "https://example.invalid/cien", "numer_mod_terenu_cieniowanie_wmts", 1.0, TypUslugiMapowej.Wmts)
+        Dim s As New StylKreatora(
+            zestawOknaGlownego:=Function() z,
+            nazwaWarstwy:=Function(w) If(w.Nazwa = "wig25k_2180", "Mapa szczegółowa WIG 1:25 000 (1918–1939)", ""))
+        s.Wybierz(New SzablonMapy With {.Id = StylKreatora.IdWlasnegoZestawu, .Nazwa = "Warstwy z okna głównego"})
+
+        Dim opis = s.OpisSkladu()
+        Assert.Equal("Mapa szczegółowa WIG 1:25 000 (1918–1939) + ISOK_Cien (45%)", opis)
+        Assert.DoesNotContain("wig25k_2180", opis)
+    End Sub
+
+    <Fact>
+    Public Sub OcenStatusPodgladu_PustyObrazPodkladu_ZwracaOstrzezenieZamiastGotowy()
+        Dim z As New ZestawWarstw()
+        z.Dodaj("wig25k_2180", 100, "https://example.invalid/wms", "mapy_historyczne_IHPAN", 2.0, TypUslugiMapowej.Wms)
+        Dim s As New StylKreatora(
+            zestawOknaGlownego:=Function() z,
+            nazwaWarstwy:=Function(w) "Mapa szczegółowa WIG 1:25 000 (1918–1939)")
+        s.Wybierz(New SzablonMapy With {.Id = StylKreatora.IdWlasnegoZestawu, .Nazwa = "Warstwy z okna głównego"})
+
+        Dim pusty = s.OcenStatusPodgladu(z, True, Nothing,
+                                         Function(w) New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.PustyObraz, "pusty"),
+                                         Nothing, 2.0)
+        Assert.Equal(RodzajStatusuPodgladu.Ostrzezenie, pusty.Rodzaj)
+        Assert.StartsWith("Brak danych w wybranym miejscu · ", pusty.Tekst)
+        Assert.Contains("2 m/px", pusty.Tekst)
+        Assert.Contains("Mapa szczegółowa WIG 1:25 000 (1918–1939)", pusty.Podpowiedz)
+        Assert.DoesNotContain("wig25k_2180", pusty.Podpowiedz)
+
+        Dim ok = s.OcenStatusPodgladu(z, True, Nothing,
+                                      Function(w) New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Poprawny),
+                                      Nothing, 2.0)
+        Assert.Equal(RodzajStatusuPodgladu.Gotowy, ok.Rodzaj)
+        Assert.Equal("Podgląd gotowy · 2 m/px", ok.Tekst)
+        Assert.Equal("", ok.Podpowiedz)
+    End Sub
+
+    <Fact>
+    Public Sub OcenStatusPodgladu_CzescWarstwPustaLubBledna_PoprawnyRodzajIKomunikat()
+        Dim z = Zestaw("wig25k_2180", "ISOK_Cien")
+        Dim s As New StylKreatora(zestawOknaGlownego:=Function() z)
+        s.Wybierz(New SzablonMapy With {.Id = StylKreatora.IdWlasnegoZestawu, .Nazwa = "Warstwy z okna głównego"})
+
+        Dim czesciowo = s.OcenStatusPodgladu(z, True, Nothing,
+                                             Function(w) If(w.Nazwa = "wig25k_2180",
+                                                            New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.PustyObraz),
+                                                            New InfoStanuPodgladuWarstwy(StanPodgladuWarstwy.Poprawny)),
+                                             Nothing, 2.0)
+        Assert.Equal(RodzajStatusuPodgladu.Ostrzezenie, czesciowo.Rodzaj)
+        Assert.StartsWith("Brak danych: 1 z 2 warstw · ", czesciowo.Tekst)
+        Assert.Contains("wig25k_2180", czesciowo.Podpowiedz)
+        Assert.DoesNotContain("ISOK_Cien", czesciowo.Podpowiedz)
+
+        Dim brakObrazu = s.OcenStatusPodgladu(z, False, {"timeout"}, Nothing, Nothing, 2.0)
+        Assert.Equal(RodzajStatusuPodgladu.Blad, brakObrazu.Rodzaj)
+        Assert.Equal("Brak podglądu z serwera", brakObrazu.Tekst)
+
+        Dim niepelny = s.OcenStatusPodgladu(z, True, {"ISOK_Cien: HTTP 500"}, Nothing, Nothing, 2.0)
+        Assert.Equal(RodzajStatusuPodgladu.Ostrzezenie, niepelny.Rodzaj)
+        Assert.Equal("Niepełny podgląd: 1 warstw bez odpowiedzi", niepelny.Tekst)
+        Assert.Contains("HTTP 500", niepelny.Podpowiedz)
+    End Sub
+
 End Class
