@@ -178,6 +178,23 @@ Public NotInheritable Class RegulyStanuKolejki
         End Select
     End Function
 
+    ''' <summary>
+    ''' Opis kolejki, która niczego nie wykonuje. Dawniej okno pokazywało zawsze „Kolejka gotowa.”, także wtedy,
+    ''' gdy wszystkie zadania skończyły się błędem.
+    ''' </summary>
+    Public Shared Function OpisSpoczynku(stany As IEnumerable(Of StanZadaniaKolejki)) As String
+        Dim lista = If(stany, Enumerable.Empty(Of StanZadaniaKolejki)()).ToList()
+        If lista.Count = 0 Then Return "Kolejka jest pusta."
+        If lista.Any(AddressOf CzyAktywne) Then Return "Kolejkę wykonuje inna uruchomiona kopia programu."
+        Dim doPoprawy = lista.AsEnumerable().Count(Function(s) s = StanZadaniaKolejki.Blad OrElse s = StanZadaniaKolejki.WymagaDecyzji)
+        If doPoprawy > 0 Then Return $"Zadania z błędem lub do decyzji: {doPoprawy}. Powód podaje kolumna ""Szczegóły""."
+        Dim oczekujace = lista.AsEnumerable().Count(Function(s) s = StanZadaniaKolejki.Oczekuje)
+        If oczekujace > 0 Then Return $"Zadania czekające na uruchomienie: {oczekujace}."
+        Dim wstrzymane = lista.AsEnumerable().Count(Function(s) s = StanZadaniaKolejki.Wstrzymane)
+        If wstrzymane > 0 Then Return $"Zadania wstrzymane: {wstrzymane}."
+        Return "Wszystkie zadania są zakończone."
+    End Function
+
     Public Shared Function OpisStanu(stan As StanZadaniaKolejki) As String
         Select Case stan
             Case StanZadaniaKolejki.Oczekuje : Return "Oczekuje"

@@ -39,6 +39,10 @@ Kolejka uruchamia zadania jedno po drugim, sprawdzając wolne miejsce na dysku i
 | **⏸ Wstrzymaj po zadaniu** | kończy bieżące zadanie i zatrzymuje kolejkę przed następnym |
 | **■ Przerwij i wstrzymaj** | natychmiast przerywa aktywne pobieranie albo eksport i zachowuje stan do wznowienia |
 | **+ Dodaj z okna głównego** | otwiera okno dodawania zadania dla bieżącej sesji |
+| **Edytuj…** (pod listą) | zmienia nazwę lub lokalizację zaznaczonego zadania; to samo robi dwuklik na liście |
+| **Wyżej**, **Niżej** | zmienia kolejność wykonywania |
+| **Wznów / ponów** | wznawia wstrzymane zadanie albo ponawia zadanie z błędem |
+| **Usuń z listy** | usuwa zadanie z kolejki; klawisz `Delete` robi to samo po potwierdzeniu |
 | **Raport** | otwiera podsumowanie wykonania zadań z przyciskami **Kopiuj raport** i **Ponów nieudane** |
 
 Menu kontekstowe wiersza (prawy przycisk myszy) zawiera polecenia *Zmień nazwę lub lokalizację…*, *Przesuń wyżej*, *Przesuń niżej*, *Wznów / Ponów*, *Powiel zadanie*, *Anuluj zadanie*, *Otwórz folder sesji*, *Pokaż folder wyniku* oraz *Usuń z listy*.
@@ -52,9 +56,11 @@ Jeśli zamkniesz program podczas pracy kolejki, pojawi się pytanie o wstrzymani
 
 Okno *Przygotuj serię map…* generuje od razu cały zestaw zadań do kolejki i pozwala zapisać szablon serii w pliku `*.mapotero-seria.json`. Obsługuje trzy tryby pracy:
 
-1. **Jeden obszar, wiele wariantów rozdzielczości/formatu:** dla tego samego terenu tworzy osobne zadania o różnych parametrach lub stylach z szablonów.
+1. **Jeden obszar, wiele wariantów rozdzielczości/formatu:** dla tego samego terenu tworzy osobne zadania o różnych parametrach lub stylach z szablonów. Na początku zaznaczona jest tylko bieżąca kompozycja; zaznacz kolejne style, które chcesz dodać.
 2. **Jeden styl, wiele obszarów:** pobiera wybraną kompozycję warstw dla listy wskazanych obszarów.
 3. **Jedno pobranie, wiele formatów wynikowych:** najpierw raz pobiera segmenty sesji, a potem eksportuje je do kilku wskazanych formatów (na przykład MBTiles, GeoPackage, JNX, CAD lub Atlas PDF).
+
+Przycisk dodawania podaje liczbę zadań, na przykład **Dodaj do kolejki: 3 zadania**. Zapisana seria wielu stylów zawiera tylko zaznaczone style.
 
 Przycisk **Odśwież podgląd** pokazuje pełną listę zadań, które trafią do kolejki, razem z szacowanym rozmiarem.
 

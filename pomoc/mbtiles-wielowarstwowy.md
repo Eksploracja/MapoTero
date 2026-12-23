@@ -49,7 +49,7 @@ Możesz także dodać sesję pobraną w trybie TrekBuddy. Ponowne dodanie folder
 
 1. Kliknij **Dodaj folder sesji...** i wskaż folder pobranej sesji (możesz też wskazać nadrzędny folder `download`,
    z którego program sam wykryje wszystkie podfoldery sesji, albo przeciągnąć foldery myszą wprost do listy).
-2. Program odczyta `conf.txt` każdej warstwy i podpowie wartości w kolumnach **Zoom od** i **Zoom do**.
+2. Program odczyta `conf.txt` każdej warstwy i podpowie wartości w kolumnach **Powiększenie od** i **Powiększenie do**.
 
 {: .informacja }
 **Tryb otwierany z Szybkiego kreatora mapy:** gdy uruchomisz to okno z kroku 4 kreatora (przycisk *Zakresy powiększeń i warstwy...*), okno otwiera się pod tytułem **Podgląd kafli i dopasowanie warstw kreatora**, sekcja zapisu pliku jest ukryta, a na dole pojawiają się przyciski **✓ Zastosuj i wróć do kreatora** oraz **Anuluj**. Ustawione zakresy zoom, krycie i tryby mieszania wracają bezpośrednio do kreatora przed pobraniem mapy.
@@ -62,7 +62,7 @@ Przycisk **W górę** wynosi warstwę na wierzch stosu, a **W dół** spycha ją
 |---|---|
 | *Wł.* | włącza lub tymczasowo wyłącza warstwę bez usuwania jej z projektu |
 | *Tytuł / Mapa* | nazwa warstwy (z `conf.txt`, można ją edytować) |
-| *Zoom od* / *Zoom do* | zakres powiększeń (`0–22`), w którym warstwa jest rysowana |
+| *Powiększenie od* / *Powiększenie do* | zakres powiększeń (`0–22`), w którym warstwa jest rysowana |
 | *Krycie %* | przezroczystość warstwy (`0–100%`) |
 | *Mieszanie* | tryb łączenia z warstwą pod spodem (tabela poniżej) |
 | *Szarość* | konwersja warstwy do odcieni szarości (świetne np. do stonowania ortofotomapy pod kolorowe szlaki) |

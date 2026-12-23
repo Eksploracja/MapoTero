@@ -39,9 +39,26 @@ Friend NotInheritable Class FormKolejka
         .Dock = DockStyle.Fill
     }
 
-    Private ReadOnly _lblBiezace As New Label() With {.AutoSize = True, .Text = "Kolejka gotowa."}
+    Private ReadOnly _lblBiezace As New Label() With {.AutoSize = True}
     Private ReadOnly _pasekPostepu As New ProgressBar() With {.Dock = DockStyle.Top, .Minimum = 0, .Maximum = 100}
     Private ReadOnly _lblPodsumowanie As New Label() With {.AutoSize = True}
+
+    'Te same polecenia co w menu pod prawym przyciskiem - bez przycisków nic nie wskazywało, że zadania można zmieniać
+    Private ReadOnly _btnEdytuj As New Button() With {.Name = "btnEdytujZadanie", .Text = "Edytuj…", .AutoSize = True}
+    Private ReadOnly _btnWyzej As New Button() With {.Name = "btnZadanieWyzej", .Text = "Wyżej", .AutoSize = True}
+    Private ReadOnly _btnNizej As New Button() With {.Name = "btnZadanieNizej", .Text = "Niżej", .AutoSize = True}
+    Private ReadOnly _btnWznow As New Button() With {.Name = "btnWznowZadanie", .Text = "Wznów / ponów", .AutoSize = True}
+    Private ReadOnly _btnUsun As New Button() With {.Name = "btnUsunZadanie", .Text = "Usuń z listy", .AutoSize = True}
+    Private ReadOnly _lblPusta As New Label() With {
+        .Name = "lblPustaKolejka",
+        .TextAlign = ContentAlignment.TopCenter,
+        .ForeColor = StylOkien.TekstPomocniczy,
+        .BackColor = Color.Transparent,
+        .Visible = False
+    }
+    Private ReadOnly _podpowiedzi As New ToolTip()
+    ''' <summary>Ostatnio znane stany zadań. Dzięki nim przyciski odświeżają się przy postępie bez czytania bazy.</summary>
+    Private ReadOnly _stany As New Dictionary(Of String, StanZadaniaKolejki)(StringComparer.Ordinal)
 
     Private ReadOnly _menuKontekstowe As New ContextMenuStrip()
     Private ReadOnly _miEdytuj As New ToolStripMenuItem("Zmień nazwę lub lokalizację…")
@@ -125,7 +142,26 @@ Friend NotInheritable Class FormKolejka
         panelDolny.Controls.Add(_lblPodsumowanie, 0, 2)
         panelDolny.Controls.Add(_btnPracujWTle, 1, 2)
 
+        Dim pasekZadania As New FlowLayoutPanel() With {
+            .Dock = DockStyle.Bottom,
+            .AutoSize = True,
+            .Padding = New Padding(8, 4, 8, 0)
+        }
+        pasekZadania.Controls.AddRange({_btnEdytuj, _btnWyzej, _btnNizej, _btnWznow, _btnUsun})
+        _podpowiedzi.SetToolTip(_btnEdytuj, "Zmień nazwę lub lokalizację zaznaczonego zadania (dwuklik na liście).")
+        _podpowiedzi.SetToolTip(_btnWyzej, "Wykonaj zaznaczone zadanie wcześniej.")
+        _podpowiedzi.SetToolTip(_btnNizej, "Wykonaj zaznaczone zadanie później.")
+        _podpowiedzi.SetToolTip(_btnWznow, "Wznów wstrzymane zadanie albo ponów zadanie z błędem.")
+        _podpowiedzi.SetToolTip(_btnUsun, "Usuń zaznaczone zadanie z listy (klawisz Delete). Pobrane segmenty i mapy zostają na dysku.")
+
+        _lblPusta.Text = "Brak zadań." & Environment.NewLine &
+                         If(_dodajZBiezacegoWidoku IsNot Nothing,
+                            "Przycisk ""+ Dodaj z okna głównego"" dodaje mapę z bieżącymi warstwami i obszarem.",
+                            "Dodaj mapę poleceniem ""Dodaj do kolejki…"" w menu Sesja pobierania.")
+        _lstZadania.Controls.Add(_lblPusta)
+
         Controls.Add(_lstZadania)
+        Controls.Add(pasekZadania)
         Controls.Add(panelDolny)
         Controls.Add(pasekGorny)
     End Sub
@@ -144,6 +180,15 @@ Friend NotInheritable Class FormKolejka
         AddHandler _chkZatrzymajPoProblemie.CheckedChanged, Sub() _serwis.Wykonawca.KontynuujPoBledzie = Not _chkZatrzymajPoProblemie.Checked
 
         AddHandler _menuKontekstowe.Opening, AddressOf PrzygotujMenuKontekstowe
+        AddHandler _btnEdytuj.Click, AddressOf EdytujWybrane
+        AddHandler _btnWyzej.Click, Sub() PrzesunWybrane(-1)
+        AddHandler _btnNizej.Click, Sub() PrzesunWybrane(1)
+        AddHandler _btnWznow.Click, AddressOf WznowWybrane
+        AddHandler _btnUsun.Click, AddressOf UsunWybrane
+        AddHandler _lstZadania.SelectedIndexChanged, Sub() OdswiezPoleceniaZadania()
+        AddHandler _lstZadania.DoubleClick, AddressOf EdytujWybrane
+        AddHandler _lstZadania.KeyDown, AddressOf ListaKlawisz
+        AddHandler _lstZadania.Resize, Sub() UlozOpisPustejKolejki()
         AddHandler _miEdytuj.Click, AddressOf EdytujWybrane
         AddHandler _miWyzej.Click, Sub() PrzesunWybrane(-1)
         AddHandler _miNizej.Click, Sub() PrzesunWybrane(1)
@@ -161,6 +206,7 @@ Friend NotInheritable Class FormKolejka
                                     End If
                                 End Sub
         AddHandler Disposed, Sub()
+                                 _podpowiedzi.Dispose()
                                  RemoveHandler _serwis.KolejkaZmieniona, AddressOf NaKolejkeZmieniona
                                  RemoveHandler _serwis.PostepZmieniony, AddressOf NaPostepZmieniony
                                  RemoveHandler _serwis.PrzebiegZakonczony, AddressOf NaPrzebiegZakonczony
@@ -177,6 +223,7 @@ Friend NotInheritable Class FormKolejka
                            _ostatnieZadaniePostepu = e.IdZadania
                            _pomiarPostepu = New PomiarPostepu(100)
                        End If
+                       _stany(e.IdZadania) = e.Stan
                        Dim pct = Math.Max(0, Math.Min(100, e.ProcentZadania))
                        _pasekPostepu.Value = pct
                        Dim szacunek = If(pct > 0 AndAlso pct < 100 AndAlso RegulyStanuKolejki.CzyAktywne(e.Stan),
@@ -246,7 +293,9 @@ Friend NotInheritable Class FormKolejka
         _lstZadania.BeginUpdate()
         Try
             _lstZadania.Items.Clear()
+            _stany.Clear()
             For Each z In zadania
+                _stany(z.Id) = z.Stan
                 Dim item As New ListViewItem(z.Nazwa) With {.Tag = z.Id}
                 item.SubItems.Add(RegulyStanuKolejki.OpisOperacji(z.RodzajOperacji))
                 item.SubItems.Add(If(z.RodzajOperacji = RodzajOperacjiKolejki.PobierzSegmenty, "—",
@@ -265,7 +314,15 @@ Friend NotInheritable Class FormKolejka
         Dim oczekujace = zadania.AsEnumerable().Count(Function(z) z.Stan = StanZadaniaKolejki.Oczekuje)
         Dim uwaga = zadania.AsEnumerable().Count(Function(z) z.Stan = StanZadaniaKolejki.WymagaDecyzji OrElse z.Stan = StanZadaniaKolejki.Blad)
         _lblPodsumowanie.Text = $"Gotowe: {gotowe} z {zadania.Count}   •   Oczekujące: {oczekujace}   •   Wymagają uwagi: {uwaga}"
+        _lblPusta.Visible = zadania.Count = 0
+        UlozOpisPustejKolejki()
+        If Not _serwis.CzyPracuje Then _lblBiezace.Text = RegulyStanuKolejki.OpisSpoczynku(_stany.Values)
         OdswiezPrzyciski()
+    End Sub
+
+    ''' <summary>Opis pustej listy leży pod nagłówkami kolumn.</summary>
+    Private Sub UlozOpisPustejKolejki()
+        _lblPusta.SetBounds(8, Font.Height * 4, Math.Max(0, _lstZadania.ClientSize.Width - 16), Font.Height * 4)
     End Sub
 
     Private Sub OdswiezPrzyciski()
@@ -276,6 +333,30 @@ Friend NotInheritable Class FormKolejka
         _btnPrzerwij.Enabled = pracuje
         _btnRaport.Enabled = (_serwis.OstatniRaport IsNot Nothing)
         _btnPracujWTle.Text = If(pracuje, "Pracuj w tle", "Zamknij")
+        OdswiezPoleceniaZadania()
+    End Sub
+
+    ''' <summary>Udostępnia przyciski pod listą według stanu zaznaczonego zadania.</summary>
+    Private Sub OdswiezPoleceniaZadania()
+        Dim id = WybraneIdZadania()
+        Dim stan As StanZadaniaKolejki
+        Dim jest = id IsNot Nothing AndAlso _stany.TryGetValue(id, stan)
+        _btnEdytuj.Enabled = jest AndAlso RegulyStanuKolejki.CzyMoznaEdytowac(stan)
+        _btnWyzej.Enabled = jest AndAlso RegulyStanuKolejki.CzyMoznaZmienicKolejnosc(stan)
+        _btnNizej.Enabled = _btnWyzej.Enabled
+        _btnWznow.Enabled = jest AndAlso (RegulyStanuKolejki.CzyMoznaWznowic(stan) OrElse RegulyStanuKolejki.CzyMoznaPonowic(stan))
+        _btnUsun.Enabled = jest AndAlso Not RegulyStanuKolejki.CzyAktywne(stan)
+    End Sub
+
+    Private Sub ListaKlawisz(sender As Object, e As KeyEventArgs)
+        If e.KeyCode <> Keys.Delete OrElse e.Modifiers <> Keys.None Then Return
+        e.Handled = True
+        If Not _btnUsun.Enabled Then Return
+        'klawisz łatwo nacisnąć przypadkiem, a usuniętego zadania nie da się przywrócić
+        If MessageBox.Show(Me, $"Usunąć z listy zadanie ""{_lstZadania.SelectedItems(0).Text}""?", "Kolejka zadań",
+                           MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes Then
+            UsunWybrane(sender, e)
+        End If
     End Sub
 
     Private Async Sub UruchomKlik(sender As Object, e As EventArgs)

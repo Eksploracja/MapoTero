@@ -22,6 +22,8 @@ Friend NotInheritable Class FormSeriaMap
     Private ReadOnly _biezaceZadanie As DefinicjaZadaniaKolejki
     Private ReadOnly _obszary As List(Of PozycjaObszaruSerii)
     Private ReadOnly _wariantyStylow As List(Of PozycjaStyluSerii)
+    ''' <summary>Style pochodzą z wczytanej serii - wtedy zaznaczone są wszystkie, bo plik zawiera wybór użytkownika.</summary>
+    Private _styleZPliku As Boolean
 
     Private ReadOnly _rbWieleStylow As New RadioButton() With {.Text = "Jeden obszar – wiele wariantów rozdzielczości/formatu", .AutoSize = True, .Checked = True}
     Private ReadOnly _rbWieleObszarow As New RadioButton() With {.Text = "Jeden styl – wiele obszarów", .AutoSize = True}
@@ -246,8 +248,11 @@ Friend NotInheritable Class FormSeriaMap
     Private Sub WypelnijWyborPozycji()
         _clbPozycje.Items.Clear()
         If _rbWieleStylow.Checked Then
-            For Each s In _wariantyStylow
-                _clbPozycje.Items.Add($"{s.Nazwa} ({s.SkalaOpis}, {s.Eksport.Rodzaj})", True)
+            'Domyślnie tylko bieżąca kompozycja. Przy zaznaczonych wszystkich stylach jedno kliknięcie dodawało do kolejki
+            'kilkadziesiąt map, których użytkownik nie wybierał.
+            For i = 0 To _wariantyStylow.Count - 1
+                Dim s = _wariantyStylow(i)
+                _clbPozycje.Items.Add($"{s.Nazwa} ({s.SkalaOpis}, {s.Eksport.Rodzaj})", _styleZPliku OrElse i = 0)
             Next
         ElseIf _rbWieleObszarow.Checked Then
             For i = 0 To _obszary.Count - 1
@@ -320,9 +325,27 @@ Friend NotInheritable Class FormSeriaMap
         Finally
             _lstPodglad.EndUpdate()
         End Try
+        _btnDodaj.Text = If(plan.Count = 0, "Dodaj serię do kolejki",
+                            $"Dodaj do kolejki: {plan.Count} {Odmiana(plan.Count, "zadanie", "zadania", "zadań")}")
     End Sub
 
+    ''' <summary>
+    ''' Style zapisywane w pliku serii. Przy wielu stylach tylko zaznaczone, żeby wczytanie odtworzyło wybór;
+    ''' w pozostałych trybach zaznacza się obszary lub formaty, a seria używa pierwszego stylu.
+    ''' </summary>
+    Friend Function StyleDoZapisu() As List(Of PozycjaStyluSerii)
+        Dim wynik As New List(Of PozycjaStyluSerii)
+        For i = 0 To _wariantyStylow.Count - 1
+            If Not _rbWieleStylow.Checked OrElse _clbPozycje.GetItemChecked(i) Then wynik.Add(_wariantyStylow(i).Kopia())
+        Next
+        Return wynik
+    End Function
+
     Private Sub ZapiszSerieKlik(sender As Object, e As EventArgs)
+        If _rbWieleStylow.Checked AndAlso _clbPozycje.CheckedItems.Count = 0 Then
+            MessageBox.Show(Me, "Wybierz co najmniej jedną pozycję serii.", "Zapisz serię", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
         Using dlg As New SaveFileDialog() With {
             .Title = "Zapisz serię map",
             .Filter = "Seria MapoTero (*.mapotero-seria.json)|*.mapotero-seria.json",
@@ -352,7 +375,7 @@ Friend NotInheritable Class FormSeriaMap
                 Dim seria As New ZapisanaSeriaMap With {
                     .Nazwa = nazwa,
                     .TrybSerii = If(_rbWieleStylow.Checked, "WieleStylow", If(_rbWieleObszarow.Checked, "WieleObszarow", "WieleFormatow")),
-                    .Style = _wariantyStylow.Select(Function(s) s.Kopia()).ToList(),
+                    .Style = StyleDoZapisu(),
                     .Formaty = wybraneFormaty
                 }
                 seria.ZapiszDoPliku(dlg.FileName)
@@ -370,31 +393,38 @@ Friend NotInheritable Class FormSeriaMap
         }
             If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
             Try
-                Dim seria = ZapisanaSeriaMap.WczytajZPliku(dlg.FileName)
-                If seria.Style.Count > 0 Then
-                    _wariantyStylow.Clear()
-                    _wariantyStylow.AddRange(seria.Style)
-                End If
-                If String.Equals(seria.TrybSerii, "WieleObszarow", StringComparison.OrdinalIgnoreCase) Then
-                    _rbWieleObszarow.Checked = True
-                ElseIf String.Equals(seria.TrybSerii, "WieleFormatow", StringComparison.OrdinalIgnoreCase) Then
-                    _rbWieleFormatow.Checked = True
-                Else
-                    _rbWieleStylow.Checked = True
-                End If
-                WypelnijWyborPozycji()
-                If _rbWieleFormatow.Checked AndAlso seria.Formaty IsNot Nothing AndAlso seria.Formaty.Count > 0 Then
-                    Dim wszystkieFormaty = {RodzajEksportu.MBTiles, RodzajEksportu.GeoTiff, RodzajEksportu.Kmz, RodzajEksportu.SQLiteDB}
-                    For i = 0 To Math.Min(wszystkieFormaty.Length, _clbPozycje.Items.Count) - 1
-                        Dim rodzaj = wszystkieFormaty(i)
-                        _clbPozycje.SetItemChecked(i, seria.Formaty.Any(Function(f) f IsNot Nothing AndAlso f.Rodzaj = rodzaj))
-                    Next
-                End If
-                OdswiezPodglad()
+                ZastosujSerie(ZapisanaSeriaMap.WczytajZPliku(dlg.FileName))
             Catch ex As Exception
                 MessageBox.Show(Me, "Nie udało się wczytać serii: " & OpisBledu.Z(ex), "Wczytaj serię", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
         End Using
+    End Sub
+
+    ''' <summary>Odtwarza w oknie tryb, style i formaty zapisanej serii.</summary>
+    Friend Sub ZastosujSerie(seria As ZapisanaSeriaMap)
+        If seria.Style.Count > 0 Then
+            _wariantyStylow.Clear()
+            _wariantyStylow.AddRange(seria.Style)
+            'w pozostałych trybach plik zawiera wszystkie style okna, a nie wybór użytkownika
+            _styleZPliku = Not String.Equals(seria.TrybSerii, "WieleObszarow", StringComparison.OrdinalIgnoreCase) AndAlso
+                           Not String.Equals(seria.TrybSerii, "WieleFormatow", StringComparison.OrdinalIgnoreCase)
+        End If
+        If String.Equals(seria.TrybSerii, "WieleObszarow", StringComparison.OrdinalIgnoreCase) Then
+            _rbWieleObszarow.Checked = True
+        ElseIf String.Equals(seria.TrybSerii, "WieleFormatow", StringComparison.OrdinalIgnoreCase) Then
+            _rbWieleFormatow.Checked = True
+        Else
+            _rbWieleStylow.Checked = True
+        End If
+        WypelnijWyborPozycji()
+        If _rbWieleFormatow.Checked AndAlso seria.Formaty IsNot Nothing AndAlso seria.Formaty.Count > 0 Then
+            Dim wszystkieFormaty = {RodzajEksportu.MBTiles, RodzajEksportu.GeoTiff, RodzajEksportu.Kmz, RodzajEksportu.SQLiteDB}
+            For i = 0 To Math.Min(wszystkieFormaty.Length, _clbPozycje.Items.Count) - 1
+                Dim rodzaj = wszystkieFormaty(i)
+                _clbPozycje.SetItemChecked(i, seria.Formaty.Any(Function(f) f IsNot Nothing AndAlso f.Rodzaj = rodzaj))
+            Next
+        End If
+        OdswiezPodglad()
     End Sub
 
     Private Sub ZatwierdzSerie(sender As Object, e As EventArgs)

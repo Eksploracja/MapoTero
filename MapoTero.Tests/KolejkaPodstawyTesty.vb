@@ -277,6 +277,21 @@ Public Class KolejkaPodstawyTesty
         Assert.Equal("Pobierz i wyeksportuj", RegulyStanuKolejki.OpisOperacji(RodzajOperacjiKolejki.PobierzIEksportuj))
     End Sub
 
+    ''' <summary>Dawniej okno pokazywało „Kolejka gotowa.” także po samych błędach.</summary>
+    <Fact>
+    Public Sub OpisSpoczynku_BledyMajaPierwszenstwoPrzedPowodzeniem()
+        Assert.Equal("Kolejka jest pusta.", RegulyStanuKolejki.OpisSpoczynku({}))
+        Assert.Equal("Kolejka jest pusta.", RegulyStanuKolejki.OpisSpoczynku(Nothing))
+        Assert.StartsWith("Zadania z błędem lub do decyzji: 2.", RegulyStanuKolejki.OpisSpoczynku(
+            {StanZadaniaKolejki.Gotowe, StanZadaniaKolejki.Blad, StanZadaniaKolejki.WymagaDecyzji, StanZadaniaKolejki.Oczekuje}))
+        Assert.Equal("Zadania czekające na uruchomienie: 1.", RegulyStanuKolejki.OpisSpoczynku(
+            {StanZadaniaKolejki.Oczekuje, StanZadaniaKolejki.Wstrzymane, StanZadaniaKolejki.Gotowe}))
+        Assert.Equal("Zadania wstrzymane: 1.", RegulyStanuKolejki.OpisSpoczynku({StanZadaniaKolejki.Wstrzymane, StanZadaniaKolejki.Gotowe}))
+        Assert.Equal("Wszystkie zadania są zakończone.", RegulyStanuKolejki.OpisSpoczynku(
+            {StanZadaniaKolejki.Gotowe, StanZadaniaKolejki.GotoweZOstrzezeniem, StanZadaniaKolejki.Anulowane}))
+        Assert.Contains("inna uruchomiona kopia", RegulyStanuKolejki.OpisSpoczynku({StanZadaniaKolejki.Pobieranie, StanZadaniaKolejki.Blad}))
+    End Sub
+
     <Fact>
     Public Sub RegulyStanuKolejki_PoRestarcieNieZwracajaStanuAktywnego()
         Assert.Equal(StanZadaniaKolejki.Wstrzymane, RegulyStanuKolejki.StanPoRestarcie(StanZadaniaKolejki.Pobieranie))

@@ -8,6 +8,7 @@ Option Strict On
 Option Explicit On
 Option Infer On
 
+Imports System.ComponentModel
 Imports System.Drawing
 Imports System.Windows.Forms
 Imports MapoTero.Core
@@ -22,6 +23,8 @@ Partial Public Class FormEksport
     Private _lblOstrzezenieSesji As Label
 
     'Lewa kolumna: formaty
+    ''' <summary>Opcje eksportu. Na niskim ekranie przewija się tylko ten panel, a pasek przycisków zostaje na dole okna.</summary>
+    Private _pnlTresc As Panel
     Private _grpFormat As GroupBox
     Private _wszystkieRadioFormatow As RadioButton() = Array.Empty(Of RadioButton)()
 
@@ -104,6 +107,13 @@ Partial Public Class FormEksport
         Me.BackColor = SystemColors.Control
         Me.ForeColor = SystemColors.ControlText
 
+        _pnlTresc = New Panel With {
+            .Name = "pnlTresc",
+            .Location = Point.Empty,
+            .Size = New Size(ProjektSzerokoscKlienta, 548)
+        }
+        Me.Controls.Add(_pnlTresc)
+
         ZbudujSekcjeSesji()
         ZbudujSekcjeFormatow()
         ZbudujSekcjeOpcjiFormatu()
@@ -171,7 +181,7 @@ Partial Public Class FormEksport
         }
 
         _grpSesja.Controls.AddRange({_lblNazwaSesji, btnFolder, lblInfo, _lblZrodloSesji, lblFolder, txtFolder})
-        Me.Controls.Add(_grpSesja)
+        _pnlTresc.Controls.Add(_grpSesja)
 
         _pnlOstrzezenieSesji = New Panel With {
             .Location = New Point(12, 108),
@@ -186,7 +196,7 @@ Partial Public Class FormEksport
             .UseMnemonic = False
         }
         _pnlOstrzezenieSesji.Controls.Add(_lblOstrzezenieSesji)
-        Me.Controls.Add(_pnlOstrzezenieSesji)
+        _pnlTresc.Controls.Add(_pnlOstrzezenieSesji)
     End Sub
 
     Private Sub ZbudujSekcjeFormatow()
@@ -248,7 +258,7 @@ Partial Public Class FormEksport
             y += 35
         Next
 
-        Me.Controls.Add(_grpFormat)
+        _pnlTresc.Controls.Add(_grpFormat)
     End Sub
 
     Private Sub ZbudujSekcjeInnychNarzedzi()
@@ -274,7 +284,7 @@ Partial Public Class FormEksport
         ToolTip1.SetToolTip(btnWielowarstwowyMbtiles, "Łączy wcześniej pobrane sesje mapowe w jeden plik MBTiles lub GeoPackage wieloskalowy (różne mapy dla różnych powiększeń).")
 
         _grpInneNarzedzia.Controls.AddRange({_btnAtlasZArkusza, _btnCadZArkusza, btnWielowarstwowyMbtiles})
-        Me.Controls.Add(_grpInneNarzedzia)
+        _pnlTresc.Controls.Add(_grpInneNarzedzia)
     End Sub
 
     Private Shared Function NazwaKategoriiCzytelna(kat As KategoriaFormatuEksportu) As String
@@ -436,7 +446,7 @@ Partial Public Class FormEksport
             _pnlOpcjePiramidy, _pnlKaflePng, _pnlOpcjeKmzGarmin, _pnlOpcjeGarminKolejnosc,
             _pnlOpcjeArkusza, _pnlSiatkiMapy, _pnlOpcjaJakosci, _pnlDopasujLimit
         })
-        Me.Controls.Add(_grpOpcjeFormatu)
+        _pnlTresc.Controls.Add(_grpOpcjeFormatu)
     End Sub
 
     Private Function ZbudujPanelArkusza() As Panel
@@ -691,7 +701,7 @@ Partial Public Class FormEksport
             _btnRozwinNakladki, btnDodajNakladke, _pnlTrescNakladek,
             _btnNakladkiWektorowe, _lblNakladkiWektorowe
         })
-        Me.Controls.Add(_grpWygladWarstwy)
+        _pnlTresc.Controls.Add(_grpWygladWarstwy)
     End Sub
 
     Private Sub ZbudujSekcjeWyniku()
@@ -771,7 +781,7 @@ Partial Public Class FormEksport
             lblPlan, btnOszacuj, lblRozmiar,
             txtKomunikaty, prgEksport
         })
-        Me.Controls.Add(_grpWynik)
+        _pnlTresc.Controls.Add(_grpWynik)
     End Sub
 
     Private Sub ZbudujDolnyPasekAkcji()
@@ -857,8 +867,9 @@ Partial Public Class FormEksport
     ''' </summary>
     Private Sub UlozPrawaKolumne()
         Me.SuspendLayout()
+        _pnlTresc.SuspendLayout()
         Try
-            Dim scrollY As Integer = If(Me.AutoScroll, -Me.AutoScrollPosition.Y, 0)
+            Dim scrollY As Integer = If(_pnlTresc.AutoScroll, -_pnlTresc.AutoScrollPosition.Y, 0)
             If _pnlOstrzezenieSesji.Visible Then
                 Dim rozmiar = TextRenderer.MeasureText(_lblOstrzezenieSesji.Text, _lblOstrzezenieSesji.Font,
                                                       New Size(_lblOstrzezenieSesji.Width, 1000), TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix)
@@ -929,33 +940,9 @@ Partial Public Class FormEksport
                 txtKomunikaty.Height = Math.Max(Sy(36), _grpWynik.Height - goraKomunikatu - Sy(8))
             End If
 
-            '4. Rozmiar okna / obszaru przewijania najpierw, potem dolny pasek akcji
+            '4. Rozmiar okna i obszaru przewijania najpierw, potem dolny pasek akcji
             '(AnchorStyles.Bottom na btnPomoc przesunęłoby go przy zmianie ClientSize, gdyby ustawić Top wcześniej)
-            Dim dolY As Integer = docelowyDol + Sy(10)
-            Dim wymaganaWysKlienta As Integer = Math.Max(BazowaWysokoscKlienta, dolY + scrollY + btnEksportuj.Height + Sy(12))
-            'Dawniej okno dopasowywało się do ekranu tylko w Load, więc po rozwinięciu nakładek rosło do 785 px
-            'i „Eksportuj mapę” trafiał pod pasek zadań (IN-E02). Teraz zbyt wysoka treść włącza przewijanie.
-            Dim maksKlienta As Integer = Integer.MaxValue
-            If Me.IsHandleCreated Then
-                Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
-                maksKlienta = Math.Max(260, Math.Max(320, ekran.Height - 24) - Math.Max(0, Me.Height - Me.ClientSize.Height))
-            End If
-            If Me.AutoScroll Then
-                Dim docelowyMin As New Size(Math.Max(BazowaSzerokoscKlienta, Me.AutoScrollMinSize.Width), wymaganaWysKlienta)
-                If Me.AutoScrollMinSize <> docelowyMin Then Me.AutoScrollMinSize = docelowyMin
-            ElseIf wymaganaWysKlienta > maksKlienta Then
-                Me.AutoScroll = True
-                Me.AutoScrollMinSize = New Size(BazowaSzerokoscKlienta, wymaganaWysKlienta)
-                Dim btnPomocP = TryCast(Me.Controls("btnPomoc"), Button)
-                If btnPomocP IsNot Nothing Then btnPomocP.Anchor = AnchorStyles.Top Or AnchorStyles.Left
-                Me.ClientSize = New Size(BazowaSzerokoscKlienta + SystemInformation.VerticalScrollBarWidth, maksKlienta)
-            ElseIf Me.ClientSize.Height <> wymaganaWysKlienta Then
-                Me.ClientSize = New Size(BazowaSzerokoscKlienta, wymaganaWysKlienta)
-            End If
-            If Me.IsHandleCreated Then
-                Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
-                If Me.Bottom > ekran.Bottom Then Me.Top = Math.Max(ekran.Top, ekran.Bottom - Me.Height)
-            End If
+            Dim dolY As Integer = DopasujOknoDoTresci(docelowyDol + scrollY + Sy(10))
 
             For Each b As Control In {btnPokazPlik, btnWyslijNaTelefon, _btnPodgladMbtiles, _btnDodajDoKolejki, btnEksportuj, btnPrzerwij, _btnZamknij}
                 b.Top = dolY
@@ -971,11 +958,64 @@ Partial Public Class FormEksport
             _btnPodgladMbtiles.Left = btnWyslijNaTelefon.Right + Sx(6)
             _btnDodajDoKolejki.Left = btnEksportuj.Left - _btnDodajDoKolejki.Width - Sx(6)
         Finally
+            'Panel musi przeliczyć układ (True) - inaczej pasek przewijania zostaje z zakresem poprzedniego formatu
+            'i na niskim ekranie nie da się dojść do ostatnich opcji.
+            _pnlTresc.ResumeLayout(True)
             Me.ResumeLayout(False)
         End Try
-        'ResumeLayout(False) pomija zaległe przeliczenie układu, więc pasek przewijania zostawał z poprzednim zakresem
-        'i na niskim ekranie po wyborze arkusza nie dało się dojść do przycisku „Eksportuj mapę”.
         If Me.AutoScroll Then Me.PerformLayout()
     End Sub
+
+    ''' <summary>Największa dozwolona wysokość obszaru roboczego okna, niezależnie od ekranu (dla testów niskiego ekranu).</summary>
+    <DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Friend Property LimitWysokosciKlienta As Integer = Integer.MaxValue
+
+    ''' <summary>
+    ''' Ustawia rozmiar okna i panelu opcji dla treści o podanej wysokości. Zwraca położenie dolnego paska przycisków.
+    ''' Dawniej przewijało się całe okno, więc na ekranie 1366×768 „Eksportuj mapę” trzeba było najpierw znaleźć
+    ''' przewijaniem, a wcześniej trafiał pod pasek zadań (IN-E02).
+    ''' </summary>
+    Private Function DopasujOknoDoTresci(wysTresci As Integer) As Integer
+        Dim wysPaska As Integer = btnEksportuj.Height + Sy(12)
+        Dim wymaganaWys As Integer = Math.Max(BazowaWysokoscKlienta, wysTresci + wysPaska)
+        Dim maksWys As Integer = LimitWysokosciKlienta
+        Dim maksSzer As Integer = Integer.MaxValue
+        Dim ekran As Rectangle = Rectangle.Empty
+        If Me.IsHandleCreated Then
+            ekran = Screen.FromControl(Me).WorkingArea
+            maksWys = Math.Min(maksWys, Math.Max(260, Math.Max(320, ekran.Height - 24) - Math.Max(0, Me.Height - Me.ClientSize.Height)))
+            maksSzer = Math.Max(360, Math.Max(480, ekran.Width - 24) - Math.Max(0, Me.Width - Me.ClientSize.Width))
+        End If
+
+        Dim przewijanie As Boolean = wymaganaWys > maksWys
+        Dim pelnaSzer As Integer = BazowaSzerokoscKlienta + If(przewijanie, SystemInformation.VerticalScrollBarWidth, 0)
+        Dim zaSzerokie As Boolean = pelnaSzer > maksSzer
+        'Okno szersze niż ekran (duże powiększenie w Windows) przewija się w całości, ale tylko w poziomie
+        If Not zaSzerokie AndAlso Me.AutoScroll Then Me.AutoScrollPosition = Point.Empty
+        Me.AutoScroll = zaSzerokie
+        Me.AutoScrollMinSize = If(zaSzerokie, New Size(pelnaSzer, 0), Size.Empty)
+        Dim wysKlienta As Integer = If(przewijanie, maksWys, wymaganaWys)
+        Dim wysPoziomego As Integer = If(zaSzerokie, SystemInformation.HorizontalScrollBarHeight, 0)
+        If zaSzerokie AndAlso Not przewijanie Then wysKlienta = Math.Min(maksWys, wysKlienta + wysPoziomego)
+        Dim rozmiar As New Size(Math.Min(pelnaSzer, maksSzer), wysKlienta)
+        If Me.ClientSize <> rozmiar Then Me.ClientSize = rozmiar
+
+        If przewijanie Then
+            Dim dolY As Integer = maksWys - wysPoziomego - wysPaska
+            _pnlTresc.SetBounds(_pnlTresc.Left, 0, pelnaSzer, dolY - Sy(8))
+            _pnlTresc.AutoScroll = True
+            _pnlTresc.AutoScrollMinSize = New Size(0, wysTresci - Sy(4))
+        Else
+            If _pnlTresc.AutoScroll Then
+                'bez powrotu na początek opcje zostałyby przesunięte w górę po wyłączeniu przewijania
+                _pnlTresc.AutoScrollPosition = Point.Empty
+                _pnlTresc.AutoScrollMinSize = Size.Empty
+                _pnlTresc.AutoScroll = False
+            End If
+            _pnlTresc.SetBounds(_pnlTresc.Left, 0, pelnaSzer, wysTresci - Sy(2))
+        End If
+        If Not ekran.IsEmpty AndAlso Me.Bottom > ekran.Bottom Then Me.Top = Math.Max(ekran.Top, ekran.Bottom - Me.Height)
+        Return If(przewijanie, maksWys - wysPoziomego - wysPaska, wysTresci)
+    End Function
 
 End Class

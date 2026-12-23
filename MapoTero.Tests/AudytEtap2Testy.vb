@@ -162,11 +162,12 @@ Public Class AudytEtap2Testy
     End Sub
 
     ''' <summary>
-    ''' Na niskim ekranie arkusz nie mieści się w oknie, więc przewijanie musi obejmować przycisk eksportu. Zakres paska
-    ''' zostawał z poprzedniego formatu, bo ResumeLayout(False) pomijał przeliczenie układu.
+    ''' Na niskim ekranie arkusz nie mieści się w oknie. Przewijają się wtedy same opcje, w pełnym zakresie, a przyciski
+    ''' u dołu są widoczne bez przewijania. (Zakres paska zostawał z poprzedniego formatu, bo ResumeLayout(False) pomijał
+    ''' przeliczenie układu.)
     ''' </summary>
     <Fact>
-    Public Sub OknoEksportu_PrzewijanieObejmujePrzyciskEksportuPoWyborzeArkusza()
+    Public Sub OknoEksportu_NaNiskimEkraniePrzyciskiSaWidoczneAPrzewijajaSieOpcje()
         Dim zConf = NowyFolder()
         Try
             Dim c As New KonfiguracjaSesji With {.Folder = zConf, .XDol = "500000", .YLewy = "600000", .XGora = "500100", .YPrawy = "600100",
@@ -177,14 +178,21 @@ Public Class AudytEtap2Testy
                     Using f As New MapoTero.FormEksport() With {.FolderPoczatkowy = zConf}
                         f.Show()
                         Application.DoEvents()
-                        'Wymuszone przewijanie w niskim oknie - wynik nie zależy od wysokości ekranu, na którym działa test
-                        f.AutoScroll = True
-                        f.ClientSize = New Size(f.ClientSize.Width, 400)
+                        'Limit wysokości okna - wynik nie zależy od wysokości ekranu, na którym działa test
+                        f.LimitWysokosciKlienta = 400
                         Kontrolka(Of RadioButton)(f, "rbGeoTiff").Checked = True
                         Application.DoEvents()
-                        Dim przycisk = Kontrolka(Of Button)(f, "btnEksportuj")
-                        Assert.True(f.DisplayRectangle.Bottom >= przycisk.Bottom,
-                                    $"Zakres przewijania kończy się na {f.DisplayRectangle.Bottom}, a przycisk na {przycisk.Bottom}.")
+                        Dim tresc = Kontrolka(Of Panel)(f, "pnlTresc")
+                        Assert.True(f.ClientSize.Height <= 400)
+                        Assert.True(tresc.VerticalScroll.Visible)
+                        For Each nazwa In {"btnEksportuj", "btnDodajDoKolejki", "btnZamknij", "btnPomoc"}
+                            Dim przycisk = Kontrolka(Of Button)(f, nazwa)
+                            Assert.True(f.ClientRectangle.Contains(przycisk.Bounds), $"{nazwa} {przycisk.Bounds} poza oknem {f.ClientSize}.")
+                            Assert.True(przycisk.Top >= tresc.Bottom, $"{nazwa} zasłania opcje.")
+                        Next
+                        Dim ostatnia = tresc.Controls.Cast(Of Control)().Where(Function(k) k.Visible).Max(Function(k) k.Bottom)
+                        Assert.True(tresc.DisplayRectangle.Bottom >= ostatnia,
+                                    $"Zakres przewijania kończy się na {tresc.DisplayRectangle.Bottom}, a opcje na {ostatnia}.")
                     End Using
                 End Sub)
         Finally

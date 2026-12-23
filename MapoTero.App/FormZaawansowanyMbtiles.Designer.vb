@@ -105,7 +105,7 @@ Partial Class FormZaawansowanyMbtiles
         Me.grpWarstwy.Size = New System.Drawing.Size(610, 240)
         Me.grpWarstwy.TabIndex = 0
         Me.grpWarstwy.TabStop = False
-        Me.grpWarstwy.Text = "Pobrane sesje i poziomy zoomu (góra listy = wierzch mapy)"
+        Me.grpWarstwy.Text = "Pobrane sesje i poziomy powiększenia (góra listy = wierzch mapy)"
         '
         'lblInstrukcjaSesji
         '
@@ -143,15 +143,15 @@ Partial Class FormZaawansowanyMbtiles
         '
         'colPoziomMin
         '
-        Me.colPoziomMin.HeaderText = "Zoom od"
+        Me.colPoziomMin.HeaderText = "Powiększenie od"
         Me.colPoziomMin.Name = "colPoziomMin"
-        Me.colPoziomMin.Width = 50
+        Me.colPoziomMin.Width = 72
         '
         'colPoziomMax
         '
-        Me.colPoziomMax.HeaderText = "Zoom do"
+        Me.colPoziomMax.HeaderText = "Powiększenie do"
         Me.colPoziomMax.Name = "colPoziomMax"
-        Me.colPoziomMax.Width = 50
+        Me.colPoziomMax.Width = 72
         '
         'colKrycie
         '
@@ -167,27 +167,27 @@ Partial Class FormZaawansowanyMbtiles
         Me.colTryb.HeaderText = "Mieszanie"
         Me.colTryb.Items.AddRange(New Object() {"1 Zwykły", "2 Mnożenie", "3 Ciemniej", "4 Jaśniej", "5 Ekran", "6 Nakładka", "7 Rzeźba terenu"})
         Me.colTryb.Name = "colTryb"
-        Me.colTryb.Width = 105
+        Me.colTryb.Width = 95
         '
         'colSzare
         '
         Me.colSzare.HeaderText = "Szarość"
         Me.colSzare.Name = "colSzare"
-        Me.colSzare.Width = 55
+        Me.colSzare.Width = 50
         '
         'colBiale
         '
         Me.colBiale.HeaderText = "Białe przezr."
         Me.colBiale.ToolTipText = "Białe tło warstwy przezroczyste"
         Me.colBiale.Name = "colBiale"
-        Me.colBiale.Width = 65
+        Me.colBiale.Width = 60
         '
         'colFolder
         '
         Me.colFolder.HeaderText = "Folder sesji"
         Me.colFolder.Name = "colFolder"
         Me.colFolder.ReadOnly = True
-        Me.colFolder.Width = 85
+        Me.colFolder.Width = 61
         '
         'btnDodajSesje
         '

@@ -62,8 +62,8 @@ zapamiętany wykaz przyciskiem **Odśwież z internetu**.
 
 Jeśli chcesz dodać serwer spoza katalogu:
 
-* kliknij przycisk **+ Wpisz własny adres URL (WMS / WMTS / XYZ)...** pod listą katalogu, **albo**
-* po prostu **wklej adres** zaczynający się od `http://` lub `https://` w pole wyszukiwania katalogu. Program automatycznie przełączy widok na formularz adresu.
+* otwórz zakładkę **Własny adres URL (WMS / WMTS / XYZ)**, **albo**
+* po prostu **wklej adres** zaczynający się od `http://` lub `https://` w pole wyszukiwania katalogu i naciśnij `Enter` albo przycisk **Użyj wpisanego adresu URL →**, który pojawi się pod tym polem. Program połączy się z serwerem.
 
 W polu adresu możesz podać:
 

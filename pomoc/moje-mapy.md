@@ -72,9 +72,10 @@ Na liście zobaczysz osobno:
 
 Przycisk otwiera okno **Czyszczenie buforów**, w którym zaznaczasz tylko te kategorie, które chcesz usunąć:
 
-* **Miniatury biblioteki** (odtwarzalne przy kolejnym skanowaniu),
-* **Obrazy podglądu galerii** (`galeria_cache`, z zachowaniem pliku `warstwy.json`),
-* **Kafle podkładów mapy bazowej (`GMap.NET`)**: przycisk *Wyczyść GMap.NET przy następnym starcie* usuwa bufor przed otwarciem okna głównego podczas kolejnego uruchomienia, gdy pliki nie są zajęte przez kontrolkę mapy.
+* **Miniatury w oknie „Moje mapy”** (program utworzy je ponownie przy kolejnym skanowaniu),
+* **Obrazy podglądu w galerii warstw** (folder `galeria_cache`, z zachowaniem pliku `warstwy.json`),
+* **Kafle WMTS zakończonych sesji** (foldery `_kafle_wmts`; gotowe segmenty map zostają),
+* **Zapamiętane mapy tła**: przycisk *Usuń zapamiętane mapy tła przy starcie* usuwa bufor podkładów okna głównego przed otwarciem okna głównego podczas kolejnego uruchomienia, gdy pliki nie są zajęte przez kontrolkę mapy.
 
 {: .uwaga }
 Czyszczenie buforów usuwa wyłącznie dane odtwarzalne i tymczasowe. Twoje sesje pobierania (`conf.txt`, segmenty) oraz wyeksportowane pliki map zostają na dysku.

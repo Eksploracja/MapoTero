@@ -365,13 +365,13 @@ Public Class UzytkownikInterakcjaTesty
                     Dim ekran = Screen.FromControl(f).WorkingArea
                     Assert.True(f.Height <= ekran.Height)
 
-                    ' Jeśli okno zostało zmniejszone w pionie, AutoScroll musi być aktywny z bazową wysokością okna
+                    ' Jeśli okno zostało zmniejszone w pionie, przewija się panel opcji, a „Eksportuj mapę” jest widoczne
                     Dim typ = GetType(Global.MapoTero.FormEksport)
                     Dim flagi = System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic
                     Dim bazowa As Integer = CInt(typ.GetProperty("BazowaWysokoscKlienta", flagi).GetValue(f))
                     If f.ClientSize.Height < bazowa Then
-                        Assert.True(f.AutoScroll)
-                        Assert.Equal(bazowa, f.AutoScrollMinSize.Height)
+                        Assert.True(DirectCast(f.Controls("pnlTresc"), Panel).AutoScroll)
+                        Assert.True(f.ClientRectangle.Contains(f.Controls("btnEksportuj").Bounds))
                     End If
 
                     f.Close()

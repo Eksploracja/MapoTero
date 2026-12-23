@@ -453,7 +453,7 @@ Public Class FormPomocMbtiles
         DodajPunktor("Program automatycznie odczyta rozdzielczość piksela i zaproponuje optymalne poziomy powiększeń (powiększenie od - do).")
 
         DodajNaglowek1("3. Zakresy wyświetlania warstw")
-        DodajPunktor("Kolumny 'Zoom od' i 'Zoom do' określają, na których poziomach powiększenia będzie widoczna dana warstwa.")
+        DodajPunktor("Kolumny 'Powiększenie od' i 'Powiększenie do' określają, na których poziomach powiększenia będzie widoczna dana warstwa.")
         DodajPunktor("Przykładowa konfiguracja wieloskalowa:" & vbCrLf &
                      "  • Poziom 11 - 13: Mapa topograficzna ogólna 1:100 000" & vbCrLf &
                      "  • Poziom 14 - 15: Mapa topograficzna 1:25 000" & vbCrLf &

@@ -342,6 +342,7 @@ Partial Public Class FormKreatorMapy
             For Each b In {btnDalej, btnGeneruj}
                 Pozycja(b, szer - 262, 8, 164, 28)
             Next
+            If btnDodajDoKolejki IsNot Nothing Then Pozycja(btnDodajDoKolejki, szer - 484, 8, 134, 28)
 
             If _biezacyKrok < 5 Then
                 Dim panel = {pnlKrok1, pnlKrok3, pnlKrok2, pnlKrok4}(_biezacyKrok - 1)

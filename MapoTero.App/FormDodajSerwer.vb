@@ -319,7 +319,7 @@ Public Class FormDodajSerwer
             PokazKrokWarstwy()
             Await PolaczIZaladujWarstwyAsync()
         Else
-            ' przycisk „Własny adres URL…” pod tabelą katalogu prowadzi do zakładki adresu (zmiana zakładki wywoła PokazKrokKatalog)
+            ' „Dalej” z pustym polem adresu zostawia użytkownika w zakładce adresu (zmiana zakładki wywoła PokazKrokKatalog)
             If _zakladki.SelectedTab IsNot _zakladkaAdresu Then _zakladki.SelectedTab = _zakladkaAdresu Else PokazKrokKatalog()
         End If
     End Sub

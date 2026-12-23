@@ -164,13 +164,23 @@ Public Class PanelKatalogSerwerow
                t.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
     End Function
 
+    ''' <summary>Osobna zmienna, bo Control.Visible zwraca False także wtedy, gdy ukryty jest cały panel.</summary>
+    Private _przyciskAdresuPokazany As Boolean
+
     Private Sub AktualizujPrzyciskWlasnegoAdresu()
-        If CzyWpisanoAdresUrl(txtSzukaj.Text) Then
-            btnWlasnyAdres.Text = "Użyj wpisanego adresu URL →"
+        'Bez adresu w polu „Szukaj” przycisk powtarzał zakładkę „Własny adres URL” widoczną tuż nad listą
+        Dim jestAdres = CzyWpisanoAdresUrl(txtSzukaj.Text)
+        If _przyciskAdresuPokazany <> jestAdres Then
+            _przyciskAdresuPokazany = jestAdres
+            btnWlasnyAdres.Visible = jestAdres
+            Dim prawa = lblStatus.Right
+            lblStatus.Left = If(jestAdres, btnWlasnyAdres.Right + btnWlasnyAdres.Left \ 2, btnWlasnyAdres.Left)
+            lblStatus.Width = prawa - lblStatus.Left
+        End If
+        If jestAdres Then
             lblStatus.ForeColor = Color.DarkBlue
             lblStatus.Text = "Wykryto adres URL. Enter łączy z serwerem."
         Else
-            btnWlasnyAdres.Text = "Własny adres URL…"
             If cmbZrodlo.SelectedIndex <> TrybEziudpLokalne AndAlso _biezaceWpisy.Count > 0 AndAlso
                lblStatus.Text.StartsWith("Wykryto adres URL", StringComparison.Ordinal) Then
                 lblStatus.ForeColor = Color.DarkGreen

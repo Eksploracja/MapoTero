@@ -60,4 +60,32 @@ Public Class KolejkaUiTesty
             End Sub)
     End Sub
 
+    ''' <summary>Seria domyślnie obejmuje tylko bieżącą kompozycję, a wczytana z pliku - wszystkie zapisane style.</summary>
+    <Fact>
+    Public Sub FormSeriaMap_DomyslnieJedenStylAPoWczytaniuWszystkieZapisane()
+        OknoTestowe.WykonywajNaSta(
+            Sub()
+                Dim zadanie As New DefinicjaZadaniaKolejki With {.Nazwa = "Seria", .FolderSesji = "D:\Sesje\Seria"}
+                zadanie.Obszar = New ParametryObszaruKolejki With {
+                    .XDol = 487000, .XGora = 487512, .YLewy = 637000, .YPrawy = 637512, .PikselMetry = 1.0, .BokSegmentuPiksele = 256
+                }
+                zadanie.Warstwy.Add(New WarstwaZadaniaKolejki With {.Zbior = "Orto", .Nazwa = "Ortofotomapa"})
+                Using f As New MapoTero.FormSeriaMap(zadanie, New List(Of ZapisanyObszar)())
+                    OknoTestowe.Pokaz(f)
+                    Application.DoEvents()
+                    Dim styl = Assert.Single(f.StyleDoZapisu())
+                    Assert.Equal("Bieżąca kompozycja", styl.Nazwa)
+
+                    Dim drugi = styl.Kopia()
+                    drugi.Nazwa = "Drugi"
+                    f.ZastosujSerie(New ZapisanaSeriaMap With {
+                        .TrybSerii = "WieleStylow",
+                        .Style = New List(Of PozycjaStyluSerii) From {styl, drugi}
+                    })
+                    Application.DoEvents()
+                    Assert.Equal(2, f.StyleDoZapisu().Count)
+                End Using
+            End Sub)
+    End Sub
+
 End Class

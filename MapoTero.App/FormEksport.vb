@@ -213,47 +213,16 @@ Public Class FormEksport
     End Sub
 
     ''' <summary>
-    ''' Dopasowuje rozmiar okna eksportu do obszaru roboczego ekranu. Przy bardzo niskich ekranach
-    ''' włącza przewijanie (AutoScroll), aby cały interfejs pozostał dostępny.
+    ''' Dopasowuje rozmiar okna eksportu do obszaru roboczego ekranu i ustawia okno na środku. Na niskim ekranie
+    ''' przewijają się same opcje, a przyciski u dołu są stale widoczne.
     ''' </summary>
     Public Sub DopasujDoWysokosciEkranu()
+        UlozPrawaKolumne()
         Dim ekran As Rectangle = Screen.FromControl(Me).WorkingArea
-        Dim ramkaPionowa As Integer = Math.Max(0, Me.Height - Me.ClientSize.Height)
-        Dim ramkaPozioma As Integer = Math.Max(0, Me.Width - Me.ClientSize.Width)
-        'Przy włączonym przewijaniu ClientSize jest już zmniejszony - pełny rozmiar treści jest w AutoScrollMinSize
-        Dim tresc As Size = If(Me.AutoScroll AndAlso Not Me.AutoScrollMinSize.IsEmpty, Me.AutoScrollMinSize, Me.ClientSize)
-        Dim wymaganyKlient As New Size(Math.Max(BazowaSzerokoscKlienta, tresc.Width),
-                                       Math.Max(BazowaWysokoscKlienta, tresc.Height))
-        Dim wymaganaWysokoscOkna As Integer = wymaganyKlient.Height + ramkaPionowa
-        Dim wymaganaSzerokoscOkna As Integer = wymaganyKlient.Width + ramkaPozioma
-        Dim maksDozwolonaWysokoscOkna As Integer = Math.Max(320, ekran.Height - 24)
-        Dim maksDozwolonaSzerokoscOkna As Integer = Math.Max(480, ekran.Width - 24)
-
-        Dim zaWysokie As Boolean = wymaganaWysokoscOkna > maksDozwolonaWysokoscOkna
-        Dim zaSzerokie As Boolean = wymaganaSzerokoscOkna > maksDozwolonaSzerokoscOkna
-
-        Dim btnPomoc = TryCast(Me.Controls("btnPomoc"), Button)
-        If zaWysokie OrElse zaSzerokie Then
-            Me.AutoScroll = True
-            Me.AutoScrollMinSize = wymaganyKlient
-            If btnPomoc IsNot Nothing Then btnPomoc.Anchor = AnchorStyles.Top Or AnchorStyles.Left
-            Dim nowaSzerokoscKlienta As Integer = If(zaSzerokie,
-                Math.Max(360, maksDozwolonaSzerokoscOkna - ramkaPozioma),
-                Math.Min(maksDozwolonaSzerokoscOkna - ramkaPozioma, wymaganyKlient.Width + If(zaWysokie, SystemInformation.VerticalScrollBarWidth, 0)))
-            Dim nowaWysokoscKlienta As Integer = If(zaWysokie,
-                Math.Max(260, maksDozwolonaWysokoscOkna - ramkaPionowa),
-                Math.Min(maksDozwolonaWysokoscOkna - ramkaPionowa, wymaganyKlient.Height + If(zaSzerokie, SystemInformation.HorizontalScrollBarHeight, 0)))
-            Me.ClientSize = New Size(nowaSzerokoscKlienta, nowaWysokoscKlienta)
-        Else
-            Me.AutoScroll = False
-            Me.AutoScrollMinSize = Size.Empty
-            If btnPomoc IsNot Nothing Then btnPomoc.Anchor = AnchorStyles.Bottom Or AnchorStyles.Left
-            Me.ClientSize = wymaganyKlient
-        End If
-
         Me.StartPosition = FormStartPosition.Manual
         Me.Top = Math.Max(ekran.Top + 4, ekran.Top + (ekran.Height - Me.Height) \ 2)
         Me.Left = Math.Max(ekran.Left + 4, ekran.Left + (ekran.Width - Me.Width) \ 2)
+        _pnlTresc.AutoScrollPosition = Point.Empty
         Me.AutoScrollPosition = New Point(0, 0)
     End Sub
 

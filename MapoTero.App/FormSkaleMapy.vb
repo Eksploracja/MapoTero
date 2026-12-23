@@ -71,7 +71,7 @@ Public Class FormSkaleMapy
         lblInfo.Size = New Size(616, 48)
         lblInfo.ForeColor = Color.FromArgb(60, 70, 90)
         lblInfo.Text = "Każda skala to osobno pobrana mapa, wyświetlana na swoich poziomach powiększenia (zoom). " &
-                       "Automatyczny zakres zależy od wymiarów mapy. Aby dodać dalsze oddalenie, zmień Zoom od lub włącz skalę. Zakresy nie mogą się nakładać."
+                       "Automatyczny zakres zależy od wymiarów mapy. Aby dodać dalsze oddalenie, zmień ""Powiększenie od"" lub włącz skalę. Zakresy nie mogą się nakładać."
 
         dgvSkale.Location = New Point(12, 62)
         dgvSkale.Size = New Size(616, 156)
@@ -86,8 +86,8 @@ Public Class FormSkaleMapy
         dgvSkale.Columns.Add(New DataGridViewCheckBoxColumn With {.Name = "Uzyj", .HeaderText = "Użyj", .FillWeight = 40})
         dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "Skala", .HeaderText = "Skala źródłowa", .ReadOnly = False, .FillWeight = 110})
         dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "Piksel", .HeaderText = "Piksel [m]", .FillWeight = 70})
-        dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "ZoomOd", .HeaderText = "Zoom od", .FillWeight = 60})
-        dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "ZoomDo", .HeaderText = "Zoom do", .FillWeight = 60})
+        dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "ZoomOd", .HeaderText = "Powiększenie od", .FillWeight = 82})
+        dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "ZoomDo", .HeaderText = "Powiększenie do", .FillWeight = 82})
         dgvSkale.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "Warstwy", .HeaderText = "Wł. warstwy", .ReadOnly = True, .FillWeight = 75})
         AddHandler dgvSkale.SelectionChanged, Sub()
                                                   PokazWarstwy()

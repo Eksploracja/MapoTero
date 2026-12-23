@@ -197,9 +197,9 @@ Partial Class PanelKatalogSerwerow
         '
         Me.lblStatus.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.lblStatus.AutoEllipsis = True
-        Me.lblStatus.Location = New System.Drawing.Point(222, 74)
+        Me.lblStatus.Location = New System.Drawing.Point(12, 74)
         Me.lblStatus.Name = "lblStatus"
-        Me.lblStatus.Size = New System.Drawing.Size(450, 26)
+        Me.lblStatus.Size = New System.Drawing.Size(660, 26)
         Me.lblStatus.TabIndex = 12
         Me.lblStatus.Text = "Gotowe."
         '
@@ -286,7 +286,8 @@ Partial Class PanelKatalogSerwerow
         Me.btnWlasnyAdres.Name = "btnWlasnyAdres"
         Me.btnWlasnyAdres.Size = New System.Drawing.Size(202, 26)
         Me.btnWlasnyAdres.TabIndex = 11
-        Me.btnWlasnyAdres.Text = "Własny adres URL…"
+        Me.btnWlasnyAdres.Text = "Użyj wpisanego adresu URL →"
+        Me.btnWlasnyAdres.Visible = False
         Me.ToolTip1.SetToolTip(Me.btnWlasnyAdres, "Przechodzi do ręcznego wpisania własnego adresu serwera WMS, WMTS, szablonu XYZ/TMS lub TileJSON.")
         Me.btnWlasnyAdres.UseVisualStyleBackColor = True
         '

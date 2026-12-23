@@ -114,7 +114,7 @@ Partial Public Class FormKreatorMapy
             b.Font = _czcionkaNawigacji
             StylOkien.StylGlownegoPrzycisku(b)
         Next
-        For Each b In {btnWstecz, btnAnuluj, btnPomoc, _btnZaznaczObszar, _btnWyczyscSzukaj,
+        For Each b In {btnWstecz, btnAnuluj, btnPomoc, btnDodajDoKolejki, _btnZaznaczObszar, _btnWyczyscSzukaj,
                        btnSzukajMiejsca, btnZaznaczNaMapie, btnWybierzTrase, btnProfilTrasy, _btnPotwierdzObszar,
                        btnZapiszStyl, btnUsunStyl, btnUdostepnijStyl, btnDostosujWarstwy, btnSkaleStylu, btnWybierzWOknoGlownym,
                        btnPrzegladajDocelowy, btnUstawieniaSkal, btnDostosujKorekte, btnOtworzWieloskalowy,

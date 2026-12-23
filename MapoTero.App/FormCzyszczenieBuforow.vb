@@ -40,7 +40,7 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         .Dock = DockStyle.Fill
     }
     Private ReadOnly _btnWyczysc As New Button() With {.Text = "Wyczyść wybrane", .AutoSize = True}
-    Private ReadOnly _btnGMapPrzyStarcie As New Button() With {.Text = "Wyczyść GMap.NET przy następnym starcie", .AutoSize = True}
+    Private ReadOnly _btnGMapPrzyStarcie As New Button() With {.Text = "Usuń zapamiętane mapy tła przy następnym starcie", .AutoSize = True}
     Private ReadOnly _btnZamknij As New Button() With {.Text = "Zamknij", .AutoSize = True}
 
     Private _biezacyPlan As List(Of KandydatDoCzyszczenia) = New List(Of KandydatDoCzyszczenia)()
@@ -79,9 +79,12 @@ Friend NotInheritable Class FormCzyszczenieBuforow
             .AutoSize = True,
             .Padding = New Padding(10)
         }
-        _chkMiniatury.Text = "Miniatury biblioteki (odtwarzalne)"
-        _chkGaleria.Text = "Obrazy podglądu galerii (galeria_cache, bez warstwy.json)"
-        _chkWmts.Text = "Kafle WMTS zakończonych i nieaktywnych sesji (_kafle_wmts)"
+        _chkMiniatury.Text = "Miniatury w oknie ""Moje mapy"" (program utworzy je ponownie)"
+        _chkGaleria.Text = "Obrazy podglądu w galerii warstw (program pobierze je ponownie)"
+        _chkWmts.Text = "Kafle WMTS zakończonych sesji (gotowe segmenty map zostają)"
+
+        _toolTip.SetToolTip(_chkGaleria, "Folder galeria_cache. Opisy warstw (warstwy.json) zostają.")
+        _toolTip.SetToolTip(_chkWmts, "Foldery _kafle_wmts w folderach sesji.")
 
         Dim lblOchrona As New Label() With {
             .AutoSize = True,
@@ -112,10 +115,10 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         Dim korzenGMap = CzyszczenieBuforow.NormalizujKorzenWoluminu(_folderBuforaGMap)
         Dim opisGMap = If(korzenGMap <> "", $"dysk {korzenGMap}", _folderBuforaGMap)
         If Not String.IsNullOrWhiteSpace(opisGMap) Then
-            _btnGMapPrzyStarcie.Text = $"Wyczyść GMap.NET przy starcie ({opisGMap})"
+            _btnGMapPrzyStarcie.Text = $"Usuń zapamiętane mapy tła przy starcie ({opisGMap})"
         End If
         If Not String.IsNullOrWhiteSpace(_folderBuforaGMap) Then
-            _toolTip.SetToolTip(_btnGMapPrzyStarcie, $"Folder bufora GMap.NET: {_folderBuforaGMap}")
+            _toolTip.SetToolTip(_btnGMapPrzyStarcie, $"Kafle map tła okna głównego, zapamiętane w folderze: {_folderBuforaGMap}")
         End If
 
         dol.Controls.Add(_btnZamknij)
@@ -229,13 +232,13 @@ Friend NotInheritable Class FormCzyszczenieBuforow
         Try
             CzyszczenieBuforow.ZaplanujCzyszczenieGMapPrzyStarcie(_folderKonfBiblioteki, _folderBuforaGMap)
         Catch ex As Exception
-            MessageBox.Show(Me, "Nie udało się zapisać zlecenia: " & OpisBledu.Z(ex), "Bufor GMap.NET", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            MessageBox.Show(Me, "Nie udało się zapisać zlecenia: " & OpisBledu.Z(ex), "Mapy tła", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
         End Try
         MessageBox.Show(
             Me,
-            "Zapisano jednorazowe zlecenie wyczyszczenia bufora podkładu GMap.NET przy następnym uruchomieniu programu.",
-            "Bufor GMap.NET",
+            "Przy następnym uruchomieniu program usunie zapamiętane mapy tła. Pobierze je ponownie podczas przeglądania mapy.",
+            "Mapy tła",
             MessageBoxButtons.OK,
             MessageBoxIcon.Information)
     End Sub
