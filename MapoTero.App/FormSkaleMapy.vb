@@ -125,12 +125,12 @@ Public Class FormSkaleMapy
         AddHandler clbWarstwy.ItemCheck, AddressOf clbWarstwy_ItemCheck
 
         btnAuto.Text = "Dobierz automatycznie"
-        btnAuto.Location = New Point(12, 428)
+        btnAuto.Location = New Point(100, 428)
         btnAuto.Size = New Size(170, 30)
         AddHandler btnAuto.Click, AddressOf btnAuto_Click
 
         btnPomoc.Text = "Pomoc"
-        btnPomoc.Location = New Point(190, 428)
+        btnPomoc.Location = New Point(12, 428)
         btnPomoc.Size = New Size(80, 30)
         AddHandler btnPomoc.Click, Sub() FormPomocMbtiles.Pokaz(Me, TematPomocy.Kreator)
 

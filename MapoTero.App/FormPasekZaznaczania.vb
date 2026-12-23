@@ -88,6 +88,7 @@ Public Class FormPasekZaznaczania
                                          Me.Close()
                                      End Sub
         Me.Controls.Add(_btnAnuluj)
+        StylOkien.StylPrzyciskow(Me)
 
         Me.AcceptButton = _btnZatwierdz
         Me.CancelButton = If(pokazAnuluj, _btnAnuluj, _btnZatwierdz)

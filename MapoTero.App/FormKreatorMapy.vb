@@ -227,7 +227,7 @@ Public Class FormKreatorMapy
         End If
         _styl.UdzialBieli = AddressOf UdzialBieliProbkiStylu
         InitializeComponent()
-        StylOkien.StylDialogu(Me)
+        StylOkien.StylDialogu(Me, wyrownajStopke:=False)
         lblTytulKroku.ForeColor = StylOkien.TekstNaglowka
         lblPodtytulKroku.ForeColor = StylOkien.TekstPomocniczy
         pnlSeparatorGora.BackColor = StylOkien.LiniaSeparatora

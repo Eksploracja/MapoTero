@@ -495,10 +495,12 @@ Partial Friend NotInheritable Class FormBibliotekaMap
     End Sub
 
     Private Sub AktualizujWygladPrzyciskowTrybuNajwiekszych()
-        _btnTrybMapy.BackColor = If(Not _pokazujSesjeWNajwiekszych, SystemColors.Highlight, SystemColors.Control)
-        _btnTrybMapy.ForeColor = If(Not _pokazujSesjeWNajwiekszych, SystemColors.HighlightText, SystemColors.ControlText)
-        _btnTrybSesje.BackColor = If(_pokazujSesjeWNajwiekszych, SystemColors.Highlight, SystemColors.Control)
-        _btnTrybSesje.ForeColor = If(_pokazujSesjeWNajwiekszych, SystemColors.HighlightText, SystemColors.ControlText)
+        For Each para In {(Przycisk:=_btnTrybMapy, Wybrany:=Not _pokazujSesjeWNajwiekszych), (Przycisk:=_btnTrybSesje, Wybrany:=_pokazujSesjeWNajwiekszych)}
+            StylOkien.StylZwyklegoPrzycisku(para.Przycisk)
+            para.Przycisk.BackColor = If(para.Wybrany, SystemColors.Highlight, SystemColors.Window)
+            para.Przycisk.ForeColor = If(para.Wybrany, SystemColors.HighlightText, SystemColors.WindowText)
+            para.Przycisk.FlatAppearance.MouseOverBackColor = If(para.Wybrany, SystemColors.Highlight, StylOkien.TloNaglowka)
+        Next
     End Sub
 
     Private Sub WypelnijNajwiekszeOpracowania()

@@ -89,13 +89,19 @@ Friend NotInheritable Class FormFolderyBiblioteki
         AddHandler _btnSkanuj.Click, Async Sub() Await SkanujWybranyAsync()
         AddHandler _btnZamknij.Click, Sub() Me.Close()
 
-        Dim panelPrzyciskow As New FlowLayoutPanel() With {
+        Dim polecenia As New FlowLayoutPanel() With {.Dock = DockStyle.Fill, .AutoSize = True, .Margin = Padding.Empty}
+        polecenia.Controls.AddRange({_btnDodaj, _btnZmien, _btnOdlacz, _btnSkanuj})
+        Dim panelPrzyciskow As New TableLayoutPanel() With {
             .Dock = DockStyle.Bottom,
             .AutoSize = True,
             .Padding = New Padding(8, 4, 8, 8),
-            .WrapContents = True
+            .ColumnCount = 2,
+            .RowCount = 1
         }
-        panelPrzyciskow.Controls.AddRange({_btnDodaj, _btnZmien, _btnOdlacz, _btnSkanuj, _btnZamknij})
+        panelPrzyciskow.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+        panelPrzyciskow.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
+        panelPrzyciskow.Controls.Add(polecenia, 0, 0)
+        panelPrzyciskow.Controls.Add(_btnZamknij, 1, 0)
 
         Dim panelUwagi As New Panel() With {
             .Dock = DockStyle.Bottom,

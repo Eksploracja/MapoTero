@@ -17,6 +17,7 @@ Option Explicit On
 Option Infer On
 
 Imports System.Drawing
+Imports System.Linq
 Imports System.Runtime.CompilerServices
 Imports System.Windows.Forms
 
@@ -42,6 +43,13 @@ Public Module StylOkien
     Public ReadOnly LiniaSeparatora As Color = Color.FromArgb(207, 218, 229)
     Public ReadOnly RamkaKarty As Color = Color.FromArgb(184, 198, 212)
 
+    ' Nieaktywny zwykły przycisk
+    Public ReadOnly TloNieaktywne As Color = Color.FromArgb(236, 239, 243)
+    Public ReadOnly TekstNieaktywny As Color = Color.FromArgb(120, 130, 142)
+
+    ''' <summary>Wysokość przycisków w dolnym pasku okna przy 96 DPI.</summary>
+    Public Const WysokoscPrzyciskuStopki As Integer = 28
+
     Public ReadOnly TekstGlowny As Color = Color.FromArgb(24, 39, 54)
     Public ReadOnly TekstNaglowka As Color = Color.FromArgb(20, 56, 94)
     Public ReadOnly TekstPomocniczy As Color = Color.FromArgb(75, 94, 113)
@@ -57,9 +65,13 @@ Public Module StylOkien
     Public ReadOnly InfoTlo As Color = Color.FromArgb(234, 242, 251)
 
     Private ReadOnly _ostylowanePrzyciski As New ConditionalWeakTable(Of Button, Object)()
+    Private ReadOnly _przyciskiOkien As New ConditionalWeakTable(Of Button, Object)()
+    Private ReadOnly _ostylowaneOkna As New ConditionalWeakTable(Of Form, Object)()
 
     ''' <summary>Wygląd zwykłych przycisków bez zmiany ich rozmiaru i kroju pisma.</summary>
     Public Sub StylZwyklegoPrzycisku(przycisk As Button)
+        'w trybie wysokiego kontrastu kolory wybiera Windows
+        If SystemInformation.HighContrast Then Return
         przycisk.FlatStyle = FlatStyle.Flat
         przycisk.FlatAppearance.BorderColor = LiniaSeparatora
         przycisk.FlatAppearance.MouseOverBackColor = TloNaglowka
@@ -71,11 +83,106 @@ Public Module StylOkien
     End Sub
 
     ''' <summary>
+    ''' Biały płaski styl wszystkich zwykłych przycisków w kontenerze, także w zagnieżdżonych panelach.
+    ''' Pomija przyciski już ostylowane (główna akcja, FlatStyle.Flat) i z własnym kolorem tła (próbki koloru).
+    ''' </summary>
+    Public Sub StylPrzyciskow(kontener As Control)
+        If kontener Is Nothing OrElse SystemInformation.HighContrast Then Return
+        For Each przycisk In WszystkiePrzyciski(kontener)
+            Dim znacznik As Object = Nothing
+            If przycisk.FlatStyle = FlatStyle.Flat OrElse _przyciskiOkien.TryGetValue(przycisk, znacznik) Then Continue For
+            If MaWlasneTlo(przycisk) Then Continue For
+            Dim b = przycisk
+            _przyciskiOkien.Add(b, New Object())
+            StylZwyklegoPrzycisku(b)
+            AddHandler b.EnabledChanged, Sub() AktualizujZwyklyPrzycisk(b)
+            AddHandler b.GotFocus, Sub() AktualizujZwyklyPrzycisk(b)
+            AddHandler b.LostFocus, Sub() AktualizujZwyklyPrzycisk(b)
+            AktualizujZwyklyPrzycisk(b)
+        Next
+    End Sub
+
+    Private Iterator Function WszystkiePrzyciski(kontener As Control) As IEnumerable(Of Button)
+        For Each c As Control In kontener.Controls
+            Dim b = TryCast(c, Button)
+            If b IsNot Nothing Then
+                Yield b
+            Else
+                For Each wewnetrzny In WszystkiePrzyciski(c)
+                    Yield wewnetrzny
+                Next
+            End If
+        Next
+    End Function
+
+    Private Function MaWlasneTlo(przycisk As Button) As Boolean
+        If przycisk.UseVisualStyleBackColor Then Return False
+        Return przycisk.BackColor <> SystemColors.Control AndAlso
+               (przycisk.Parent Is Nothing OrElse przycisk.BackColor <> przycisk.Parent.BackColor)
+    End Function
+
+    Private Sub AktualizujZwyklyPrzycisk(b As Button)
+        If b.IsDisposed Then Return
+        b.FlatAppearance.BorderColor = If(b.Focused, Akcent, If(b.Enabled, RamkaKarty, LiniaSeparatora))
+        'okno mogło w międzyczasie nadać przyciskowi własny kolor (np. próbka koloru linii) - tego tła nie zmieniamy
+        If b.BackColor <> Color.White AndAlso b.BackColor <> TloNieaktywne Then Return
+        b.BackColor = If(b.Enabled, Color.White, TloNieaktywne)
+        b.ForeColor = If(b.Enabled, TekstGlowny, TekstNieaktywny)
+    End Sub
+
+    ''' <summary>
+    ''' Wyrównuje do 28 px (przy 96 DPI) przyciski stojące w jednym rzędzie z „Pomoc”, „Anuluj” lub „Zamknij”.
+    ''' Środek przycisku zostaje na miejscu.
+    ''' </summary>
+    Public Sub WyrownajStopke(okno As Form)
+        If okno Is Nothing Then Return
+        Dim wysokosc = okno.LogicalToDeviceUnits(WysokoscPrzyciskuStopki)
+        Dim przyciski = WszystkiePrzyciski(okno).Where(Function(b) b.Dock = DockStyle.None).ToList()
+        Dim pasek As New List(Of Button)
+        For Each wzor In przyciski.Where(Function(b) b Is okno.CancelButton OrElse b.Text = "Anuluj" OrElse b.Text = "Zamknij" OrElse b.Text = "Pomoc")
+            Dim srodek = SrodekWOknie(wzor, okno)
+            Dim karta = KartaPrzycisku(wzor)
+            pasek.AddRange(przyciski.Where(Function(b) KartaPrzycisku(b) Is karta AndAlso
+                                                       Math.Abs(SrodekWOknie(b, okno) - srodek) <= wysokosc \ 3))
+        Next
+        For Each b In pasek.Distinct()
+            If b.AutoSize Then
+                b.MinimumSize = New Size(b.MinimumSize.Width, wysokosc)
+            ElseIf b.Height <> wysokosc Then
+                b.SetBounds(b.Left, b.Top - (wysokosc - b.Height) \ 2, b.Width, wysokosc)
+            End If
+        Next
+    End Sub
+
+    Private Function SrodekWOknie(b As Control, okno As Form) As Integer
+        Dim y = b.Top + b.Height \ 2
+        Dim rodzic = b.Parent
+        While rodzic IsNot Nothing AndAlso rodzic IsNot okno
+            y += rodzic.Top
+            rodzic = rodzic.Parent
+        End While
+        Return y
+    End Function
+
+    Private Function KartaPrzycisku(b As Control) As TabPage
+        Dim rodzic = b.Parent
+        While rodzic IsNot Nothing AndAlso TypeOf rodzic IsNot TabPage
+            rodzic = rodzic.Parent
+        End While
+        Return TryCast(rodzic, TabPage)
+    End Function
+
+    ''' <summary>
     ''' Nadaje przyciskowi głównej akcji spójny styl kartograficznego granatu z obsługą stanu nieaktywnego.
     ''' Bezpieczne przy wielokrotnym wywołaniu dla tej samej kontrolki.
     ''' </summary>
     Public Sub StylGlownegoPrzycisku(btn As Button)
         If btn Is Nothing Then Return
+        'w trybie wysokiego kontrastu kolory wybiera Windows, a główną akcję wyróżnia pogrubienie
+        If SystemInformation.HighContrast Then
+            If Not btn.Font.Bold Then btn.Font = New Font(btn.Font, FontStyle.Bold)
+            Return
+        End If
         btn.FlatStyle = FlatStyle.Flat
         btn.FlatAppearance.BorderSize = 0
         btn.FlatAppearance.MouseOverBackColor = AkcentHover
@@ -89,6 +196,16 @@ Public Module StylOkien
                 btn.Font = New Font(btn.Font, FontStyle.Bold)
             End If
             AddHandler btn.EnabledChanged, Sub() AktualizujKolorGlownegoPrzycisku(btn)
+            'systemowa ramka fokusu jest na granacie prawie niewidoczna
+            AddHandler btn.Paint, Sub(s, e)
+                                      If Not btn.Focused Then Return
+                                      Dim odstep = btn.LogicalToDeviceUnits(3)
+                                      Using pioro As New Pen(Color.White)
+                                          e.Graphics.DrawRectangle(pioro, odstep, odstep, btn.Width - 2 * odstep - 1, btn.Height - 2 * odstep - 1)
+                                      End Using
+                                  End Sub
+            AddHandler btn.GotFocus, Sub() btn.Invalidate()
+            AddHandler btn.LostFocus, Sub() btn.Invalidate()
         End If
         AktualizujKolorGlownegoPrzycisku(btn)
     End Sub
@@ -115,14 +232,26 @@ Public Module StylOkien
     End Property
 
     ''' <summary>
-    ''' Ujednolica okno dialogowe: ikona paska tytułu oraz opcjonalny przycisk głównej akcji.
+    ''' Ujednolica okno dialogowe: ikona paska tytułu, opcjonalny przycisk głównej akcji, zwykłe przyciski i dolny pasek.
+    ''' Można ją wywołać przed zbudowaniem okna, bo zwykłe przyciski dostają styl tuż przed jego pokazaniem.
     ''' Ikonę programu dostaje każde okno, także z ukrytą ikoną paska tytułu, bo Windows pokazuje ją na pasku zadań.
     ''' </summary>
-    Public Sub StylDialogu(form As Form, Optional glownyPrzycisk As Button = Nothing, Optional pokazIkone As Boolean = False)
+    Public Sub StylDialogu(form As Form, Optional glownyPrzycisk As Button = Nothing, Optional pokazIkone As Boolean = False,
+                           Optional wyrownajStopke As Boolean = True)
         If form Is Nothing Then Return
         If IkonaProgramu IsNot Nothing Then form.Icon = IkonaProgramu
         form.ShowIcon = pokazIkone
         If glownyPrzycisk IsNot Nothing Then StylGlownegoPrzycisku(glownyPrzycisk)
+
+        Dim znacznik As Object = Nothing
+        If _ostylowaneOkna.TryGetValue(form, znacznik) Then Return
+        _ostylowaneOkna.Add(form, New Object())
+        'VisibleChanged zachodzi po Load, a w Load część okien dokłada jeszcze przyciski (np. „Pomoc”)
+        AddHandler form.VisibleChanged, Sub()
+                                            If Not form.Visible Then Return
+                                            StylPrzyciskow(form)
+                                            If wyrownajStopke Then StylOkien.WyrownajStopke(form)
+                                        End Sub
     End Sub
 
     ''' <summary>Spójne okno wprowadzania krótkiego tekstu (zastępuje archaiczny Microsoft.VisualBasic.Interaction.InputBox).</summary>

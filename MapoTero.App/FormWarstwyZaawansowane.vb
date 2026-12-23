@@ -276,7 +276,7 @@ Public Class FormWarstwyZaawansowane
         For Each przycisk In Controls.OfType(Of Button)()
             If przycisk IsNot btnOk Then StylOkien.StylZwyklegoPrzycisku(przycisk)
         Next
-        StylOkien.StylDialogu(Me, btnOk)
+        StylOkien.StylDialogu(Me, btnOk, wyrownajStopke:=False)
         'fokus na OK - pierwszy suwak z fokusem zmieniałby krycie strzałkami i zaznaczał najwyższą warstwę
         ActiveControl = btnOk
         If Not _silnik.ZasiegProbki().HasValue Then

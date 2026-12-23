@@ -48,4 +48,63 @@ Public Class StylOkienTesty
         End Using
     End Sub
 
+    <Fact>
+    Public Sub StylDialogu_NadajeIkoneProgramuTakzeOknuZUkrytaIkona()
+        Using domyslne As New Form(), frm As New Form(), narzedzie As New Form()
+            StylOkien.StylDialogu(frm)
+            StylOkien.StylDialogu(narzedzie, pokazIkone:=True)
+            Assert.NotNull(StylOkien.IkonaProgramu)
+            Assert.NotSame(domyslne.Icon, frm.Icon)
+            Assert.Same(StylOkien.IkonaProgramu, frm.Icon)
+            Assert.Same(StylOkien.IkonaProgramu, narzedzie.Icon)
+        End Using
+    End Sub
+
+    <Fact>
+    Public Sub StylPrzyciskow_ObejmujeZagniezdzoneIPomijaGlownyOrazProbkiKoloru()
+        Using frm As New Form(), panel As New Panel(), wewnetrzny As New FlowLayoutPanel(),
+              zwykly As New Button(), nieaktywny As New Button With {.Enabled = False}, glowny As New Button(),
+              probka As New Button With {.BackColor = Color.Black, .ForeColor = Color.White},
+              pozniejProbka As New Button()
+            wewnetrzny.Controls.AddRange({zwykly, nieaktywny, glowny, probka, pozniejProbka})
+            panel.Controls.Add(wewnetrzny)
+            frm.Controls.Add(panel)
+            StylOkien.StylGlownegoPrzycisku(glowny)
+            StylOkien.StylPrzyciskow(frm)
+            StylOkien.StylPrzyciskow(frm)
+
+            Assert.Equal(FlatStyle.Flat, zwykly.FlatStyle)
+            Assert.Equal(Color.White, zwykly.BackColor)
+            Assert.Equal(StylOkien.Akcent, glowny.BackColor)
+            Assert.Equal(Color.Black, probka.BackColor)
+            Assert.Equal(StylOkien.TloNieaktywne, nieaktywny.BackColor)
+            nieaktywny.Enabled = True
+            Assert.Equal(Color.White, nieaktywny.BackColor)
+            Assert.Equal(StylOkien.TekstGlowny, nieaktywny.ForeColor)
+
+            'próbka koloru ustawiona po nadaniu stylu nie traci barwy przy zmianie stanu
+            pozniejProbka.BackColor = Color.Red
+            pozniejProbka.Enabled = False
+            pozniejProbka.Enabled = True
+            Assert.Equal(Color.Red, pozniejProbka.BackColor)
+        End Using
+    End Sub
+
+    <Fact>
+    Public Sub WyrownajStopke_UstawiaWysokoscTylkoWRzedzieZamykania()
+        Using frm As New Form With {.ClientSize = New Size(400, 300)},
+              pomoc As New Button With {.Text = "Pomoc", .Bounds = New Rectangle(10, 260, 75, 26)},
+              zapisz As New Button With {.Text = "Zapisz", .Bounds = New Rectangle(200, 258, 90, 32)},
+              zamknij As New Button With {.Text = "Zamknij", .Bounds = New Rectangle(300, 262, 75, 23)},
+              przegladaj As New Button With {.Text = "Wybierz…", .Bounds = New Rectangle(300, 20, 75, 23)}
+            frm.Controls.AddRange({pomoc, zapisz, zamknij, przegladaj})
+            StylOkien.WyrownajStopke(frm)
+            Dim wysokosc = frm.LogicalToDeviceUnits(StylOkien.WysokoscPrzyciskuStopki)
+            For Each b In {pomoc, zapisz, zamknij}
+                Assert.Equal(wysokosc, b.Height)
+            Next
+            Assert.Equal(23, przegladaj.Height)
+        End Using
+    End Sub
+
 End Class

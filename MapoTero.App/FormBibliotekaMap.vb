@@ -82,6 +82,7 @@ Partial Friend NotInheritable Class FormBibliotekaMap
         PrzywrocRozmiarOknaZUstawien()
         ZbudujOkno()
         StylOkien.StylDialogu(Me, _btnPustyWyszukaj, pokazIkone:=True)
+        StylOkien.StylGlownegoPrzycisku(_btnDyskAnalizuj)
         WczytajStanPoczatkowy()
 
         If indeksZakladki >= 0 AndAlso indeksZakladki < _zakladki.TabCount Then
