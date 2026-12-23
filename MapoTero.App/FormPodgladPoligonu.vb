@@ -120,7 +120,7 @@ Imports MapoTero.Core
         Private Sub OdswiezWidok()
             Dim stanOsi As String = If(_zestaw.OsieZamienione, "osie ZAMIENIONE [Y, X]", "osie oryginalne [X, Y]")
             _lblInfo.Text = String.Format("Wierzchołków: {0:N0} | {1} | Stan: {2}", _zestaw.LiczbaWierzcholkow, _zestaw.ZrodloWykryciaUkladu, stanOsi)
-            _lblInfo.ForeColor = If(_zestaw.NiejednoznaczneOsie, Color.DarkOrange, Color.DimGray)
+            _lblInfo.ForeColor = If(_zestaw.NiejednoznaczneOsie, StylOkien.OstrzezenieTekst, StylOkien.TekstPomocniczy)
             _panelMapa.Invalidate()
         End Sub
 

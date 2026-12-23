@@ -54,7 +54,7 @@ Public Class FormPodgladWarstwy
 
         _lblMeta.AutoEllipsis = True
         _lblMeta.Font = New Font("Segoe UI", 8.0F, FontStyle.Regular)
-        _lblMeta.ForeColor = Color.FromArgb(71, 85, 105)
+        _lblMeta.ForeColor = StylOkien.TekstPomocniczy
         _lblMeta.Location = New Point(Skaluj(12), Skaluj(31))
         _lblMeta.Size = New Size(szer - Skaluj(24), Skaluj(18))
 
@@ -68,7 +68,7 @@ Public Class FormPodgladWarstwy
         _lblKomunikat.Size = _picObraz.Size
         _lblKomunikat.TextAlign = ContentAlignment.MiddleCenter
         _lblKomunikat.Font = New Font("Segoe UI", 8.75F, FontStyle.Regular)
-        _lblKomunikat.ForeColor = Color.FromArgb(100, 116, 139)
+        _lblKomunikat.ForeColor = StylOkien.TekstPomocniczy
         _lblKomunikat.BackColor = Color.FromArgb(248, 250, 252)
         _lblKomunikat.Padding = New Padding(Skaluj(14))
         _lblKomunikat.Visible = False

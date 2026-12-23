@@ -81,12 +81,12 @@ Public NotInheritable Class FormDiagnostykaWarstwy
             .Dock = DockStyle.Top,
             .AutoSize = True,
             .Font = New Font(Font.FontFamily, 11.0F, FontStyle.Bold),
-            .ForeColor = Color.FromArgb(24, 34, 48)
+            .ForeColor = StylOkien.TekstGlowny
         }
         _lblPodtytul = New Label With {
             .Dock = DockStyle.Top,
             .AutoSize = True,
-            .ForeColor = Color.FromArgb(90, 104, 120),
+            .ForeColor = StylOkien.TekstPomocniczy,
             .Margin = New Padding(0, 2, 0, 0)
         }
         naglowek.Controls.Add(_lblPodtytul)
@@ -98,7 +98,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
             .AutoSize = True,
             .Visible = False,
             .BackColor = Color.FromArgb(255, 247, 230),
-            .ForeColor = Color.FromArgb(146, 64, 14),
+            .ForeColor = StylOkien.OstrzezenieTekst,
             .Padding = New Padding(8, 5, 8, 5),
             .Margin = New Padding(0, 0, 0, 8),
             .Text = "⚠ Dla tego źródła wyłączono weryfikację certyfikatu SSL. Tożsamość serwera nie została potwierdzona."
@@ -147,7 +147,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         prawa.Controls.Add(New Label With {
             .Text = "Pobrana próbka",
             .AutoSize = True,
-            .ForeColor = Color.FromArgb(71, 85, 105),
+            .ForeColor = StylOkien.TekstPomocniczy,
             .Margin = New Padding(0, 0, 0, 4)
         }, 0, 0)
 
@@ -162,7 +162,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
 
         _lblInfoProbki = New Label With {
             .AutoSize = True,
-            .ForeColor = Color.FromArgb(90, 104, 120),
+            .ForeColor = StylOkien.TekstPomocniczy,
             .Margin = New Padding(0, 4, 0, 4),
             .Text = "Brak obrazu"
         }
@@ -184,7 +184,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
             .AutoSize = True,
             .MaximumSize = New Size(620, 0),
             .BackColor = Color.FromArgb(241, 245, 249),
-            .ForeColor = Color.FromArgb(30, 41, 59),
+            .ForeColor = StylOkien.TekstGlowny,
             .Padding = New Padding(10, 8, 10, 8),
             .Margin = New Padding(0, 0, 0, 10),
             .Text = "Trwa pobieranie opisu usługi i pojedynczej próbki…"
@@ -250,7 +250,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
             _btnAnuluj.Enabled = False
             _btnPonow.Enabled = True
             _lblStatus.Text = "Błąd przygotowania testu"
-            _lblStatus.ForeColor = Color.Firebrick
+            _lblStatus.ForeColor = StylOkien.BladTekst
             _lblZalecenie.Text = OpisBledu.Z(ex)
             Exit Sub
         End Try
@@ -263,7 +263,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
                             If(par.OpisMiejsca <> "", " • " & par.OpisMiejsca, "")
         _lblSsl.Visible = (par.Plik IsNot Nothing AndAlso par.Plik.IgnorujSsl)
         _lblStatus.Text = "Trwa sprawdzanie warstwy…"
-        _lblStatus.ForeColor = Color.FromArgb(30, 64, 175)
+        _lblStatus.ForeColor = StylOkien.InfoTekst
         _lstKroki.Items.Clear()
         _lblZalecenie.Text = "Pobieranie opisu usługi i pojedynczej próbki (limit 15 s)…"
         _lblInfoProbki.Text = "Pobieranie…"
@@ -307,13 +307,13 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         _lblStatus.Text = wynik.EtykietaStatusu() & " (" & wynik.CzasOdpowiedziMs & " ms)"
         Select Case wynik.Status
             Case StatusDiagnostykiWarstwy.OtrzymanoObraz
-                _lblStatus.ForeColor = Color.FromArgb(22, 101, 52)
+                _lblStatus.ForeColor = StylOkien.SukcesTekst
             Case StatusDiagnostykiWarstwy.BrakWidocznychDanych
-                _lblStatus.ForeColor = Color.FromArgb(180, 83, 9)
+                _lblStatus.ForeColor = StylOkien.OstrzezenieTekst
             Case StatusDiagnostykiWarstwy.ProblemKonfiguracji, StatusDiagnostykiWarstwy.BladUslugi
-                _lblStatus.ForeColor = Color.Firebrick
+                _lblStatus.ForeColor = StylOkien.BladTekst
             Case Else
-                _lblStatus.ForeColor = Color.FromArgb(71, 85, 105)
+                _lblStatus.ForeColor = StylOkien.TekstPomocniczy
         End Select
 
         _lstKroki.Items.Clear()

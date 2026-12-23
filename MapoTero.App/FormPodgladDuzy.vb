@@ -26,7 +26,7 @@ Public Class FormPodgladDuzy
     Private ReadOnly _panel As New Panel With {.Dock = DockStyle.Fill, .AutoScroll = True, .BackColor = Color.FromArgb(236, 239, 243)}
     Private ReadOnly _pic As New PictureBox With {.SizeMode = PictureBoxSizeMode.AutoSize, .Location = Point.Empty}
     Private ReadOnly _lblStan As New Label With {.Dock = DockStyle.Bottom, .Height = 24, .TextAlign = ContentAlignment.MiddleLeft,
-                                                  .Padding = New Padding(8, 0, 0, 0), .ForeColor = Color.FromArgb(0, 100, 180)}
+                                                  .Padding = New Padding(8, 0, 0, 0), .ForeColor = StylOkien.InfoTekst}
     Private ReadOnly _cts As New CancellationTokenSource()
     Private ReadOnly _zestaw As ZestawWarstw
     Private ReadOnly _punkt As PunktXY
@@ -107,7 +107,7 @@ Public Class FormPodgladDuzy
             End If
             If wynik.Item1 Is Nothing Then
                 _lblStan.Text = "Brak podglądu z serwera"
-                _lblStan.ForeColor = Color.FromArgb(180, 50, 0)
+                _lblStan.ForeColor = StylOkien.BladTekst
             Else
                 RysujObszar(wynik.Item1)
                 _pic.Image = wynik.Item1
@@ -116,7 +116,7 @@ Public Class FormPodgladDuzy
                                                       Math.Max(0, (_pic.Height - _panel.ClientSize.Height) \ 2))
                 _lblStan.Text = If(wynik.Item2.Count > 0, $"Niepełny podgląd: {wynik.Item2.Count} warstw bez odpowiedzi. ", "") &
                                 $"Skala 1:1, piksel {_piksel:0.##} m - przeciągnij myszą, aby przesunąć widok."
-                _lblStan.ForeColor = If(wynik.Item2.Count > 0, Color.FromArgb(180, 90, 0), Color.FromArgb(0, 130, 40))
+                _lblStan.ForeColor = If(wynik.Item2.Count > 0, StylOkien.OstrzezenieTekst, StylOkien.SukcesTekst)
             End If
         Catch ex As OperationCanceledException
             Exit Sub
@@ -125,7 +125,7 @@ Public Class FormPodgladDuzy
         Catch ex As Exception
             If IsDisposed Then Exit Sub
             _lblStan.Text = "Błąd podglądu: " & OpisBledu.Z(ex)
-            _lblStan.ForeColor = Color.Red
+            _lblStan.ForeColor = StylOkien.BladTekst
         End Try
         RaiseEvent PodgladGotowy(Me, EventArgs.Empty)
     End Sub

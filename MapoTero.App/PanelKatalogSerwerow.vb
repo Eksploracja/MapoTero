@@ -178,12 +178,12 @@ Public Class PanelKatalogSerwerow
             lblStatus.Width = prawa - lblStatus.Left
         End If
         If jestAdres Then
-            lblStatus.ForeColor = Color.DarkBlue
+            lblStatus.ForeColor = StylOkien.InfoTekst
             lblStatus.Text = "Wykryto adres URL. Enter łączy z serwerem."
         Else
             If cmbZrodlo.SelectedIndex <> TrybEziudpLokalne AndAlso _biezaceWpisy.Count > 0 AndAlso
                lblStatus.Text.StartsWith("Wykryto adres URL", StringComparison.Ordinal) Then
-                lblStatus.ForeColor = Color.DarkGreen
+                lblStatus.ForeColor = StylOkien.SukcesTekst
                 lblStatus.Text = "Wyświetlono " & lvUslugi.Items.Count & " z " & _biezaceWpisy.Count & " usług."
             End If
         End If
@@ -237,7 +237,7 @@ Public Class PanelKatalogSerwerow
             _biezaceWpisy = wpisy
             OdswiezKategorie(wpisy)
             WypelnijListe()
-            lblStatus.ForeColor = Color.DarkGreen
+            lblStatus.ForeColor = StylOkien.SukcesTekst
             lblStatus.Text = "Wczytano wbudowaną listę sprawdzonych usług (" & wpisy.Count & "). Wybierz usługę albo otwórz zakładkę ""Własny adres URL""."
             Exit Function
         End If
@@ -247,7 +247,7 @@ Public Class PanelKatalogSerwerow
                 _biezaceWpisy = _cacheSesji(TrybEziudpLokalne)
                 OdswiezKategorie(_biezaceWpisy)
                 WypelnijListe(bezFiltraFrazy:=True)
-                lblStatus.ForeColor = Color.DarkGreen
+                lblStatus.ForeColor = StylOkien.SukcesTekst
                 lblStatus.Text = "Znaleziono usług lokalnych: " & _biezaceWpisy.Count & "."
                 Exit Function
             End If
@@ -264,7 +264,7 @@ Public Class PanelKatalogSerwerow
             _biezaceWpisy = _cacheSesji(tryb)
             OdswiezKategorie(_biezaceWpisy)
             WypelnijListe()
-            lblStatus.ForeColor = Color.DarkGreen
+            lblStatus.ForeColor = StylOkien.SukcesTekst
             lblStatus.Text = "Wczytano " & _biezaceWpisy.Count & " usług."
             Exit Function
         End If
@@ -298,7 +298,7 @@ Public Class PanelKatalogSerwerow
                 _biezaceWpisy = New List(Of WpisKataloguSerwerow)()
                 OdswiezKategorie(_biezaceWpisy)
                 WypelnijListe()
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = res.KomunikatBledu
                 Exit Function
             End If
@@ -310,10 +310,10 @@ Public Class PanelKatalogSerwerow
             WypelnijListe(bezFiltraFrazy:=(tryb = TrybEziudpLokalne))
 
             If res.ZCacheStary Then
-                lblStatus.ForeColor = Color.DarkOrange
+                lblStatus.ForeColor = StylOkien.OstrzezenieTekst
                 lblStatus.Text = "Brak połączenia - wczytano " & res.Wpisy.Count & " usług ze starszej pamięci podręcznej offline."
             Else
-                lblStatus.ForeColor = Color.DarkGreen
+                lblStatus.ForeColor = StylOkien.SukcesTekst
                 lblStatus.Text = "Pobrano " & res.Wpisy.Count & " usług" &
                                  If(res.ZCache, " (z lokalnej pamięci podręcznej).", " z internetu.")
             End If
@@ -321,7 +321,7 @@ Public Class PanelKatalogSerwerow
             'anulowane przez zmianę źródła lub zamknięcie okna
         Catch ex As Exception
             If Not IsDisposed Then
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = "Błąd pobierania wykazu: " & MetadaneMapy.MaskujSekrety(OpisBledu.Z(ex))
             End If
         Finally
@@ -334,7 +334,7 @@ Public Class PanelKatalogSerwerow
     Private Async Function WykonajSzukanieLokalneAsync(Optional wymusOdswiezeniePowiatow As Boolean = False) As Task
         Dim fraza = txtSzukaj.Text.Trim()
         If fraza.Length < 2 Then
-            lblStatus.ForeColor = Color.Red
+            lblStatus.ForeColor = StylOkien.BladTekst
             lblStatus.Text = "Wpisz co najmniej 2 znaki nazwy gminy, powiatu albo kodu TERYT (np. Kraków, Zielonki, 1206)."
             txtSzukaj.Focus()
             Exit Function
@@ -368,7 +368,7 @@ Public Class PanelKatalogSerwerow
                 _biezaceWpisy = New List(Of WpisKataloguSerwerow)()
                 OdswiezKategorie(_biezaceWpisy)
                 WypelnijListe(bezFiltraFrazy:=True)
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = res.KomunikatBledu
                 Exit Function
             End If
@@ -379,7 +379,7 @@ Public Class PanelKatalogSerwerow
             OdswiezKategorie(_biezaceWpisy)
             WypelnijListe(bezFiltraFrazy:=True)
 
-            lblStatus.ForeColor = If(res.Wpisy.Count > 0, Color.DarkGreen, Color.DarkOrange)
+            lblStatus.ForeColor = If(res.Wpisy.Count > 0, StylOkien.SukcesTekst, StylOkien.OstrzezenieTekst)
             lblStatus.Text = If(res.Wpisy.Count > 0,
                                 "Znaleziono " & res.Wpisy.Count & " usług lokalnych dla """ & fraza & """.",
                                 "Brak usług przeglądania w EZiUDP dla """ & fraza & """. Spróbuj krótszej nazwy lub kodu TERYT.")
@@ -387,7 +387,7 @@ Public Class PanelKatalogSerwerow
             'anulowane
         Catch ex As Exception
             If Not IsDisposed Then
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = "Błąd wyszukiwania w EZiUDP: " & MetadaneMapy.MaskujSekrety(OpisBledu.Z(ex))
             End If
         Finally
@@ -476,7 +476,7 @@ Public Class PanelKatalogSerwerow
                 Dim subStan = item.SubItems.Add(stan)
                 If w.CzyJuzDodany Then
                     item.ForeColor = SystemColors.GrayText
-                    subStan.ForeColor = Color.DimGray
+                    subStan.ForeColor = StylOkien.TekstPomocniczy
                 End If
                 lvUslugi.Items.Add(item)
             Next
@@ -492,10 +492,10 @@ Public Class PanelKatalogSerwerow
         WyczyscSzczegoly()
         If _biezaceWpisy.Count > 0 Then
             If widoczne.Count = 0 Then
-                lblStatus.ForeColor = Color.DarkOrange
+                lblStatus.ForeColor = StylOkien.OstrzezenieTekst
                 lblStatus.Text = "Brak usług pasujących do filtrów. Wyczyść pole Szukaj (Esc) albo zmień kategorię i pola ""Ukryj…""."
             Else
-                lblStatus.ForeColor = Color.DarkGreen
+                lblStatus.ForeColor = StylOkien.SukcesTekst
                 lblStatus.Text = "Wyświetlono " & widoczne.Count & " z " & _biezaceWpisy.Count & " usług."
             End If
         End If
@@ -705,10 +705,10 @@ Public Class PanelKatalogSerwerow
         If Not String.IsNullOrWhiteSpace(url) Then
             Try
                 Clipboard.SetText(url)
-                lblStatus.ForeColor = Color.DarkGreen
+                lblStatus.ForeColor = StylOkien.SukcesTekst
                 lblStatus.Text = "Skopiowano adres URL usługi do schowka: " & url
             Catch ex As Exception
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = "Nie udało się skopiować adresu do schowka: " & OpisBledu.Z(ex)
             End Try
         End If
@@ -732,10 +732,10 @@ Public Class PanelKatalogSerwerow
             If w IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(w.Nazwa) Then
                 Try
                     Clipboard.SetText(w.Nazwa)
-                    lblStatus.ForeColor = Color.DarkGreen
+                    lblStatus.ForeColor = StylOkien.SukcesTekst
                     lblStatus.Text = "Skopiowano nazwę usługi do schowka: """ & w.Nazwa & """."
                 Catch ex As Exception
-                    lblStatus.ForeColor = Color.Red
+                    lblStatus.ForeColor = StylOkien.BladTekst
                     lblStatus.Text = "Nie udało się skopiować nazwy: " & OpisBledu.Z(ex)
                 End Try
             End If
@@ -753,14 +753,14 @@ Public Class PanelKatalogSerwerow
             If Not Uri.TryCreate(url, UriKind.Absolute, uri) OrElse
                (Not String.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) AndAlso
                 Not String.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) Then
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = "Dozwolone są wyłącznie adresy http:// lub https://."
                 Return
             End If
             Try
                 Process.Start(New ProcessStartInfo(uri.AbsoluteUri) With {.UseShellExecute = True})
             Catch ex As Exception
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = "Nie udało się otworzyć adresu w przeglądarce: " & OpisBledu.Z(ex)
             End Try
         End If

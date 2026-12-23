@@ -91,6 +91,14 @@ Public Class StylOkienTesty
     End Sub
 
     <Fact>
+    Public Sub KolorKomunikatu_ZamieniaKoloryRodzajuNaPalete()
+        Assert.Equal(StylOkien.BladTekst, StylOkien.KolorKomunikatu(Color.Red))
+        Assert.Equal(StylOkien.SukcesTekst, StylOkien.KolorKomunikatu(Color.Green))
+        Assert.Equal(StylOkien.OstrzezenieTekst, StylOkien.KolorKomunikatu(Color.DarkOrange))
+        Assert.Equal(StylOkien.InfoTekst, StylOkien.KolorKomunikatu(StylOkien.InfoTekst))
+    End Sub
+
+    <Fact>
     Public Sub WyrownajStopke_UstawiaWysokoscTylkoWRzedzieZamykania()
         Using frm As New Form With {.ClientSize = New Size(400, 300)},
               pomoc As New Button With {.Text = "Pomoc", .Bounds = New Rectangle(10, 260, 75, 26)},

@@ -446,8 +446,8 @@ Public Class StylKreatora
     ''' <summary>Tekst przycisku konfiguracji skal w kroku 4 (widocznego dla każdego formatu wielopoziomowego).</summary>
     Public Function EtykietaPrzyciskuSkal() As String
         If PlanWlasny IsNot Nothing Then Return "Ustawienia skal (własne)"
-        If CzyWieloskalowy Then Return "Ustawienia skal..."
-        Return "Dodaj skale..."
+        If CzyWieloskalowy Then Return "Ustawienia skal…"
+        Return "Dodaj skale…"
     End Function
 
     Public Function PlanAutomatyczny(piksel As Double, szerokoscGeo As Double, zOrtofotomapa As Boolean,

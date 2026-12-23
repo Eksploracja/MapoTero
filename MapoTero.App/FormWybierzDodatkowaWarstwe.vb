@@ -199,7 +199,7 @@ Public Class FormWybierzDodatkowaWarstwe
         _lblInfo.Location = New Point(12, 448)
         _lblInfo.Size = New Size(616, 62)
         _lblInfo.Font = New Font("Segoe UI", 8.5!, FontStyle.Regular)
-        _lblInfo.ForeColor = Color.DimGray
+        _lblInfo.ForeColor = StylOkien.TekstPomocniczy
         _lblInfo.Text = "Rozwiń gałąź serwera i zaznacz warstwę, którą chcesz dodać do kompozycji mapy."
         Controls.Add(_lblInfo)
 
@@ -371,7 +371,7 @@ Public Class FormWybierzDodatkowaWarstwe
             Dim nodeSerwer As New TreeNode(serwerNazwa & "  [" & opisLiczby & "]") With {
                 .Tag = Nothing,
                 .NodeFont = _czcionkaPogrubiona,
-                .ForeColor = Color.FromArgb(15, 45, 95)
+                .ForeColor = StylOkien.TekstNaglowka
             }
 
             For Each el In pasujaceWarstwy
@@ -384,7 +384,7 @@ Public Class FormWybierzDodatkowaWarstwe
 
                 Dim nodeWarstwa As New TreeNode(tekstWarstwy) With {
                     .Tag = el,
-                    .ForeColor = If(el.CzyJuzDodana, Color.Gray, Color.Black)
+                    .ForeColor = If(el.CzyJuzDodana, StylOkien.TekstPomocniczy, SystemColors.WindowText)
                 }
 
                 nodeSerwer.Nodes.Add(nodeWarstwa)
@@ -413,12 +413,12 @@ Public Class FormWybierzDodatkowaWarstwe
             Else
                 _btnDodaj.Enabled = False
                 _lblInfo.Text = "Brak warstw pasujących do wpisanej frazy '" & frazaTrim & "'."
-                _lblInfo.ForeColor = Color.FromArgb(180, 50, 50)
+                _lblInfo.ForeColor = StylOkien.BladTekst
             End If
         Else
             _btnDodaj.Enabled = False
             _lblInfo.Text = "Wybierz serwer (gałąź) i kliknij konkretną warstwę, którą chcesz dodać do kompozycji."
-            _lblInfo.ForeColor = Color.DimGray
+            _lblInfo.ForeColor = StylOkien.TekstPomocniczy
         End If
     End Sub
 
@@ -447,12 +447,12 @@ Public Class FormWybierzDodatkowaWarstwe
         If el IsNot Nothing Then
             If el.CzyJuzDodana Then
                 _btnDodaj.Enabled = False
-                _lblInfo.ForeColor = Color.FromArgb(160, 100, 20)
+                _lblInfo.ForeColor = StylOkien.OstrzezenieTekst
                 _lblInfo.Text = "Warstwa: " & el.NazwaWyswietlana & " (" & el.NazwaTechniczna & ")" & vbCrLf &
                                 "Ta warstwa znajduje się już w Twojej kompozycji mapy."
             Else
                 _btnDodaj.Enabled = True
-                _lblInfo.ForeColor = Color.FromArgb(10, 30, 60)
+                _lblInfo.ForeColor = StylOkien.TekstNaglowka
                 Dim typStr = If(el.TypUslugi = TypUslugiMapowej.Wmts, "WMTS (kafle)", If(el.TypUslugi = TypUslugiMapowej.Xyz, "XYZ (kafle)", "WMS (obraz)"))
                 Dim zalecanaRozdz = If(el.ZalecanyPiksel > 0, " | Zalecana rozdzielczość: " & el.ZalecanyPiksel.ToString("0.##", CultureInfo.InvariantCulture) & " m/px", "")
                 Dim nakladkaInfo = If(el.JestNakladka, " [nakładka przezroczysta]", "")
@@ -463,7 +463,7 @@ Public Class FormWybierzDodatkowaWarstwe
             End If
         Else
             _btnDodaj.Enabled = False
-            _lblInfo.ForeColor = Color.DimGray
+            _lblInfo.ForeColor = StylOkien.TekstPomocniczy
             _lblInfo.Text = If(node IsNot Nothing,
                                "Wybrano serwer: " & node.Text & vbCrLf & "Rozwiń gałąź klikając [+] i zaznacz warstwę, którą chcesz dodać do kompozycji.",
                                "Rozwiń gałąź serwera i zaznacz warstwę, którą chcesz dodać do kompozycji mapy.")

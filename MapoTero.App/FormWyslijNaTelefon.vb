@@ -129,7 +129,7 @@ Public Class FormWyslijNaTelefon
 
         If aktywne > 0 Then
             lblStatus.Text = $"Pobieranie w toku ({aktywne} {If(aktywne = 1, "połączenie", "połączenia")}). Nie zamykaj tego okna."
-            lblStatus.ForeColor = Color.Blue
+            lblStatus.ForeColor = StylOkien.InfoTekst
         Else
             PokazStanGotowy()
         End If
@@ -146,7 +146,7 @@ Public Class FormWyslijNaTelefon
                          "• na telefonie nie działa VPN ani zapora (np. Rethink, AdGuard) - wyłącz też " &
                          "opcję Zawsze włączony VPN w Ustawienia > Sieć > VPN," & vbCrLf &
                          "• przy VPN na komputerze wybrany jest inny adres z listy."
-        lblStatus.ForeColor = Color.DarkSlateGray
+        lblStatus.ForeColor = StylOkien.TekstPomocniczy
     End Sub
 
     Private Sub FormWyslijNaTelefon_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing

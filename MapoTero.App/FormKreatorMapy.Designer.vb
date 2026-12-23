@@ -557,7 +557,7 @@ Partial Class FormKreatorMapy
         Me.btnZoomMinusStyl.Location = New System.Drawing.Point(210, 158)
         Me.btnZoomMinusStyl.Name = "btnZoomMinusStyl"
         Me.btnZoomMinusStyl.Size = New System.Drawing.Size(26, 22)
-        Me.btnZoomMinusStyl.Text = "-"
+        Me.btnZoomMinusStyl.Text = "−"
         Me.btnZoomMinusStyl.UseVisualStyleBackColor = True
 
         Me.lblZoomStyl.Font = New System.Drawing.Font("Segoe UI", 8.0!, System.Drawing.FontStyle.Bold)
@@ -595,7 +595,7 @@ Partial Class FormKreatorMapy
         Me.btnDostosujWarstwy.Location = New System.Drawing.Point(14, 386)
         Me.btnDostosujWarstwy.Name = "btnDostosujWarstwy"
         Me.btnDostosujWarstwy.Size = New System.Drawing.Size(260, 26)
-        Me.btnDostosujWarstwy.Text = "Dostosuj warstwy w oknie zaawansowanym..."
+        Me.btnDostosujWarstwy.Text = "Dostosuj warstwy w oknie zaawansowanym…"
         Me.btnDostosujWarstwy.UseVisualStyleBackColor = True
 
         Me.grpSzczegolySzablonu.Controls.Add(Me.lblNazwaSzablonu)
@@ -643,7 +643,7 @@ Partial Class FormKreatorMapy
         Me.btnZaznaczNaMapie.Location = New System.Drawing.Point(0, 4)
         Me.btnZaznaczNaMapie.Name = "btnZaznaczNaMapie"
         Me.btnZaznaczNaMapie.Size = New System.Drawing.Size(185, 30)
-        Me.btnZaznaczNaMapie.Text = "Przejdź do mapy i zaznacz..."
+        Me.btnZaznaczNaMapie.Text = "Przejdź do mapy i zaznacz…"
         Me.btnZaznaczNaMapie.UseVisualStyleBackColor = True
 
         Me.lblStatusZaznaczenia.Font = New System.Drawing.Font("Segoe UI", 8.5!)
@@ -729,7 +729,7 @@ Partial Class FormKreatorMapy
         Me.btnWybierzTrase.Location = New System.Drawing.Point(0, 4)
         Me.btnWybierzTrase.Name = "btnWybierzTrase"
         Me.btnWybierzTrase.Size = New System.Drawing.Size(140, 28)
-        Me.btnWybierzTrase.Text = "Wybierz plik trasy..."
+        Me.btnWybierzTrase.Text = "Wybierz plik trasy…"
         Me.btnWybierzTrase.UseVisualStyleBackColor = True
 
         Me.lblKorytarzOpis.AutoSize = True
@@ -768,7 +768,7 @@ Partial Class FormKreatorMapy
         Me.btnZoomMinusObszar.Location = New System.Drawing.Point(128, 16)
         Me.btnZoomMinusObszar.Name = "btnZoomMinusObszar"
         Me.btnZoomMinusObszar.Size = New System.Drawing.Size(26, 22)
-        Me.btnZoomMinusObszar.Text = "-"
+        Me.btnZoomMinusObszar.Text = "−"
         Me.btnZoomMinusObszar.UseVisualStyleBackColor = True
 
 
@@ -876,7 +876,7 @@ Partial Class FormKreatorMapy
         Me.btnPrzegladajDocelowy.Location = New System.Drawing.Point(270, 21)
         Me.btnPrzegladajDocelowy.Name = "btnPrzegladajDocelowy"
         Me.btnPrzegladajDocelowy.Size = New System.Drawing.Size(78, 25)
-        Me.btnPrzegladajDocelowy.Text = "Zmień..."
+        Me.btnPrzegladajDocelowy.Text = "Zmień…"
         Me.btnPrzegladajDocelowy.UseVisualStyleBackColor = True
 
         Me.lblFormatInfo.Font = New System.Drawing.Font("Segoe UI", 8.0!)
@@ -928,7 +928,7 @@ Partial Class FormKreatorMapy
         Me.btnDostosujKorekte.Location = New System.Drawing.Point(368, 43)
         Me.btnDostosujKorekte.Name = "btnDostosujKorekte"
         Me.btnDostosujKorekte.Size = New System.Drawing.Size(130, 26)
-        Me.btnDostosujKorekte.Text = "Dostosuj suwaki..."
+        Me.btnDostosujKorekte.Text = "Dostosuj suwaki…"
         Me.btnDostosujKorekte.UseVisualStyleBackColor = True
 
         Me.chkWlasnyZoom.AutoSize = True
@@ -1046,7 +1046,7 @@ Partial Class FormKreatorMapy
         Me.btnOtworzWieloskalowy.Location = New System.Drawing.Point(16, 175)
         Me.btnOtworzWieloskalowy.Name = "btnOtworzWieloskalowy"
         Me.btnOtworzWieloskalowy.Size = New System.Drawing.Size(280, 30)
-        Me.btnOtworzWieloskalowy.Text = "Zakresy powiększeń i warstwy..."
+        Me.btnOtworzWieloskalowy.Text = "Zakresy powiększeń i warstwy…"
         Me.btnOtworzWieloskalowy.UseVisualStyleBackColor = True
 
         Me.lblWieloskalowyOpis.Font = New System.Drawing.Font("Segoe UI", 8.5!)

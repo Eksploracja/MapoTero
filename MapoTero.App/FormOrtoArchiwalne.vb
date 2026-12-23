@@ -433,7 +433,7 @@ Public Class FormOrtoArchiwalne
         Catch ex As OperationCanceledException
         Catch ex As Exception
             If Not IsDisposed AndAlso _ctsWfs Is cts Then
-                _lblStatus.ForeColor = Color.Firebrick
+                _lblStatus.ForeColor = StylOkien.BladTekst
                 _lblStatus.Text = "Nie udało się pobrać skorowidza: " & OpisBledu.Z(ex)
             End If
         Finally
@@ -466,7 +466,7 @@ Public Class FormOrtoArchiwalne
                 If Not w.ObslugiwaneWms Then
                     item.ForeColor = SystemColors.GrayText
                 ElseIf w.PokrycieProcent < 100 Then
-                    item.ForeColor = Color.FromArgb(145, 80, 0)
+                    item.ForeColor = StylOkien.OstrzezenieTekst
                 End If
                 _lvwNaloty.Items.Add(item)
             Next
@@ -491,12 +491,12 @@ Public Class FormOrtoArchiwalne
         Dim razem = _wynikBadania.Warianty.Count
         Dim zWms = _wynikBadania.Warianty.Where(Function(v) v.ObslugiwaneWms).Count()
         If razem = 0 Then
-            _lblStatus.ForeColor = Color.DarkOrange
+            _lblStatus.ForeColor = StylOkien.OstrzezenieTekst
             _lblStatus.Text = "Dla badanego obszaru nie znaleziono żadnych arkuszy ortofotomapy w skorowidzu WFS."
             Return
         End If
         Dim ostrz = If(_wynikBadania.Ostrzezenia.Count > 0, " " & _wynikBadania.Ostrzezenia(0), "")
-        _lblStatus.ForeColor = If(_wynikBadania.Ostrzezenia.Count > 0, Color.FromArgb(150, 85, 0), SystemColors.ControlDarkDark)
+        _lblStatus.ForeColor = If(_wynikBadania.Ostrzezenia.Count > 0, StylOkien.OstrzezenieTekst, SystemColors.ControlDarkDark)
         _lblStatus.Text = "Znaleziono " & razem & " wariantów (" & zWms & " dostępnych w WMS-T). Zaznacz pola wyboru dla kilku lat lub wybierz jeden wiersz." & ostrz
     End Sub
 
@@ -548,7 +548,7 @@ Public Class FormOrtoArchiwalne
         Dim w = TryCast(_lvwNaloty.Items(e.Index).Tag, WariantOrtoArchiwalnej)
         If w IsNot Nothing AndAlso Not w.ObslugiwaneWms AndAlso e.NewValue = CheckState.Checked Then
             e.NewValue = CheckState.Unchecked
-            _lblStatus.ForeColor = Color.FromArgb(150, 85, 0)
+            _lblStatus.ForeColor = StylOkien.OstrzezenieTekst
             _lblStatus.Text = "Naloty sprzed 1995 r. oraz CIR nie są udostępniane przez WMS-T — pobierz je przez przycisk 'Linki GeoTIFF…' po prawej."
             Exit Sub
         End If
@@ -1094,7 +1094,7 @@ Public Class FormOrtoArchiwalne
             ToList()
         If linie.Count = 0 Then Exit Sub
         Clipboard.SetText(String.Join(Environment.NewLine, linie))
-        _lblStatus.ForeColor = Color.DarkGreen
+        _lblStatus.ForeColor = StylOkien.SukcesTekst
         _lblStatus.Text = "Skopiowano do schowka " & linie.Count & " linków do arkuszy GeoTIFF."
     End Sub
 

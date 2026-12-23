@@ -31,7 +31,7 @@ Public Class ErgonomiaInterfejsuTesty
                     Dim szczegoly = Pole(Of Label)(f, "_szczegolyStanuBelki")
                     Assert.Equal("Brak warstwy", naglowek.Text)
                     Assert.Contains("katalogu warstw", szczegoly.Text)
-                    Assert.Equal(Drawing.Color.Firebrick, szczegoly.ForeColor)
+                    Assert.Equal(Global.MapoTero.StylOkien.BladTekst, szczegoly.ForeColor)
                     'zmiana parametrów usuwa błąd z karty
                     f.PrzeliczSiatke()
                     Assert.Equal("", f.BladSesji)

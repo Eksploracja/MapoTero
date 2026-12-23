@@ -387,7 +387,7 @@ Public Class FormPomocMbtiles
                     "Oryginały zostają bez zmian - poprawione kopie trafiają do folderu wynikowego (domyślnie podfolder ""korekta"").")
 
         DodajNaglowek1("1. Profil korekty")
-        DodajPunktor("Przycisk ""Korekta obrazu..."" otwiera podgląd na próbce z folderu. Możesz wybrać gotowy profil (np. Garmin MIP, Podkład CAD, Skan CAD) albo ustawić własne wartości suwaków.")
+        DodajPunktor("Przycisk ""Korekta obrazu…"" otwiera podgląd na próbce z folderu. Możesz wybrać gotowy profil (np. Garmin MIP, Podkład CAD, Skan CAD) albo ustawić własne wartości suwaków.")
         DodajPunktor("Profil ""Brak"" nie zmienia obrazów, więc w tym oknie nie można go wybrać.")
 
         DodajNaglowek1("2. Georeferencja")

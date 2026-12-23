@@ -247,7 +247,7 @@ Partial Public Class FormKreatorMapy
         btnZoomResetStyl.Text = "Resetuj widok"
         btnOdswiezStyl.Text = "Odśwież"
         btnOdswiezStyl.AutoSize = True
-        btnZapiszStyl.Text = "Zapisz styl..."
+        btnZapiszStyl.Text = "Zapisz styl…"
         _podpowiedzi.SetToolTip(btnZoomResetStyl, "Wróć na środek obszaru w bieżącym trybie podglądu.")
 
         _prawaKolumna = New Panel With {.Name = "pnlMapyKreatora"}

@@ -356,7 +356,7 @@ Public Class FormDodajSerwer
             _nazwaZbioruZKatalogu = False
         End If
         If String.IsNullOrWhiteSpace(adres) Then
-            lblStatus.ForeColor = Color.Red
+            lblStatus.ForeColor = StylOkien.BladTekst
             lblStatus.Text = "Wpisz lub wklej adres serwera WMS / WMTS lub szablon kafelków XYZ/TMS."
             txtAdres.Focus()
             Exit Function
@@ -393,7 +393,7 @@ Public Class FormDodajSerwer
             _ignorujSslWyniku = chkIgnorujSsl.Checked
 
             If Not _wynikCap.Sukces Then
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = "Błąd: " & MetadaneMapy.MaskujSekrety(_wynikCap.KomunikatBledu)
                 UstawWidocznoscOpcjiXyz(False)
                 Exit Function
@@ -401,7 +401,7 @@ Public Class FormDodajSerwer
 
             'sukces - wypełnienie danych usługi
             WypelnijOpcjeXyzZResultatu()
-            lblStatus.ForeColor = Color.DarkGreen
+            lblStatus.ForeColor = StylOkien.SukcesTekst
             Dim typOpis As String
             If _wynikCap.Typ = TypUslugiMapowej.Wms Then
                 typOpis = "Serwer WMS " & _wynikCap.UslugaWms.Wersja
@@ -437,7 +437,7 @@ Public Class FormDodajSerwer
             'anulowane przez zamknięcie okna lub nowe połączenie
         Catch ex As Exception
             If Not IsDisposed Then
-                lblStatus.ForeColor = Color.Red
+                lblStatus.ForeColor = StylOkien.BladTekst
                 lblStatus.Text = "Nieoczekiwany błąd: " & MetadaneMapy.MaskujSekrety(OpisBledu.Z(ex))
             End If
         Finally
@@ -587,7 +587,7 @@ Public Class FormDodajSerwer
                 _kolorPrzedZmianaAdresu = lblStatus.ForeColor
             End If
             btnPobierzProbke.Enabled = False
-            lblStatus.ForeColor = Color.DarkOrange
+            lblStatus.ForeColor = StylOkien.OstrzezenieTekst
             lblStatus.Text = "Adres albo opcja certyfikatu różni się od usługi, której warstwy widać na liście. " &
                              "Kliknij ""Pobierz listę warstw"", aby wczytać warstwy z nowego adresu."
         ElseIf _komunikatPrzedZmianaAdresu IsNot Nothing Then
@@ -893,7 +893,7 @@ Public Class FormDodajSerwer
 
                         If sukcessPobrania Then
                             If uzytoWgs84 Then
-                                lblStatus.ForeColor = Color.DarkGreen
+                                lblStatus.ForeColor = StylOkien.SukcesTekst
                                 lblStatus.Text = "Próbka pobrana w WGS84 (serwer nie obsługuje PL-1992 – program przeliczy układ przy pobieraniu)."
                             End If
                             If Not String.IsNullOrEmpty(znalezionaNazwa) AndAlso znalezionaNazwa <> _wybranaWarstwaWms.Nazwa Then

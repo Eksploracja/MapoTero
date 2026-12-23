@@ -667,7 +667,7 @@ Public Class FormWarstwyZaawansowane
     End Sub
 
     Private Sub AktualizujPrzyciskKorekty()
-        _btnKorekta.Text = "Korekta obrazu..."
+        _btnKorekta.Text = "Korekta obrazu…"
     End Sub
 
     ''' <summary>Korektę zmieniono w tym oknie - tylko wtedy OK zapisuje ją w ustawieniach (także wyłączenie).</summary>

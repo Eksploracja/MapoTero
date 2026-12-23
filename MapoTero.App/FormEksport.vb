@@ -1365,7 +1365,7 @@ Public Class FormEksport
     End Function
 
     Private Sub AktualizujPrzyciskMip()
-        btnPodgladMip.Text = "Korekta obrazu..."
+        btnPodgladMip.Text = "Korekta obrazu…"
         btnPodgladMip.Enabled = (_przerwanie Is Nothing) AndAlso chkKorekcjaMip.Checked
         If _lblProfilMip IsNot Nothing Then
             If chkKorekcjaMip.Checked Then

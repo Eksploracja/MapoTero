@@ -394,19 +394,19 @@ Public Class UzytkownikInterakcjaTesty
                     chkKorekcjaMip.Checked = False
                     Application.DoEvents()
                     Assert.False(btnPodgladMip.Enabled)
-                    Assert.Equal("Korekta obrazu...", btnPodgladMip.Text)
+                    Assert.Equal("Korekta obrazu…", btnPodgladMip.Text)
 
                     ' 2. Po zaznaczeniu: przycisk aktywny, ale tekst NIE zmienia się na "Profil Garmin"
                     chkKorekcjaMip.Checked = True
                     Application.DoEvents()
                     Assert.True(btnPodgladMip.Enabled)
-                    Assert.Equal("Korekta obrazu...", btnPodgladMip.Text)
+                    Assert.Equal("Korekta obrazu…", btnPodgladMip.Text)
 
                     ' 3. Po ponownym odznaczeniu: przycisk ponownie zablokowany ze stałym tekstem
                     chkKorekcjaMip.Checked = False
                     Application.DoEvents()
                     Assert.False(btnPodgladMip.Enabled)
-                    Assert.Equal("Korekta obrazu...", btnPodgladMip.Text)
+                    Assert.Equal("Korekta obrazu…", btnPodgladMip.Text)
 
                     f.Close()
                 End Using
@@ -462,13 +462,13 @@ Public Class UzytkownikInterakcjaTesty
                     chkKorekta.Checked = False
                     Application.DoEvents()
                     Assert.False(btnKorekta.Enabled)
-                    Assert.Equal("Korekta obrazu...", btnKorekta.Text)
+                    Assert.Equal("Korekta obrazu…", btnKorekta.Text)
 
                     ' 2. Po zaznaczeniu: aktywny ze stałą nazwą
                     chkKorekta.Checked = True
                     Application.DoEvents()
                     Assert.True(btnKorekta.Enabled)
-                    Assert.Equal("Korekta obrazu...", btnKorekta.Text)
+                    Assert.Equal("Korekta obrazu…", btnKorekta.Text)
 
                     chkKorekta.Checked = False
                     Application.DoEvents()

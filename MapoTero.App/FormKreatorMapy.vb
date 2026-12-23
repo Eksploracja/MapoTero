@@ -344,7 +344,7 @@ Public Class FormKreatorMapy
         _podpowiedzi.SetToolTip(btnOdswiezStyl, "Odśwież podgląd")
         btnDostosujWarstwy.Text = "Mikser warstw…"
         btnDostosujWarstwy.Width = 124
-        btnSkaleStylu = New Button With {.Name = "btnSkaleStylu", .Text = "Ustawienia skal...",
+        btnSkaleStylu = New Button With {.Name = "btnSkaleStylu", .Text = "Ustawienia skal…",
                                          .Location = New Point(142, 386), .Size = New Size(88, 25),
                                          .UseVisualStyleBackColor = True}
         AddHandler btnSkaleStylu.Click, Sub() OtworzUstawieniaSkal()
@@ -367,17 +367,17 @@ Public Class FormKreatorMapy
 
         ' Własne szablony: zapis bieżącej kompozycji pod nazwą, usuwanie oraz eksport/import .mapotero.json
         lstSzablony.Height = 360
-        btnZapiszStyl = New Button With {.Name = "btnZapiszStyl", .Text = "Zapisz styl...", .Location = New Point(lstSzablony.Left, lstSzablony.Bottom + 6),
+        btnZapiszStyl = New Button With {.Name = "btnZapiszStyl", .Text = "Zapisz styl…", .Location = New Point(lstSzablony.Left, lstSzablony.Bottom + 6),
                                          .Size = New Size(148, 28), .UseVisualStyleBackColor = True}
         btnUsunStyl = New Button With {.Name = "btnUsunStyl", .Text = "Usuń", .Location = New Point(lstSzablony.Left + 154, lstSzablony.Bottom + 6),
                                        .Size = New Size(76, 28), .UseVisualStyleBackColor = True, .Enabled = False}
         btnUdostepnijStyl = New Button With {.Name = "btnUdostepnijStyl", .Text = "Plik / JSON ▾", .Location = New Point(lstSzablony.Left + 236, lstSzablony.Bottom + 6),
                                              .Size = New Size(lstSzablony.Width - 236, 28), .UseVisualStyleBackColor = True}
         mnuUdostepnijStyl = New ContextMenuStrip()
-        mnuUdostepnijStyl.Items.Add("Eksportuj styl do pliku (.mapotero.json)...", Nothing, AddressOf mnuEksportujStylPlik_Click)
+        mnuUdostepnijStyl.Items.Add("Eksportuj styl do pliku (.mapotero.json)…", Nothing, AddressOf mnuEksportujStylPlik_Click)
         mnuUdostepnijStyl.Items.Add("Kopiuj styl (JSON) do schowka", Nothing, AddressOf mnuKopiujStylSchowek_Click)
         mnuUdostepnijStyl.Items.Add(New ToolStripSeparator())
-        mnuUdostepnijStyl.Items.Add("Importuj styl z pliku (.mapotero.json)...", Nothing, AddressOf mnuImportujStylPlik_Click)
+        mnuUdostepnijStyl.Items.Add("Importuj styl z pliku (.mapotero.json)…", Nothing, AddressOf mnuImportujStylPlik_Click)
         mnuUdostepnijStyl.Items.Add("Wklej styl (JSON) ze schowka", Nothing, AddressOf mnuWklejStylSchowek_Click)
         AddHandler btnZapiszStyl.Click, AddressOf btnZapiszStyl_Click
         AddHandler btnUsunStyl.Click, AddressOf btnUsunStyl_Click
@@ -394,7 +394,7 @@ Public Class FormKreatorMapy
         For Each para In {Tuple.Create(pnlKrok2, 436), Tuple.Create(pnlKrok3, 436), Tuple.Create(pnlKrok4, 446)}
             Dim uw As New Label With {.Name = "lblUwagaPokrycia" & para.Item1.Name.Substring(para.Item1.Name.Length - 1),
                                       .Location = New Point(16, para.Item2), .Size = New Size(744, 36),
-                                      .ForeColor = Color.FromArgb(150, 85, 0), .Visible = False}
+                                      .ForeColor = StylOkien.OstrzezenieTekst, .Visible = False}
             para.Item1.Controls.Add(uw)
             _uwagiPokrycia.Add(uw)
         Next
@@ -425,7 +425,7 @@ Public Class FormKreatorMapy
         AddHandler chkOrtofotomapa.CheckedChanged, Sub()
                                                        If _biezacyKrok = 4 Then PrzygotujPodsumowanie()
                                                    End Sub
-        btnUstawieniaSkal = New Button With {.Name = "btnUstawieniaSkal", .Text = "Ustawienia skal...", .Location = New Point(588, 62),
+        btnUstawieniaSkal = New Button With {.Name = "btnUstawieniaSkal", .Text = "Ustawienia skal…", .Location = New Point(588, 62),
                                              .Size = New Size(146, 25), .Visible = False, .UseVisualStyleBackColor = True}
         AddHandler btnUstawieniaSkal.Click, AddressOf btnUstawieniaSkal_Click
         _podpowiedzi.SetToolTip(btnUstawieniaSkal, "Włączanie skal, ich rozmiar piksela, zakresy powiększeń i warstwy każdej skali (pozwala też przekształcić zwykłą mapę w wieloskalową).")
@@ -476,12 +476,12 @@ Public Class FormKreatorMapy
         chkKorektaObrazu.Text = "Korekta obrazu"
         chkKorektaObrazu.AutoSize = True
         chkKorektaObrazu.Location = New Point(16, 22)
-        btnDostosujKorekte.Text = "Korekta obrazu..."
+        btnDostosujKorekte.Text = "Korekta obrazu…"
         btnDostosujKorekte.Location = New Point(150, 17)
         btnDostosujKorekte.Size = New Size(150, 26)
         btnDostosujKorekte.Enabled = chkKorektaObrazu.Checked
         lblProfilKorekty = New Label With {.Name = "lblProfilKorekty", .AutoSize = False, .Location = New Point(310, 23),
-                                           .Size = New Size(420, 18), .ForeColor = Color.FromArgb(70, 70, 70), .AutoEllipsis = True}
+                                           .Size = New Size(420, 18), .ForeColor = StylOkien.TekstPomocniczy, .AutoEllipsis = True}
         grpZaawansowane.Controls.Add(lblProfilKorekty)
         lblProfil.Visible = False
         cboProfilKorekty.Visible = False
@@ -536,7 +536,7 @@ Public Class FormKreatorMapy
             .Name = "lblPrzyczynaBledu",
             .Location = New Point(40, 188),
             .Size = New Size(694, 24),
-            .ForeColor = Color.FromArgb(150, 55, 0),
+            .ForeColor = StylOkien.OstrzezenieTekst,
             .Font = New Font("Segoe UI", 8.5!),
             .Visible = False
         }
@@ -547,12 +547,12 @@ Public Class FormKreatorMapy
         lblSukcesPlik.Location = New Point(2, 34)
         lblSukcesPlik.Size = New Size(690, 36)
         lblSukcesWskazowka = New Label With {.Name = "lblSukcesWskazowka", .Location = New Point(2, 72), .Size = New Size(690, 36),
-                                             .ForeColor = Color.FromArgb(16, 44, 87), .Font = New Font("Segoe UI", 9.0!)}
+                                             .ForeColor = StylOkien.TekstNaglowka, .Font = New Font("Segoe UI", 9.0!)}
         lblSukcesUwaga = New Label With {.Name = "lblSukcesUwaga", .Location = New Point(2, 108), .Size = New Size(690, 36),
-                                         .ForeColor = Color.FromArgb(180, 90, 0), .Visible = False}
+                                         .ForeColor = StylOkien.OstrzezenieTekst, .Visible = False}
         btnPokazWFolderze.Location = New Point(2, 146)
         btnPokazWFolderze.Size = New Size(140, 32)
-        btnWyslijNaTelefon = New Button With {.Name = "btnWyslijNaTelefon", .Text = "Wyślij na telefon...", .Location = New Point(148, 146),
+        btnWyslijNaTelefon = New Button With {.Name = "btnWyslijNaTelefon", .Text = "Wyślij na telefon…", .Location = New Point(148, 146),
                                               .Size = New Size(155, 32), .UseVisualStyleBackColor = True, .Font = New Font("Segoe UI", 9.0!, FontStyle.Bold)}
         AddHandler btnWyslijNaTelefon.Click, AddressOf btnWyslijNaTelefon_Click
         _podpowiedzi.SetToolTip(btnWyslijNaTelefon, "Prześlij wygenerowaną mapę bezpośrednio na telefon przez lokalną sieć Wi-Fi za pomocą kodu QR.")
@@ -578,7 +578,7 @@ Public Class FormKreatorMapy
         _podpowiedzi.SetToolTip(tbRegulacja2, "Krycie warstw tej grupy: 0% - niewidoczne, 100% - pełne.")
         _podpowiedzi.SetToolTip(btnPrzegladajDocelowy, "Wybierz folder i nazwę pliku mapy.")
         ' Profil wysokościowy wczytanej trasy (okno profilu NMT z tym samym plikiem)
-        btnProfilTrasy = New Button With {.Name = "btnProfilTrasy", .Text = "Profil...", .Location = New Point(368, 4), .Size = New Size(80, 28),
+        btnProfilTrasy = New Button With {.Name = "btnProfilTrasy", .Text = "Profil…", .Location = New Point(368, 4), .Size = New Size(80, 28),
                                           .UseVisualStyleBackColor = True, .Enabled = False}
         AddHandler btnProfilTrasy.Click, AddressOf btnProfilTrasy_Click
         btnWybierzTrase.Parent.Controls.Add(btnProfilTrasy)
@@ -1013,7 +1013,7 @@ Public Class FormKreatorMapy
 
         If Not siatka.Poprawna Then
             lblSzacunekKomunikat.Text = "Nie można utworzyć mapy: " & siatka.PowodNiepoprawnosci & ". Wróć do kroku 2 i wybierz obszar."
-            lblSzacunekKomunikat.ForeColor = Color.FromArgb(200, 30, 30)
+            lblSzacunekKomunikat.ForeColor = StylOkien.BladTekst
         Else
             lblSzacunekKomunikat.Text = szacunek.Ostrzezenie
             Select Case szacunek.PoziomOstrzezenia
@@ -1026,9 +1026,9 @@ Public Class FormKreatorMapy
                         lblSzacunekKomunikat.Text = ZarzadcaSzablonow.OpisArkuszaWydruku(_wybranyZasieg.Szerokosc, _wybranyZasieg.Wysokosc, piksel) &
                                                      $" ({PodsumowanieKreatora.OpisSkaliWydruku(piksel)})"
                     End If
-                    lblSzacunekKomunikat.ForeColor = Color.FromArgb(0, 130, 40)
-                Case 1 : lblSzacunekKomunikat.ForeColor = Color.FromArgb(180, 110, 0)
-                Case Else : lblSzacunekKomunikat.ForeColor = Color.FromArgb(200, 30, 30)
+                    lblSzacunekKomunikat.ForeColor = StylOkien.SukcesTekst
+                Case 1 : lblSzacunekKomunikat.ForeColor = StylOkien.OstrzezenieTekst
+                Case Else : lblSzacunekKomunikat.ForeColor = StylOkien.BladTekst
             End Select
         End If
         btnGeneruj.Enabled = siatka.Poprawna AndAlso zestaw.Liczba > 0
@@ -1123,13 +1123,13 @@ Public Class FormKreatorMapy
         End If
         If Not String.IsNullOrEmpty(bladUkladu) Then
             lblSzacunekKomunikat.Text = bladUkladu
-            lblSzacunekKomunikat.ForeColor = Color.FromArgb(200, 30, 30)
+            lblSzacunekKomunikat.ForeColor = StylOkien.BladTekst
             btnGeneruj.Enabled = False
         ElseIf String.IsNullOrEmpty(lblSzacunekKomunikat.Text) Then
             Dim infoPrzel = ZarzadcaSzablonow.InformacjaOPrzeliczaniuUkladu(zestaw, ukladEfektywny)
             If Not String.IsNullOrEmpty(infoPrzel) Then
                 lblSzacunekKomunikat.Text = infoPrzel
-                lblSzacunekKomunikat.ForeColor = Color.FromArgb(30, 80, 140)
+                lblSzacunekKomunikat.ForeColor = StylOkien.InfoTekst
             End If
         End If
         _moznaGenerowacBezSciezki = btnGeneruj.Enabled
@@ -1517,7 +1517,7 @@ Public Class FormKreatorMapy
         Dim token = _ctsPodgladStylu.Token
 
         lblStanPodgladuStyl.Text = "Pobieranie próbki terenu..."
-        lblStanPodgladuStyl.ForeColor = Color.FromArgb(0, 100, 180)
+        lblStanPodgladuStyl.ForeColor = StylOkien.InfoTekst
 
         _pikselPodgladuStylu = PobierzParametryProbkiStylu().Item2
         Dim zestaw = _styl.UtworzZestaw(_pikselPodgladuStylu, _stopienPodgladu)
@@ -1526,7 +1526,7 @@ Public Class FormKreatorMapy
             _deltaPrzeciaganiaStylu = Point.Empty
             _bazaPrzeciaganiaStylu = Point.Empty
             lblStanPodgladuStyl.Text = If(_styl.CzyWlasnyZestaw, "Brak warstw w oknie głównym", "Brak warstw w zestawie")
-            lblStanPodgladuStyl.ForeColor = Color.DarkOrange
+            lblStanPodgladuStyl.ForeColor = StylOkien.OstrzezenieTekst
             picPodgladStylu.Invalidate()
             Exit Sub
         End If
@@ -1550,13 +1550,13 @@ Public Class FormKreatorMapy
             _bazaPrzeciaganiaStylu = Point.Empty
             ZastosujZoomStylu()
             lblStanPodgladuStyl.Text = _styl.OpisSkaliPodgladu(_stopienPodgladu, _pikselPodgladuStylu) & $" · {_pikselPodgladuStylu:0.##} m/px"
-            lblStanPodgladuStyl.ForeColor = Color.FromArgb(0, 130, 40)
+            lblStanPodgladuStyl.ForeColor = StylOkien.SukcesTekst
             Exit Sub
         End If
 
         If Form1.TrybTestowyBezSieci Then
             lblStanPodgladuStyl.Text = "Podgląd offline (tryb testowy)"
-            lblStanPodgladuStyl.ForeColor = Color.FromArgb(120, 120, 120)
+            lblStanPodgladuStyl.ForeColor = StylOkien.TekstPomocniczy
             Exit Sub
         End If
 
@@ -1581,7 +1581,7 @@ Public Class FormKreatorMapy
             Dim postep As New Progress(Of String)(Sub(msg)
                                                       If Not token.IsCancellationRequested Then
                                                           lblStanPodgladuStyl.Text = msg
-                                                          lblStanPodgladuStyl.ForeColor = Color.FromArgb(0, 100, 180)
+                                                          lblStanPodgladuStyl.ForeColor = StylOkien.InfoTekst
                                                       End If
                                                   End Sub)
 
@@ -1616,15 +1616,15 @@ Public Class FormKreatorMapy
 
             If _bazaPodgladuStylu Is Nothing Then
                 lblStanPodgladuStyl.Text = "Brak podglądu z serwera"
-                lblStanPodgladuStyl.ForeColor = Color.FromArgb(180, 50, 0)
+                lblStanPodgladuStyl.ForeColor = StylOkien.BladTekst
             ElseIf wynik.Item2.Count > 0 Then
                 ' Część warstw nie przyszła - podgląd nie wygląda tak, jak obiecuje opis stylu
                 lblStanPodgladuStyl.Text = "Niepełny podgląd: " & wynik.Item2.Count & " warstw bez odpowiedzi"
-                lblStanPodgladuStyl.ForeColor = Color.FromArgb(180, 90, 0)
+                lblStanPodgladuStyl.ForeColor = StylOkien.OstrzezenieTekst
                 _podpowiedzi.SetToolTip(lblStanPodgladuStyl, String.Join(vbCrLf, wynik.Item2))
             Else
                 lblStanPodgladuStyl.Text = _styl.OpisSkaliPodgladu(_stopienPodgladu, _pikselPodgladuStylu) & $" · {_pikselPodgladuStylu:0.##} m/px"
-                lblStanPodgladuStyl.ForeColor = Color.FromArgb(0, 130, 40)
+                lblStanPodgladuStyl.ForeColor = StylOkien.SukcesTekst
                 _podpowiedzi.SetToolTip(lblStanPodgladuStyl, "")
             End If
         Catch ex As OperationCanceledException
@@ -1633,7 +1633,7 @@ Public Class FormKreatorMapy
         Catch ex As Exception
             If IsDisposed Then Exit Sub
             lblStanPodgladuStyl.Text = "Błąd podglądu: " & OpisBledu.Z(ex)
-            lblStanPodgladuStyl.ForeColor = Color.Red
+            lblStanPodgladuStyl.ForeColor = StylOkien.BladTekst
         End Try
     End Sub
 
@@ -1942,7 +1942,7 @@ Public Class FormKreatorMapy
             Select Case lstWynikiMiejscowosci.Items.Count
                 Case 0
                     lblWynikMiejscowosci.Text = If(dzialka, "Usługa ULDK nie znalazła takiej działki.", "Brak wyników dla podanego miejsca.")
-                    lblWynikMiejscowosci.ForeColor = Color.FromArgb(150, 55, 0)
+                    lblWynikMiejscowosci.ForeColor = StylOkien.OstrzezenieTekst
                 Case 1
                     lstWynikiMiejscowosci.SelectedIndex = 0
                     Return
@@ -1959,7 +1959,7 @@ Public Class FormKreatorMapy
             lstWynikiMiejscowosci.Items.Clear()
             If trzebaZmienicPodglad Then AktualizujPodgladObszaru() Else OdswiezWyborObszaru()
             lblWynikMiejscowosci.Text = "Wyszukiwanie: " & OpisBledu.Z(ex)
-            lblWynikMiejscowosci.ForeColor = Color.FromArgb(150, 55, 0)
+            lblWynikMiejscowosci.ForeColor = StylOkien.OstrzezenieTekst
         Finally
             If _ctsWyszukiwania Is cts Then
                 _ctsWyszukiwania = Nothing
@@ -2036,10 +2036,10 @@ Public Class FormKreatorMapy
                             "✓ Zaznaczono na mapie: ",
                             "✓ Obszar z mapy głównej: ")
             lblStatusZaznaczenia.Text = zrodlo & ObszarKreatora.FormatujWymiary(_wybranyZasiegZMapy)
-            lblStatusZaznaczenia.ForeColor = Color.FromArgb(0, 120, 50)
+            lblStatusZaznaczenia.ForeColor = StylOkien.SukcesTekst
         Else
             lblStatusZaznaczenia.Text = "Brak zaznaczonego prostokąta na mapie."
-            lblStatusZaznaczenia.ForeColor = Color.FromArgb(60, 60, 60)
+            lblStatusZaznaczenia.ForeColor = StylOkien.TekstPomocniczy
         End If
     End Sub
 
@@ -2087,7 +2087,7 @@ Public Class FormKreatorMapy
         lblWynikMiejscowosci.Text = If(jestDzialka,
             If(String.IsNullOrEmpty(admin), "Pas +150 m wokół działki", "Pas +150 m wokół działki · " & admin),
             admin)
-        lblWynikMiejscowosci.ForeColor = Color.FromArgb(0, 120, 50)
+        lblWynikMiejscowosci.ForeColor = StylOkien.SukcesTekst
 
         If rbObszarMiejscowosc.Checked Then
             _wybranyZasieg = _wybranyZasiegMiejscowosci
@@ -2255,7 +2255,7 @@ Public Class FormKreatorMapy
                 Dim nazwaTrasy = If(Not String.IsNullOrEmpty(k.Nazwa), k.Nazwa, Path.GetFileNameWithoutExtension(sciezka))
                 If String.IsNullOrEmpty(k.Nazwa) Then k.Nazwa = nazwaTrasy
                 lblStatusTrasy.Text = $"Wczytano trasę: {nazwaTrasy} ({k.DlugoscKm:0.0} km, {k.LiczbaPunktow} pkt), pas {numKorytarz.Value} m"
-                lblStatusTrasy.ForeColor = Color.FromArgb(0, 120, 50)
+                lblStatusTrasy.ForeColor = StylOkien.SukcesTekst
                 If rbObszarTrasa.Checked Then
                     _wybranyZasieg = _wybranyZasiegTrasy
                     AktualizujPodgladObszaru()
@@ -2276,7 +2276,7 @@ Public Class FormKreatorMapy
         _plikTrasy = ""
         btnProfilTrasy.Enabled = False
         lblStatusTrasy.Text = komunikat
-        lblStatusTrasy.ForeColor = Color.FromArgb(150, 55, 0)
+        lblStatusTrasy.ForeColor = StylOkien.OstrzezenieTekst
         If rbObszarTrasa.Checked Then
             _wybranyZasieg = New Zasieg()
             AktualizujPodgladObszaru()
@@ -3355,7 +3355,7 @@ Public Class FormKreatorMapy
         If kandydaci.Count = 0 Then Return Tuple.Create(False, True)
 
         lblStanPostepu.Text = "Automatyczne uzupełnianie brakujących segmentów…"
-        lblStanPostepu.ForeColor = Color.FromArgb(16, 44, 87)
+        lblStanPostepu.ForeColor = StylOkien.TekstNaglowka
         lblSzczegolyPostepu.Text = $"Odczekanie 3 s przed próbą uzupełnienia {nieudaneZadania.Sum():N0} z {wszystkieZadania.Sum():N0} segmentów…"
         Await Task.Delay(3000, token)
         If IsDisposed OrElse token.IsCancellationRequested OrElse Not chkAutoUzupelnianie.Checked Then Return Tuple.Create(False, False)
@@ -3458,13 +3458,13 @@ Public Class FormKreatorMapy
         btnPonow.Text = "Ponów pobieranie"
         pnlSukces.Visible = False
         lblSukcesUwaga.Visible = False
-        lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
+        lblSukcesUwaga.ForeColor = StylOkien.OstrzezenieTekst
         lblPrzyczynaBledu.Visible = False
         lblPrzyczynaBledu.Text = ""
         _podpowiedzi.SetToolTip(lblSzczegolyPostepu, "")
         _podpowiedzi.SetToolTip(lblSukcesUwaga, "")
         _podpowiedzi.SetToolTip(lblPrzyczynaBledu, "")
-        lblStanPostepu.ForeColor = Color.FromArgb(16, 44, 87)
+        lblStanPostepu.ForeColor = StylOkien.TekstNaglowka
         lblSzczegolyPostepu.Text = "Przygotowanie…"
         pbPostep.Style = ProgressBarStyle.Blocks
         pbPostep.Value = 0
@@ -3578,7 +3578,7 @@ Public Class FormKreatorMapy
             Dim wstrzymanie = PodsumowanieKreatora.PowodWstrzymaniaZapisu(wszystkie, nieudane, istnieje, plikDocelowy, _plikZBrakami)
             If wstrzymanie IsNot Nothing Then
                 lblStanPostepu.Text = wstrzymanie
-                lblStanPostepu.ForeColor = Color.DarkOrange
+                lblStanPostepu.ForeColor = StylOkien.OstrzezenieTekst
                 lblSzczegolyPostepu.Text = komunikatBrakow & If(automatPominalStaly, " Automat pominięto – ten błąd wymaga zmiany ustawień lub warstw.", "")
                 _podpowiedzi.SetToolTip(lblSzczegolyPostepu, String.Join(vbCrLf, szczegolyBledow))
                 If pierwszaPrzyczyna <> "" Then
@@ -3599,14 +3599,14 @@ Public Class FormKreatorMapy
                 pbPostep.Style = ProgressBarStyle.Blocks
                 pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)
                 lblStanPostepu.Text = If(nieudane > 0, "Dane pobrane z brakami", "Gotowe do podziału w Atlasie")
-                If nieudane > 0 Then lblStanPostepu.ForeColor = Color.DarkOrange
+                If nieudane > 0 Then lblStanPostepu.ForeColor = StylOkien.OstrzezenieTekst
                 lblSzczegolyPostepu.Text = "Dane mapy zostały pobrane (" &
                                            $"{PodsumowanieKreatora.IlePobrano(wszystkie, nieudane):N0}/{wszystkie:N0}). Czas: " &
                                            PomiarPostepu.Czas(pomiar.Uplynelo)
                 lblSukcesUwaga.Visible = uwagaPodkladu <> ""
                 If uwagaPodkladu <> "" Then
                     lblSukcesUwaga.Text = uwagaPodkladu
-                    lblSukcesUwaga.ForeColor = Color.DarkOrange
+                    lblSukcesUwaga.ForeColor = StylOkien.OstrzezenieTekst
                 End If
                 pnlSukces.Visible = True
                 _sciezkaWygenerowanegoPliku = _folderWygenerowanejSesji
@@ -3622,8 +3622,8 @@ Public Class FormKreatorMapy
                 lblSukcesWskazowka.Text = "W oknie Atlasu ustaw format papieru (A5–A1), skalę i siatkę, a potem zapisz PDF lub obrazy."
                 If nieudane > 0 Then
                     lblSukcesTytul.Text = "✓ Dane pobrane, ale z brakami"
-                    lblSukcesTytul.ForeColor = Color.FromArgb(180, 90, 0)
-                    lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
+                    lblSukcesTytul.ForeColor = StylOkien.OstrzezenieTekst
+                    lblSukcesUwaga.ForeColor = StylOkien.OstrzezenieTekst
                     lblSukcesUwaga.Text = (komunikatBrakow & " " & uwagaPodkladu).Trim()
                     _podpowiedzi.SetToolTip(lblSukcesUwaga, lblSukcesUwaga.Text & vbCrLf & String.Join(vbCrLf, szczegolyBledow))
                     lblSukcesUwaga.Visible = True
@@ -3638,9 +3638,9 @@ Public Class FormKreatorMapy
                 Else
                     _poprzednieBrakujaceSegmenty = Nothing
                     lblSukcesTytul.Text = "✓ Dane do atlasu zostały pobrane!"
-                    lblSukcesTytul.ForeColor = Color.FromArgb(0, 130, 40)
+                    lblSukcesTytul.ForeColor = StylOkien.SukcesTekst
                     If bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0 Then
-                        lblSukcesUwaga.ForeColor = Color.FromArgb(0, 120, 40)
+                        lblSukcesUwaga.ForeColor = StylOkien.SukcesTekst
                         lblSukcesUwaga.Text = "✓ " & komunikatBrakow
                         lblSukcesUwaga.Visible = True
                     End If
@@ -3735,7 +3735,7 @@ Public Class FormKreatorMapy
             pbPostep.Style = ProgressBarStyle.Blocks
             pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(wszystkie, nieudane)
             lblStanPostepu.Text = If(nieudane > 0, "Mapa zapisana z brakami", If(uwagaPodkladu <> "", "Mapa zapisana z uwagą o pokryciu", "Gotowe"))
-            If nieudane > 0 OrElse uwagaPodkladu <> "" Then lblStanPostepu.ForeColor = Color.DarkOrange
+            If nieudane > 0 OrElse uwagaPodkladu <> "" Then lblStanPostepu.ForeColor = StylOkien.OstrzezenieTekst
             lblSzczegolyPostepu.Text = "Mapa została zapisana (" &
                                        $"{PodsumowanieKreatora.IlePobrano(wszystkie, nieudane):N0}/{wszystkie:N0} segmentów). Całkowity czas: " &
                                        PomiarPostepu.Czas(pomiar.Uplynelo)
@@ -3779,8 +3779,8 @@ Public Class FormKreatorMapy
             _plikZBrakami = If(nieudane > 0, plikDocelowy, "")
             If nieudane > 0 Then
                 lblSukcesTytul.Text = "✓ Mapa zapisana, ale z brakami"
-                lblSukcesTytul.ForeColor = Color.FromArgb(180, 90, 0)
-                lblSukcesUwaga.ForeColor = Color.FromArgb(180, 90, 0)
+                lblSukcesTytul.ForeColor = StylOkien.OstrzezenieTekst
+                lblSukcesUwaga.ForeColor = StylOkien.OstrzezenieTekst
                 lblSukcesUwaga.Text = (komunikatBrakow & " " & uwagaPodkladu).Trim()
                 _podpowiedzi.SetToolTip(lblSukcesUwaga, lblSukcesUwaga.Text & vbCrLf & String.Join(vbCrLf, szczegolyBledow))
                 lblSukcesUwaga.Visible = True
@@ -3795,7 +3795,7 @@ Public Class FormKreatorMapy
             Else
                 _poprzednieBrakujaceSegmenty = Nothing
                 lblSukcesTytul.Text = If(uwagaPodkladu <> "", "Mapa zapisana z uwagą o pokryciu", "✓ Mapa została pomyślnie wygenerowana!")
-                lblSukcesTytul.ForeColor = If(uwagaPodkladu <> "", Color.DarkOrange, Color.FromArgb(0, 130, 40))
+                lblSukcesTytul.ForeColor = If(uwagaPodkladu <> "", StylOkien.OstrzezenieTekst, StylOkien.SukcesTekst)
                 Dim uwagi As New List(Of String)()
                 If uwagaPodkladu <> "" Then uwagi.Add(uwagaPodkladu)
                 If bazaPorownania.HasValue AndAlso bazaPorownania.Value > 0 Then
@@ -3821,7 +3821,7 @@ Public Class FormKreatorMapy
             pbPostep.Style = ProgressBarStyle.Blocks
             pbPostep.Value = PodsumowanieKreatora.ProcentPobranych(calkowite, pozostale)
             lblStanPostepu.Text = "Operacja została przerwana."
-            lblStanPostepu.ForeColor = Color.FromArgb(200, 30, 30)
+            lblStanPostepu.ForeColor = StylOkien.BladTekst
             lblSzczegolyPostepu.Text = If(pozostale > 0,
                                           PodsumowanieKreatora.OpisBrakowSegmentow(calkowite, pozostale, poprzednieBraki) & " 'Ponów pobieranie' dokończy mapę.",
                                           "Przerwano zapis — 'Ponów pobieranie' dokończy tworzenie mapy.")
@@ -3833,7 +3833,7 @@ Public Class FormKreatorMapy
         Catch ex As Exception
             If IsDisposed Then Exit Function
             lblStanPostepu.Text = "Wystąpił błąd podczas generowania mapy."
-            lblStanPostepu.ForeColor = Color.FromArgb(200, 30, 30)
+            lblStanPostepu.ForeColor = StylOkien.BladTekst
             lblSzczegolyPostepu.Text = OpisBledu.Z(ex)
             btnPonow.Text = "Ponów pobieranie"
             btnPonow.Visible = True

@@ -69,7 +69,7 @@ Public Class FormSkaleMapy
     Private Sub UtworzKontrolki()
         lblInfo.Location = New Point(12, 10)
         lblInfo.Size = New Size(616, 48)
-        lblInfo.ForeColor = Color.FromArgb(60, 70, 90)
+        lblInfo.ForeColor = StylOkien.TekstPomocniczy
         lblInfo.Text = "Każda skala to osobno pobrana mapa, wyświetlana na swoich poziomach powiększenia (zoom). " &
                        "Automatyczny zakres zależy od wymiarów mapy. Aby dodać dalsze oddalenie, zmień ""Powiększenie od"" lub włącz skalę. Zakresy nie mogą się nakładać."
 

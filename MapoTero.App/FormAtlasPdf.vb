@@ -912,7 +912,7 @@ Friend NotInheritable Class FormAtlasPdf
             PokazZrodlo()
             Zaplanuj()
         Catch ex As Exception
-            _stan.ForeColor = Color.Firebrick
+            _stan.ForeColor = StylOkien.BladTekst
             _stan.Text = OpisBledu.Z(ex)
         End Try
     End Sub
@@ -945,7 +945,7 @@ Friend NotInheritable Class FormAtlasPdf
             PokazZrodlo()
             If zaplanujPo Then Zaplanuj()
         Catch ex As Exception
-            _stan.ForeColor = Color.Firebrick
+            _stan.ForeColor = StylOkien.BladTekst
             _stan.Text = OpisBledu.Z(ex)
         End Try
     End Sub
@@ -1277,7 +1277,7 @@ Friend NotInheritable Class FormAtlasPdf
             _stopkaInfo.Text = ""
             WstawObraz(Nothing)
             AktualizujNawigacjeStron()
-            _stan.ForeColor = Color.Firebrick
+            _stan.ForeColor = StylOkien.BladTekst
             _stan.Text = OpisBledu.Z(ex)
         End Try
     End Sub
@@ -1363,7 +1363,7 @@ Friend NotInheritable Class FormAtlasPdf
         Catch ex As Exception
             If Not IsDisposed AndAlso wersja = _wersja Then
                 WstawObraz(Nothing)
-                _stan.ForeColor = Color.Firebrick
+                _stan.ForeColor = StylOkien.BladTekst
                 _stan.Text = OpisBledu.Z(ex)
             End If
         Finally
@@ -1401,7 +1401,7 @@ Friend NotInheritable Class FormAtlasPdf
         Try
             wybrane = PlanAtlasu.ParsujZakresArkuszy(_zakresArkuszy.Text, _plan.Arkusze.Count)
         Catch ex As Exception
-            _stan.ForeColor = Color.Firebrick
+            _stan.ForeColor = StylOkien.BladTekst
             _stan.Text = OpisBledu.Z(ex)
             Return
         End Try
@@ -1477,7 +1477,7 @@ Friend NotInheritable Class FormAtlasPdf
                 Try
                     Process.Start(New ProcessStartInfo(celOtwarcia) With {.UseShellExecute = True})
                 Catch ex As Exception
-                    _stan.ForeColor = Color.Firebrick
+                    _stan.ForeColor = StylOkien.BladTekst
                     _stan.Text = $"Zapisano, ale nie udało się otworzyć wyniku: {OpisBledu.Z(ex)}"
                 End Try
             End If
@@ -1485,7 +1485,7 @@ Friend NotInheritable Class FormAtlasPdf
             _stan.ForeColor = SystemColors.ControlText
             _stan.Text = "Anulowano zapis."
         Catch ex As Exception
-            _stan.ForeColor = Color.Firebrick
+            _stan.ForeColor = StylOkien.BladTekst
             _stan.Text = OpisBledu.Z(ex)
         Finally
             ZakonczPrace(tytul)
@@ -1587,7 +1587,7 @@ Friend NotInheritable Class FormAtlasPdf
                 Return False
             End If
             If wynik.Nieudane >= wynik.Wszystkie Then
-                _stan.ForeColor = Color.Firebrick
+                _stan.ForeColor = StylOkien.BladTekst
                 _stan.Text = "Nie udało się pobrać segmentów mapy."
                 Return False
             End If
@@ -1613,7 +1613,7 @@ Friend NotInheritable Class FormAtlasPdf
             _stan.Text = "Anulowano pobieranie mapy."
             Return False
         Catch ex As Exception
-            _stan.ForeColor = Color.Firebrick
+            _stan.ForeColor = StylOkien.BladTekst
             _stan.Text = OpisBledu.Z(ex)
             Return False
         Finally
@@ -1866,7 +1866,7 @@ Friend NotInheritable Class FormAtlasPdf
             UstawStan()
             KolejkujPodglad()
             If wynikZbiorczy.Nieudane > 0 Then
-                _stan.ForeColor = Color.Firebrick
+                _stan.ForeColor = StylOkien.BladTekst
                 Dim przyczyna = If(wynikZbiorczy.Bledy.Count > 0, " (" & wynikZbiorczy.Bledy(0) & ")", "")
                 _stan.Text &= vbLf & $"Nie pobrano {wynikZbiorczy.Nieudane} segmentów{przyczyna}."
             End If
@@ -1883,7 +1883,7 @@ Friend NotInheritable Class FormAtlasPdf
             _uzupelnieniaSesji.Clear()
             AktualizujZrodlaMapy()
             AktualizujBrakiUzupelnienia()
-            _stan.ForeColor = Color.Firebrick
+            _stan.ForeColor = StylOkien.BladTekst
             _stan.Text = OpisBledu.Z(ex)
             Return Not przedZapisem
         Finally

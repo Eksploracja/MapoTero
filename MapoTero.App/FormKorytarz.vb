@@ -82,7 +82,7 @@ Public Class FormKorytarz
             _sciezkaPliku = plik
             If Not k.Poprawny Then
                 _korytarz = Nothing
-                Opis("Plik nie zawiera śladu, trasy ani linii (GPX: trk, rte, wpt; KML: LineString, gx:Track; GPKG: warstwa linii).", Color.Red)
+                Opis("Plik nie zawiera śladu, trasy ani linii (GPX: trk, rte, wpt; KML: LineString, gx:Track; GPKG: warstwa linii).", StylOkien.BladTekst)
                 btnOK.Enabled = False
                 If _btnProfilNmt IsNot Nothing Then _btnProfilNmt.Enabled = False
                 Exit Sub
@@ -92,7 +92,7 @@ Public Class FormKorytarz
             txtPlik.Text = plik
             _sciezkaPliku = ""
             _korytarz = Nothing
-            Opis("Nie udało się odczytać trasy: " & OpisBledu.Z(ex), Color.Red)
+            Opis("Nie udało się odczytać trasy: " & OpisBledu.Z(ex), StylOkien.BladTekst)
             btnOK.Enabled = False
             If _btnProfilNmt IsNot Nothing Then _btnProfilNmt.Enabled = False
             Exit Sub

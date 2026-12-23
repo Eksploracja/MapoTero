@@ -144,11 +144,11 @@ Imports MapoTero.Core
             If _lstDyski.Items.Count > 0 Then
                 _lstDyski.SelectedIndex = 0
                 If Not zachowajStatus Then
-                    _lblStatus.ForeColor = Color.DimGray
+                    _lblStatus.ForeColor = StylOkien.TekstPomocniczy
                     _lblStatus.Text = String.Format("Znaleziono nośników Garmina: {0}.", _lstDyski.Items.Count)
                 End If
             ElseIf Not zachowajStatus Then
-                _lblStatus.ForeColor = Color.DarkOrange
+                _lblStatus.ForeColor = StylOkien.OstrzezenieTekst
                 _lblStatus.Text = "Nie wykryto odbiornika Garmin w trybie pamięci masowej USB."
             End If
 
@@ -165,7 +165,7 @@ Imports MapoTero.Core
             Dim wystarczyMiejsca As Boolean = wybrany.WolneMiejsceBajty >= (_rozmiarPliku + MenadzerGarminUsb.MarginesWolnegoMiejscaBajty)
             _btnKopiuj.Enabled = wystarczyMiejsca
             If Not wystarczyMiejsca Then
-                _lblStatus.ForeColor = Color.Firebrick
+                _lblStatus.ForeColor = StylOkien.BladTekst
                 _lblStatus.Text = "Za mało wolnego miejsca na wybranym nośniku (wybierz kartę microSD)."
             End If
         End Sub
@@ -177,7 +177,7 @@ Imports MapoTero.Core
             _btnKopiuj.Enabled = False
             _btnOdswiez.Enabled = False
             _pasekPostepu.Value = 0
-            _lblStatus.ForeColor = Color.DimGray
+            _lblStatus.ForeColor = StylOkien.TekstPomocniczy
             _lblStatus.Text = "Kopiowanie mapy na urządzenie…"
 
             _cts = New CancellationTokenSource()
@@ -192,17 +192,17 @@ Imports MapoTero.Core
 
                 If IsDisposed OrElse Disposing Then Return
                 _pasekPostepu.Value = 100
-                _lblStatus.ForeColor = Color.DarkGreen
+                _lblStatus.ForeColor = StylOkien.SukcesTekst
                 _lblStatus.Text = String.Format("Zapisano pomyślnie: {0}", cel)
                 OdswiezListeDyskow(zachowajStatus:=True)
             Catch ex As OperationCanceledException
                 If Not IsDisposed AndAlso Not Disposing Then
-                    _lblStatus.ForeColor = Color.DarkOrange
+                    _lblStatus.ForeColor = StylOkien.OstrzezenieTekst
                     _lblStatus.Text = "Kopiowanie zostało przerwane."
                 End If
             Catch ex As Exception
                 If Not IsDisposed AndAlso Not Disposing Then
-                    _lblStatus.ForeColor = Color.Firebrick
+                    _lblStatus.ForeColor = StylOkien.BladTekst
                     _lblStatus.Text = "Błąd kopiowania: " & OpisBledu.Z(ex)
                 End If
             Finally

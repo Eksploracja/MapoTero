@@ -294,11 +294,11 @@ Public Class Form1
         Dim doDziennika As String = tekst
         'w trakcie uruchamiania kolejne komunikaty (np. „Wczytano ostatnio zapisane ustawienia”) zastępowały wcześniejszy
         'błąd (uszkodzony conf.txt, brak zbiorów map) - błędy startu zostają widoczne, następne błędy są dopisywane
-        If Not _zaladowany AndAlso txtKomunikaty.ForeColor = Color.Red AndAlso txtKomunikaty.Text <> "" Then
+        If Not _zaladowany AndAlso txtKomunikaty.ForeColor = StylOkien.BladTekst AndAlso txtKomunikaty.Text <> "" Then
             If kolor <> Color.Red Then Exit Sub
             tekst = txtKomunikaty.Text & vbCrLf & tekst
         End If
-        txtKomunikaty.ForeColor = kolor
+        txtKomunikaty.ForeColor = StylOkien.KolorKomunikatu(kolor)
         txtKomunikaty.Text = tekst
         DopiszKomunikatSesji(doDziennika, kolor)
     End Sub
@@ -1596,8 +1596,8 @@ Public Class Form1
     Private Shared Function KolorStanuWarstwyDrzewa(stan As StanPodgladuWarstwy) As Color
         Select Case stan
             Case StanPodgladuWarstwy.Poprawny : Return Color.FromArgb(46, 125, 50)
-            Case StanPodgladuWarstwy.PustyObraz : Return Color.FromArgb(180, 83, 9)
-            Case StanPodgladuWarstwy.Blad : Return Color.Firebrick
+            Case StanPodgladuWarstwy.PustyObraz : Return StylOkien.OstrzezenieTekst
+            Case StanPodgladuWarstwy.Blad : Return StylOkien.BladTekst
             Case Else : Return Color.Empty
         End Select
     End Function
@@ -2483,10 +2483,10 @@ Public Class Form1
             End If
         Else
             If lblBadgeSegmenty IsNot Nothing Then
-                lblBadgeSegmenty.ForeColor = Color.FromArgb(100, 116, 139)
+                lblBadgeSegmenty.ForeColor = StylOkien.TekstPomocniczy
                 lblBadgeSegmenty.Text = "Brak zaznaczenia"
             End If
-            lblWymiaryTerenu.ForeColor = Color.DimGray
+            lblWymiaryTerenu.ForeColor = StylOkien.TekstPomocniczy
             lblWymiaryTerenu.Text = "Brak obszaru - kliknij Zaznacz obszar"
             If lblPowierzchniaTerenu IsNot Nothing Then
                 lblPowierzchniaTerenu.Text = ""
@@ -3028,7 +3028,7 @@ Public Class Form1
         ' 1. Trwające pobieranie
         If _przerwanie IsNot Nothing Then
             lblStatusSesji.Text = "Trwa pobieranie segmentów…"
-            lblStatusSesji.ForeColor = Color.FromArgb(37, 99, 235)
+            lblStatusSesji.ForeColor = StylOkien.InfoTekst
             lnkSzczegoly.Visible = False
             btnPobierz.Text = "Pobierz segmenty"
             UstawWyroznienieEksportu(False)
@@ -3048,7 +3048,7 @@ Public Class Form1
             Dim w = _ostatniWynikPobierania.Value
             If w.Przerwano Then
                 lblStatusSesji.Text = "Pobieranie przerwane"
-                lblStatusSesji.ForeColor = Color.FromArgb(185, 28, 28)
+                lblStatusSesji.ForeColor = StylOkien.BladTekst
                 lnkSzczegoly.Visible = False
                 btnPobierz.Text = "Dokończ pobieranie"
                 _czesciowoPobrana = FolderSesjiMaSegmenty()
@@ -3067,13 +3067,13 @@ Public Class Form1
                     lblStatusSesji.Text = $"Brakuje {w.Nieudane} {Odmiana(w.Nieudane, "segmentu", "segmentów", "segmentów")}"
                     btnPobierz.Text = "Pobierz brakujące"
                 End If
-                lblStatusSesji.ForeColor = Color.FromArgb(185, 28, 28)
+                lblStatusSesji.ForeColor = StylOkien.BladTekst
                 _czesciowoPobrana = w.Wszystkie > w.Nieudane
                 UstawWyroznienieEksportu(False)
                 Exit Sub
             Else
                 lblStatusSesji.Text = $"Pobrano {w.Wszystkie}/{w.Wszystkie} segmentów"
-                lblStatusSesji.ForeColor = Color.FromArgb(22, 101, 52)
+                lblStatusSesji.ForeColor = StylOkien.SukcesTekst
                 lnkSzczegoly.Visible = False
                 btnPobierz.Text = "Pobierz segmenty"
                 UstawWyroznienieEksportu(True)
@@ -3103,7 +3103,7 @@ Public Class Form1
 
                     If Not teSameWarstwy Then
                         lblStatusSesji.Text = "Zmieniono warstwy. Folder sesji zawiera segmenty poprzedniej mapy"
-                        lblStatusSesji.ForeColor = Color.FromArgb(180, 83, 9)
+                        lblStatusSesji.ForeColor = StylOkien.OstrzezenieTekst
                         UstawWyroznienieEksportu(False)
                         Exit Sub
                     ElseIf korytarzZgodny Then
@@ -3120,7 +3120,7 @@ Public Class Form1
                         Dim plikErr = Path.Combine(FolderSesji, "error.txt")
                         If liczbaPlikow > 0 AndAlso liczbaPlikow >= oczekiwana AndAlso Not File.Exists(plikErr) Then
                             lblStatusSesji.Text = $"Pobrano {liczbaPlikow}/{oczekiwana} segmentów"
-                            lblStatusSesji.ForeColor = Color.FromArgb(22, 101, 52)
+                            lblStatusSesji.ForeColor = StylOkien.SukcesTekst
                             UstawWyroznienieEksportu(True)
                             Exit Sub
                         End If

@@ -564,7 +564,7 @@ Partial Public Class FormEksport
         }
         btnPodgladMip = New Button With {
             .Name = "btnPodgladMip",
-            .Text = "Korekta obrazu...",
+            .Text = "Korekta obrazu…",
             .Location = New Point(398, 17),
             .Size = New Size(130, 24),
             .UseVisualStyleBackColor = True

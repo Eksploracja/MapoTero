@@ -89,7 +89,7 @@ Friend NotInheritable Class FormCzyszczenieBuforow
 
         Dim lblOchrona As New Label() With {
             .AutoSize = True,
-            .ForeColor = Color.DarkGreen,
+            .ForeColor = StylOkien.SukcesTekst,
             .Text = "Gotowe mapy, segmenty sesji, georeferencja i pliki użytkownika pozostaną nietknięte."
         }
 

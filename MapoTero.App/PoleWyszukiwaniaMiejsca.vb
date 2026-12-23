@@ -58,7 +58,7 @@ Friend Class PoleWyszukiwaniaMiejsca
         _lista.ItemHeight = If(CzyWindows11, 2 * (czcionka.Height + 4), CInt(czcionka.Height * 2.4))
         _stan.Font = czcionka
         _stan.UseCompatibleTextRendering = CzyWindows11
-        _stan.ForeColor = Color.FromArgb(75, 94, 113)
+        _stan.ForeColor = StylOkien.TekstPomocniczy
         Controls.Add(_pole)
         Controls.Add(_ikona)
         _podpowiedz = DodajPodpowiedzPola(_pole, "Szukaj miejsca lub działki…")
@@ -196,7 +196,7 @@ Friend Class PoleWyszukiwaniaMiejsca
         Else
             _ikona.Image = Nothing
             _ikona.Text = "✕"
-            _ikona.ForeColor = Color.FromArgb(75, 94, 113)
+            _ikona.ForeColor = StylOkien.TekstPomocniczy
         End If
         Invalidate()
     End Sub

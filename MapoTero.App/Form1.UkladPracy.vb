@@ -632,7 +632,7 @@ Partial Public Class Form1
             Sub(g, indeks, r, wybrana, najechana)
                 Dim strona = _zakladkiPracy.TabPages(indeks)
                 Dim bledy = indeks = 1 AndAlso _liczbaBledowSesji > 0
-                Dim kolor = If(bledy, Color.Firebrick, If(wybrana, Atrament, KolorPomocniczy))
+                Dim kolor = If(bledy, StylOkien.BladTekst, If(wybrana, Atrament, KolorPomocniczy))
                 Dim czcionka = If(wybrana OrElse bledy, _czcionkaNaglowka, _czcionkaRobocza)
                 ' Ikona przed napisem; razem wyśrodkowane w zakładce. Przy wąskiej zakładce zostaje sam napis.
                 Dim bok = Px(15), odstep = Px(6)
@@ -1760,7 +1760,7 @@ Partial Public Class Form1
             przycisk.MaximumSize = Size.Empty
             przycisk.Margin = New Padding(0, 0, Px(6), Px(4))
         Next
-        btnUsunPobrane.ForeColor = Color.Firebrick
+        btnUsunPobrane.ForeColor = StylOkien.BladTekst
         btnUsunPobrane.FlatAppearance.BorderColor = Color.FromArgb(225, 190, 190)
         btnUsunPobrane.FlatAppearance.MouseOverBackColor = Color.FromArgb(253, 237, 237)
         btnUsunPobrane.FlatAppearance.MouseDownBackColor = Color.FromArgb(248, 218, 218)
@@ -2237,8 +2237,8 @@ Partial Public Class Form1
             End Try
         End If
         _dziennikSesji.SelectionStart = _dziennikSesji.TextLength
-        _dziennikSesji.SelectionColor = If(kolor = Color.Red, Color.Firebrick,
-                                           If(kolor = Color.DarkOrange, Color.FromArgb(180, 83, 9), SystemColors.WindowText))
+        _dziennikSesji.SelectionColor = If(kolor = Color.Red, StylOkien.BladTekst,
+                                           If(kolor = Color.DarkOrange, StylOkien.OstrzezenieTekst, SystemColors.WindowText))
         _dziennikSesji.AppendText($"{Date.Now:HH:mm}  {tekst}{vbCrLf}")
         _dziennikSesji.ScrollToCaret()
         Dim maTekst = _dziennikSesji.TextLength > 0
@@ -2339,8 +2339,8 @@ Partial Public Class Form1
         _podpowiedzBelki.Text = krotki.TrimEnd("."c)
         DobierzCzcionkeStanuSesji()
         ToolTip1.SetToolTip(_podpowiedzBelki, tekst)
-        _podpowiedzBelki.ForeColor = If(blad, Color.Firebrick, If(lblStatusSesji.Text = "", Atrament, lblStatusSesji.ForeColor))
-        _szczegolyStanuBelki.ForeColor = If(blad, Color.Firebrick, KolorPomocniczy)
+        _podpowiedzBelki.ForeColor = If(blad, StylOkien.BladTekst, If(lblStatusSesji.Text = "", Atrament, lblStatusSesji.ForeColor))
+        _szczegolyStanuBelki.ForeColor = If(blad, StylOkien.BladTekst, KolorPomocniczy)
         _szczegolyStanuBelki.Text = szczegoly
         ToolTip1.SetToolTip(_szczegolyStanuBelki, szczegoly)
         _postepBelki.Visible = trwa

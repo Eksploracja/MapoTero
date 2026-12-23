@@ -104,7 +104,7 @@ Public Class Form2
     Private Sub OdswiezPrzykladNazwy()
         Dim blad As String = KonfiguracjaSesji.BladPrzedrostka(txtPrefiks.Text)
         If blad <> "" Then
-            lblPrzykladNazwy.ForeColor = Color.Firebrick
+            lblPrzykladNazwy.ForeColor = StylOkien.BladTekst
             lblPrzykladNazwy.Text = "Niepoprawny przedrostek nazwy pliku"
             Exit Sub
         End If

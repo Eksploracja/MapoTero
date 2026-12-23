@@ -78,6 +78,7 @@ Public Class FormZasiegXY
 
     Private Sub FormZasiegXY_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         StylOkien.StylDialogu(Me, btnZastosuj)
+        lblUkladInfo.ForeColor = StylOkien.TekstNaglowka
         PomocProgramu.DodajPrzyciskPomocy(Me, TematPomocy.Wspolrzedne, 12, 254)
         btnZaokraglijKm.Enabled = Not _czyGeograficzny
         btnZaokraglijKm.Visible = Not _czyGeograficzny

@@ -875,7 +875,7 @@ Partial Class Form1
         Me.btnPomniejsz.Name = "btnPomniejsz"
         Me.btnPomniejsz.Size = New System.Drawing.Size(23, 30)
         Me.btnPomniejsz.TabIndex = 296
-        Me.btnPomniejsz.Text = "-"
+        Me.btnPomniejsz.Text = "−"
         Me.ToolTip1.SetToolTip(Me.btnPomniejsz, "Pomniejsz")
         Me.btnPomniejsz.UseVisualStyleBackColor = True
         '
@@ -1902,7 +1902,7 @@ Partial Class Form1
         Me.btnZoomMinus.Name = "btnZoomMinus"
         Me.btnZoomMinus.Size = New System.Drawing.Size(22, 22)
         Me.btnZoomMinus.TabIndex = 3
-        Me.btnZoomMinus.Text = "-"
+        Me.btnZoomMinus.Text = "−"
         Me.ToolTip1.SetToolTip(Me.btnZoomMinus, "Oddal kadr podglądu (lupa rastrowa)")
         Me.btnZoomMinus.UseVisualStyleBackColor = True
         '

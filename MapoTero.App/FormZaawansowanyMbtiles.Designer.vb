@@ -494,7 +494,7 @@ Partial Class FormZaawansowanyMbtiles
         Me.btnKorekta.Name = "btnKorekta"
         Me.btnKorekta.Size = New System.Drawing.Size(180, 24)
         Me.btnKorekta.TabIndex = 12
-        Me.btnKorekta.Text = "Korekta obrazu..."
+        Me.btnKorekta.Text = "Korekta obrazu…"
         Me.btnKorekta.UseVisualStyleBackColor = True
         '
         'grpSzacunek

@@ -822,7 +822,7 @@ Public Class KreatorMapyTesty
                         Application.DoEvents()
                         Dim btn = k.Controls.Find("btnWyslijNaTelefon", True)
                         Assert.NotEmpty(btn)
-                        Assert.Equal("Wyślij na telefon...", btn(0).Text)
+                        Assert.Equal("Wyślij na telefon…", btn(0).Text)
                         k.Close()
                     End Using
                 End Using

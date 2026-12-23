@@ -55,13 +55,13 @@ Public NotInheritable Class WyborUkladuGeoTiff
         If indeks >= 0 Then
             cmb.SelectedIndex = indeks
             If lblOstrzezenie IsNot Nothing Then
-                lblOstrzezenie.ForeColor = Color.DarkGreen
+                lblOstrzezenie.ForeColor = StylOkien.SukcesTekst
                 lblOstrzezenie.Text = String.Format("Układ rozpoznany automatycznie (EPSG:{0}).", wykrytyEpsg.Value)
             End If
         Else
             cmb.SelectedIndex = 0
             If lblOstrzezenie IsNot Nothing Then
-                lblOstrzezenie.ForeColor = Color.DarkOrange
+                lblOstrzezenie.ForeColor = StylOkien.OstrzezenieTekst
                 lblOstrzezenie.Text = "Brak rozpoznanego tagu CRS w GeoTIFF/.prj – wybierz układ ręcznie z listy."
             End If
         End If

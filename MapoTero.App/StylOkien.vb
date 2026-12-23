@@ -64,6 +64,18 @@ Public Module StylOkien
     Public ReadOnly InfoTekst As Color = Color.FromArgb(25, 78, 128)
     Public ReadOnly InfoTlo As Color = Color.FromArgb(234, 242, 251)
 
+    ''' <summary>
+    ''' Kolor palety dla koloru, którym wywołania Komunikat(...) oznaczają rodzaj komunikatu
+    ''' (Red - błąd, Green - powodzenie, DarkOrange - ostrzeżenie). Pozostałe kolory zwraca bez zmian.
+    ''' </summary>
+    Public Function KolorKomunikatu(rodzaj As Color) As Color
+        If rodzaj = Color.Red Then Return BladTekst
+        If rodzaj = Color.Green OrElse rodzaj = Color.DarkGreen Then Return SukcesTekst
+        If rodzaj = Color.DarkOrange Then Return OstrzezenieTekst
+        If rodzaj = Color.Black Then Return SystemColors.WindowText
+        Return rodzaj
+    End Function
+
     Private ReadOnly _ostylowanePrzyciski As New ConditionalWeakTable(Of Button, Object)()
     Private ReadOnly _przyciskiOkien As New ConditionalWeakTable(Of Button, Object)()
     Private ReadOnly _ostylowaneOkna As New ConditionalWeakTable(Of Form, Object)()

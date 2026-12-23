@@ -214,12 +214,12 @@ Partial Public Class Form1
         Select Case _szkic.Stan
             Case StanSzkicuObszaru.Poprawny
                 _btnZastosujSzkic.Enabled = True
-                _lblStanSzkicu.ForeColor = Color.DarkGreen
+                _lblStanSzkicu.ForeColor = StylOkien.SukcesTekst
                 Dim infoCzesci = If(jestWielobok AndAlso _szkic.CzesciWieloboku.Count > 1, $" ({_szkic.CzesciWieloboku.Count} części)", "")
                 _lblStanSzkicu.Text = $"Szkic gotowy{infoCzesci} — kliknij Zastosuj."
             Case StanSzkicuObszaru.Niepoprawny
                 _btnZastosujSzkic.Enabled = False
-                _lblStanSzkicu.ForeColor = Color.Firebrick
+                _lblStanSzkicu.ForeColor = StylOkien.BladTekst
                 _lblStanSzkicu.Text = If(_szkic.CzyEdycjaOtworu,
                                          "Wykluczenie musi leżeć wewnątrz wieloboku bez przecięć — popraw wierzchołki.",
                                          "Przecinające się boki (zaznaczone na czerwono) — popraw wierzchołki.")

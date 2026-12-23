@@ -255,7 +255,7 @@ Public Class FormZaawansowanyMbtiles
             PosortujWarstwyIDopasujRozlaczneSkale()
             PrzeliczKolejnoscWarstw()
             OdswiezTabeleWarstw()
-            Loguj("Zaczytano " & _warstwy.Count & " sesji z folderu download z rozłącznymi zakresami powiększeń.", Color.DarkGreen)
+            Loguj("Zaczytano " & _warstwy.Count & " sesji z folderu download z rozłącznymi zakresami powiększeń.", StylOkien.SukcesTekst)
         End If
     End Sub
 
@@ -305,7 +305,7 @@ Public Class FormZaawansowanyMbtiles
         OdswiezTabeleWarstw()
         AktualizujZakresZoom()
         OdswiezPodgladAsync()
-        Loguj("Dopasowano rozłączne zakresy powiększeń dla " & _warstwy.Count & " warstw.", Color.DarkGreen)
+        Loguj("Dopasowano rozłączne zakresy powiększeń dla " & _warstwy.Count & " warstw.", StylOkien.SukcesTekst)
     End Sub
 
     ''' <summary>Dodaje sesję z podanego folderu i oblicza sugerowane poziomy zoom.</summary>
@@ -337,7 +337,7 @@ Public Class FormZaawansowanyMbtiles
         Dim w As New WarstwaWielowarstwowa With {.Folder = folder}
         Dim blad As String = ""
         If Not w.WczytajSesje(blad) Then
-            Loguj("Nie udało się załadować sesji z folderu " & folder & ": " & blad, Color.Red)
+            Loguj("Nie udało się załadować sesji z folderu " & folder & ": " & blad, StylOkien.BladTekst)
             MessageBox.Show(blad, "Błąd warstwy", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
         End If
@@ -361,7 +361,7 @@ Public Class FormZaawansowanyMbtiles
         PrzeliczKolejnoscWarstw()
         OdswiezTabeleWarstw()
         AktualizujZakresZoom()
-        Loguj("Dodano warstwę: " & w.Tytul & " (poziomy zoom " & w.PoziomMin & " - " & w.PoziomMax & ")", Color.DarkGreen)
+        Loguj("Dodano warstwę: " & w.Tytul & " (poziomy zoom " & w.PoziomMin & " - " & w.PoziomMax & ")", StylOkien.SukcesTekst)
         OdswiezPodgladAsync()
     End Sub
 
@@ -651,7 +651,7 @@ Public Class FormZaawansowanyMbtiles
         Catch ex As OperationCanceledException
             ' Anulowanie jest oczekiwane przy szybkiej zmianie parametrów
         Catch ex As Exception
-            Loguj("Błąd renderowania podglądu: " & OpisBledu.Z(ex), Color.Red)
+            Loguj("Błąd renderowania podglądu: " & OpisBledu.Z(ex), StylOkien.BladTekst)
         End Try
     End Sub
 
@@ -754,7 +754,7 @@ Public Class FormZaawansowanyMbtiles
     End Function
 
     Private Sub AktualizujPrzyciskKorekty()
-        btnKorekta.Text = "Korekta obrazu..."
+        btnKorekta.Text = "Korekta obrazu…"
         btnKorekta.Enabled = (_cts Is Nothing) AndAlso chkKorekta.Checked
     End Sub
 
@@ -844,13 +844,13 @@ Public Class FormZaawansowanyMbtiles
                                                "Szacowany rozmiar: ~" & SzacunekRozmiaru.Tekst(lacznieBajtow) & " (zostanie pobrane w kreatorze)"
 
                 If lacznieBajtow > 4294967295L Then
-                    lblStatusFat32.ForeColor = Color.Red
+                    lblStatusFat32.ForeColor = StylOkien.BladTekst
                     lblStatusFat32.Text = "UWAGA: Plik > 4 GB! Nie zmieści się na kartach SD w formacie FAT32."
                 ElseIf lacznieBajtow > 2147483648L Then
-                    lblStatusFat32.ForeColor = Color.DarkOrange
+                    lblStatusFat32.ForeColor = StylOkien.OstrzezenieTekst
                     lblStatusFat32.Text = "Rozmiar powyżej 2 GB. Zgodny z OruxMaps i Locus Map."
                 Else
-                    lblStatusFat32.ForeColor = Color.DarkGreen
+                    lblStatusFat32.ForeColor = StylOkien.SukcesTekst
                     lblStatusFat32.Text = "Rozmiar optymalny dla urządzeń mobilnych (Locus Map, OruxMaps)."
                 End If
                 Exit Sub
@@ -873,13 +873,13 @@ Public Class FormZaawansowanyMbtiles
                                            "Szacowany rozmiar: " & szacunek.TekstRozmiaru()
 
             If szacunek.CzyPrzekraczaFat32 Then
-                lblStatusFat32.ForeColor = Color.Red
+                lblStatusFat32.ForeColor = StylOkien.BladTekst
                 lblStatusFat32.Text = "UWAGA: Plik > 4 GB! Nie zmieści się na kartach SD w formacie FAT32."
             ElseIf szacunek.LacznyRozmiarBajty > 2147483648L Then
-                lblStatusFat32.ForeColor = Color.DarkOrange
+                lblStatusFat32.ForeColor = StylOkien.OstrzezenieTekst
                 lblStatusFat32.Text = "Rozmiar powyżej 2 GB. Zgodny z OruxMaps i Locus Map."
             Else
-                lblStatusFat32.ForeColor = Color.DarkGreen
+                lblStatusFat32.ForeColor = StylOkien.SukcesTekst
                 lblStatusFat32.Text = "Rozmiar optymalny dla urządzeń mobilnych (Locus Map, OruxMaps)."
             End If
 
@@ -887,7 +887,7 @@ Public Class FormZaawansowanyMbtiles
                   szacunek.TekstRozmiaru(), Color.Blue)
         Catch ex As OperationCanceledException
         Catch ex As Exception
-            If Not Zamkniete Then Loguj("Błąd szacowania rozmiaru: " & OpisBledu.Z(ex), Color.Red)
+            If Not Zamkniete Then Loguj("Błąd szacowania rozmiaru: " & OpisBledu.Z(ex), StylOkien.BladTekst)
         Finally
             If _ctsOszacuj Is ctsOsz Then _ctsOszacuj = Nothing
             ctsOsz.Dispose()
@@ -971,7 +971,7 @@ Public Class FormZaawansowanyMbtiles
                                                                    End If
                                                                End Sub)
 
-        Loguj($"Rozpoczęto kompilację {nazwaFormatu} wieloskalowego do: " & opcje.PlikDocelowy, Color.DarkGreen)
+        Loguj($"Rozpoczęto kompilację {nazwaFormatu} wieloskalowego do: " & opcje.PlikDocelowy, StylOkien.SukcesTekst)
         Dim st = Diagnostics.Stopwatch.StartNew()
 
         Try
@@ -983,7 +983,7 @@ Public Class FormZaawansowanyMbtiles
             RejestrPowiazanEksportow.ZarejestrujGlobalnieJesliDostepny(plik, opcje.Format.ToString(),
                 KopiaWarstw().Select(Function(w) w.Folder).Where(Function(s) Not String.IsNullOrWhiteSpace(s)).Distinct().ToArray())
             If _btnWyslij IsNot Nothing Then _btnWyslij.Enabled = File.Exists(plik)
-            Loguj($"SUKCES: Utworzono plik {nazwaFormatu} w czasie: " & CzasTrwania(st.Elapsed), Color.DarkGreen)
+            Loguj($"SUKCES: Utworzono plik {nazwaFormatu} w czasie: " & CzasTrwania(st.Elapsed), StylOkien.SukcesTekst)
             'plik docelowy otwarty w innym programie - wynik zapisany pod inną nazwą
             Dim innaNazwa As Boolean = Not String.Equals(plik, opcje.PlikDocelowy, StringComparison.OrdinalIgnoreCase)
             If innaNazwa Then txtPlikWynikowy.Text = plik
@@ -1001,10 +1001,10 @@ Public Class FormZaawansowanyMbtiles
                 OtworzIZaznaczPlik(plik)
             End If
         Catch ex As OperationCanceledException
-            Loguj("Kompilacja została przerwana przez użytkownika.", Color.DarkOrange)
+            Loguj("Kompilacja została przerwana przez użytkownika.", StylOkien.OstrzezenieTekst)
         Catch ex As Exception
             If Not Zamkniete Then
-                Loguj("BŁĄD podczas kompilacji: " & OpisBledu.Z(ex), Color.Red)
+                Loguj("BŁĄD podczas kompilacji: " & OpisBledu.Z(ex), StylOkien.BladTekst)
                 MessageBox.Show($"Wystąpił błąd podczas tworzenia {nazwaFormatu}:" & vbCrLf & OpisBledu.Z(ex), "Błąd kompilacji", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End If
         Finally

@@ -73,12 +73,12 @@ Public Class FormProfilNmt
                 k = Korytarz.WczytajTrase(plik)
             End If
             If Not k.Poprawny Then
-                Opis("Plik nie zawiera śladu, trasy ani linii (GPX: trk, rte, wpt; KML: LineString, gx:Track; GPKG: warstwa linii).", Color.Red)
+                Opis("Plik nie zawiera śladu, trasy ani linii (GPX: trk, rte, wpt; KML: LineString, gx:Track; GPKG: warstwa linii).", StylOkien.BladTekst)
                 Exit Sub
             End If
             UstawTrase(k)
         Catch ex As Exception
-            Opis("Nie udało się odczytać trasy: " & OpisBledu.Z(ex), Color.Red)
+            Opis("Nie udało się odczytać trasy: " & OpisBledu.Z(ex), StylOkien.BladTekst)
         End Try
     End Sub
 
@@ -143,7 +143,7 @@ Public Class FormProfilNmt
             _statystyki = ProfilNmt.ObliczStatystyki(punkty, h, poczatki)
             btnZapiszGpx.Enabled = _statystyki.MaDane
             Dim pokrycie = _statystyki.OpisPokrycia()
-            If pokrycie IsNot Nothing Then Opis(pokrycie, If(_statystyki.MaDane, Color.DarkOrange, Color.Red))
+            If pokrycie IsNot Nothing Then Opis(pokrycie, If(_statystyki.MaDane, StylOkien.OstrzezenieTekst, StylOkien.BladTekst))
             picProfil.Invalidate()
         Catch ex As OperationCanceledException
             ' Anulowano
