@@ -27,7 +27,7 @@ Zapis pobranej mapy w formatach dla odbiorników GPS i aplikacji mobilnych, kafe
 2. Naciśnij <kbd>Ctrl</kbd>+<kbd>E</kbd> (lub kliknij przycisk **Eksportuj pobraną mapę…**). Okno otworzy się z automatycznie wczytaną sesją.
 3. Wybierz format docelowy (zob. [Wybór formatu](formaty/)).
 4. Kliknij **Eksportuj**.
-5. Po zakończeniu kliknij **Wyślij na telefon...** (dla kodów QR przez Wi-Fi albo wysyłki na Garmina przez USB). Pliki dla Garmina skopiujesz też przez *Eksport > Kopiuj mapę na Garmina (USB)…*.
+5. Po zakończeniu kliknij **Wyślij na telefon…** (dla kodów QR przez Wi-Fi albo wysyłki na Garmina przez USB). Pliki dla Garmina skopiujesz też przez *Eksport > Kopiuj mapę na Garmina (USB)…*.
 
 ![Okno eksportu mapy z ponumerowanymi sekcjami]({{ '/pomoc/obrazy/10-eksport-mapy.png' | relative_url }}){: loading="lazy" width="529" height="874"}
 
@@ -36,11 +36,11 @@ Zapis pobranej mapy w formatach dla odbiorników GPS i aplikacji mobilnych, kafe
 | Nr | Sekcja okna | Opis |
 |---|---|---|
 | **1** | *Folder sesji* | folder eksportowanej sesji (`conf.txt`) oraz zestawienie: liczba segmentów, rozdzielczość piksela, układ, opis mapy i data pobrania |
-| **2** | *Format* | wybór formatu: **Garmin BirdsEye (JNX)**, **KMZ dla Garmin** (z automatycznym podziałem na tomy), uniwersalny **KMZ**, **MBTiles** (i przycisk **Wieloskalowy...**), **GeoPackage (.gpkg)**, **SQLiteDB**, **OruxMaps**, **Arkusz** (scalanie z opcjami kalibracji, piramid w GeoTIFF oraz pojedynczego arkusza **GeoPDF**) oraz **TrekBuddy / Locus Map (.tar)** |
+| **2** | *Format* | wybór formatu: **Garmin BirdsEye (JNX)**, **KMZ dla Garmin** (z automatycznym podziałem na tomy), uniwersalny **KMZ**, **MBTiles** (i przycisk **Wieloskalowy…**), **GeoPackage (.gpkg)**, **SQLiteDB**, **OruxMaps**, **Arkusz** (scalanie z opcjami kalibracji, piramid w GeoTIFF oraz pojedynczego arkusza **GeoPDF**) oraz **TrekBuddy / Locus Map (.tar)** |
 | **3** | *Kafle Web Mercator* | zakres poziomów powiększenia (zoom min–max) oraz opcja przezroczystych kafli PNG (przy formacie *Arkusz* tutaj pojawiają się *Opcje arkusza*: siatka km i ślad GPX/KML) |
 | **4** | *Warstwy, przezroczystość i korekta obrazu* | nakładka, zamiana białego tła na przezroczyste, łączenie z warstwami innych sesji oraz korekta obrazu (m.in. filtr MIP dla ekranów Garmin) |
 | **5** | *Rozmiar pliku* i *Jakość JPEG* | dynamiczne szacowanie wagi pliku w MB, dopasowanie poziomu do zadanego limitu oraz suwak jakości kompresji JPEG |
-| **6** | Plan eksportu i przyciski | podsumowanie liczby generowanych kafelków, przycisk **Pomoc** (<kbd>F1</kbd>), **Eksportuj**, a po zakończeniu: **Pokaż w folderze** i **Wyślij na telefon...** |
+| **6** | Plan eksportu i przyciski | podsumowanie liczby generowanych kafelków, przycisk **Pomoc** (<kbd>F1</kbd>), **Eksportuj**, a po zakończeniu: **Pokaż w folderze** i **Wyślij na telefon…** |
 
 ---
 
@@ -50,8 +50,8 @@ Zapis pobranej mapy w formatach dla odbiorników GPS i aplikacji mobilnych, kafe
 * **Nakładki wektorowe:** przycisk **Nakładki wektorowe…** pozwala wypalić na mapie własne pliki GPX, KML, KMZ, GeoJSON, GeoPackage i krótkie notatki (zob. [Nakładki wektorowe](nakladki-wektorowe/)).
 * **Podgląd pliku MBTiles offline:** po zapisie bazy `.mbtiles` (albo z menu *Eksport > Podgląd pliku MBTiles…*) możesz obejrzeć wygenerowane kafle bez internetu.
 
-* **Bezpośredni transfer Wi-Fi z kodem QR:** po wygenerowaniu mapy przycisk **Wyślij na telefon...** uruchamia lokalny serwer i wyświetla kod QR. Skieruj aparat smartfona na ekran, aby pobrać mapę do telefonu bez kabla USB i bez wysyłania plików do chmury.
-* **Wykrywanie odbiorników Garmin przez USB:** dla wyeksportowanych plików `.jnx` i `.kmz` przycisk **Wyślij na telefon...** (oraz polecenie *Eksport > Kopiuj mapę na Garmina (USB)…*) wykrywa podłączony odbiornik w trybie pamięci masowej USB i kopiuje plik do odpowiedniego folderu (`Garmin/CustomMaps` lub `Garmin/BirdsEye`).
+* **Bezpośredni transfer Wi-Fi z kodem QR:** po wygenerowaniu mapy przycisk **Wyślij na telefon…** uruchamia lokalny serwer i wyświetla kod QR. Skieruj aparat smartfona na ekran, aby pobrać mapę do telefonu bez kabla USB i bez wysyłania plików do chmury.
+* **Wykrywanie odbiorników Garmin przez USB:** dla wyeksportowanych plików `.jnx` i `.kmz` przycisk **Wyślij na telefon…** (oraz polecenie *Eksport > Kopiuj mapę na Garmina (USB)…*) wykrywa podłączony odbiornik w trybie pamięci masowej USB i kopiuje plik do odpowiedniego folderu (`Garmin/CustomMaps` lub `Garmin/BirdsEye`).
 * **Format OGC GeoPackage (.gpkg):** standard otwartej bazy danych kafelków Web Mercator (EPSG:3857), obsługiwany bezpośrednio przez aplikacje mobilne GIS (QField, Mergin Maps) oraz turystyczne (Locus Map, OruxMaps, QGIS).
 * **Kafelkowany GeoTIFF z piramidami (Cloud-Optimized GeoTIFF):** po wybraniu *Arkusz > GeoTIFF* i zaznaczeniu *piramidy w GeoTIFF* powstaje plik z kafelkowaniem 256×256 i wewnętrznym łańcuchem pomniejszeń (IFD reduced overviews), który w QGIS, ArcGIS czy Avenza Maps otwiera się bez wczytywania całego obrazu do RAM.
 * **Automatyczny podział KMZ na tomy:** przy eksporcie map przekraczających limit 100 kafli odbiornika Garmin program dzieli wynik na tomy (`_garmin_tom01_z_03.kmz`, `_garmin_tom02_z_03.kmz` itd.) bez obniżania rozdzielczości.
@@ -69,7 +69,7 @@ Zapis pobranej mapy w formatach dla odbiorników GPS i aplikacji mobilnych, kafe
 
 ## Pliki wynikowe
 
-Domyślna nazwa pliku wynikowego (pole **Plik wynikowy** z przyciskiem **Zmień...**) pochodzi z nazwy folderu sesji (np. dla folderu `sesja_ortofotomapa_2026-11-25_101233`), dzięki czemu mapy zapisywane są od razu w folderze bieżącej sesji pod czytelnymi nazwami:
+Domyślna nazwa pliku wynikowego (pole **Plik wynikowy** z przyciskiem **Zmień…**) pochodzi z nazwy folderu sesji (np. dla folderu `sesja_ortofotomapa_2026-11-25_101233`), dzięki czemu mapy zapisywane są od razu w folderze bieżącej sesji pod czytelnymi nazwami:
 
 | Format | Przykładowa nazwa pliku |
 |---|---|
@@ -83,7 +83,7 @@ Domyślna nazwa pliku wynikowego (pole **Plik wynikowy** z przyciskiem **Zmień.
 | Arkusz GeoTIFF | `_scalone_segmenty_10x8.tif` |
 | Paczka TrekBuddy | `ortofotomapa_2026-11-25_101233_trekbuddy.tar` |
 
-W polu **Plik wynikowy** możesz przed eksportem wpisać własną nazwę lub wskazać inną lokalizację przyciskiem **Zmień...**.
+W polu **Plik wynikowy** możesz przed eksportem wpisać własną nazwę lub wskazać inną lokalizację przyciskiem **Zmień…**.
 
 ---
 

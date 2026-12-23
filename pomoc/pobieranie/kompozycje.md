@@ -36,7 +36,7 @@ Gdy wszystkie warstwy pochodzą z tego samego serwera WMS i mają krycie 100%, �
 
 ## Tryby nakładania i dobór krycia
 
-Do dokładnego zestrojenia kompozycji służy okno **Mikser warstw**, otwierane przyciskiem **Mikser…** w nagłówku karty *Wybrane warstwy* (albo kliknięciem próbki podglądu). Znajdziesz w nim suwaki krycia dla każdej warstwy, wybór trybu mieszania, przyciski **➕ Dodaj warstwę...** oraz **⚡ Ułóż automatycznie**, podgląd na żywo na rzeczywistej próbce terenu (300 × 300 px) z lupą rastrową (`-`, `1:1`, `+` lub kółko myszy), przycisk *Korekta obrazu...* oraz podręczną instrukcję (przycisk **Pomoc** i klawisz <kbd>F1</kbd>).
+Do dokładnego zestrojenia kompozycji służy okno **Mikser warstw**, otwierane przyciskiem **Mikser…** w nagłówku karty *Wybrane warstwy* (albo kliknięciem próbki podglądu). Znajdziesz w nim suwaki krycia dla każdej warstwy, wybór trybu mieszania, przyciski **➕ Dodaj warstwę…** oraz **⚡ Ułóż automatycznie**, podgląd na żywo na rzeczywistej próbce terenu (300 × 300 px) z lupą rastrową (`-`, `1:1`, `+` lub kółko myszy), przycisk *Korekta obrazu…* oraz podręczną instrukcję (przycisk **Pomoc** i klawisz <kbd>F1</kbd>).
 
 Jeśli wolisz układać i sprawdzać warstwy na dużym ekranie przed dodaniem ich do programu, skorzystaj z przeglądarkowego [Miksera warstw w Galerii online](../../galeria-i-mikser/). Gotową kanapkę prześlesz jednym kliknięciem do MapoTero albo zapiszesz jako plik `.mapotero`, który wczytasz przeciągając go na okno programu.
 
@@ -135,7 +135,7 @@ Działki ewidencyjne i numery działek są udostępniane przez serwer KIEG w pos
 1. **Dobór piksela siatki:** Program po wybraniu kilku warstw automatycznie ustawia najmniejszy zalecany piksel spośród nich. Łącząc ortofotomapę (0,25 m) z cieniowaniem NMT (1 m), program przyjmie 0,25 m. Cieniowanie zostanie gładko przeskalowane, a zdjęcie lotnicze zachowa maksymalną ostrość.
 2. **Kolejność w kanapce:** Podkład powinien znajdować się na samym dole listy. Jeśli przez pomyłkę dodasz nieprzezroczystą mapę na górę, zasłoni warstwy leżące pod nią. Przeciągnij ją wtedy w dół myszą, użyj skrótu <kbd>Ctrl</kbd>+<kbd>↓</kbd> albo kliknij prawym przyciskiem myszy i wybierz *Przesuń niżej*.
 3. **Format segmentów przy nakładkach:** Jeśli przygotowujesz mapę, która ma służyć jako przezroczysta warstwa w telefonie (np. same granice działek nad mapą wektorową w Locus Map lub OsmAnd), w oknie *Ustawienia* wybierz format **PNG** z opcją *przezroczyste tło*. Format JPEG nie obsługuje przezroczystości i zamieni puste tło na białe.
-4. **Zapis sesji:** Każdą udaną kompozycję warto zapisać poleceniem *Sesja pobierania > Zapisz sesję w folderze...*. Plik sesji zapamiętuje wszystkie wybrane warstwy wraz z ich kolejnością i wartościami krycia.
+4. **Zapis sesji:** Każdą udaną kompozycję warto zapisać poleceniem *Sesja pobierania > Zapisz sesję w folderze…*. Plik sesji zapamiętuje wszystkie wybrane warstwy wraz z ich kolejnością i wartościami krycia.
 
 ---
 

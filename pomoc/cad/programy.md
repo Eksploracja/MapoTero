@@ -66,7 +66,7 @@ W ZWCAD (oraz GstarCAD / progeCAD):
 
 Gdy obszar jest duży i w folderze znajduje się ponad kilkaset segmentów (program ostrzega powyżej **1000 rastrów**, a twardy limit eksportu wynosi **10 000**):
 
-1. W oknie *Eksport do CAD* w grupie *Rastry wstawiane do rysunku* kliknij przycisk **Scal segmenty...** (otworzy się okno *Eksport mapy* z formatem *Arkusz*).
+1. W oknie *Eksport do CAD* w grupie *Rastry wstawiane do rysunku* kliknij przycisk **Utwórz arkusz…** (otworzy się okno *Eksport mapy* z formatem *Arkusz*).
 2. Obok formatu *Arkusz* wybierz **GeoTIFF (bezstratny)** albo **JPEG**, zaznacz *world file i .prj* i kliknij **Eksportuj**, a potem zamknij okno eksportu.
 3. Po powrocie do okna eksportu CAD program automatycznie wybierze opcję **scalony arkusz** ze wskazaniem powstałego pliku.
 

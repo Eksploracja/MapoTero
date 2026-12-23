@@ -89,7 +89,7 @@ Pozwala to sprawdzić aktualność kafli przy ponownym pobieraniu bez przesyłan
 
 ## szablony_wlasne.json
 
-Plik przechowuje szablony użytkownika utworzone w Szybkim kreatorze mapy poleceniem *Zapisz jako szablon...*.
+Plik przechowuje szablony użytkownika utworzone w Szybkim kreatorze mapy poleceniem *Zapisz jako szablon…*.
 Zapisywany jest w formacie JSON (UTF-8 bez BOM) w katalogu programu lub w `%LocalAppData%\MapoTero\szablony_wlasne.json`.
 Zawiera listę własnych kompozycji wraz z nazwami warstw, stopniami krycia, trybami mieszania, profilami korekcji rastrowej
 oraz kompletnym planem stopni dla map wieloskalowych. Usunięcie szablonu przyciskiem *Usuń szablon* aktualizuje ten plik.
@@ -99,7 +99,7 @@ oraz kompletnym planem stopni dla map wieloskalowych. Usunięcie szablonu przyci
 ## Przepisy kompozycji (.mapotero)
 
 Pliki `.mapotero` (oraz kompatybilne `.json` z formatem `mapotero-zestaw` w wersji 1 oraz 2) służą do zapisywania i udostępniania gotowych kanapek warstw utworzonych w [Mikserze warstw](../galeria-i-mikser/) lub skopiowanych z listy *Wybrane warstwy* w programie.
-Przechowują listę warstw z nazwami zbiorów, stopniem krycia, trybem mieszania oraz opcjonalnym obszarem zasięgu; przepisy w wersji 2 mogą dodatkowo zawierać tablicę `skale` dla map wieloskalowych. Taki plik możesz wczytać przez menu kontekstowe listy *Wybrane warstwy* (*Wczytaj zestaw warstw z pliku...*) albo przeciągając go myszą na okno programu.
+Przechowują listę warstw z nazwami zbiorów, stopniem krycia, trybem mieszania oraz opcjonalnym obszarem zasięgu; przepisy w wersji 2 mogą dodatkowo zawierać tablicę `skale` dla map wieloskalowych. Taki plik możesz wczytać przez menu kontekstowe listy *Wybrane warstwy* (*Wczytaj zestaw warstw z pliku…*) albo przeciągając go myszą na okno programu.
 
 ---
 

@@ -12,7 +12,7 @@ Kreator pobiera opis usługi (`GetCapabilities`, `TileJSON`, `tilemapresource.xm
 próbkę obrazu i zapisuje nowy zbiór map na liście programu.
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** przycisk **+ Serwer…** w nagłówku karty *Katalog warstw* (prawy panel) lub menu *Narzędzia > Dodaj nowy serwer WMS / WMTS...*  
+**Gdzie w programie:** przycisk **+ Serwer…** w nagłówku karty *Katalog warstw* (prawy panel) lub menu *Narzędzia > Dodaj nowy serwer WMS / WMTS…*  
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -108,7 +108,7 @@ Dla usług **XYZ / TMS** pojawiają się dodatkowe pola:
 
 ## Sprawdzenie warstwy
 
-Przycisk **Sprawdź warstwę...** pobiera na próbę pojedynczy kafelek `256 × 256 px` (z okolicy aktualnego środka mapy
+Przycisk **Sprawdź warstwę…** pobiera na próbę pojedynczy kafelek `256 × 256 px` (z okolicy aktualnego środka mapy
 w oknie głównym) i wyświetla go w ramce *Podgląd próbki*. To najszybszy sposób, aby upewnić się przed zapisem, że serwer działa i rysuje treść.
 
 Przycisk **Pomoc** w prawym dolnym rogu okna (oraz klawisz <kbd>F1</kbd>) otwiera podręczną pomoc ze skrótem informacji o dodawaniu serwerów i odnośnikiem do tego rozdziału.

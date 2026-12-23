@@ -98,12 +98,12 @@ Pobrane segmenty możesz od razu wyeksportować i przesłać do wybranej aplikac
 ### Wariant A: Mapa do telefonu (MBTiles lub GeoPackage) z transferem przez Wi-Fi
 1. Kliknij przycisk **Eksportuj pobraną mapę…** w karcie *Stan sesji* (lub wciśnij <kbd>Ctrl</kbd>+<kbd>E</kbd>).
 2. W oknie *Eksport mapy* w sekcji formatów wybierz **MBTiles** (dla Locus Map, OsmAnd, OruxMaps) lub **GeoPackage (.gpkg)** (dla QField, Locus Map, QGIS).
-3. Kliknij **Eksportuj**. Po wygenerowaniu pliku kliknij przycisk **Wyślij na telefon...**.
+3. Kliknij **Eksportuj**. Po wygenerowaniu pliku kliknij przycisk **Wyślij na telefon…**.
 4. Na ekranie pojawi się kod QR wygenerowany przez wbudowany serwer Wi-Fi. Zeskanuj go aparatem smartfona, aby bezpośrednio pobrać mapę do pamięci telefonu bez kabla USB i bez chmury.
 
 ### Wariant B: Kopia do odbiornika Garmin (KMZ lub JNX)
 1. W oknie *Eksport mapy* wybierz **KMZ (Garmin Custom Maps)** lub wielopoziomowy **JNX (Garmin BirdsEye)**.
-2. Po wygenerowaniu pliku kliknij **Wyślij na telefon...** (dla `.jnx` od razu uruchamia kopiowanie na Garmina, a dla `.kmz` wykrywa podłączony odbiornik USB) albo wybierz z menu *Eksport > Kopiuj mapę na Garmina (USB)…*, żeby zapisać plik w folderze `Garmin/CustomMaps` lub `Garmin/BirdsEye`.
+2. Po wygenerowaniu pliku kliknij **Wyślij na telefon…** (dla `.jnx` od razu uruchamia kopiowanie na Garmina, a dla `.kmz` wykrywa podłączony odbiornik USB) albo wybierz z menu *Eksport > Kopiuj mapę na Garmina (USB)…*, żeby zapisać plik w folderze `Garmin/CustomMaps` lub `Garmin/BirdsEye`.
 
 ### Wariant C: Kafelkowany arkusz do programu GIS (GeoTIFF)
 1. W oknie *Eksport mapy* wybierz format **Arkusz**, a obok format **GeoTIFF (bezstratny)** lub **GeoTIFF (kompresja JPEG)** (opcjonalnie z zaznaczonym polem *piramidy w GeoTIFF*).

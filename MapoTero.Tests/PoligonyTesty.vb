@@ -8,6 +8,16 @@ Imports Xunit
 
     Public Class PoligonyTesty
 
+        <Theory>
+        <InlineData(RodzinaUkladuPoligonu.Wgs84, "WGS 84 (EPSG:4326)")>
+        <InlineData(RodzinaUkladuPoligonu.WebMercator, "Web Mercator (EPSG:3857)")>
+        <InlineData(RodzinaUkladuPoligonu.Pl1992, "PL-1992 (EPSG:2180)")>
+        <InlineData(RodzinaUkladuPoligonu.Pl2000Strefa7, "PL-2000 strefa 7 (EPSG:2178)")>
+        <InlineData(RodzinaUkladuPoligonu.Utm34N, "UTM 34N (EPSG:32634)")>
+        Public Sub NazwaRodzinyUkladu_JestCzytelnaIZawieraEpsg(rodzina As RodzinaUkladuPoligonu, oczekiwana As String)
+            Assert.Equal(oczekiwana, NazwyRodzinUkladow.NazwaRodzinyUkladu(rodzina))
+        End Sub
+
         <Fact>
         Public Sub Pierscien_ZamykaNiezamknietyPierscien()
             Dim punkty As Punkt2D() = {

@@ -47,12 +47,12 @@ Możesz także dodać sesję pobraną w trybie TrekBuddy. Ponowne dodanie folder
 
 ## Pobrane sesje mapowe i zakresy powiększeń
 
-1. Kliknij **Dodaj folder sesji...** i wskaż folder pobranej sesji (możesz też wskazać nadrzędny folder `download`,
+1. Kliknij **Dodaj folder sesji…** i wskaż folder pobranej sesji (możesz też wskazać nadrzędny folder `download`,
    z którego program sam wykryje wszystkie podfoldery sesji, albo przeciągnąć foldery myszą wprost do listy).
 2. Program odczyta `conf.txt` każdej warstwy i podpowie wartości w kolumnach **Powiększenie od** i **Powiększenie do**.
 
 {: .informacja }
-**Tryb otwierany z Szybkiego kreatora mapy:** gdy uruchomisz to okno z kroku 4 kreatora (przycisk *Zakresy powiększeń i warstwy...*), okno otwiera się pod tytułem **Podgląd kafli i dopasowanie warstw kreatora**, sekcja zapisu pliku jest ukryta, a na dole pojawiają się przyciski **✓ Zastosuj i wróć do kreatora** oraz **Anuluj**. Ustawione zakresy zoom, krycie i tryby mieszania wracają bezpośrednio do kreatora przed pobraniem mapy.
+**Tryb otwierany z Szybkiego kreatora mapy:** gdy uruchomisz to okno z kroku 4 kreatora (przycisk *Zakresy powiększeń i warstwy…*), okno otwiera się pod tytułem **Podgląd kafli i dopasowanie warstw kreatora**, sekcja zapisu pliku jest ukryta, a na dole pojawiają się przyciski **✓ Zastosuj i wróć do kreatora** oraz **Anuluj**. Ustawione zakresy zoom, krycie i tryby mieszania wracają bezpośrednio do kreatora przed pobraniem mapy.
 
 {: .uwaga }
 Kolejność w tym kreatorze działa jak w programach GIS (QGIS, Photoshop): **góra tabeli = wierzch mapy**, a **dół tabeli = podkład**.
@@ -97,7 +97,7 @@ Po prawej stronie okna znajduje się panel **Symulacja i podgląd zoomu**:
 * **Format pliku:**
   * **MBTiles (`.mbtiles`):** klasyczna baza kafelkowa dla Locus Map, OsmAnd, OruxMaps, Guru Maps,
   * **OGC GeoPackage (`.gpkg`):** otwarta baza kafelkowa OGC, standard dla programów mobilnego GIS (QField, Mergin Maps, SW Maps) i QGIS.
-* **Plik wynikowy** (domyślnie `mapa_wielowarstwowa_RRRRMMDD_GGMM.mbtiles` lub `.gpkg` w `download\`) oraz przyciski **Wybierz...** i **Pokaż w folderze**.
+* **Plik wynikowy** (domyślnie `mapa_wielowarstwowa_RRRRMMDD_GGMM.mbtiles` lub `.gpkg` w `download\`) oraz przyciski **Wybierz…** i **Pokaż w folderze**.
 * **Nazwa mapy:** nazwa widoczna na liście map w aplikacji mobilnej.
 * **Format kafli:**
   * *Smart Hybrid (JPG + PNG przezroczyste)* *(zalecany)*: kafle pełne zapisuje jako lekki JPEG, a kafle z przezroczystością lub na brzegach jako PNG.
@@ -107,7 +107,7 @@ Po prawej stronie okna znajduje się panel **Symulacja i podgląd zoomu**:
 * **Szybka piramida w pasmach warstw** *(domyślnie włączone)*: przyspiesza zapis nawet o ok. 70%, generując mniejsze poziomy
   przez szybkie dwukrotne zmniejszanie tam, gdzie aktywna jest ta sama warstwa.
 * **Wypełnij brakujące poziomy powiększeń przeskalowaną warstwą niższą:** zapobiega „dziurom” w zoomie, jeśli między zakresami warstw została luka.
-* **Korekta obrazu** (i przycisk **Korekta obrazu...**): poprawia kontrast, ostrość, gamma lub profil Garmin MIP na etapie zapisu gotowych kafli.
+* **Korekta obrazu** (i przycisk **Korekta obrazu…**): poprawia kontrast, ostrość, gamma lub profil Garmin MIP na etapie zapisu gotowych kafli.
 * **Przyciski zarządzania listą warstw:** **Usuń**, **Wyczyść** (usuwa wszystkie warstwy z tabeli) oraz **Rozłączne skale** (automatycznie dzieli poziomy powiększeń między dodane warstwy, żeby płynnie przełączały się bez nakładania).
 
 ---

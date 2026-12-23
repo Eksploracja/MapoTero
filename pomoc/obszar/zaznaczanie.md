@@ -47,7 +47,7 @@ Zaznaczony prostokąt jest prostokątem na mapie podglądu (w stopniach geografi
 Oprócz ręcznego zaznaczania myszą możesz szybko zlokalizować interesujący punkt w Polsce i wyznaczyć obszar pobierania za pomocą wbudowanej wyszukiwarki:
 
 * **Zintegrowane pole na górnym pasku narzędzi:** pole tekstowe *Szukaj miejsca lub działki…* z ikoną lupy pozwala natychmiast wpisać poszukiwaną nazwę miejscowości, adres, działkę (np. `działka Wieliczka 123/4` lub kod TERYT) albo wkleić współrzędne. Skrót <kbd>Ctrl</kbd>+<kbd>F</kbd> natychmiast przenosi kursor do tego pola. Podpowiedzi pojawiają się w trakcie pisania, strzałki zmieniają wybór, a <kbd>Enter</kbd> centruje mapę.
-* **Pełne okno wyszukiwarki (<kbd>Ctrl</kbd>+<kbd>D</kbd>):** menu *Narzędzia > Wyszukaj miejscowość lub działkę...* otwiera dwuzakładkowe okno wyszukiwania ze szczegółową listą wyników, buforem marginesu i automatycznym włączaniem warstw katastralnych.
+* **Pełne okno wyszukiwarki (<kbd>Ctrl</kbd>+<kbd>D</kbd>):** menu *Narzędzia > Wyszukaj miejscowość lub działkę…* otwiera dwuzakładkowe okno wyszukiwania ze szczegółową listą wyników, buforem marginesu i automatycznym włączaniem warstw katastralnych.
 
 W lewym dolnym rogu okna znajduje się przycisk **Pomoc** (oraz klawisz <kbd>F1</kbd>) z podręczną instrukcją formatów zapytań i obsługi działek.
 
@@ -86,7 +86,7 @@ Program pobierze geometrię granic działki z państwowego rejestru, wycentruje 
 
 Możesz wyznaczyć obszar pobierania na podstawie istniejącego pliku wektorowego z granicami (np. granica gminy, obrębu, nadleśnictwa, parku narodowego lub działki narysowanej w programie GIS):
 
-1. Wybierz polecenie *Sesja pobierania > Obszar pobierania z poligonu (KML, GeoJSON, GPKG)...* albo kliknij odnośnik **Zmień ▾** w karcie *Obszar pobierania* pod mapą i wybierz *Obszar z poligonu (KML, GeoJSON, GPKG)…*. Możesz też po prostu **przeciągnąć plik** `.kml`, `.geojson`, `.json` lub `.gpkg` z Eksploratora Windows na mapę (Drag & Drop).
+1. Wybierz polecenie *Sesja pobierania > Obszar pobierania z poligonu (KML, GeoJSON, GPKG)…* albo kliknij odnośnik **Zmień ▾** w karcie *Obszar pobierania* pod mapą i wybierz *Obszar z poligonu (KML, GeoJSON, GPKG)…*. Możesz też po prostu **przeciągnąć plik** `.kml`, `.geojson`, `.json` lub `.gpkg` z Eksploratora Windows na mapę (Drag & Drop).
 2. Jeśli plik **GeoPackage (.gpkg)** zawiera kilka warstw wektorowych, program wyświetli okno wyboru warstwy.
 3. Program wczyta geometrię wielokąta, wyznaczy prostokątny obszar opisany na granicach poligonu, wyświetli żółty obrys na mapie i automatycznie obliczy optymalną siatkę segmentów.
 

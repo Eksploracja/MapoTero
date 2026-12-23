@@ -45,27 +45,27 @@ Kreator prowadzi w czterech krokach od pomysłu do gotowego pliku mapy, bez ręc
    * **Mapy niemieckie do 1945:** *Messtischblatt* 1:25 000 i *Karte des Deutschen Reiches* 1:100 000,
    * **Działka i granice katastralne:** ortofotomapa z granicami i numerami działek EGiB (oraz warianty dla CAD/GIS),
    * **Moje warstwy z okna głównego:** kompozycja wybrana aktualnie w oknie głównym programu.
-   * Suwaki w panelu po prawej regulują krycie warstw (np. cieniowania i szlaków), przycisk **Mikser warstw…** otwiera pełny mikser, a przycisk **Zapisz jako szablon...** utrwala własny zestaw na liście szablonów (**Usuń szablon** go usuwa).
+   * Suwaki w panelu po prawej regulują krycie warstw (np. cieniowania i szlaków), przycisk **Mikser warstw…** otwiera pełny mikser, a przycisk **Zapisz jako szablon…** utrwala własny zestaw na liście szablonów (**Usuń szablon** go usuwa).
 4. **Zapis:** sprawdzenie szacunków i generowanie mapy:
-   * Wybierasz szczegółowość mapy, strukturę pliku (wielopoziomowa piramida powiększeń albo pojedynczy raster), nazwę mapy i folder docelowy w osobnych polach oraz opcje zaawansowane (korektę obrazu, własny zakres powiększeń, rozmiar piksela, układ CAD, podział KMZ na tomy, a dla formatów wieloskalowych przycisk **Dodaj skale...** / **Ustawienia skal...** oraz **Zakresy powiększeń i warstwy...**),
+   * Wybierasz szczegółowość mapy, strukturę pliku (wielopoziomowa piramida powiększeń albo pojedynczy raster), nazwę mapy i folder docelowy w osobnych polach oraz opcje zaawansowane (korektę obrazu, własny zakres powiększeń, rozmiar piksela, układ CAD, podział KMZ na tomy, a dla formatów wieloskalowych przycisk **Dodaj skale…** / **Ustawienia skal…** oraz **Zakresy powiększeń i warstwy…**),
    * Program szacuje liczbę segmentów, rozmiar i czas,
    * Kliknięcie **Generuj mapę** pobiera dane i zapisuje wynik z szacowanym czasem do końca, a po ukończeniu udostępnia przyciski **Pokaż w folderze** oraz **Przejdź do mapy w oknie głównym**.
 
 W kroku wyboru stylu **Wybierz w oknie…** przy stylu *Moje warstwy z okna głównego* pozwala zmienić zestaw w oknie głównym. Podczas zaznaczania tam obszaru zakończ pracę przyciskiem **Gotowe**, zanim rozpoczniesz pobieranie lub zmienisz sesję. W krokach 2–4 zamknięcie kreatora klawiszem <kbd>Esc</kbd> albo krzyżykiem wymaga potwierdzenia; <kbd>Esc</kbd> w polu wyszukiwania czyści tekst.
 
 ### Mapy wieloskalowe (Multi-Scale)
-Formaty MBTiles, GeoPackage, SQLiteDB i JNX mogą być tworzone jako **mapy wieloskalowe** – gotowe plany skal mają szablony turystyczne i historyczne, a do każdego stylu jednoskalowego możesz dodać własne skale przyciskiem **Dodaj skale...** (w kroku 4 zmienia on napis na **Ustawienia skal...** lub **Ustawienia skal (własne)**):
+Formaty MBTiles, GeoPackage, SQLiteDB i JNX mogą być tworzone jako **mapy wieloskalowe** – gotowe plany skal mają szablony turystyczne i historyczne, a do każdego stylu jednoskalowego możesz dodać własne skale przyciskiem **Dodaj skale…** (w kroku 4 zmienia on napis na **Ustawienia skal…** lub **Ustawienia skal (własne)**):
 * Przy dużym zbliżeniu widoczna jest mapa szczegółowa 1:10 000,
 * W miarę oddalania widok płynnie przełącza się na mapy 1:25 000, 1:50 000, 1:100 000 aż po mapę przeglądową, bez zlewających się napisów.
-* Okno **Ustawienia skal mapy wieloskalowej** wyświetla tabelę poziomów z kolumnami *Użyj*, *Skala źródłowa*, *Piksel [m]*, *Powiększenie od*, *Powiększenie do* i *Wł. warstwy* oraz przyciski **Dodaj skalę**, **Usuń skalę**, **Edytuj warstwy skali...** i **Dobierz automatycznie**.
+* Okno **Ustawienia skal mapy wieloskalowej** wyświetla tabelę poziomów z kolumnami *Użyj*, *Skala źródłowa*, *Piksel [m]*, *Powiększenie od*, *Powiększenie do* i *Wł. warstwy* oraz przyciski **Dodaj skalę**, **Usuń skalę**, **Edytuj warstwy skali…** i **Dobierz automatycznie**.
 * **Dodaj skalę** zachowuje ręcznie ustawione zakresy powiększeń; **Dobierz automatycznie** pyta przed ich zastąpieniem.
-* Przycisk **Zakresy powiększeń i warstwy...** w kroku 4 otwiera okno *Podgląd kafli i dopasowanie warstw kreatora*, w którym sprawdzisz gotowe kafle na różnych poziomach zoom oraz zmienisz krycie i tryby mieszania przed pobraniem.
+* Przycisk **Zakresy powiększeń i warstwy…** w kroku 4 otwiera okno *Podgląd kafli i dopasowanie warstw kreatora*, w którym sprawdzisz gotowe kafle na różnych poziomach zoom oraz zmienisz krycie i tryby mieszania przed pobraniem.
 
 ---
 
 ## Wyszukiwarka miejscowości, adresów i działek ULDK
 
-**Gdzie:** menu *Narzędzia > Wyszukaj miejscowość lub działkę...*, skróty **Ctrl+F** (miejscowość/adres) i **Ctrl+D** (działka) lub pole wyszukiwania na pasku nad mapą.
+**Gdzie:** menu *Narzędzia > Wyszukaj miejscowość lub działkę…*, skróty **Ctrl+F** (miejscowość/adres) i **Ctrl+D** (działka) lub pole wyszukiwania na pasku nad mapą.
 
 ![Wyszukiwarka miejscowości i działek katastralnych ULDK]({{ '/pomoc/obrazy/16-szukaj-dzialki.png' | relative_url }}){: loading="lazy" width="562" height="454"}
 
@@ -77,7 +77,7 @@ Wyszukiwarka pozwala szybko ustawić mapę i siatkę pobierania na miejscowości
 
 ## Przesyłanie mapy na telefon przez Wi-Fi i kod QR
 
-**Gdzie:** menu *Eksport > Prześlij mapę na telefon (Wi-Fi)…* oraz przycisk **Wyślij na telefon...** w oknie eksportu mapy.
+**Gdzie:** menu *Eksport > Prześlij mapę na telefon (Wi-Fi)…* oraz przycisk **Wyślij na telefon…** w oknie eksportu mapy.
 
 ![Bezpośredni transfer mapy na telefon przez sieć Wi-Fi i kod QR]({{ '/pomoc/obrazy/16-wyslij-telefon.png' | relative_url }}){: loading="lazy" width="462" height="557"}
 
@@ -132,22 +132,22 @@ Aby zapisać kafelkowany plik GeoTIFF z wewnętrznymi piramidami powiększeń (C
 
 ## Profil wysokościowy trasy
 
-**Gdzie:** menu *Narzędzia > Profil wysokościowy trasy (GPX, KML)...*
+**Gdzie:** menu *Narzędzia > Profil wysokościowy trasy (GPX, KML)…*
 
 ![Profil wysokościowy trasy z NMT LIDAR]({{ '/pomoc/obrazy/16-profil-nmt.png' | relative_url }}){: loading="lazy" width="562" height="405"}
 
 *Rysunek 6. Profil wysokościowy trasy ze skaningu laserowego NMT LIDAR GUGiK.*
 
-1. Przyciskiem **Wybierz...** wskaż plik trasy wycieczki (GPX, KML, KMZ lub warstwę liniową wektora GeoPackage `.gpkg`).
+1. Przyciskiem **Wybierz…** wskaż plik trasy wycieczki (GPX, KML, KMZ lub warstwę liniową wektora GeoPackage `.gpkg`).
 2. Kliknij **Pobierz wysokości z NMT**. Program łączy się z państwową usługą wysokościową NMT GUGiK (lotniczy skaning laserowy LIDAR) i pobiera rzeczywiste rzędne terenu dla każdego punktu trasy (dla obszaru Polski).
 3. Wykres prezentuje profil podłużny terenu wraz z kluczowymi statystykami: wysokością minimalną i maksymalną, dystansem oraz sumą podejść i zejść.
-4. Przycisk **Zapisz GPX z wysokościami...** tworzy plik GPX ze znacznikami `<ele>`. Jeśli brak danych NMT dla wszystkich punktów, zapis jest niedostępny; przy częściowym pokryciu program podaje liczbę punktów z wysokościami. Przerwy między odcinkami śladu GPX są zaznaczone na wykresie, a dystans i przewyższenia liczone w obrębie odcinków.
+4. Przycisk **Zapisz GPX z wysokościami…** tworzy plik GPX ze znacznikami `<ele>`. Jeśli brak danych NMT dla wszystkich punktów, zapis jest niedostępny; przy częściowym pokryciu program podaje liczbę punktów z wysokościami. Przerwy między odcinkami śladu GPX są zaznaczone na wykresie, a dystans i przewyższenia liczone w obrębie odcinków.
 
 ---
 
 ## Korekta obrazów w folderze
 
-**Gdzie:** menu *Narzędzia > Korekta obrazów w folderze...* albo przycisk w oknie [Eksport do CAD](../cad/).
+**Gdzie:** menu *Narzędzia > Korekta obrazów w folderze…* albo przycisk w oknie [Eksport do CAD](../cad/).
 
 ![Korekta i optymalizacja obrazów w folderze]({{ '/pomoc/obrazy/16-korekta-folderu.png' | relative_url }}){: loading="lazy" width="552" height="360"}
 
@@ -155,7 +155,7 @@ Aby zapisać kafelkowany plik GeoTIFF z wewnętrznymi piramidami powiększeń (C
 
 Narzędzie przetwarza wsadowo wszystkie pliki rastrowe (PNG, JPEG, TIFF) znajdujące się w wybranym folderze:
 1. Wskaż folder źródłowy oraz docelowy (domyślnie podkatalog `korekta`),
-2. Przyciskiem **Korekta obrazu...** wybierz dedykowany profil:
+2. Przyciskiem **Korekta obrazu…** wybierz dedykowany profil:
    * **Garmin MIP**: optymalizacja kontrastu i nasycenia pod ekrany transrefleksyjne,
    * **Wyostrzenie krawędzi**: filtr splotowy Laplaciana 3×3 podkreślający drogi, poziomice i napisy,
    * **Stare mapy i skany**: redukcja zażółceń papieru i podbicie czytelności tuszu,
@@ -179,7 +179,7 @@ Ekrany transrefleksyjne Garmin Memory-In-Pixel (seria Fenix, Epix, Forerunner, E
 
 ## Kopiowanie mapy do odbiornika Garmin (USB)
 
-**Gdzie:** menu *Eksport > Kopiuj mapę na Garmina (USB)…* oraz przycisk **Wyślij na telefon...** w oknie eksportu po wygenerowaniu `.jnx` lub `.kmz`.
+**Gdzie:** menu *Eksport > Kopiuj mapę na Garmina (USB)…* oraz przycisk **Wyślij na telefon…** w oknie eksportu po wygenerowaniu `.jnx` lub `.kmz`.
 
 Automatycznie skanuje podłączone do komputera napędy wymienne, wykrywa odbiorniki turystyczne Garmin pracujące w trybie pamięci masowej USB (oraz karty microSD) i jednym kliknięciem kopiuje wygenerowany plik `.kmz` lub `.jnx` bezpośrednio do właściwego folderu systemowego:
 * pliki KMZ trafiają automatycznie do `Garmin/CustomMaps`,

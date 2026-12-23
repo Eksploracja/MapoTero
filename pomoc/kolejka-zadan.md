@@ -42,7 +42,7 @@ Kolejka uruchamia zadania jedno po drugim, sprawdzając wolne miejsce na dysku i
 | **Edytuj…** (pod listą) | zmienia nazwę lub lokalizację zaznaczonego zadania; to samo robi dwuklik na liście |
 | **Wyżej**, **Niżej** | zmienia kolejność wykonywania |
 | **Wznów / ponów** | wznawia wstrzymane zadanie albo ponawia zadanie z błędem |
-| **Usuń z listy** | usuwa zadanie z kolejki; klawisz `Delete` robi to samo po potwierdzeniu |
+| **Usuń z listy** | usuwa zadanie z kolejki po potwierdzeniu; tak samo działa klawisz `Delete` |
 | **Raport** | otwiera podsumowanie wykonania zadań z przyciskami **Kopiuj raport** i **Ponów nieudane** |
 
 Menu kontekstowe wiersza (prawy przycisk myszy) zawiera polecenia *Zmień nazwę lub lokalizację…*, *Przesuń wyżej*, *Przesuń niżej*, *Wznów / Ponów*, *Powiel zadanie*, *Anuluj zadanie*, *Otwórz folder sesji*, *Pokaż folder wyniku* oraz *Usuń z listy*.

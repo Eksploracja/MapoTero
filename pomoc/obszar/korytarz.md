@@ -12,7 +12,7 @@ Zamiast całego prostokąta program pobiera tylko segmenty leżące w pasie wzd�
 krętej to wielokrotnie mniej danych.
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** menu *Sesja pobierania > Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)...*, odnośnik **Zmień ▾** w karcie *Obszar pobierania* pod mapą albo przeciągnięcie pliku trasy na mapę (Drag & Drop)  
+**Gdzie w programie:** menu *Sesja pobierania > Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)…*, odnośnik **Zmień ▾** w karcie *Obszar pobierania* pod mapą albo przeciągnięcie pliku trasy na mapę (Drag & Drop)  
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -25,8 +25,8 @@ krętej to wielokrotnie mniej danych.
 ## Najkrótsza droga
 
 1. Ustaw zbiór map, warstwę, bok segmentu i piksel.
-2. Wybierz *Sesja pobierania > Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)...* albo przeciągnij plik trasy z Eksploratora Windows na okno programu lub mapę (Drag &amp; Drop).
-3. Kliknij **Wybierz...** i wskaż plik trasy (jeśli nie przeciągnięto go myszą).
+2. Wybierz *Sesja pobierania > Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)…* albo przeciągnij plik trasy z Eksploratora Windows na okno programu lub mapę (Drag &amp; Drop).
+3. Kliknij **Wybierz…** i wskaż plik trasy (jeśli nie przeciągnięto go myszą).
 4. Ustaw *Szerokość pasa po każdej stronie trasy [m]* i kliknij **OK**.
 5. Sprawdź na mapie przebieg trasy (czerwona linia) oraz siatkę segmentów (kolor niebieski). W oknie zobaczysz liczbę wyznaczonych segmentów i oszczędność danych.
 6. Kliknij **Pobierz segmenty**.
@@ -56,7 +56,7 @@ Takie pliki generują serwisy i aplikacje turystyczne (np. Mapy.com, Komoot, Loc
 
 | Pole | Opis |
 |---|---|
-| *Plik trasy (GPX, KML, KMZ, GPKG)* | przycisk **Wybierz...** wskazuje plik |
+| *Plik trasy (GPX, KML, KMZ, GPKG)* | przycisk **Wybierz…** wskazuje plik |
 | *Szerokość pasa po każdej stronie trasy [m]* | od 10 do 50 000 m (domyślnie 1000 m). Pobrane zostaną segmenty, które choć częściowo leżą w zadanej odległości od trasy |
 
 Pas mierzony jest symetrycznie od osi trasy, więc szerokość 1000 m daje korytarz o łącznej rozpiętości 2 km.
@@ -105,7 +105,7 @@ Narzędzia korzystające z sesji uwzględniają korytarz:
 ## Profil wysokościowy trasy
 
 Profil wysokościowy z NMT (wysokości terenu dla punktów trasy, wykres i zapis GPX z wysokościami) jest od wersji 3.19
-osobnym narzędziem dostępnym w menu *Narzędzia > Profil wysokościowy trasy (GPX, KML)...*. Szczegóły znajdziesz w rozdziale [Narzędzia dodatkowe](../../narzedzia/#profil-wysokościowy-trasy).
+osobnym narzędziem dostępnym w menu *Narzędzia > Profil wysokościowy trasy (GPX, KML)…*. Szczegóły znajdziesz w rozdziale [Narzędzia dodatkowe](../../narzedzia/#profil-wysokościowy-trasy).
 
 ---
 

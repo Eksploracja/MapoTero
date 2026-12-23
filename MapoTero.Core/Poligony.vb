@@ -77,6 +77,21 @@ Imports System.Text.RegularExpressions
         Utm35N = 32635
     End Enum
 
+    ''' <summary>Nazwy układów importowanych plików pokazywane użytkownikowi.</summary>
+    Public Module NazwyRodzinUkladow
+        Public Function NazwaRodzinyUkladu(rodzina As RodzinaUkladuPoligonu) As String
+            Dim epsg = CInt(rodzina)
+            Select Case rodzina
+                Case RodzinaUkladuPoligonu.Wgs84 : Return $"WGS 84 (EPSG:{epsg})"
+                Case RodzinaUkladuPoligonu.WebMercator : Return $"Web Mercator (EPSG:{epsg})"
+                Case RodzinaUkladuPoligonu.Pl1992 : Return $"PL-1992 (EPSG:{epsg})"
+                Case RodzinaUkladuPoligonu.Pl2000Strefa5 To RodzinaUkladuPoligonu.Pl2000Strefa8 : Return $"PL-2000 strefa {epsg - 2171} (EPSG:{epsg})"
+                Case RodzinaUkladuPoligonu.Utm33N To RodzinaUkladuPoligonu.Utm35N : Return $"UTM {epsg - 32600}N (EPSG:{epsg})"
+                Case Else : Return $"EPSG:{epsg}"
+            End Select
+        End Function
+    End Module
+
     ''' <summary>
     ''' Pojedynczy pierścień (obrys zewnętrzny lub dziura/enklawa) z przestrzennym indeksem pasowym krawędzi.
     ''' Optymalizowany pod granice z PRG (do 30 000+ wierzchołków).
@@ -702,7 +717,7 @@ Imports System.Text.RegularExpressions
                     zestaw.WykrytyUklad = RodzinaUkladuPoligonu.Pl2000Strefa5
                     zestaw.NiejednoznaczneOsie = True
                 End If
-                zestaw.ZrodloWykryciaUkladu = String.Format("Heurystyka: {0} (metrowy z prefiksem strefy)", zestaw.WykrytyUklad)
+                zestaw.ZrodloWykryciaUkladu = String.Format("Heurystyka: {0}, metrowy z prefiksem strefy", NazwyRodzinUkladow.NazwaRodzinyUkladu(zestaw.WykrytyUklad))
                 Return
             End If
 

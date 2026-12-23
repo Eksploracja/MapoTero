@@ -61,38 +61,38 @@ Program uruchamia się domyślnie w pełnym oknie zmaksymalizowanym.
 | Menu | Polecenie | Skrót | Opis |
 |---|---|---|---|
 | **Sesja pobierania** | Nowa sesja | <kbd>Ctrl</kbd>+<kbd>N</kbd> | czyści wybrane warstwy, obszar pobierania, obszar wzdłuż trasy i kontur działki; widok mapy zostaje (zob. [Sesje pobierania](../sesje/)) |
-| | Otwórz sesję... | <kbd>Ctrl</kbd>+<kbd>O</kbd> | wczytuje sesję ze wskazanego folderu (wymaga pliku `conf.txt`) |
+| | Otwórz sesję… | <kbd>Ctrl</kbd>+<kbd>O</kbd> | wczytuje sesję ze wskazanego folderu (wymaga pliku `conf.txt`) |
 | | Ostatnie sesje | | lista ostatnich sesji z folderu pobrań - jedno kliknięcie wczytuje sesję |
-| | Zapisz sesję w folderze... | <kbd>Ctrl</kbd>+<kbd>S</kbd> | zapisuje parametry bieżącej sesji we wskazanym folderze. Wybrany folder staje się folderem sesji |
+| | Zapisz sesję w folderze… | <kbd>Ctrl</kbd>+<kbd>S</kbd> | zapisuje parametry bieżącej sesji we wskazanym folderze. Wybrany folder staje się folderem sesji |
 | | Zaznacz obszar na mapie | | dwa kliknięcia na mapie wyznaczają narożniki obszaru (tak samo jak przycisk **Zaznacz obszar**) |
-| | Wpisz współrzędne obszaru... | | okno [współrzędnych zasięgu](../obszar/wspolrzedne/) |
-| | Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)... | | [Obszar wzdłuż trasy](../obszar/korytarz/), pobieranie segmentów tylko w zadanym pasie wzdłuż śladu trasy |
-| | Obszar pobierania z poligonu (KML, GeoJSON, GPKG)... | | [Obszar z poligonu](../obszar/zaznaczanie/#obszar-z-poligonu-kml-geojson-geopackage), automatyczny prostokąt wokół wektora |
+| | Wpisz współrzędne obszaru… | | okno [współrzędnych zasięgu](../obszar/wspolrzedne/) |
+| | Obszar pobierania wzdłuż trasy (GPX, KML, KMZ, GPKG)… | | [Obszar wzdłuż trasy](../obszar/korytarz/), pobieranie segmentów tylko w zadanym pasie wzdłuż śladu trasy |
+| | Obszar pobierania z poligonu (KML, GeoJSON, GPKG)… | | [Obszar z poligonu](../obszar/zaznaczanie/#obszar-z-poligonu-kml-geojson-geopackage), automatyczny prostokąt wokół wektora |
 | | Usuń obszar wzdłuż trasy (pobieranie całego prostokąta) | | usuwa korytarz i wraca do pobierania pełnego prostokąta |
 | | Pokaż obszar i siatkę na mapie | | przybliża mapę do obszaru pobierania i rysuje siatkę segmentów |
 | | Pobierz segmenty | <kbd>F5</kbd> | to samo co przycisk w karcie *Stan sesji*; w trakcie pobierania - **Przerwij pobieranie** |
-| | Pobierz ponownie wszystkie segmenty... | | [Odświeżanie mapy](../pobieranie/odswiezanie/), bezpieczne dociąganie nowych kafelków |
+| | Pobierz ponownie wszystkie segmenty… | | [Odświeżanie mapy](../pobieranie/odswiezanie/), bezpieczne dociąganie nowych kafelków |
 | | Dodaj do kolejki… / Przygotuj serię map… / Kolejka zadań… | | [Kolejka zadań i serie map](../kolejka-zadan/): automatyczne pobieranie i eksport wielu map |
 | **Eksport** | Eksportuj mapę (telefon, Garmin, GIS)… | <kbd>Ctrl</kbd>+<kbd>E</kbd> | [Eksport mapy](../eksport/) do formatów mobilnych (JNX, KMZ, MBTiles, GeoPackage, SQLiteDB, OruxMaps, TrekBuddy), arkuszy GeoTIFF/GeoPDF oraz nakładek wektorowych. Okno pamięta ostatni format |
 | **Eksport** | Podgląd pliku MBTiles… | | wbudowany podgląd zapisanych plików `.mbtiles` bez internetu (przesuwanie, przybliżanie kółkiem, wybór poziomu `z`) |
 | **Moje mapy** | Moje mapy… / Miejsce na dysku… | | [Moje mapy i miejsce na dysku](../moje-mapy/): lokalna biblioteka sesji i eksportów, mapa zasięgów oraz analiza i czyszczenie buforów |
 | **Sesja pobierania** | Otwórz folder sesji / Otwórz folder pobrań (wszystkie sesje) | | otwiera w Eksploratorze Windows folder bieżącej sesji albo folder `download` |
-| **Sesja pobierania** | Usuń pobrane pliki sesji... (do Kosza) | | przenosi pobrane segmenty bieżącej sesji do Kosza (zob. [Dane programu](../pierwsze-kroki/dane-programu/)) |
+| **Sesja pobierania** | Usuń pobrane pliki sesji… (do Kosza) | | przenosi pobrane segmenty bieżącej sesji do Kosza (zob. [Dane programu](../pierwsze-kroki/dane-programu/)) |
 | **Eksport** | Szybki kreator mapy (pobiera i zapisuje od razu)… | <kbd>Ctrl</kbd>+<kbd>K</kbd> | [Szybki kreator mapy](../narzedzia/#szybki-kreator-mapy), przygotowanie gotowej mapy w 4 krokach od celu do pliku |
-| **Narzędzia** | Dodaj nowy serwer WMS / WMTS... | | [Kreator serwerów](../serwery/kreator/), dodawanie usług WMS, WMTS oraz kafelków XYZ/TMS |
-| **Narzędzia** | Otwórz folder własnych warstw... | | otwiera folder `warstwy` w katalogu danych programu |
-| **Narzędzia** | Wyszukaj miejscowość lub działkę... | <kbd>Ctrl</kbd>+<kbd>D</kbd> | [Wyszukiwarka miejscowości i działek ULDK](../obszar/zaznaczanie/#wyszukiwarka-miejscowości-adresów-i-działek-katastralnych) (<kbd>Ctrl</kbd>+<kbd>F</kbd> przenosi do pola nad mapą) |
+| **Narzędzia** | Dodaj nowy serwer WMS / WMTS… | | [Kreator serwerów](../serwery/kreator/), dodawanie usług WMS, WMTS oraz kafelków XYZ/TMS |
+| **Narzędzia** | Otwórz folder własnych warstw… | | otwiera folder `warstwy` w katalogu danych programu |
+| **Narzędzia** | Wyszukaj miejscowość lub działkę… | <kbd>Ctrl</kbd>+<kbd>D</kbd> | [Wyszukiwarka miejscowości i działek ULDK](../obszar/zaznaczanie/#wyszukiwarka-miejscowości-adresów-i-działek-katastralnych) (<kbd>Ctrl</kbd>+<kbd>F</kbd> przenosi do pola nad mapą) |
 | **Eksport** | Konwertuj mapę z dysku (OziExplorer, GeoTIFF)… | | [Konwerter map OziExplorer](../narzedzia/#konwerter-map-oziexplorer-map), kalibrowane skany do JNX, KMZ, MBTiles i GeoPackage |
 | **Eksport** | Konwertuj mapę z dysku (OziExplorer, GeoTIFF)… | | [Konwerter map GeoTIFF](../narzedzia/#konwerter-map-geotiff), konwersja pliku GeoTIFF do MBTiles, GeoPackage, KMZ, JNX, SQLiteDB lub OruxMaps |
-| **Narzędzia** | Profil wysokościowy trasy (GPX, KML)... | | [Profil wysokościowy trasy](../narzedzia/#profil-wysokościowy-trasy), rzędne z laserowego skaningu NMT/LIDAR i wzbogacanie GPX |
+| **Narzędzia** | Profil wysokościowy trasy (GPX, KML)… | | [Profil wysokościowy trasy](../narzedzia/#profil-wysokościowy-trasy), rzędne z laserowego skaningu NMT/LIDAR i wzbogacanie GPX |
 | **Eksport** | Atlas PDF do druku… | | [Atlas PDF](../scalanie/#atlas-pdf-do-druku), wielostronicowy wydruk z pobranej sesji |
 | **Eksport** | Zapisz jako jeden arkusz (GeoTIFF, JPEG, PNG)… | <kbd>Ctrl</kbd>+<kbd>L</kbd> | okno [Eksport mapy](../eksport/) z wybranym formatem *Arkusz*, zobacz [Scalanie segmentów](../scalanie/) |
 | **Eksport** | Połącz kilka sesji w mapę wieloskalową (MBTiles / GPKG)… | | [MBTiles wieloskalowy](../mbtiles-wielowarstwowy/), łączenie pobranych sesji w jedną mapę wieloskalową |
-| **Eksport** | Eksport do CAD (DXF, skrypt SCR, LISP)... | | [Eksport do CAD](../cad/), rysunek DXF, skrypt SCR i program LISP dla programów CAD |
-| **Narzędzia** | Korekta obrazów w folderze... | | [Korekta obrazów w folderze](../narzedzia/#korekta-obrazów-w-folderze), wsadowa optymalizacja kontrastu, gamma i filtr MIP |
+| **Eksport** | Eksport do CAD (DXF, skrypt SCR, LISP)… | | [Eksport do CAD](../cad/), rysunek DXF, skrypt SCR i program LISP dla programów CAD |
+| **Narzędzia** | Korekta obrazów w folderze… | | [Korekta obrazów w folderze](../narzedzia/#korekta-obrazów-w-folderze), wsadowa optymalizacja kontrastu, gamma i filtr MIP |
 | **Eksport** | Prześlij mapę na telefon (Wi-Fi)… | | [Transfer mapy na telefon](../narzedzia/#przesyłanie-mapy-na-telefon-przez-wi-fi-i-kod-qr), lokalny serwer Wi-Fi i kod QR |
 | | Kopiuj mapę na Garmina (USB)… | | [Kopiowanie do Garmina](../narzedzia/#kopiowanie-mapy-do-odbiornika-garmin-usb), wykrywanie odbiornika w trybie pamięci masowej |
-| **Narzędzia** | Ustawienia... | <kbd>Ctrl</kbd>+<kbd>,</kbd> | okno [Ustawienia programu](../ustawienia/) |
+| **Narzędzia** | Ustawienia… | <kbd>Ctrl</kbd>+<kbd>,</kbd> | okno [Ustawienia programu](../ustawienia/) |
 | **Pomoc** | Podręcznik użytkownika (online, GitHub Pages) | <kbd>F1</kbd> | otwiera ten podręcznik w przeglądarce internetowej |
 | | Sposób pracy przy starcie… | | otwiera okno wyboru między *Szybkim kreatorem mapy* a oknem głównym |
 | | Galeria warstw map (online, GitHub Pages) | | [Galeria warstw map online](../galeria-warstw/) z bezpośrednim dodawaniem warstw do programu |
@@ -187,7 +187,7 @@ Prawy panel programu organizuje źródła danych i kompozycję wielowarstwową:
   * Lista mieści do 12 warstw ułożonych w kanapkę (warstwa na dole listy to podkład, warstwy wyżej leżą na wierzchu).
   * **Krycie bezpośrednio w wierszu:** zaznaczenie warstwy wyświetla pole liczbowe do zmiany przezroczystości (5–100%).
   * **Usuwanie i kolejność:** przycisk **✕** w wierszu usuwa warstwę. Kolejność zmienisz, przeciągając wiersz myszą lub skrótem <kbd>Ctrl</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>.
-  * **Menu kontekstowe i przepisy `.mapotero`:** kliknięcie prawym przyciskiem myszy na liście *Wybrane warstwy* pozwala wybrać **Kopiuj zestaw warstw (JSON)**, **Wklej zestaw warstw ze schowka** lub **Wczytaj zestaw warstw z pliku...**. Możesz też przeciągnąć plik `.mapotero` lub `.json` z Eksploratora Windows wprost na okno programu, aby natychmiast wczytać zapisaną kompozycję.
+  * **Menu kontekstowe i przepisy `.mapotero`:** kliknięcie prawym przyciskiem myszy na liście *Wybrane warstwy* pozwala wybrać **Kopiuj zestaw warstw (JSON)**, **Wklej zestaw warstw ze schowka** lub **Wczytaj zestaw warstw z pliku…**. Możesz też przeciągnąć plik `.mapotero` lub `.json` z Eksploratora Windows wprost na okno programu, aby natychmiast wczytać zapisaną kompozycję.
   * Przycisk **Mikser…** w nagłówku karty otwiera okno *Mikser warstw*.
 
 ### Okno *Mikser warstw*
@@ -199,8 +199,8 @@ Prawy panel programu organizuje źródła danych i kompozycję wielowarstwową:
 * Pozwala przypisać każdej warstwie niezależny tryb mieszania: **1 Zwykły**, **2 Mnożenie**, **3 Ciemniej**, **4 Jaśniej**, **5 Ekran**, **6 Nakładka** oraz **7 Rzeźba terenu** oraz **8 Tylko w lukach**.
 * **Tryb „Tylko w lukach”:** umieść warstwę uzupełniającą bezpośrednio pod mapą z lukami i ustaw ten tryb dla dolnej warstwy. Program pobiera ją tylko dla segmentów, w których mapa nad nią ma przezroczyste miejsca. Biel nie jest uznawana za lukę. Na szczycie stosu tryb działa jak zwykły. Podsumowanie podaje liczbę segmentów, dla których pobrano uzupełnienie.
 * **Tryb „Rzeźba terenu”:** eliminuje problem szarej zasłony przy nakładaniu cieniowania NMT LiDAR. Płaski teren pozostaje neutralny, stoki w cieniu ciemnieją, a zbocza oświetlone delikatnie jaśnieją.
-* **Przyciski zarządzania kompozycją:** **➕ Dodaj warstwę...** pozwala dołożyć kolejną warstwę z katalogu bez zamykania miksera, a **⚡ Ułóż automatycznie** sortuje wybrane warstwy w zalecanej kolejności (podkłady na dole, nakładki na górze).
-* Wyświetla podgląd złożenia warstw na żywo z lupą powiększającą oraz przycisk *Korekta obrazu...* (filtr MIP, wyostrzanie krawędzi, rozjaśnienie lasów).
+* **Przyciski zarządzania kompozycją:** **➕ Dodaj warstwę…** pozwala dołożyć kolejną warstwę z katalogu bez zamykania miksera, a **⚡ Ułóż automatycznie** sortuje wybrane warstwy w zalecanej kolejności (podkłady na dole, nakładki na górze).
+* Wyświetla podgląd złożenia warstw na żywo z lupą powiększającą oraz przycisk *Korekta obrazu…* (filtr MIP, wyostrzanie krawędzi, rozjaśnienie lasów).
 
 ---
 

@@ -45,7 +45,7 @@ historyczna nałożona na OpenStreetMap w Locus Map, OsmAnd czy OruxMaps.
 Na eksportowaną mapę (mapę podstawową z folderu sesji) można nałożyć **mapy z innych sesji pobierania**.
 Lista *Warstwy z innych folderów nakładane na mapę (od dołu do góry)*:
 
-1. Kliknij **Dodaj warstwę...** i wskaż folder innej sesji (z plikiem `conf.txt`).
+1. Kliknij **Dodaj warstwę…** i wskaż folder innej sesji (z plikiem `conf.txt`).
 2. Warstwa pojawi się na liście. Kolejne warstwy kładzione są wyżej.
 3. Zaznacz warstwę na liście, żeby ustawić jej opcje:
    * **Krycie [%]**: od 5 do 100 (domyślnie 100). Wartość 100% zakrywa mapę pod spodem, a 50% daje półprzezroczystość.
@@ -76,7 +76,7 @@ wszystkie warstwy i ich źródła.
 
 1. Pobierz ortofotomapę (np. *Ortofotomapa standardowa 25 cm (kafle WMTS)*) do jednej sesji.
 2. Pobierz działki (*Ewidencja, geodezja i uzbrojenie > Działki ewidencyjne (KIEG) > Działki*) do drugiej sesji, w PNG z przezroczystym tłem, ten sam obszar.
-3. Otwórz eksport z folderem ortofotomapy, wybierz **Dodaj warstwę...** i wskaż folder działek, krycie 100%.
+3. Otwórz eksport z folderem ortofotomapy, wybierz **Dodaj warstwę…** i wskaż folder działek, krycie 100%.
 4. Eksportuj do MBTiles.
 
 **Mapa topograficzna półprzezroczysta na ortofotomapie:**
@@ -93,7 +93,7 @@ wszystkie warstwy i ich źródła.
 
 {: .informacja }
 Kilka warstw z jednego albo z **różnych** serwerów (WMS, WMTS, XYZ/TMS) możesz też połączyć od razu **podczas pobierania**
-w oknie głównym ([Katalog warstw i wybrane warstwy](../../okno-glowne/#katalog-map-i-lista-warstw), okno *Mikser...* oraz poradnik [Kompozycje warstw i plastyczna rzeźba](../../pobieranie/kompozycje/)).
+w oknie głównym ([Katalog warstw i wybrane warstwy](../../okno-glowne/#katalog-map-i-lista-warstw), okno *Mikser…* oraz poradnik [Kompozycje warstw i plastyczna rzeźba](../../pobieranie/kompozycje/)).
 Łączenie w oknie eksportu przydaje się wtedy, gdy sesje były już pobrane osobno, powstały w różnych układach
 współrzędnych albo wymagają usunięcia białego tła z gotowych segmentów JPEG.
 Mapę, która przy różnych przybliżeniach pokazuje różne warstwy, tworzy

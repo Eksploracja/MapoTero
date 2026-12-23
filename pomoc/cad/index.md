@@ -42,7 +42,7 @@ Sesje pobrane w trybie TrekBuddy również można wykorzystać w eksporcie do CA
 * **Pobrane segmenty (osobny obraz dla każdego segmentu)**: każdy plik segmentu trafia do rysunku jako osobna encja rastra.
   Limit w jednym rysunku to **10 000 rastrów** (powyżej 1000 program CAD może działać wolno, o czym program ostrzega komunikatem).
 * **Scalony arkusz**: wstawia jeden plik arkusza utworzony przez *Scalanie segmentów* (GeoTIFF albo JPEG/PNG z plikiem world file).
-  Przycisk **Wybierz...** wskazuje istniejący arkusz, a **Scal** otwiera okno *Eksport mapy* z formatem *Arkusz* dla bieżącej sesji
+  Przycisk **Wybierz…** wskazuje istniejący arkusz, a **Utwórz arkusz…** otwiera okno *Eksport mapy* z formatem *Arkusz* dla bieżącej sesji
   i automatycznie wybiera powstały arkusz.
 * **Bez rastrów: tylko obrys i siatka segmentów**: przydatne do wstawienia samego skorowidza przed pobraniem mapy.
 
@@ -66,7 +66,7 @@ Wszystkie elementy trafiają na osobne warstwy o nazwach zaczynających się od 
 
 ## Pliki wynikowe
 
-Domyślnie pliki zapisują się w folderze aktywnej sesji (`download\sesja_<zbior>_<timestamp>\`) pod nazwą `_cad_<kol>x<wier>` (możesz ją zmienić przyciskiem **Zmień...**).
+Domyślnie pliki zapisują się w folderze aktywnej sesji (`download\sesja_<zbior>_<timestamp>\`) pod nazwą `_cad_<kol>x<wier>` (możesz ją zmienić przyciskiem **Zmień…**).
 Ustawienia pól wyboru są zapamiętywane między uruchomieniami w `lastsettings.txt`. Przycisk **Pomoc** (lub klawisz <kbd>F1</kbd>) otwiera okno podręcznej pomocy dla eksportu CAD.
 
 * **Rysunek DXF (DXF R2000)**: otwiera się w AutoCAD 2000+, AutoCAD LT, BricsCAD, ZWCAD, GstarCAD, progeCAD i innych.

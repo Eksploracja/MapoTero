@@ -90,9 +90,9 @@ Podgląd atlasu przed pobraniem mapy topograficznej WMTS może różnić się sk
 
 Po wybraniu formatu **Arkusz** poniżej sekcji formatu pojawiają się panele *Opcje arkusza* oraz *Siatki na mapie*:
 
-* **Siatka km / geograficzna:** włącza wektorową siatkę współrzędnych (**PL-1992**, **PL-2000** z automatycznym doborem strefy i strefami **5–8**, **UTM** z automatycznym doborem strefy i strefami **33N–35N**, oraz **WGS84** w stopniach i minutach). W oknie *Ustawienia siatki...* z podglądem na żywo dobierzesz krok linii (*50 m–10 km* lub *15″–1°*), rysowanie samej ramki albo pełnej siatki, kolor, grubość, krycie i tryb mieszania. Możesz też włączyć **biały margines** (300 DPI dla wydruku 100%), topograficzny styl ramki **Zebra** (naprzemienne czarno-białe segmenty co jedno oczko siatki z cienką obwódką) oraz opcjonalną **stopkę redakcyjną** z tytułem, opisem skali i podziałką liniową.
+* **Siatka km / geograficzna:** włącza wektorową siatkę współrzędnych (**PL-1992**, **PL-2000** z automatycznym doborem strefy i strefami **5–8**, **UTM** z automatycznym doborem strefy i strefami **33N–35N**, oraz **WGS84** w stopniach i minutach). W oknie *Ustawienia siatki…* z podglądem na żywo dobierzesz krok linii (*50 m–10 km* lub *15″–1°*), rysowanie samej ramki albo pełnej siatki, kolor, grubość, krycie i tryb mieszania. Możesz też włączyć **biały margines** (300 DPI dla wydruku 100%), topograficzny styl ramki **Zebra** (naprzemienne czarno-białe segmenty co jedno oczko siatki z cienką obwódką) oraz opcjonalną **stopkę redakcyjną** z tytułem, opisem skali i podziałką liniową.
 * **Siatka heksagonalna:** nakłada siatkę sześciokątną z opcjonalną numeracją pól w układzie mapy lub innym układzie metrycznym.
-* **Ślad trasy...:** wczytuje plik GPX, KML lub KMZ i rysuje jego trasę bezpośrednio na scalonym arkuszu (przydatne przy przygotowywaniu map do druku).
+* **Ślad trasy…:** wczytuje plik GPX, KML lub KMZ i rysuje jego trasę bezpośrednio na scalonym arkuszu (przydatne przy przygotowywaniu map do druku).
 
 Ustawienia obu siatek zapisują się w folderze sesji (`siatka_kilometrowa.txt` oraz `siatka_heksagonalna.txt`), więc po otwarciu kolejnego eksportu, kreatora lub Atlasu PDF program odtwarza je automatycznie. W trybie wiersza poleceń (CLI) te same nakładki włączają flagi `--siatka-km` i `--siatka-heks`.
 
@@ -101,7 +101,7 @@ Ustawienia obu siatek zapisują się w folderze sesji (`siatka_kilometrowa.txt` 
 ## Nakładki i korekta obrazu
 
 Na arkusz można nałożyć warstwy z innych folderów sesji (grupa *Warstwy i przezroczystość*, na przykład granice działek na
-ortofotomapę), nawet gdy mają inną siatkę i inny układ współrzędnych. Pole *Korekta obrazu* z przyciskiem *Korekta obrazu...*
+ortofotomapę), nawet gdy mają inną siatkę i inny układ współrzędnych. Pole *Korekta obrazu* z przyciskiem *Korekta obrazu…*
 poprawia kontrast, nasycenie i ostrość całego arkusza. Zob. [Nakładki](../eksport/nakladki/).
 
 ---

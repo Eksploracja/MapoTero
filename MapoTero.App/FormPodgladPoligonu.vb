@@ -60,12 +60,14 @@ Imports MapoTero.Core
             Me.MaximizeBox = False
             Me.MinimizeBox = False
             Me.StartPosition = FormStartPosition.CenterParent
-            Me.ClientSize = New Size(560, 520)
+            Me.ClientSize = New Size(610, 520)
             Me.Font = New Font("Segoe UI", 9.0F)
 
             Dim lblUklad As New Label() With {.Text = "Układ współrzędnych pliku:", .Location = New Point(16, 16), .Size = New Size(170, 20)}
-            _cmbUklad.SetBounds(190, 12, 150, 24)
+            _cmbUklad.SetBounds(190, 12, 200, 24)
             _cmbUklad.DropDownStyle = ComboBoxStyle.DropDownList
+            _cmbUklad.FormattingEnabled = True
+            AddHandler _cmbUklad.Format, Sub(s, e) e.Value = NazwyRodzinUkladow.NazwaRodzinyUkladu(DirectCast(e.ListItem, RodzinaUkladuPoligonu))
             For Each u As RodzinaUkladuPoligonu In [Enum].GetValues(Of RodzinaUkladuPoligonu)()
                 _cmbUklad.Items.Add(u)
             Next
@@ -78,15 +80,15 @@ Imports MapoTero.Core
                                                        End Sub
 
             _btnZamienOsie.Text = "Zamień osie [X, Y] ↔ [Y, X]"
-            _btnZamienOsie.SetBounds(350, 11, 194, 26)
+            _btnZamienOsie.SetBounds(400, 11, 194, 26)
             AddHandler _btnZamienOsie.Click, Sub(s, e)
                                                  _zestaw = _zestaw.ZamienOsie()
                                                  OdswiezWidok()
                                              End Sub
 
-            _lblInfo.SetBounds(16, 44, 528, 36)
+            _lblInfo.SetBounds(16, 44, 578, 36)
 
-            _panelMapa.SetBounds(16, 86, 528, 376)
+            _panelMapa.SetBounds(16, 86, 578, 376)
             _panelMapa.BackColor = Color.White
             _panelMapa.BorderStyle = BorderStyle.FixedSingle
             AddHandler _panelMapa.Paint, AddressOf PanelMapa_Paint
@@ -97,12 +99,12 @@ Imports MapoTero.Core
 
             _btnOk.Text = "Użyj tego poligonu"
             _btnOk.DialogResult = DialogResult.OK
-            _btnOk.SetBounds(316, 474, 134, 30)
+            _btnOk.SetBounds(366, 474, 134, 30)
             StylOkien.StylDialogu(Me, _btnOk)
 
             _btnAnuluj.Text = "Anuluj"
             _btnAnuluj.DialogResult = DialogResult.Cancel
-            _btnAnuluj.SetBounds(458, 474, 86, 30)
+            _btnAnuluj.SetBounds(508, 474, 86, 30)
 
             Me.KeyPreview = True
             AddHandler Me.KeyDown, Sub(s, e)
@@ -119,7 +121,8 @@ Imports MapoTero.Core
 
         Private Sub OdswiezWidok()
             Dim stanOsi As String = If(_zestaw.OsieZamienione, "osie ZAMIENIONE [Y, X]", "osie oryginalne [X, Y]")
-            _lblInfo.Text = String.Format("Wierzchołków: {0:N0} | {1} | Stan: {2}", _zestaw.LiczbaWierzcholkow, _zestaw.ZrodloWykryciaUkladu, stanOsi)
+            Dim zrodlo = If(String.IsNullOrWhiteSpace(_zestaw.ZrodloWykryciaUkladu), "", _zestaw.ZrodloWykryciaUkladu & " | ")
+            _lblInfo.Text = $"Wierzchołków: {_zestaw.LiczbaWierzcholkow:N0} | {zrodlo}Stan: {stanOsi}"
             _lblInfo.ForeColor = If(_zestaw.NiejednoznaczneOsie, StylOkien.OstrzezenieTekst, StylOkien.TekstPomocniczy)
             _panelMapa.Invalidate()
         End Sub

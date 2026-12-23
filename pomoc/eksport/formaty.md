@@ -49,7 +49,7 @@ kafle JPEG o boku najwyżej 1024 px i ograniczoną liczbę kafli (zazwyczaj do 1
 * **Kolejność rysowania (z-order):** możesz określić warstwę wyświetlania mapy w odbiorniku (np. pod wektorową siatką dróg lub na wierzchu).
 * **Korekta obrazu (filtr MIP dla Garmina):** opcja korekcji kontrastu, nasycenia i ostrości zoptymalizowana pod kątem ekranów Memory-In-Pixel, żeby mapa pozostała czytelna w ostrym słońcu.
 * **Siatki na mapie:** w grupie *Siatki na mapie* możesz włączyć linie siatki współrzędnych (PL-1992, PL-2000, UTM, WGS84) oraz siatkę heksagonalną z numerami pól (na kafelkach KMZ rysowane są same linie siatki oraz heksy).
-* **Kopiowanie przez USB:** po wyeksportowaniu `.kmz` możesz kliknąć **Wyślij na telefon...** (gdy Garmin jest podłączony, program zapyta o kopiowanie na urządzenie) albo wybrać z menu *Eksport > Kopiuj mapę na Garmina (USB)…*, żeby zapisać plik w folderze `Garmin/CustomMaps`.
+* **Kopiowanie przez USB:** po wyeksportowaniu `.kmz` możesz kliknąć **Wyślij na telefon…** (gdy Garmin jest podłączony, program zapyta o kopiowanie na urządzenie) albo wybrać z menu *Eksport > Kopiuj mapę na Garmina (USB)…*, żeby zapisać plik w folderze `Garmin/CustomMaps`.
 
 ---
 
@@ -59,7 +59,7 @@ Format dedykowany dla odbiorników turystycznych Garmin (np. GPSMAP, eTrex, Mont
 
 * **Brak limitu 100 kafli:** pozwala wyeksportować mapę obejmującą całe pasma górskie lub województwa w jednym pliku (do 50 000 kafli na plik).
 * **Wielopoziomowa piramida:** zawiera automatycznie wyliczone poziomy powiększenia od przeglądowego do szczegółowego.
-* **Kopiowanie przez USB:** kliknięcie **Wyślij na telefon...** po eksporcie `.jnx` (lub polecenie *Eksport > Kopiuj mapę na Garmina (USB)…*) zapisuje plik bezpośrednio w katalogu `Garmin/BirdsEye` w pamięci urządzenia lub na karcie microSD.
+* **Kopiowanie przez USB:** kliknięcie **Wyślij na telefon…** po eksporcie `.jnx` (lub polecenie *Eksport > Kopiuj mapę na Garmina (USB)…*) zapisuje plik bezpośrednio w katalogu `Garmin/BirdsEye` w pamięci urządzenia lub na karcie microSD.
 
 ---
 
@@ -103,7 +103,7 @@ na kilku poziomach powiększenia. Obsługuje go większość aplikacji mapowych.
 * Zakres poziomów ustawia się w grupie *Kafle Web Mercator*. Szczegóły: [Poziomy powiększenia i rozmiar pliku](../powiekszenia/).
 * Nakładka zapisuje typ mapy `overlay`, więc aplikacja wyświetla ją nad swoją mapą podkładową.
 * Opis mapy (nazwa, opis, atrybucja ze źródłem danych) zapisywany jest w metadanych pliku.
-* Po wygenerowaniu pliku możesz kliknąć **Wyślij na telefon...**, aby pobrać go bezprzewodowo przez kod QR i Wi-Fi.
+* Po wygenerowaniu pliku możesz kliknąć **Wyślij na telefon…**, aby pobrać go bezprzewodowo przez kod QR i Wi-Fi.
 
 Plik MBTiles z kilku pobranych map, każdej w innym zakresie powiększeń, tworzy
 [MBTiles wieloskalowy](../../mbtiles-wielowarstwowy/).

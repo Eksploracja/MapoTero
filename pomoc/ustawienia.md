@@ -38,7 +38,7 @@ Okienko grupuje zarówno parametry zapisywane dla konkretnej sesji pobierania (`
 
 * **OK**: zatwierdza parametry, stosuje zmiany od razu i zapisuje je w plikach konfiguracyjnych.
 * **Anuluj** (lub naciśnięcie klawisza <kbd>Esc</kbd>): odrzuca wszystkie zmiany wprowadzone od otwarcia okna.
-* **Przywróć domyślne...**: po potwierdzeniu przywraca ustawienia fabryczne (w tym widok mapy, domyślny zbiór *skany_map_topograficznych*, bok `2000 px`, piksel `1 m/px`, układ `PL-1992`, korektę obrazu i układ paneli). Tej operacji nie można cofnąć przyciskiem **Anuluj**.
+* **Przywróć domyślne…**: po potwierdzeniu przywraca ustawienia fabryczne (w tym widok mapy, domyślny zbiór *skany_map_topograficznych*, bok `2000 px`, piksel `1 m/px`, układ `PL-1992`, korektę obrazu i układ paneli). Tej operacji nie można cofnąć przyciskiem **Anuluj**.
 * **Pomoc** (oraz klawisz <kbd>F1</kbd>): otwiera okno podręcznej pomocy ze zwięzłym opisem wszystkich sekcji i bezpośrednim odnośnikiem do tego rozdziału.
 
 {: .informacja }

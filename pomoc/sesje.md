@@ -10,7 +10,7 @@ description: "Każde pobieranie tworzy sesję: folder z segmentami, plikami kali
 Każde pobieranie tworzy sesję: folder z segmentami, plikami kalibracji i plikiem `conf.txt`, z którego korzystają scalanie i eksport.
 {: .fs-5 .fw-300 }
 
-**Gdzie w programie:** menu *Sesja pobierania > Zapisz / Otwórz sesję...*  
+**Gdzie w programie:** menu *Sesja pobierania > Zapisz / Otwórz sesję…*  
 **Dotyczy wersji:** {{ site.wersja_programu }}
 
 <details open markdown="block">
@@ -60,7 +60,7 @@ Pliki `conf.txt` zapisane w starszych wersjach MapoTero wczytują się poprawnie
 ## Zapisywanie i wczytywanie sesji
 
 * **Automatycznie przy starcie:** program przywraca ostatnio używany folder sesji z pliku `lastsettings.txt` (lub najnowszy podfolder w `download\`, jeśli zawiera `conf.txt`), więc możesz od razu kontynuować pracę, scalić arkusz albo wyeksportować mapę.
-* **Zapisz sesję w folderze (`Alt`+`Z`):** *Sesja pobierania > Zapisz sesję w folderze...* pozwala wskazać dowolny
+* **Zapisz sesję w folderze (`Alt`+`Z`):** *Sesja pobierania > Zapisz sesję w folderze…* pozwala wskazać dowolny
   folder (np. `D:\Mapy\Okolica_topo\`), zapisać tam `conf.txt` (i ewentualnie `korytarz.txt`) i od razu przestawić
   program na zapis kolejnych segmentów do tego folderu. Jeśli w wybranym folderze leżą segmenty innej sesji, program
   wyświetli ostrzeżenie.
@@ -69,7 +69,7 @@ Pliki `conf.txt` zapisane w starszych wersjach MapoTero wczytują się poprawnie
   program dobierze zalecany), zwija drzewo warstw z rozwiniętymi skanami map topograficznych GUGiK i pokazuje całą Polskę.
   Ustawienia programu i pobrane pliki zostają, a następne pobieranie trafi do nowego podfolderu sesji w `download\`.
   Gdy są wybrane warstwy lub zasięg, program prosi o potwierdzenie.
-* **Otwórz sesję (`Alt`+`W`):** *Sesja pobierania > Otwórz sesję...* odtwarza cały stan
+* **Otwórz sesję (`Alt`+`W`):** *Sesja pobierania > Otwórz sesję…* odtwarza cały stan
   z wybranego folderu (musi zawierać `conf.txt`): warstwy, krycia, zasięg, piksel, korytarz oraz rysuje siatkę na mapie.
   Przydaje się do dopobrania braków lub odświeżenia starej mapy.
 

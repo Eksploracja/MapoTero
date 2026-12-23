@@ -353,11 +353,7 @@ Friend NotInheritable Class FormKolejka
         If e.KeyCode <> Keys.Delete OrElse e.Modifiers <> Keys.None Then Return
         e.Handled = True
         If Not _btnUsun.Enabled Then Return
-        'klawisz łatwo nacisnąć przypadkiem, a usuniętego zadania nie da się przywrócić
-        If MessageBox.Show(Me, $"Usunąć z listy zadanie ""{_lstZadania.SelectedItems(0).Text}""?", "Kolejka zadań",
-                           MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes Then
-            UsunWybrane(sender, e)
-        End If
+        UsunWybrane(sender, e)
     End Sub
 
     Private Async Sub UruchomKlik(sender As Object, e As EventArgs)
@@ -468,6 +464,9 @@ Friend NotInheritable Class FormKolejka
     Private Sub UsunWybrane(sender As Object, e As EventArgs)
         Dim id = WybraneIdZadania()
         If id Is Nothing Then Return
+        'usuniętego zadania nie da się przywrócić, więc przycisk, menu i klawisz Delete pytają tak samo
+        If MessageBox.Show(Me, $"Usunąć z listy zadanie ""{_lstZadania.SelectedItems(0).Text}""?", "Kolejka zadań",
+                           MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
         Try
             _serwis.UsunZadanie(id)
         Catch ex As InvalidOperationException
