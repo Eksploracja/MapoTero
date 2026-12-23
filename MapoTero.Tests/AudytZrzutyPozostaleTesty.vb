@@ -100,7 +100,7 @@ Partial Public Class AudytZrzutyOkienTesty
         PokazIOpisz("Pomoc okna eksportu", Function() New Global.MapoTero.FormPomocMbtiles(Global.MapoTero.TematPomocy.Eksport))
         PokazIOpisz("Podgląd poligonu", Function() New Global.MapoTero.FormPodgladPoligonu(
                         New ZestawPoligonow({New Wielokat(New PierscienPoligonu({New Punkt2D(637000, 487000), New Punkt2D(637500, 487000),
-                                                                                  New Punkt2D(637400, 487450), New Punkt2D(637000, 487000)}), Nothing)}),
+                                                                                  New Punkt2D(637400, 487450), New Punkt2D(637000, 487000)}), Nothing)}) With {.WykrytyUklad = RodzinaUkladuPoligonu.Pl1992},
                         Function(rodzina, p) New Punkt2D(21.0 + (p.Wschod - 637000) / 70000, 52.2 + (p.Polnoc - 487000) / 111000)))
         _akcja = "okno tekstowe"
         Global.MapoTero.StylOkien.ZapytajOTekst(Nothing, "Zapisz obszar", "Nazwa obszaru:", "Moja działka")
