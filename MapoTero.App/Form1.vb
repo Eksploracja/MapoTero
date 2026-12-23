@@ -3119,7 +3119,7 @@ Public Class Form1
                         End If
                         Dim plikErr = Path.Combine(FolderSesji, "error.txt")
                         If liczbaPlikow > 0 AndAlso liczbaPlikow >= oczekiwana AndAlso Not File.Exists(plikErr) Then
-                            lblStatusSesji.Text = $"Segmenty w sesji: {liczbaPlikow}/{oczekiwana}"
+                            lblStatusSesji.Text = $"Pobrano {liczbaPlikow}/{oczekiwana} segmentów"
                             lblStatusSesji.ForeColor = Color.FromArgb(22, 101, 52)
                             UstawWyroznienieEksportu(True)
                             Exit Sub

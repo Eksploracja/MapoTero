@@ -268,6 +268,16 @@ Public Class KolejkaPodstawyTesty
     End Sub
 
     <Fact>
+    Public Sub OpisOperacji_KazdaOperacjaMaPolskaNazwe()
+        For Each rodzaj In [Enum].GetValues(Of RodzajOperacjiKolejki)()
+            Dim opis = RegulyStanuKolejki.OpisOperacji(rodzaj)
+            Assert.NotEqual(rodzaj.ToString(), opis)
+            Assert.Contains(" ", opis)
+        Next
+        Assert.Equal("Pobierz i wyeksportuj", RegulyStanuKolejki.OpisOperacji(RodzajOperacjiKolejki.PobierzIEksportuj))
+    End Sub
+
+    <Fact>
     Public Sub RegulyStanuKolejki_PoRestarcieNieZwracajaStanuAktywnego()
         Assert.Equal(StanZadaniaKolejki.Wstrzymane, RegulyStanuKolejki.StanPoRestarcie(StanZadaniaKolejki.Pobieranie))
         Assert.Equal(StanZadaniaKolejki.Wstrzymane, RegulyStanuKolejki.StanPoRestarcie(StanZadaniaKolejki.Eksport))

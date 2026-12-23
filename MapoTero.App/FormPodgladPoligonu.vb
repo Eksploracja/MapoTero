@@ -64,7 +64,7 @@ Imports MapoTero.Core
             Me.Font = New Font("Segoe UI", 9.0F)
 
             Dim lblUklad As New Label() With {.Text = "Układ współrzędnych pliku:", .Location = New Point(16, 16), .Size = New Size(170, 20)}
-            _cmbUklad.SetBounds(190, 12, 200, 24)
+            _cmbUklad.SetBounds(190, 12, 150, 24)
             _cmbUklad.DropDownStyle = ComboBoxStyle.DropDownList
             For Each u As RodzinaUkladuPoligonu In [Enum].GetValues(Of RodzinaUkladuPoligonu)()
                 _cmbUklad.Items.Add(u)
@@ -78,7 +78,7 @@ Imports MapoTero.Core
                                                        End Sub
 
             _btnZamienOsie.Text = "Zamień osie [X, Y] ↔ [Y, X]"
-            _btnZamienOsie.SetBounds(398, 11, 146, 26)
+            _btnZamienOsie.SetBounds(350, 11, 194, 26)
             AddHandler _btnZamienOsie.Click, Sub(s, e)
                                                  _zestaw = _zestaw.ZamienOsie()
                                                  OdswiezWidok()

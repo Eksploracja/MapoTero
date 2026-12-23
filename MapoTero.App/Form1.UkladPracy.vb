@@ -2315,7 +2315,7 @@ Partial Public Class Form1
                 tekst = tekst.Substring(0, kropka)
             End If
         ElseIf _podswietlEksport Then
-            szczegoly = "Utwórz plik mapy z pobranych segmentów."
+            szczegoly = "Utwórz z segmentów plik mapy."
         ElseIf trwa Then
             szczegoly = stSegment.Text
         ElseIf _ostatniWynikPobierania.HasValue AndAlso _ostatniWynikPobierania.Value.Nieudane > 0 Then
@@ -2333,7 +2333,10 @@ Partial Public Class Form1
             If Not blad Then szczegoly = PodsumowanieProblemowSegmentow()
         End If
         AktualizujLinkProblemowSegmentow(trwa)
-        _podpowiedzBelki.Text = tekst.TrimEnd("."c)
+        'W wąskim oknie karta ma około 100 px, więc „Pobrano 4/4 segmentów” byłoby ucięte. Pełny tekst jest w podpowiedzi.
+        Dim krotki = If(tekst.StartsWith("Pobrano ", StringComparison.Ordinal) AndAlso tekst.EndsWith(" segmentów", StringComparison.Ordinal),
+                        tekst.Substring(0, tekst.Length - " segmentów".Length), tekst)
+        _podpowiedzBelki.Text = krotki.TrimEnd("."c)
         DobierzCzcionkeStanuSesji()
         ToolTip1.SetToolTip(_podpowiedzBelki, tekst)
         _podpowiedzBelki.ForeColor = If(blad, Color.Firebrick, If(lblStatusSesji.Text = "", Atrament, lblStatusSesji.ForeColor))

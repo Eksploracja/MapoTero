@@ -168,7 +168,9 @@ Friend NotInheritable Class FormNakladkiWektorowe
             .Margin = New Padding(4, 0, 0, 0)
         }
         prawyKontener.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F))
-        prawyKontener.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+        'Ramka z zawartością dokowaną do Fill nie zgłasza jej wysokości, więc w wierszu AutoSize podgląd miał kilka pikseli.
+        'Wysokość liczona jest z czcionki: obraz (72 px przy 96 DPI), tytuł ramki i odstępy.
+        prawyKontener.RowStyles.Add(New RowStyle(SizeType.Absolute, LogicalToDeviceUnits(92) + Font.Height))
 
         Dim przewijanyStyl As New Panel With {
             .Dock = DockStyle.Fill,
@@ -183,8 +185,6 @@ Friend NotInheritable Class FormNakladkiWektorowe
         Dim grpPodglad As New GroupBox With {
             .Text = "Podgląd stylu",
             .Dock = DockStyle.Fill,
-            .AutoSize = True,
-            .AutoSizeMode = AutoSizeMode.GrowAndShrink,
             .Padding = New Padding(8, 6, 8, 8),
             .Margin = New Padding(0, 6, 0, 0)
         }

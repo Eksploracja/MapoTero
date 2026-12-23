@@ -166,6 +166,18 @@ Public NotInheritable Class RegulyStanuKolejki
         End Select
     End Function
 
+    ''' <summary>Nazwa operacji zadania pokazywana w oknie kolejki i w podglądzie serii map.</summary>
+    Public Shared Function OpisOperacji(rodzaj As RodzajOperacjiKolejki) As String
+        Select Case rodzaj
+            Case RodzajOperacjiKolejki.PobierzSegmenty : Return "Pobierz segmenty"
+            Case RodzajOperacjiKolejki.EksportujSesje : Return "Eksportuj sesję"
+            Case RodzajOperacjiKolejki.PobierzIEksportuj : Return "Pobierz i wyeksportuj"
+            Case RodzajOperacjiKolejki.EksportujCad : Return "Eksportuj do CAD"
+            Case RodzajOperacjiKolejki.EksportujAtlasPdf : Return "Utwórz atlas PDF"
+            Case Else : Return rodzaj.ToString()
+        End Select
+    End Function
+
     Public Shared Function OpisStanu(stan As StanZadaniaKolejki) As String
         Select Case stan
             Case StanZadaniaKolejki.Oczekuje : Return "Oczekuje"

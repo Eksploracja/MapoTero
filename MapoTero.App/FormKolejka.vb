@@ -248,7 +248,7 @@ Friend NotInheritable Class FormKolejka
             _lstZadania.Items.Clear()
             For Each z In zadania
                 Dim item As New ListViewItem(z.Nazwa) With {.Tag = z.Id}
-                item.SubItems.Add(OpisOperacji(z.RodzajOperacji))
+                item.SubItems.Add(RegulyStanuKolejki.OpisOperacji(z.RodzajOperacji))
                 item.SubItems.Add(If(z.RodzajOperacji = RodzajOperacjiKolejki.PobierzSegmenty, "—",
                                      If(z.Eksport.Rodzaj = RodzajEksportu.GeoTiff, NazwyWynikowSerii.NazwaFormatu(z.Eksport), z.Eksport.Rodzaj.ToString())))
                 item.SubItems.Add(RegulyStanuKolejki.OpisStanu(z.Stan))
@@ -404,14 +404,5 @@ Friend NotInheritable Class FormKolejka
         End If
         Process.Start(New ProcessStartInfo("explorer.exe", $"""{folder}""") With {.UseShellExecute = True})
     End Sub
-
-    Private Shared Function OpisOperacji(rodzaj As RodzajOperacjiKolejki) As String
-        Select Case rodzaj
-            Case RodzajOperacjiKolejki.PobierzSegmenty : Return "Pobierz segmenty"
-            Case RodzajOperacjiKolejki.EksportujSesje : Return "Eksportuj sesję"
-            Case RodzajOperacjiKolejki.PobierzIEksportuj : Return "Pobierz i wyeksportuj"
-            Case Else : Return rodzaj.ToString()
-        End Select
-    End Function
 
 End Class

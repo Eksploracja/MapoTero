@@ -312,7 +312,7 @@ Friend NotInheritable Class FormSeriaMap
             _lstPodglad.Items.Clear()
             For Each z In plan
                 Dim item As New ListViewItem(z.Nazwa)
-                item.SubItems.Add(z.RodzajOperacji.ToString())
+                item.SubItems.Add(RegulyStanuKolejki.OpisOperacji(z.RodzajOperacji))
                 item.SubItems.Add(If(z.RodzajOperacji = RodzajOperacjiKolejki.PobierzSegmenty, "—", z.Eksport.Rodzaj.ToString()))
                 item.SubItems.Add(If(z.RodzajOperacji = RodzajOperacjiKolejki.PobierzSegmenty, z.FolderSesji, z.Eksport.PlikDocelowy))
                 _lstPodglad.Items.Add(item)

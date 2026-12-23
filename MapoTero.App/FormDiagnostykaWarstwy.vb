@@ -138,7 +138,8 @@ Public NotInheritable Class FormDiagnostykaWarstwy
 
         Dim prawa As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4}
         prawa.RowStyles.Add(New RowStyle(SizeType.AutoSize))
-        prawa.RowStyles.Add(New RowStyle(SizeType.Absolute, 180))
+        'obraz zajmuje resztę wysokości - przy stałych 180 px przycisk pod nim wychodził poza okno
+        prawa.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F))
         prawa.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         prawa.RowStyles.Add(New RowStyle(SizeType.AutoSize))
 
@@ -217,7 +218,7 @@ Public NotInheritable Class FormDiagnostykaWarstwy
         AddHandler _btnPonow.Click, Sub() RozpocznijTest()
         dol.Controls.Add(_btnPonow, 3, 0)
 
-        _btnZamknij = New Button With {.Text = "Zamknij", .AutoSize = True, .DialogResult = DialogResult.Cancel}
+        _btnZamknij = New Button With {.Text = "Zamknij", .AutoSize = True, .DialogResult = DialogResult.Cancel, .Margin = New Padding(0)}
         AddHandler _btnZamknij.Click, Sub() Close()
         dol.Controls.Add(_btnZamknij, 4, 0)
         CancelButton = _btnZamknij
