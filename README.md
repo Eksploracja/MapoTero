@@ -28,14 +28,7 @@
 * **Spójny wygląd okien, pomoc (`F1`) i Szybki kreator:** ujednolicony wygląd wszystkich okien narzędzi (także na niskich ekranach), pomoc `F1` we wszystkich nowych oknach, zaktualizowany podręcznik online (46 stron) oraz nazwy warstw z katalogu i ostrzeżenie o pustym podglądzie w Szybkim kreatorze mapy.
 * **Nowszy SQLite, prostsza deinstalacja i bezpieczniejsze wydania:** silnik SQLite 3.46.1, przeniesienie bufora kafli mapy bazowej do `%LocalAppData%\MapoTero`, usunięcie nieużywanego `sni.dll` oraz pliki blokady NuGet i poświadczenie pochodzenia w GitHub Actions.
 
-**Wydanie 3.20 (grudzień 2026).** Pełna lista zmian i archiwum do pobrania w [GitHub Releases (v3.20)](https://github.com/Eksploracja/MapoTero/releases/tag/v3.20).
-
-* **Nowe okno powitalne („Jak chcesz zacząć?”):** czytelny wybór między *Szybkim kreatorem mapy* a *Oknem głównym (trybem zaawansowanym)* przy pierwszym starcie oraz w menu *Pomoc → Sposób pracy przy starcie…*.
-* **Ponawianie pustych warstw:** gdy serwer WMS chwilowo odeśle pusty podkład lub cieniowanie (np. skany map z 1965 r.), program automatycznie ponawia warstwę i składa segment od nowa w trzech rundach z rosnącą przerwą, a przed scaleniem pozwala ponowić brakujące warstwy.
-* **Kontrola widoczności warstw i dobór cieniowania:** mikser sprawdza na próbce podglądu, czy żadna warstwa nie jest całkowicie zasłonięta, i dobiera łagodniejsze cieniowanie (*Mnożenie* 70%) dla map z przewagą białego papieru.
-* **Podgląd zapisanych map MBTiles offline:** wbudowana przeglądarka zapisanych plików `.mbtiles` (przesuwanie, przybliżanie kółkiem, przełączanie poziomów `z`), dostępna od razu po zapisie oraz w menu *Eksport*.
-* **Usprawnienia Szybkiego kreatora mapy i eksportu:** krótkie opisy stylów na liście z pełnym składem w podpowiedzi, automatyczne najniższe powiększenie dobrane do obszaru, dwie zakładki dodawania serwerów (*Katalog* i *Własny adres URL*), pomijanie segmentów poza obrysem poligonu oraz ochrona przed przypadkowym uruchomieniem bardzo dużego pobierania.
-* **Prywatność i przejrzystość wydań:** usunięto automatyczne sprawdzanie aktualizacji w tle (brak połączeń bez działania użytkownika), dodano dokumentację bezpieczeństwa i licencji ([CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md), [SECURITY.md](SECURITY.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) oraz ujednolicono metadane pliku `MapoTero.exe`.
+Wcześniejsze wersje: [pełna historia zmian (CHANGELOG)](CHANGELOG.md) · [wszystkie wydania na GitHubie](https://github.com/Eksploracja/MapoTero/releases).
 
 ## Co zrobisz w MapoTero?
 
