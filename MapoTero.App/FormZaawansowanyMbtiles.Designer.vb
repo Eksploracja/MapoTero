@@ -524,8 +524,8 @@ Partial Class FormZaawansowanyMbtiles
         '
         'colZ
         '
-        Me.colZ.Text = "Zoom"
-        Me.colZ.Width = 50
+        Me.colZ.Text = "Powiększenie"
+        Me.colZ.Width = 85
         '
         'colKafle
         '
@@ -540,7 +540,7 @@ Partial Class FormZaawansowanyMbtiles
         'colWarstwa
         '
         Me.colWarstwa.Text = "Aktywne warstwy"
-        Me.colWarstwa.Width = 360
+        Me.colWarstwa.Width = 325
         '
         'btnOszacuj
         '

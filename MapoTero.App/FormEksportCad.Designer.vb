@@ -141,7 +141,7 @@ Partial Class FormEksportCad
         Me.txtArkusz.Location = New System.Drawing.Point(116, 43)
         Me.txtArkusz.Name = "txtArkusz"
         Me.txtArkusz.ReadOnly = True
-        Me.txtArkusz.Size = New System.Drawing.Size(180, 20)
+        Me.txtArkusz.Size = New System.Drawing.Size(166, 20)
         Me.txtArkusz.TabIndex = 2
         '
         'btnArkusz
@@ -155,9 +155,9 @@ Partial Class FormEksportCad
         '
         'btnScal
         '
-        Me.btnScal.Location = New System.Drawing.Point(302, 41)
+        Me.btnScal.Location = New System.Drawing.Point(288, 41)
         Me.btnScal.Name = "btnScal"
-        Me.btnScal.Size = New System.Drawing.Size(90, 23)
+        Me.btnScal.Size = New System.Drawing.Size(104, 23)
         Me.btnScal.TabIndex = 5
         Me.btnScal.Text = "Utwórz arkusz…"
         Me.ToolTip1.SetToolTip(Me.btnScal, "Scalanie segmentów tej sesji w jeden arkusz (z plikiem world file) - po scaleniu arkusz zostanie wybrany do wstawienia.")
