@@ -43,7 +43,8 @@ Każda karta w galerii prezentuje jedną warstwę mapową wraz z jej miniaturą,
 *Rysunek 1. Galeria warstw online: wyszukiwarka, filtry grup tematycznych, karty warstw i dolny pasek Miksera.*
 
 * **Filtrowanie i wyszukiwanie:** wpisz fragment nazwy, temat albo nazwę instytucji w pole wyszukiwania u góry strony, albo wybierz jedną z grup tematycznych (np. *Ortofotomapy*, *Mapy topograficzne*, *Ewidencja gruntów i budynków*, *Rzeźba terenu*).
-* **Podgląd i zasięg:** kliknij kartę warstwy (albo przycisk szczegółów), aby otworzyć okno z dwiema zakładkami:
+* **Interaktywne przeglądanie pełnej warstwy:** na każdej karcie w galerii znajduje się przycisk **Mapa** (a w oknie szczegółów przycisk **🧭 Mapa na żywo ↗**). Otwiera on duże, interaktywne okno mapy tej wybranej warstwy, po której możesz swobodnie przesuwać widok myszką, przybliżać i oddalać kółkiem, włączyć podkład drogowy OpenStreetMap, zmieniać krycie suwakiem oraz odczytywać na żywo współrzędne `WGS84` i `PL-1992` pod kursorem.
+* **Podgląd próbki i zasięgu:** kliknij kartę warstwy, aby otworzyć okno szczegółów z zakładkami:
   * **Próbka mapy** pokazuje rzeczywisty fragment mapy pobrany z serwera w wybranym miejscu i skali.
   * **Zasięg na mapie** wyświetla obszar pokrycia warstwy (np. całą Polskę, pojedyncze województwo lub pas przygraniczny) na czytelnej mapie wektorowej.
 * **Adres usługi źródłowej (dla chętnych):** w oknie szczegółów warstwy pod tabelą parametrów znajduje się zwinięta domyślnie sekcja **Adres usługi źródłowej**. Po jej rozwinięciu możesz podejrzeć i skopiować oryginalny adres serwera (`WMS`, `WMTS` lub szablon kafelków `XYZ`), otworzyć dokument `GetCapabilities` (dla `WMS`/`WMTS`) oraz sprawdzić ewentualne subdomeny lub nazwy warstw w usłudze.
@@ -87,6 +88,26 @@ Lewa część okna Miksera ma dwie zakładki przełączane u góry:
 * **Zaznaczanie obszaru:** przytrzymaj **prawy przycisk myszy** i przeciągnij po mini-mapie, aby narysować prostokąt obszaru. Jeśli klikniesz **Dopasuj podgląd do obszaru**, podgląd kompozycji dostosuje się do wybranego zasięgu.
 
 ---
+
+### Podgląd miksu na żywo: skróty i wygoda
+
+Przycisk **🧭 Mapa na żywo ↗** otwiera pełnoekranową mapę z wszystkimi warstwami miksu. Po prawej stronie jest panel warstw, a na górze pasek narzędzi.
+
+* **Panel warstw:** u góry widać podsumowanie (np. „Gotowe: 3 z 4 · brak odpowiedzi: nazwa”). Kolejność zmienisz uchwytem `⠿` (myszką lub palcem, z wyraźną kreską wskazującą miejsce nad/pod kartą) albo strzałkami ▲▼. Przycisk `◎` pokazuje tylko jedną warstwę, drugie kliknięcie przywraca wszystkie. Oko ukrywa warstwę tymczasowo. Fokus klawiatury zostaje na tej samej kontrolce po przebudowie listy.
+* **Skróty klawiszowe:** `1`–`9` ukrywa lub pokazuje warstwę (numer liczony od góry listy), `P` pokazuje lub ukrywa panel, `O` włącza podkład OpenStreetMap, `B` przełącza **⇆ Tylko spód** (porównanie przed/po), `Esc` zamyka okno. Użycie `1`–`9`, oka lub `◎` automatycznie wyłącza tryb **Tylko spód**.
+* **Porównywanie i wysyłanie:** przycisk **◫ Kurtyna** włącza przesuwaną pionową granicę (myszą, dotykiem lub strzałkami `←`/`→`), dzielącą ekran na spód po lewej i pełny miks po prawej. Przy połączeniu z programem przycisk **▶ Wyślij miks** przekazuje zestaw bezpośrednio do MapoTero bez zamykania mapy.
+* **Rzeźba terenu i tło:** tryb *Rzeźba terenu* działa w pełnej jakości, gdy serwer udostępnia obraz przeglądarce (CORS); w przeciwnym razie używa przybliżenia *Mnożenie*. Po wyłączeniu podkładu OSM przezroczystość pokazuje szachownica.
+* **Podkład OSM** włącza się sam, gdy spodem miksu leży przezroczysta nakładka.
+* **Zapamiętany widok:** ukryte warstwy, podkład i widoczność panelu zapisują się od razu po zmianie; ostatni kadr wraca po ponownym otwarciu okna.
+* **Zapis:** przyciski **📋 Współrzędne** (z zapasowym kopiowaniem) i **💾 PNG** kopiują środek mapy lub zapisują widok. Gdy zapis PNG blokuje serwer map (CORS), komunikat wymienia nazwy blokujących warstw.
+* **Wąski ekran:** panel warstw jest wtedy zwinięty i otwiera się jako szuflada przyciskiem **◧ Warstwy**.
+
+### Mały podgląd wyniku w mikserze
+
+* Podgląd z programu możesz **przeciągać** (przesuwa miejsce próbki) i skalować: przyciskami `−`/`+`, kółkiem myszy z klawiszem `Ctrl` albo uszczypnięciem dwoma palcami.
+* Obraz jest dopasowany do rozmiaru ramki (do 720 px). Starsze wersje programu zwracają 360 px.
+* Stary obraz jest przyciemniony, gdy pobiera się nowy. Jeśli serwer nie odpowie w 40 sekund, pojawi się komunikat i podświetlony przycisk **↻ Odśwież**.
+* Pod podglądem wymieniamy warstwy, które nie sięgają do wybranego punktu. Przyciski **💾 PNG** i **📋 Współrzędne** zapisują obraz i kopiują środek podglądu.
 
 ## Wysyłanie do MapoTero i zapisywanie przepisów
 

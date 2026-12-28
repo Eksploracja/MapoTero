@@ -722,6 +722,590 @@
     return oczyszczony + sep + "SERVICE=WMS&REQUEST=GetCapabilities";
   }
 
+  // --- Matematyka odwzorowań i budowanie adresów kafli dla interaktywnej mapy na żywo ---
+
+  const MIN_ZOOM_MAPY_ZYWEJ = 5;
+  const DOMYSLNY_MAKS_ZOOM_ZYWEJ = 19;
+
+  // Szereg Krügera 6. rzędu dla elipsoidy GRS80 i układu PL-1992 (EPSG:2180; X = północ, Y = wschód)
+  const GRS80_A = 6378137.0;
+  const GRS80_F = 1 / 298.257222101;
+  const GRS80_N = GRS80_F / (2 - GRS80_F);
+  const GRS80_E = Math.sqrt(GRS80_F * (2 - GRS80_F));
+  const GRS80_PROMIEN_A =
+    (GRS80_A / (1 + GRS80_N)) *
+    (1 + Math.pow(GRS80_N, 2) / 4 + Math.pow(GRS80_N, 4) / 64 + Math.pow(GRS80_N, 6) / 256);
+
+  const KRUGER_ALFA = [
+    GRS80_N / 2 - (2 / 3) * Math.pow(GRS80_N, 2) + (5 / 16) * Math.pow(GRS80_N, 3) + (41 / 180) * Math.pow(GRS80_N, 4) - (127 / 288) * Math.pow(GRS80_N, 5) + (7891 / 37800) * Math.pow(GRS80_N, 6),
+    (13 / 48) * Math.pow(GRS80_N, 2) - (3 / 5) * Math.pow(GRS80_N, 3) + (557 / 1440) * Math.pow(GRS80_N, 4) + (281 / 630) * Math.pow(GRS80_N, 5) - (1983433 / 1935360) * Math.pow(GRS80_N, 6),
+    (61 / 240) * Math.pow(GRS80_N, 3) - (103 / 140) * Math.pow(GRS80_N, 4) + (15061 / 26880) * Math.pow(GRS80_N, 5) + (167603 / 181440) * Math.pow(GRS80_N, 6),
+    (49561 / 161280) * Math.pow(GRS80_N, 4) - (179 / 168) * Math.pow(GRS80_N, 5) + (6601661 / 7257600) * Math.pow(GRS80_N, 6),
+    (34729 / 80640) * Math.pow(GRS80_N, 5) - (3418889 / 1995840) * Math.pow(GRS80_N, 6),
+    (212378941 / 319334400) * Math.pow(GRS80_N, 6)
+  ];
+
+  const KRUGER_BETA = [
+    GRS80_N / 2 - (2 / 3) * Math.pow(GRS80_N, 2) + (37 / 96) * Math.pow(GRS80_N, 3) - (1 / 360) * Math.pow(GRS80_N, 4) - (81 / 512) * Math.pow(GRS80_N, 5) + (96199 / 604800) * Math.pow(GRS80_N, 6),
+    (1 / 48) * Math.pow(GRS80_N, 2) + (1 / 15) * Math.pow(GRS80_N, 3) - (437 / 1440) * Math.pow(GRS80_N, 4) + (46 / 105) * Math.pow(GRS80_N, 5) - (1118711 / 3870720) * Math.pow(GRS80_N, 6),
+    (17 / 480) * Math.pow(GRS80_N, 3) - (37 / 840) * Math.pow(GRS80_N, 4) - (209 / 4480) * Math.pow(GRS80_N, 5) + (5569 / 90720) * Math.pow(GRS80_N, 6),
+    (4397 / 161280) * Math.pow(GRS80_N, 4) - (11 / 504) * Math.pow(GRS80_N, 5) - (830251 / 7257600) * Math.pow(GRS80_N, 6),
+    (4583 / 161280) * Math.pow(GRS80_N, 5) - (108847 / 3991680) * Math.pow(GRS80_N, 6),
+    (20648693 / 638668800) * Math.pow(GRS80_N, 6)
+  ];
+
+  function tanKonforemnaGrs80(tanFi) {
+    const sinFi = tanFi / Math.sqrt(1 + tanFi * tanFi);
+    return Math.sinh(Math.asinh(tanFi) - GRS80_E * Math.atanh(GRS80_E * sinFi));
+  }
+
+  function tanGeodezyjnaGrs80(tanChi) {
+    let tanFi = tanChi;
+    for (let i = 0; i < 10; i++) {
+      const tc = tanKonforemnaGrs80(tanFi);
+      const pochodna =
+        ((1 - GRS80_E * GRS80_E) * Math.sqrt(1 + tc * tc) * Math.sqrt(1 + tanFi * tanFi)) /
+        (1 + (1 - GRS80_E * GRS80_E) * tanFi * tanFi);
+      const krok = (tanChi - tc) / pochodna;
+      tanFi += krok;
+      if (Math.abs(krok) < 1e-12 * Math.max(1, Math.abs(tanFi))) break;
+    }
+    return tanFi;
+  }
+
+  function wgs84DoPl1992(lat, lon) {
+    const fi = (lat * Math.PI) / 180;
+    const dl = ((lon - 19.0) * Math.PI) / 180;
+    const tanChi = tanKonforemnaGrs80(Math.tan(fi));
+    const cosDl = Math.cos(dl);
+    const ksiP = Math.atan2(tanChi, cosDl);
+    const etaP = Math.asinh(Math.sin(dl) / Math.sqrt(tanChi * tanChi + cosDl * cosDl));
+    let ksi = ksiP;
+    let eta = etaP;
+    for (let j = 1; j <= 6; j++) {
+      ksi += KRUGER_ALFA[j - 1] * Math.sin(2 * j * ksiP) * Math.cosh(2 * j * etaP);
+      eta += KRUGER_ALFA[j - 1] * Math.cos(2 * j * ksiP) * Math.sinh(2 * j * etaP);
+    }
+    return {
+      x: -5300000.0 + 0.9993 * GRS80_PROMIEN_A * ksi,
+      y: 500000.0 + 0.9993 * GRS80_PROMIEN_A * eta
+    };
+  }
+
+  function pl1992DoWgs84(xPolnoc, yWschod) {
+    const ksi = (xPolnoc + 5300000.0) / (0.9993 * GRS80_PROMIEN_A);
+    const eta = (yWschod - 500000.0) / (0.9993 * GRS80_PROMIEN_A);
+    let ksiP = ksi;
+    let etaP = eta;
+    for (let j = 1; j <= 6; j++) {
+      ksiP -= KRUGER_BETA[j - 1] * Math.sin(2 * j * ksi) * Math.cosh(2 * j * eta);
+      etaP -= KRUGER_BETA[j - 1] * Math.cos(2 * j * ksi) * Math.sinh(2 * j * eta);
+    }
+    const sinhEta = Math.sinh(etaP);
+    const cosKsi = Math.cos(ksiP);
+    const tanChi = Math.sin(ksiP) / Math.sqrt(sinhEta * sinhEta + cosKsi * cosKsi);
+    const dl = Math.atan2(sinhEta, cosKsi);
+    const fi = Math.atan(tanGeodezyjnaGrs80(tanChi));
+    return {
+      lat: (fi * 180) / Math.PI,
+      lon: 19.0 + (dl * 180) / Math.PI
+    };
+  }
+
+  function latLonDoMercatorMetry(lat, lon) {
+    const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, Number(lat) || 0));
+    const x = ((Number(lon) || 0) * Math.PI * GRS80_A) / 180;
+    const y = Math.log(Math.tan(((90 + clampedLat) * Math.PI) / 360)) * GRS80_A;
+    return { x: x, y: y };
+  }
+
+  function normalizujAdresHttpsGalerii(adres) {
+    const czysty = bezpiecznyAdresHttp(adres);
+    if (!czysty) return "";
+    if (/^http:\/\/([^/]*\.)?(tiles\.ump\.waw\.pl|mapy\.geoportal\.gov\.pl)(\/|$)/i.test(czysty)) {
+      return czysty.replace(/^http:\/\//i, "https://");
+    }
+    return czysty;
+  }
+
+  function parsujMiejsceProbki(tekst) {
+    if (typeof tekst === "string" && tekst.trim() !== "") {
+      const m = tekst.match(/\(\s*(-?\d+(?:[.,]\d+)?)\s*,\s*(-?\d+(?:[.,]\d+)?)\s*\)/);
+      if (m) {
+        const lat = parseFloat(m[1].replace(",", "."));
+        const lon = parseFloat(m[2].replace(",", "."));
+        if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 85.05 && Math.abs(lon) <= 180) {
+          const nazwa = tekst.slice(0, m.index).trim() || tekst.trim();
+          return { lat: lat, lon: lon, nazwa: nazwa };
+        }
+      }
+    }
+    return null;
+  }
+
+  function maksZoomWarstwy(w) {
+    if (!w) return DOMYSLNY_MAKS_ZOOM_ZYWEJ;
+    const zL = String(w.zbior || "").toLowerCase();
+    const typ = String(w.typ || "WMS").toUpperCase();
+    if (zL === "opentopomap") return 17;
+    if (typ === "XYZ" || typ === "TMS") {
+      if (zL === "ump_pcpl") return 19;
+      return 18;
+    }
+    if (typ === "WMTS") {
+      if (zL.indexOf("ortofotomapa") >= 0) return 20;
+      return 19;
+    }
+    return 19;
+  }
+
+  function dekodujKomorkiGeoMaski(maskaHex) {
+    if (!maskaHex || typeof maskaHex !== "string" || maskaHex.length !== 140) return null;
+    const komorki = [];
+    const cols = 28;
+    const rows = 20;
+    const dLon = 10.2 / cols;
+    const dLat = 6.0 / rows;
+    for (let b = 0; b < 70; b++) {
+      const bajt = parseInt(maskaHex.substr(b * 2, 2), 16);
+      if (isNaN(bajt)) continue;
+      for (let bit = 0; bit < 8; bit++) {
+        if ((bajt & (1 << (7 - bit))) !== 0) {
+          const idx = b * 8 + bit;
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const lon1 = 14.0 + c * dLon;
+          const lon2 = lon1 + dLon;
+          const latTop = 55.0 - r * dLat;
+          const latBottom = latTop - dLat;
+          komorki.push({
+            r: r,
+            c: c,
+            lon1: lon1,
+            lon2: lon2,
+            latBot: latBottom,
+            latTop: latTop,
+            lat: (latBottom + latTop) / 2,
+            lon: (lon1 + lon2) / 2
+          });
+        }
+      }
+    }
+    return komorki;
+  }
+
+  function czyPunktWMasceZasiegu(maskaHex, lat, lon, marginesStopnie) {
+    const komorki = dekodujKomorkiGeoMaski(maskaHex);
+    if (!komorki || komorki.length === 0) return true;
+    const m = marginesStopnie || 0;
+    for (let i = 0; i < komorki.length; i++) {
+      const k = komorki[i];
+      if (lon >= k.lon1 - m && lon <= k.lon2 + m && lat >= k.latBot - m && lat <= k.latTop + m) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function znajdzNajlepszyPunktWMasce(maskaHex, prefLat, prefLon) {
+    const komorki = dekodujKomorkiGeoMaski(maskaHex);
+    if (!komorki || komorki.length === 0) return null;
+    const zajete = new Set();
+    for (let i = 0; i < komorki.length; i++) {
+      zajete.add(komorki[i].r + "," + komorki[i].c);
+    }
+    let najlepsza = null;
+    let najlepszyWynik = -1;
+    let najlepszyDyst = Infinity;
+    for (let i = 0; i < komorki.length; i++) {
+      const k = komorki[i];
+      let sasiedzi = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          if (zajete.has((k.r + dr) + "," + (k.c + dc))) sasiedzi++;
+        }
+      }
+      const dyst = Math.hypot(k.lat - prefLat, (k.lon - prefLon) * 0.62);
+      if (sasiedzi > najlepszyWynik || (sasiedzi === najlepszyWynik && dyst < najlepszyDyst)) {
+        najlepszyWynik = sasiedzi;
+        najlepszyDyst = dyst;
+        najlepsza = k;
+      }
+    }
+    return najlepsza ? { lat: najlepsza.lat, lon: najlepsza.lon } : null;
+  }
+
+  function obliczBboxMaski(maskaHex) {
+    const komorki = dekodujKomorkiGeoMaski(maskaHex);
+    if (!komorki || komorki.length === 0) return null;
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    for (let i = 0; i < komorki.length; i++) {
+      const k = komorki[i];
+      if (k.lon1 < minLon) minLon = k.lon1;
+      if (k.lon2 > maxLon) maxLon = k.lon2;
+      if (k.latBot < minLat) minLat = k.latBot;
+      if (k.latTop > maxLat) maxLat = k.latTop;
+    }
+    return [minLon, minLat, maxLon, maxLat];
+  }
+
+  function wybierzStartMapyZywej(w) {
+    let lat = 52.2297;
+    let lon = 21.0122;
+    const zProbki = w ? parsujMiejsceProbki(w.miejsce_probki) : null;
+    if (zProbki) {
+      lat = zProbki.lat;
+      lon = zProbki.lon;
+    } else if (w && w.zasieg && Array.isArray(w.zasieg.bbox) && w.zasieg.bbox.length === 4) {
+      lon = (Number(w.zasieg.bbox[0]) + Number(w.zasieg.bbox[2])) / 2;
+      lat = (Number(w.zasieg.bbox[1]) + Number(w.zasieg.bbox[3])) / 2;
+    } else if (w && w.zasieg && w.zasieg.kod) {
+      const k = w.zasieg.kod;
+      if (k === "CZ") { lat = 50.087; lon = 14.421; }
+      else if (k === "SK") { lat = 49.059; lon = 20.298; }
+      else if (k === "LT") { lat = 54.687; lon = 25.279; }
+      else if (k === "DE-SN") { lat = 51.050; lon = 13.737; }
+      else if (k === "DE-BB") { lat = 52.398; lon = 13.065; }
+      else if (k === "DE") { lat = 52.520; lon = 13.405; }
+    }
+
+    // Jeśli wstępnie oszacowany zasięg warstwy (maska_hex) nie pokrywa punktu startowego,
+    // kierujemy mapę w głąb najbliższej komórki z danymi (otoczonej sąsiednimi komórkami).
+    if (w && w.zasieg && w.zasieg.maska_hex && !czyPunktWMasceZasiegu(w.zasieg.maska_hex, lat, lon, 0)) {
+      const lepszy = znajdzNajlepszyPunktWMasce(w.zasieg.maska_hex, lat, lon);
+      if (lepszy) {
+        lat = lepszy.lat;
+        lon = lepszy.lon;
+      }
+    }
+
+    const px = Math.max(0.2, Number(w && w.zalecany_piksel) || 2.0);
+    const cosLat = Math.max(0.25, Math.cos((lat * Math.PI) / 180));
+    const pxWidoku = px * 1.8;
+    const zSurowy = Math.round(Math.log2((156543.033928 * cosLat) / pxWidoku));
+    const zMax = maksZoomWarstwy(w);
+    const zoom = Math.max(MIN_ZOOM_MAPY_ZYWEJ, Math.min(zMax, zSurowy));
+    return { lat: lat, lon: lon, zoom: zoom };
+  }
+
+  function czyPunktPasujeDoZasieguWarstwy(w, lat, lon) {
+    if (!w || !w.zasieg) return true;
+    const z = w.zasieg;
+    if (z.maska_hex && !czyPunktWMasceZasiegu(z.maska_hex, lat, lon, 0.05)) {
+      return false;
+    }
+    if (Array.isArray(z.bbox) && z.bbox.length === 4) {
+      const minLon = Math.min(z.bbox[0], z.bbox[2]) - 0.5;
+      const maxLon = Math.max(z.bbox[0], z.bbox[2]) + 0.5;
+      const minLat = Math.min(z.bbox[1], z.bbox[3]) - 0.5;
+      const maxLat = Math.max(z.bbox[1], z.bbox[3]) + 0.5;
+      return lon >= minLon && lon <= maxLon && lat >= minLat && lat <= maxLat;
+    }
+    const kod = z.kod || "PL";
+    if (kod === "SWIAT") return true;
+    if (kod === "PL") return lon >= 13.8 && lon <= 24.5 && lat >= 48.8 && lat <= 55.1;
+    if (kod === "BALTYK") return lon >= 13.5 && lon <= 21.8 && lat >= 53.7 && lat <= 56.5;
+    if (kod === "CZ") return lon >= 12.0 && lon <= 19.0 && lat >= 48.5 && lat <= 51.2;
+    if (kod === "SK") return lon >= 16.8 && lon <= 22.7 && lat >= 47.7 && lat <= 49.7;
+    if (kod === "LT") return lon >= 20.9 && lon <= 26.9 && lat >= 53.8 && lat <= 56.5;
+    if (kod === "DE-SN") return lon >= 11.8 && lon <= 15.1 && lat >= 50.1 && lat <= 51.7;
+    if (kod === "DE-BB") return lon >= 11.2 && lon <= 14.8 && lat >= 51.3 && lat <= 53.6;
+    if (kod === "DE") return lon >= 5.8 && lon <= 15.1 && lat >= 47.2 && lat <= 55.1;
+    return true;
+  }
+
+  const WMS_SCIEZKI_BEZ_3857 = [
+    "/topo_seria/mapserver/wmsserver",
+    "/pzgik/orto/wms/highresolution",
+    "/krajobrazowa/mapserver/wmsserver",
+    "/sozo/mapserver/wmsserver",
+    "/administracyjna/mapserver/wmsserver",
+    "/hydro/mapserver/wmsserver",
+    "/kartografia/mgp500k/mapserver/wmsserver",
+    "/kartografia/mlp50k/mapserver/wmsserver",
+    "/regiony_geograf/mapserver/wmsserver",
+    "/wms_bdl_kategorie_ochronnosci/mapserver/wmsserver"
+  ];
+
+  function czyWmsWymaga4326(adres) {
+    if (!adres) return false;
+    const maly = String(adres).toLowerCase();
+    for (let i = 0; i < WMS_SCIEZKI_BEZ_3857.length; i++) {
+      if (maly.indexOf(WMS_SCIEZKI_BEZ_3857[i]) >= 0) return true;
+    }
+    return false;
+  }
+
+  function zbudujAdresKafelkaXyz(w, z, x, y) {
+    if (!w) return "";
+    let szablon = normalizujAdresHttpsGalerii(w.adres_uslugi);
+    if (!szablon) return "";
+    const n = Math.pow(2, z);
+    if (y < 0 || y >= n) return "";
+    const xWrap = ((x % n) + n) % n;
+    const tmsY = n - 1 - y;
+    const subdomeny = Array.isArray(w.subdomeny) && w.subdomeny.length > 0 ? w.subdomeny : ["a", "b", "c"];
+    const sub = subdomeny[Math.abs(xWrap + y) % subdomeny.length];
+    return szablon
+      .replace(/\{s\}/gi, sub)
+      .replace(/\{layer\}/gi, encodeURIComponent(w.warstwa || ""))
+      .replace(/\{z\}/gi, String(z))
+      .replace(/\{x\}/gi, String(xWrap))
+      .replace(/\{-y\}/gi, String(tmsY))
+      .replace(/\{y\}/gi, String(y));
+  }
+
+  function czyWarstwaWymagaPrzezroczystosciWms(w) {
+    if (!w) return false;
+    return Boolean(w.nakladka) || rozpoznajRoleWarstwy(w) === "nakladka";
+  }
+
+  function wyodrebnijListeWarstwWms(w) {
+    if (!w) return "";
+    if (typeof w.warstwy_wms === "string" && w.warstwy_wms.trim() !== "") {
+      return w.warstwy_wms
+        .split(",")
+        .map(function (s) { return s.trim(); })
+        .filter(Boolean)
+        .map(encodeURIComponent)
+        .join(",");
+    }
+    return encodeURIComponent(w.warstwa || "");
+  }
+
+  function oczyscBazeAdresuWms(bazaSurowa) {
+    return bazaSurowa
+      .replace(/([?&])(service|request|version|layers|styles|crs|srs|bbox|width|height|format|transparent)=[^&]*&?/gi, "$1")
+      .replace(/[?&]+$/, "");
+  }
+
+  function zbudujAdresObrazuWms(w, bboxGeo, szerPx, wysPx, opcje) {
+    if (!w || !bboxGeo) return "";
+    const bazaSurowa = normalizujAdresHttpsGalerii(w.adres_uslugi);
+    if (!bazaSurowa) return "";
+
+    const minLon = Math.max(-180, Math.min(180, Number(bboxGeo.minLon)));
+    const maxLon = Math.max(-180, Math.min(180, Number(bboxGeo.maxLon)));
+    const minLat = Math.max(-85.051128, Math.min(85.051128, Number(bboxGeo.minLat)));
+    const maxLat = Math.max(-85.051128, Math.min(85.051128, Number(bboxGeo.maxLat)));
+    if (!(maxLon > minLon && maxLat > minLat)) return "";
+
+    const maksBok = 1440;
+    let wPx = Math.max(64, Math.round(Number(szerPx) || 800));
+    let hPx = Math.max(64, Math.round(Number(wysPx) || 600));
+    if (wPx > maksBok || hPx > maksBok) {
+      const skala = maksBok / Math.max(wPx, hPx);
+      wPx = Math.max(64, Math.round(wPx * skala));
+      hPx = Math.max(64, Math.round(hPx * skala));
+    }
+
+    const wymus4326 = Boolean(opcje && opcje.wymus4326) || czyWmsWymaga4326(bazaSurowa);
+    let crs = "EPSG:3857";
+    let bbox = "";
+    if (wymus4326) {
+      crs = "EPSG:4326";
+      bbox = [
+        minLat.toFixed(7),
+        minLon.toFixed(7),
+        maxLat.toFixed(7),
+        maxLon.toFixed(7)
+      ].join(",");
+    } else {
+      const m1 = latLonDoMercatorMetry(minLat, minLon);
+      const m2 = latLonDoMercatorMetry(maxLat, maxLon);
+      bbox = [
+        m1.x.toFixed(2),
+        m1.y.toFixed(2),
+        m2.x.toFixed(2),
+        m2.y.toFixed(2)
+      ].join(",");
+    }
+
+    const czyPrzezroczysta = opcje && opcje.przezroczysta !== undefined
+      ? Boolean(opcje.przezroczysta)
+      : czyWarstwaWymagaPrzezroczystosciWms(w);
+    const wymusPng = Boolean(opcje && opcje.wymusPng);
+
+    let parametryFormatu = "";
+    if (czyPrzezroczysta) {
+      parametryFormatu = "&FORMAT=image/png&TRANSPARENT=TRUE";
+    } else if (wymusPng) {
+      parametryFormatu = "&FORMAT=image/png&TRANSPARENT=FALSE";
+    } else {
+      // Pełne podkłady pobieramy jako JPEG bez kanału alfa: brak artefaktów wycinania białego tła i 4-10x szybszy transfer
+      parametryFormatu = "&FORMAT=image/jpeg";
+    }
+
+    const oczyszczony = oczyscBazeAdresuWms(bazaSurowa);
+    const sep = oczyszczony.indexOf("?") >= 0 ? "&" : "?";
+
+    return (
+      oczyszczony +
+      sep +
+      "SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
+      "&LAYERS=" + wyodrebnijListeWarstwWms(w) +
+      "&STYLES=" +
+      "&CRS=" + crs +
+      "&BBOX=" + bbox +
+      "&WIDTH=" + wPx +
+      "&HEIGHT=" + hPx +
+      parametryFormatu
+    );
+  }
+
+  function zbudujAdresKafelkaWms(w, z, gx, gy, wymus4326) {
+    if (!w || z < 1) return "";
+    const nSuper = Math.pow(2, z - 1);
+    if (gy < 0 || gy >= nSuper) return "";
+    const gxWrap = ((gx % nSuper) + nSuper) % nSuper;
+    const pNW = kafelekDoLatLon(gxWrap * 2, gy * 2, z);
+    const pSE = kafelekDoLatLon((gxWrap + 1) * 2, (gy + 1) * 2, z);
+    return zbudujAdresObrazuWms(
+      w,
+      { minLon: pNW.lon, minLat: pSE.lat, maxLon: pSE.lon, maxLat: pNW.lat },
+      512,
+      512,
+      { wymus4326: Boolean(wymus4326) }
+    );
+  }
+
+  const SKALE_GEOPORTAL_2180_ORTO = [
+    30238155.714285716,
+    15119077.857142858,
+    7559538.928571429,
+    3779769.4642857146,
+    1889884.7321428573,
+    944942.3660714286,
+    472471.1830357143,
+    236235.59151785716,
+    94494.23660714286,
+    47247.11830357143,
+    23623.559151785714,
+    9449.423660714287,
+    4724.711830357143,
+    1889.8847321428573,
+    944.9423660714286,
+    472.4711830357143,
+    236.23559151785716
+  ];
+  const SKALE_GEOPORTAL_2180_STD = SKALE_GEOPORTAL_2180_ORTO.slice(2, 15);
+
+  function konfiguracjaWmtsWarstwy(w) {
+    if (!w) return null;
+    const adres = normalizujAdresHttpsGalerii(w.adres_uslugi);
+    if (!adres) return null;
+    const maly = adres.toLowerCase();
+
+    if (maly.indexOf("ags.cuzk.gov.cz/") >= 0) {
+      const bazaRest = adres.replace(/\/1\.0\.0\/WMTSCapabilities\.xml.*$/i, "").split("?")[0];
+      const warstwaEnc = encodeURIComponent(w.warstwa || "");
+      return {
+        tryb: "mercator",
+        tileSize: 256,
+        zMin: 0,
+        zMax: 19,
+        budujUrl: function (z, x, y) {
+          const n = Math.pow(2, z);
+          if (y < 0 || y >= n) return "";
+          const xWrap = ((x % n) + n) % n;
+          return bazaRest + "/tile/1.0.0/" + warstwaEnc + "/default/GoogleMapsCompatible/" + z + "/" + y + "/" + xWrap;
+        }
+      };
+    }
+
+    if (maly.indexOf("sgx.geodatenzentrum.de/wmts_basemapde") >= 0) {
+      const warstwaEnc = encodeURIComponent(w.warstwa || "");
+      return {
+        tryb: "mercator",
+        tileSize: 256,
+        zMin: 0,
+        zMax: 19,
+        budujUrl: function (z, x, y) {
+          const n = Math.pow(2, z);
+          if (y < 0 || y >= n) return "";
+          const xWrap = ((x % n) + n) % n;
+          const zz = z < 10 ? "0" + z : String(z);
+          return "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/" + warstwaEnc + "/default/GLOBAL_WEBMERCATOR/" + zz + "/" + y + "/" + xWrap + ".png";
+        }
+      };
+    }
+
+    const bazaKvp = adres.split("?")[0];
+    const zbiorL = String(w.zbior || "").toLowerCase();
+    const czyOrto = /\/orto\/wmts\//i.test(bazaKvp) || zbiorL.indexOf("ortofotomapa") >= 0;
+    const skale = czyOrto ? SKALE_GEOPORTAL_2180_ORTO : SKALE_GEOPORTAL_2180_STD;
+    const format = zbiorL === "bdot10k_wmts"
+      ? "image/png"
+      : (zbiorL === "bdoo_wmts" ? "image/png8" : "image/jpeg");
+    const warstwaEnc = encodeURIComponent(w.warstwa || "");
+    const formatEnc = encodeURIComponent(format);
+
+    return {
+      tryb: "2180",
+      topX: 850000.0,
+      leftY: 100000.0,
+      tileSize: 512,
+      skale: skale,
+      format: format,
+      budujUrl: function (level, row, col) {
+        if (level < 0 || level >= skale.length || row < 0 || col < 0) return "";
+        return (
+          bazaKvp +
+          "?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0" +
+          "&LAYER=" + warstwaEnc +
+          "&STYLE=default" +
+          "&FORMAT=" + formatEnc +
+          "&TILEMATRIXSET=EPSG%3A2180" +
+          "&TILEMATRIX=" + encodeURIComponent("EPSG:2180:" + level) +
+          "&TILEROW=" + row +
+          "&TILECOL=" + col
+        );
+      }
+    };
+  }
+
+  function wybierzPoziomWmts2180(skale, docelowyPikselMetry) {
+    if (!Array.isArray(skale) || skale.length === 0) return 0;
+    const cel = Math.max(0.05, Number(docelowyPikselMetry) || 2.0);
+    let najlepszy = 0;
+    let minLogRoznica = Infinity;
+    for (let i = 0; i < skale.length; i++) {
+      const px = skale[i] * 0.00028;
+      // Lekka preferencja ostrzejszego kafla (cel * 0.88), aby uniknąć rozmytych napisów
+      const roznica = Math.abs(Math.log(px / (cel * 0.88)));
+      if (roznica < minLogRoznica) {
+        minLogRoznica = roznica;
+        najlepszy = i;
+      }
+    }
+    return najlepszy;
+  }
+
+  function obliczPodzialkeLiniowa(metryNaPiksel, maksSzerPx) {
+    const px = Math.max(0.01, Number(metryNaPiksel) || 1.0);
+    const limitPx = Math.max(50, Number(maksSzerPx) || 120);
+    const maksMetrow = px * limitPx;
+    const wykladnik = Math.floor(Math.log10(maksMetrow));
+    const baza = Math.pow(10, wykladnik);
+    const kroki = [5, 2, 1];
+    let wybraneM = baza;
+    for (let i = 0; i < kroki.length; i++) {
+      if (kroki[i] * baza <= maksMetrow) {
+        wybraneM = kroki[i] * baza;
+        break;
+      }
+    }
+    const szerPx = Math.max(24, Math.round(wybraneM / px));
+    const etykieta = wybraneM >= 1000
+      ? String(wybraneM / 1000).replace(".", ",") + " km"
+      : Math.round(wybraneM) + " m";
+    return { metry: wybraneM, szerPx: szerPx, etykieta: etykieta };
+  }
+
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       MAKS_WARSTW_KANAPKI,
@@ -763,7 +1347,23 @@
       formatujLicznikPozycjiModala,
       bezpiecznyAdresHttp,
       etykietaAdresuUslugi,
-      zbudujAdresCapabilities
+      zbudujAdresCapabilities,
+      wgs84DoPl1992,
+      pl1992DoWgs84,
+      latLonDoMercatorMetry,
+      normalizujAdresHttpsGalerii,
+      parsujMiejsceProbki,
+      maksZoomWarstwy,
+      wybierzStartMapyZywej,
+      czyPunktPasujeDoZasieguWarstwy,
+      czyWmsWymaga4326,
+      czyWarstwaWymagaPrzezroczystosciWms,
+      zbudujAdresKafelkaXyz,
+      zbudujAdresObrazuWms,
+      zbudujAdresKafelkaWms,
+      konfiguracjaWmtsWarstwy,
+      wybierzPoziomWmts2180,
+      obliczPodzialkeLiniowa
     };
   }
 
@@ -801,6 +1401,7 @@
     mikserOtwarty: false,
     podgladMikseraZwiniety: false,
     ostatnioUsunieta: null,
+    bokPodgladu: 360,
     timerCofnij: null,
     timerKopiujUsluge: 0,
     obszarProgramu: null,
@@ -829,7 +1430,43 @@
     tokenPodgladuOffline: 0,
     cacheObrazow: new Map(),
     cacheKartDom: new Map(),
-    ostatniFocusPrzedModalem: null
+    ostatniFocusPrzedModalem: null,
+    indeksMapyZywej: -1,
+    ostatniFocusPrzedMapaZywa: null,
+    mapaZywaPelnyEkran: false,
+    mapaZywaLat: 52.2297,
+    mapaZywaLon: 21.0122,
+    mapaZywaZoom: 14,
+    mapaZywaKrycie: 100,
+    mapaZywaPodkladOsm: false,
+    mapaZywaPodkladReczny: null,
+    mapaZywaKursorLat: null,
+    mapaZywaKursorLon: null,
+    cacheKafelkowZywej: new Map(),
+    wmsWymus4326: new Set(),
+    wmsWymusPng: new Set(),
+    wmsKadry: [],
+    wmsAktywneZadanie: null,
+    wmsTimerDebounce: 0,
+    wmsOstatniRuchMs: 0,
+    wmsTrwaPrzeciaganie: false,
+    rozgrzaneOriginy: new Set(),
+    rafMapyZywej: 0,
+    mapaZywaBledyWidoku: 0,
+    mapaZywaLadowaneWidoku: 0,
+    mapaZywaWersjaPonowienia: 0,
+    mapaZywaTrybMiksu: false,
+    mapaZywaMiksUkryte: new Set(),
+    mapaZywaMiksTylkoSpod: false,
+    mapaZywaMiksWmsZadania: new Map(),
+    mapaZywaMiksBufory: new Map(),
+    mapaZywaMiksBledy: new Map(),
+    mapaZywaMiksRzezbaFallback: false,
+    mapaZywaMiksKurtyna: false,
+    mapaZywaMiksKurtynaPoz: 0.5,
+    mapaZywaMiksPanelWidoczny: true,
+    mapaZywaMiksKadr: null,
+    mapaZywaMiksZmieniono: false
   };
 
   let ref = {};
@@ -927,7 +1564,7 @@
   }
 
   function aktualizujBlokadeScrollaTla() {
-    const czyOtwarte = stan.mikserOtwarty || stan.indeksModala >= 0;
+    const czyOtwarte = stan.mikserOtwarty || stan.indeksModala >= 0 || stan.indeksMapyZywej >= 0;
     document.documentElement.classList.toggle("gw-bez-scrolla", czyOtwarte);
     document.body.classList.toggle("gw-bez-scrolla", czyOtwarte);
   }
@@ -1156,6 +1793,7 @@
     }
     odswiezZnacznikiKart();
     odswiezPrzyciskModalaKanapki();
+    if (ref.odswiezPrzyciskMapyZywejKanapki) ref.odswiezPrzyciskMapyZywejKanapki();
     odswiezDokKanapki();
     if (stan.mikserOtwarty) {
       renderujListeMiksera();
@@ -1448,7 +2086,20 @@
         : "Dodaj warstwę do kompozycji w Mikserze warstw (ułożysz tam kolejność, krycie i tryb nakładania)";
       akcje.appendChild(btnKanapka);
 
+      const btnMapaZywa = el("button", "gw-btn-mapa-zywa");
+      btnMapaZywa.type = "button";
+      btnMapaZywa.title = "Przeglądaj pełną warstwę na żywo — przesuwaj i przybliżaj myszką";
+      btnMapaZywa.setAttribute("aria-label", "Przeglądaj pełną warstwę na mapie: " + w.nazwa);
+      btnMapaZywa.innerHTML =
+        '<svg class="gw-ikona-mapa-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<polygon points="2.5 4.5 7.5 2.5 12.5 4.5 17.5 2.5 17.5 15.5 12.5 17.5 7.5 15.5 2.5 17.5 2.5 4.5"></polygon>' +
+        '<line x1="7.5" y1="2.5" x2="7.5" y2="15.5"></line>' +
+        '<line x1="12.5" y1="4.5" x2="12.5" y2="17.5"></line>' +
+        '</svg><span class="gw-btn-mapa-zywa-tekst">Mapa</span>';
+      akcje.appendChild(btnMapaZywa);
+
       if (czyPolaczonoZProgramem()) {
+        karta.classList.add("gw-karta-ma-wyslij");
         const btnDodaj = el("button", "gw-btn-dodaj", "Wyślij");
         btnDodaj.type = "button";
         btnDodaj.hidden = idxWKanapce >= 0;
@@ -1539,34 +2190,19 @@
   }
 
   function dekodujMaskeHex(maskaHex) {
-    if (!maskaHex || typeof maskaHex !== "string" || maskaHex.length !== 140) return null;
+    const geoKomorki = dekodujKomorkiGeoMaski(maskaHex);
+    if (!geoKomorki) return null;
     const komorki = [];
-    const cols = 28;
-    const rows = 20;
-    const dLon = 10.2 / cols;
-    const dLat = 6.0 / rows;
-    for (let b = 0; b < 70; b++) {
-      const bajt = parseInt(maskaHex.substr(b * 2, 2), 16);
-      if (isNaN(bajt)) continue;
-      for (let bit = 0; bit < 8; bit++) {
-        if ((bajt & (1 << (7 - bit))) !== 0) {
-          const idx = b * 8 + bit;
-          const r = Math.floor(idx / cols);
-          const c = idx % cols;
-          const lon1 = 14.0 + c * dLon;
-          const lon2 = lon1 + dLon;
-          const latTop = 55.0 - r * dLat;
-          const latBottom = latTop - dLat;
-          const p1 = geoDoSvg(lon1, latTop);
-          const p2 = geoDoSvg(lon2, latBottom);
-          komorki.push({
-            x: Math.min(p1.x, p2.x),
-            y: Math.min(p1.y, p2.y),
-            w: Math.abs(p2.x - p1.x) + 0.35,
-            h: Math.abs(p2.y - p1.y) + 0.35
-          });
-        }
-      }
+    for (let i = 0; i < geoKomorki.length; i++) {
+      const k = geoKomorki[i];
+      const p1 = geoDoSvg(k.lon1, k.latTop);
+      const p2 = geoDoSvg(k.lon2, k.latBot);
+      komorki.push({
+        x: Math.min(p1.x, p2.x),
+        y: Math.min(p1.y, p2.y),
+        w: Math.abs(p2.x - p1.x) + 0.35,
+        h: Math.abs(p2.y - p1.y) + 0.35
+      });
     }
     return komorki;
   }
@@ -2344,6 +2980,90 @@
     }
   }
 
+  // Pułapka fokusu dla okien modalnych: Tab i Shift+Tab krążą tylko po elementach okna.
+  function obsluzPulapkeFokusu(e, kontener) {
+    if (e.key !== "Tab" || !kontener) return;
+    const lista = Array.prototype.filter.call(
+      kontener.querySelectorAll("button, [href], input, select, textarea, canvas[tabindex], [tabindex]"),
+      function (n) {
+        return !n.disabled && !n.hidden && n.tabIndex >= 0 && n.getClientRects().length > 0;
+      }
+    );
+    if (lista.length === 0) return;
+    const pierwszy = lista[0];
+    const ostatni = lista[lista.length - 1];
+    const aktywny = document.activeElement;
+    const poza = !kontener.contains(aktywny);
+    if (e.shiftKey && (aktywny === pierwszy || poza)) {
+      e.preventDefault();
+      ostatni.focus();
+    } else if (!e.shiftKey && (aktywny === ostatni || poza)) {
+      e.preventDefault();
+      pierwszy.focus();
+    }
+  }
+
+  // Ustawia komunikat pod podglądem miksera; opcjonalnie dopisuje link do pomocy.
+  function ustawStanPodgladu(tekst, ostrzezenie, link) {
+    const poleStanu = ref.mikserStanPodgladu;
+    if (!poleStanu) return;
+    poleStanu.classList.toggle("ostrzezenie", Boolean(ostrzezenie));
+    poleStanu.textContent = tekst;
+    if (link) {
+      poleStanu.appendChild(document.createTextNode(" "));
+      const a = document.createElement("a");
+      a.href = link.href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = link.tekst;
+      poleStanu.appendChild(a);
+    }
+  }
+
+  const LINK_GALERIA_Z_PROGRAMU = { href: "../galeria-i-mikser/", tekst: "Jak otworzyć galerię z programu?" };
+
+  function przyciskOdswiezPodgladu() {
+    return ref.mikserRamkaPodgladu && ref.mikserRamkaPodgladu.parentNode
+      ? ref.mikserRamkaPodgladu.parentNode.querySelector(".gw-mikser-btn-odswiez")
+      : null;
+  }
+
+  // Nazwy warstw miksu, których szacowany zasięg nie obejmuje danego punktu.
+  function listaPozaZasiegiem(lat, lon) {
+    const wynik = [];
+    stan.kanapka.forEach(function (item) {
+      const pelna = znajdzPelnaWarstweMiksu(item);
+      if (pelna && pelna.zasieg && pelna.zasieg.maska_hex && !czyPunktWMasceZasiegu(pelna.zasieg.maska_hex, lat, lon, 0.05)) {
+        wynik.push(item.nazwa || item.warstwa);
+      }
+    });
+    return wynik;
+  }
+
+  // Zapamiętany widok okna miksu na żywo (ukryte warstwy, podkład OSM, panel, kadr).
+  const KLUCZ_WIDOK_MIKSU = "gw-miks-widok";
+  function zapiszWidokMiksu() {
+    try {
+      global.localStorage.setItem(KLUCZ_WIDOK_MIKSU, JSON.stringify({
+        ukryte: Array.from(stan.mapaZywaMiksUkryte),
+        osm: Boolean(stan.mapaZywaPodkladOsm),
+        panel: Boolean(stan.mapaZywaMiksPanelWidoczny),
+        kadr: stan.mapaZywaMiksKadr || null
+      }));
+    } catch (e) {
+      // Brak dostępu do localStorage ignorujemy po cichu
+    }
+  }
+  function wczytajWidokMiksu() {
+    try {
+      const raw = global.localStorage.getItem(KLUCZ_WIDOK_MIKSU);
+      const dane = raw ? JSON.parse(raw) : null;
+      return dane && typeof dane === "object" ? dane : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function ladujObrazekZCache(url) {
     if (stan.cacheObrazow.has(url)) {
       return Promise.resolve(stan.cacheObrazow.get(url));
@@ -2388,18 +3108,30 @@
 
     ref.mikserLadowanie.textContent = "Pobieranie podglądu z MapoTero…";
     ref.mikserLadowanie.hidden = false;
+    // Stary obraz zostaje widoczny, ale przyciemniony — wiadomo, że jest nieaktualny.
+    if (ref.mikserRamkaPodgladu) ref.mikserRamkaPodgladu.classList.add("nieaktualny");
     ref.mikserStanPodgladu.classList.remove("ostrzezenie");
     ref.mikserStanPodgladu.textContent = "Pobieranie podglądu z MapoTero dla wybranego miejsca…";
     const pikselDoWyslania = stan.podgladPiksel > 0
       ? Math.min(MAKS_PIKSEL_PODGLADU, stan.podgladPiksel)
       : null;
+    // Rozmiar obrazu dopasowany do ramki (wielokrotność 60 px, 360–720); starsze wersje programu go ignorują.
+    const szerRamki = ref.mikserRamkaPodgladu ? ref.mikserRamkaPodgladu.clientWidth : 0;
+    const rozmiarDoWyslania = Math.max(360, Math.min(720, Math.round((szerRamki * (global.devicePixelRatio || 1)) / 60) * 60));
+    const limitCzasuMs = 40000;
+    const timerLimitu = setTimeout(function () {
+      ctrl.przekroczonoCzas = true;
+      ctrl.abort();
+    }, limitCzasuMs);
+    if (przyciskOdswiezPodgladu()) przyciskOdswiezPodgladu().classList.remove("wymaga-akcji");
     const payload = {
       warstwy: stan.kanapka.map(function (x) {
         return { zbior: x.zbior, warstwa: x.warstwa, krycie: x.krycie, tryb: x.tryb };
       }),
       lat: stan.podgladLat,
       lon: stan.podgladLon,
-      piksel: pikselDoWyslania
+      piksel: pikselDoWyslania,
+      rozmiar: rozmiarDoWyslania
     };
 
     fetch("http://127.0.0.1:" + stan.port + "/podglad?token=" + encodeURIComponent(stan.token), {
@@ -2417,13 +3149,19 @@
         const latH = resp.headers.get("X-MapoTero-Lat");
         const lonH = resp.headers.get("X-MapoTero-Lon");
         const pxH = resp.headers.get("X-MapoTero-Piksel");
+        const bokH = resp.headers.get("X-MapoTero-Bok");
         const brakH = resp.headers.get("X-MapoTero-Brakujace");
         return resp.blob().then(function (blob) {
-          return { blob: blob, latH: latH, lonH: lonH, pxH: pxH, brakH: brakH };
+          return { blob: blob, latH: latH, lonH: lonH, pxH: pxH, brakH: brakH, bokH: bokH };
         });
       })
       .then(function (wynik) {
         if (ctrl.signal.aborted) return;
+        clearTimeout(timerLimitu);
+        const bokOdp = parseInt(wynik.bokH, 10);
+        stan.bokPodgladu = Number.isFinite(bokOdp) && bokOdp >= 360 ? bokOdp : 360;
+        if (ref.mikserRamkaPodgladu) ref.mikserRamkaPodgladu.classList.remove("nieaktualny");
+        ref.mikserImgLive.style.transform = "";
         const staryUrl = ref.mikserImgLive.getAttribute("data-blob-url");
         if (staryUrl) URL.revokeObjectURL(staryUrl);
         const nowyUrl = URL.createObjectURL(wynik.blob);
@@ -2439,7 +3177,7 @@
           stan.ostatniPikselRenderu = pxLiczba;
           rysujMinimape();
         }
-        const opisPx = wynik.pxH ? " · " + wynik.pxH.replace(".", ",") + " m/px (" + Math.round((pxLiczba || 2) * 360) + " m)" : "";
+        const opisPx = wynik.pxH ? " · " + wynik.pxH.replace(".", ",") + " m/px (" + Math.round((pxLiczba || 2) * stan.bokPodgladu) + " m)" : "";
         let info = czyJestWybranyObszar()
           ? "Podgląd z MapoTero (" + opisPunktu + opisPx + ")"
           : "Podgląd środka widoku mapy (" + opisPunktu + opisPx + ") — brak zaznaczonego obszaru";
@@ -2462,13 +3200,24 @@
         } else {
           ref.mikserStanPodgladu.classList.remove("ostrzezenie");
         }
+        const poza = listaPozaZasiegiem(stan.podgladLat, stan.podgladLon);
+        if (poza.length > 0) {
+          info += " Poza zasięgiem warstw: " + poza.join(", ") + ".";
+          ref.mikserStanPodgladu.classList.add("ostrzezenie");
+        }
         ref.mikserStanPodgladu.textContent = info;
       })
       .catch(function (err) {
-        if (ctrl.signal.aborted) return;
+        clearTimeout(timerLimitu);
+        if (ctrl.signal.aborted && !ctrl.przekroczonoCzas) return;
+        if (ref.mikserRamkaPodgladu) ref.mikserRamkaPodgladu.classList.remove("nieaktualny");
+        ref.mikserImgLive.style.transform = "";
         ref.mikserLadowanie.hidden = true;
         ref.mikserStanPodgladu.classList.add("ostrzezenie");
-        ref.mikserStanPodgladu.textContent = "Podgląd z MapoTero: " + (err && err.message ? err.message : "brak odpowiedzi.");
+        if (przyciskOdswiezPodgladu()) przyciskOdswiezPodgladu().classList.add("wymaga-akcji");
+        ref.mikserStanPodgladu.textContent = ctrl.przekroczonoCzas
+          ? "Serwer map nie odpowiedział w ciągu " + (limitCzasuMs / 1000) + " s. Kliknij „↻ Odśwież”, aby spróbować ponownie."
+          : "Podgląd z MapoTero: " + (err && err.message && !(err instanceof TypeError) ? err.message : "brak połączenia z programem (sprawdź, czy MapoTero jest otwarte).") + " Kliknij „↻ Odśwież”, aby spróbować ponownie.";
       });
   }
 
@@ -2494,9 +3243,7 @@
       if (!zMiniatura) {
         ctx.clearRect(0, 0, szer, wys);
         ref.mikserLadowanie.hidden = true;
-        ref.mikserStanPodgladu.classList.add("ostrzezenie");
-        ref.mikserStanPodgladu.textContent =
-          "Wybrane warstwy nie mają wspólnej próbki statycznej offline. Otwórz galerię z programu MapoTero, aby zobaczyć podgląd na żywo z serwerów.";
+        ustawStanPodgladu("Brak podglądu offline dla tych warstw. Pełny podgląd działa po otwarciu galerii z MapoTero.", true, LINK_GALERIA_Z_PROGRAMU);
         return;
       }
       ladujObrazekZCache(sciezkaObrazka(zMiniatura.obrazek)).then(function (img) {
@@ -2504,9 +3251,7 @@
         ctx.clearRect(0, 0, szer, wys);
         if (img) ctx.drawImage(img, 0, 0, szer, wys);
         ref.mikserLadowanie.hidden = true;
-        ref.mikserStanPodgladu.classList.add("ostrzezenie");
-        ref.mikserStanPodgladu.textContent =
-          "Podgląd pojedynczej miniatury („" + zMiniatura.nazwa + "”) — wspólny miks offline nie obejmuje jeszcze tej warstwy. Pełny miks dowolnych warstw działa po otwarciu galerii z MapoTero.";
+        ustawStanPodgladu("Pokazuję tylko miniaturę „" + zMiniatura.nazwa + "”. Pełny miks wymaga galerii otwartej z MapoTero.", true, LINK_GALERIA_Z_PROGRAMU);
       });
       return;
     }
@@ -2563,13 +3308,9 @@
         : "";
       if (bezProbki.length > 0 || bledne.length > 0) {
         const pomin = bezProbki.map(function (x) { return x.nazwa; }).concat(bledne);
-        ref.mikserStanPodgladu.classList.add("ostrzezenie");
-        ref.mikserStanPodgladu.textContent =
-          "Tryb przeglądarki — stała próbka (" + miejsce + "). Bez wspólnej próbki (" + pomin.join(", ") + ")." + dopisekObszaru;
+        ustawStanPodgladu("Tryb przeglądarki — stała próbka (" + miejsce + "). Pominięto: " + pomin.join(", ") + "." + dopisekObszaru, true, LINK_GALERIA_Z_PROGRAMU);
       } else {
-        ref.mikserStanPodgladu.classList.remove("ostrzezenie");
-        ref.mikserStanPodgladu.textContent =
-          "Tryb przeglądarki — stała próbka: " + miejsce + "." + dopisekObszaru;
+        ustawStanPodgladu("Tryb przeglądarki — stała próbka: " + miejsce + "." + dopisekObszaru, false, LINK_GALERIA_Z_PROGRAMU);
       }
     });
   }
@@ -2782,7 +3523,7 @@
     }
 
     // 3. Aktualny obszar próbki podglądu 360x360 px (czerwona ramka + celownik)
-    const bboxProbki = bboxZCentrumIPiksela(stan.podgladLat, stan.podgladLon, stan.podgladPiksel > 0 ? stan.podgladPiksel : stan.ostatniPikselRenderu, 360);
+    const bboxProbki = bboxZCentrumIPiksela(stan.podgladLat, stan.podgladLon, stan.podgladPiksel > 0 ? stan.podgladPiksel : stan.ostatniPikselRenderu, stan.bokPodgladu || 360);
     rysujBboxNaMapie(ctx, bboxProbki, cX, cY, z, szer, wys, "#dc2626", "rgba(220, 38, 38, 0.08)", false);
 
     const ptSrodek = latLonDoKafelka(stan.podgladLat, stan.podgladLon, z);
@@ -2904,6 +3645,9 @@
     mikserTlo.addEventListener("click", function (e) {
       if (e.target === mikserTlo) zamknijMikser();
     });
+    mikserTlo.addEventListener("keydown", function (e) {
+      obsluzPulapkeFokusu(e, mikserTlo.querySelector(".gw-mikser-modal"));
+    });
 
     const mikserModal = el("div", "gw-mikser-modal");
     const mikserNaglowek = el("div", "gw-mikser-naglowek");
@@ -2936,19 +3680,30 @@
     tabMapa.type = "button";
     tabMapa.setAttribute("role", "tab");
     tabMapa.setAttribute("aria-selected", "false");
+
+    const btnTabZywa = el("button", "gw-mikser-tab gw-mikser-tab-zywa", "🧭 Mapa na żywo ↗");
+    btnTabZywa.type = "button";
+    btnTabZywa.title = "Otwiera pełnoekranową mapę z nałożonymi warstwami miksera, ich kryciem i trybem mieszania";
+    btnTabZywa.addEventListener("click", function () {
+      otworzMiksNaZywo();
+    });
+
     mikserTabs.appendChild(tabPodglad);
     mikserTabs.appendChild(tabMapa);
+    mikserTabs.appendChild(btnTabZywa);
 
     const panelPodglad = el("div", "gw-mikser-panel");
     const ramkaPodgladu = el("div", "gw-mikser-ramka-podgladu");
     const mikserCanvas = document.createElement("canvas");
-    mikserCanvas.width = 360;
-    mikserCanvas.height = 360;
+    mikserCanvas.width = 512;
+    mikserCanvas.height = 512;
     const mikserImgLive = document.createElement("img");
     mikserImgLive.alt = "Podgląd złożonej kanapki z MapoTero";
     mikserImgLive.hidden = true;
     const mikserLadowanie = el("div", "gw-mikser-ladowanie", "Składanie podglądu…");
     mikserLadowanie.hidden = true;
+    mikserLadowanie.setAttribute("role", "status");
+    mikserLadowanie.setAttribute("aria-live", "polite");
     ramkaPodgladu.appendChild(mikserCanvas);
     ramkaPodgladu.appendChild(mikserImgLive);
     ramkaPodgladu.appendChild(mikserLadowanie);
@@ -3026,15 +3781,91 @@
       skalaGrupa.appendChild(btnPodgladPrzybliz);
       sterowaniePodgladu.appendChild(skalaGrupa);
 
-      ramkaPodgladu.title = "Użyj przycisków − / + lub kółka myszy, aby przybliżyć lub oddalić podgląd";
+      ramkaPodgladu.title = "Przeciągnij, aby przesunąć miejsce podglądu; Ctrl + kółko myszy, − / + albo uszczypnięcie dwoma palcami zmieniają skalę";
+      ramkaPodgladu.classList.add("przesuwalny");
+
+      // Przeciąganie podglądu (jeden wskaźnik) i uszczypnięcie dwoma palcami (zmiana skali).
+      // Przeciąganie przesuwa punkt próbki o odpowiednią liczbę metrów i pobiera nowy kadr.
+      let dragPodgladu = null;
+      let pinchPodgladu = null;
+      const wskaznikiPodgladu = new Map();
+      function odlegloscWskaznikow() {
+        const p = Array.from(wskaznikiPodgladu.values());
+        return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      }
+      ramkaPodgladu.addEventListener("pointerdown", function (e) {
+        if (stan.kanapka.length === 0 || (e.pointerType === "mouse" && e.button !== 0)) return;
+        wskaznikiPodgladu.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { ramkaPodgladu.setPointerCapture(e.pointerId); } catch (err) { /* brak przechwycenia */ }
+        if (wskaznikiPodgladu.size >= 2) {
+          dragPodgladu = null;
+          mikserImgLive.style.transform = "";
+          ramkaPodgladu.classList.remove("przeciaga");
+          const d0 = odlegloscWskaznikow();
+          pinchPodgladu = { d0: d0, d: d0 };
+          return;
+        }
+        dragPodgladu = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+        ramkaPodgladu.classList.add("przeciaga");
+      });
+      ramkaPodgladu.addEventListener("pointermove", function (e) {
+        if (wskaznikiPodgladu.has(e.pointerId)) wskaznikiPodgladu.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinchPodgladu) {
+          pinchPodgladu.d = odlegloscWskaznikow();
+          return;
+        }
+        if (!dragPodgladu) return;
+        // Ograniczenie przesunięcia, żeby przy krawędzi nie odsłaniać dużego pustego pola.
+        const maks = ramkaPodgladu.clientWidth * 0.4;
+        dragPodgladu.dx = Math.max(-maks, Math.min(maks, e.clientX - dragPodgladu.x));
+        dragPodgladu.dy = Math.max(-maks, Math.min(maks, e.clientY - dragPodgladu.y));
+        mikserImgLive.style.transform = "translate(" + dragPodgladu.dx + "px, " + dragPodgladu.dy + "px)";
+      });
+      function zakonczPrzeciaganiePodgladu(e) {
+        wskaznikiPodgladu.delete(e.pointerId);
+        try { ramkaPodgladu.releasePointerCapture(e.pointerId); } catch (err) { /* już zwolnione */ }
+        if (pinchPodgladu) {
+          if (wskaznikiPodgladu.size < 2) {
+            const p = pinchPodgladu;
+            pinchPodgladu = null;
+            wskaznikiPodgladu.clear();
+            if (p.d0 > 0) {
+              const stosunek = p.d / p.d0;
+              if (stosunek > 1.3) ustawSkalePodgladu(wybierzNastepnyStopienSkali(stan.podgladPiksel, stan.ostatniPikselRenderu, 1));
+              else if (stosunek < 0.77) ustawSkalePodgladu(wybierzNastepnyStopienSkali(stan.podgladPiksel, stan.ostatniPikselRenderu, -1));
+            }
+          }
+          return;
+        }
+        if (!dragPodgladu) return;
+        const d = dragPodgladu;
+        dragPodgladu = null;
+        ramkaPodgladu.classList.remove("przeciaga");
+        if (Math.abs(d.dx) < 4 && Math.abs(d.dy) < 4) {
+          mikserImgLive.style.transform = "";
+          return;
+        }
+        const szerPx = Math.max(1, ramkaPodgladu.clientWidth);
+        const piksel = stan.ostatniPikselRenderu > 0 ? stan.ostatniPikselRenderu : (stan.podgladPiksel > 0 ? stan.podgladPiksel : 2);
+        const metryNaEkranPx = ((stan.bokPodgladu || 360) * piksel) / szerPx;
+        const przesW = -d.dx * metryNaEkranPx;
+        const przesN = d.dy * metryNaEkranPx;
+        const cosLat = Math.max(0.2, Math.cos(stan.podgladLat * Math.PI / 180));
+        stan.podgladLat = Math.max(-85, Math.min(85, Math.round((stan.podgladLat + przesN / 111320) * 100000) / 100000));
+        stan.podgladLon = Math.round((stan.podgladLon + przesW / (111320 * cosLat)) * 100000) / 100000;
+        rysujMinimape();
+        zglosOdswiezeniePodgladuMiksera(true);
+      }
+      ramkaPodgladu.addEventListener("pointerup", zakonczPrzeciaganiePodgladu);
+      ramkaPodgladu.addEventListener("pointercancel", zakonczPrzeciaganiePodgladu);
       ramkaPodgladu.addEventListener("wheel", function (e) {
-        if (stan.kanapka.length === 0) return;
+        if (stan.kanapka.length === 0 || !e.ctrlKey) return;
         e.preventDefault();
         const kierunek = e.deltaY < 0 ? 1 : -1;
         ustawSkalePodgladu(wybierzNastepnyStopienSkali(stan.podgladPiksel, stan.ostatniPikselRenderu, kierunek));
       }, { passive: false });
 
-      const btnOdswiezPodglad = el("button", "gw-btn-prosty", "↻ Odśwież");
+      const btnOdswiezPodglad = el("button", "gw-btn-prosty gw-mikser-btn-odswiez", "↻ Odśwież");
       btnOdswiezPodglad.type = "button";
       btnOdswiezPodglad.title = "Pobierz ponownie podgląd z MapoTero";
       btnOdswiezPodglad.addEventListener("click", function () {
@@ -3050,6 +3881,55 @@
       przelaczZakladkeMiksera("mapa");
     });
     sterowaniePodgladu.appendChild(btnZmienMiejsce);
+
+    function zapiszPodgladJakoPng(blob) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mikser-podglad.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }
+    const btnPng = el("button", "gw-btn-prosty", "💾 PNG");
+    btnPng.type = "button";
+    btnPng.title = "Zapisz bieżący podgląd jako plik PNG";
+    btnPng.addEventListener("click", function () {
+      if (stan.kanapka.length === 0) {
+        ustawStanPodgladu("Dodaj warstwy do kanapki, aby zapisać podgląd.", true);
+        return;
+      }
+      try {
+        if (!mikserImgLive.hidden && mikserImgLive.src) {
+          fetch(mikserImgLive.src).then(function (r) { return r.blob(); }).then(zapiszPodgladJakoPng);
+        } else {
+          mikserCanvas.toBlob(function (b) { if (b) zapiszPodgladJakoPng(b); }, "image/png");
+        }
+      } catch (err) {
+        ustawStanPodgladu("Nie udało się zapisać obrazu podglądu.", true);
+      }
+    });
+    sterowaniePodgladu.appendChild(btnPng);
+
+    const btnKopiujWsp = el("button", "gw-btn-prosty", "📋 Współrzędne");
+    btnKopiujWsp.type = "button";
+    btnKopiujWsp.title = "Kopiuje współrzędne środka podglądu (szerokość, długość geograficzna)";
+    btnKopiujWsp.addEventListener("click", function () {
+      const tekst = stan.podgladLat.toFixed(5) + ", " + stan.podgladLon.toFixed(5);
+      const gotowe = function () {
+        btnKopiujWsp.textContent = "✓ Skopiowano";
+        setTimeout(function () { btnKopiujWsp.textContent = "📋 Współrzędne"; }, 1500);
+      };
+      if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
+        global.navigator.clipboard.writeText(tekst).then(gotowe, function () {
+          ustawStanPodgladu("Nie udało się skopiować. Współrzędne: " + tekst, true);
+        });
+      } else {
+        ustawStanPodgladu("Współrzędne środka podglądu: " + tekst, false);
+      }
+    });
+    sterowaniePodgladu.appendChild(btnKopiujWsp);
 
     const btnPodgladZwin = el("button", "gw-btn-prosty gw-mikser-btn-zwin-podglad", "▴ Ukryj podgląd");
     btnPodgladZwin.type = "button";
@@ -3885,6 +4765,7 @@
       mikserSelSkala: selSkala,
       mikserChkStyl: chkStyl,
       mikserCanvas: mikserCanvas,
+      mikserRamkaPodgladu: ramkaPodgladu,
       mikserImgLive: mikserImgLive,
       mikserLadowanie: mikserLadowanie,
       mikserStanPodgladu: mikserStanPodgladu,
@@ -3907,6 +4788,2760 @@
       mikserBtnKopiujLink: btnKopiujLink,
       mikserBtnKopiujJson: btnKopiujJson,
       mikserStatusWysylki: statusWysylki
+    };
+  }
+
+  // --- Interaktywna mapa pojedynczej warstwy na żywo (przesuwanie myszką i zoom kółkiem) ---
+
+  const LIMIT_CACHE_KAFLI_ZYWEJ = 320;
+  const SKROTY_MIEJSC_MAPY_ZYWEJ = [
+    { nazwa: "Warszawa", lat: 52.2297, lon: 21.0122, zoom: 14 },
+    { nazwa: "Tatry / Zakopane", lat: 49.275, lon: 19.975, zoom: 13 },
+    { nazwa: "Kraków", lat: 50.0614, lon: 19.9366, zoom: 14 },
+    { nazwa: "Gdańsk / Zatoka", lat: 54.352, lon: 18.6466, zoom: 13 },
+    { nazwa: "Wrocław", lat: 51.1079, lon: 17.0385, zoom: 14 },
+    { nazwa: "Poznań", lat: 52.4064, lon: 16.9252, zoom: 14 },
+    { nazwa: "Łódź", lat: 51.7592, lon: 19.456, zoom: 14 },
+    { nazwa: "Łabędzie (pow. drawski)", lat: 53.6536, lon: 15.8058, zoom: 15 }
+  ];
+
+  function rozgrzejPolaczenieUslugi(adres) {
+    if (typeof document === "undefined" || !document.head) return;
+    const czysty = normalizujAdresHttpsGalerii(adres);
+    if (!czysty) return;
+    try {
+      const origin = new URL(czysty).origin;
+      if (!origin || stan.rozgrzaneOriginy.has(origin)) return;
+      stan.rozgrzaneOriginy.add(origin);
+      const link = document.createElement("link");
+      link.rel = "preconnect";
+      link.href = origin;
+      document.head.appendChild(link);
+    } catch (e) {
+      // Ignorujemy niepoprawny URL
+    }
+  }
+
+  function zglosRysowanieMapyZywej() {
+    if (stan.indeksMapyZywej < 0 || !ref.mapaZywaRysuj) return;
+    if (stan.rafMapyZywej) return;
+    stan.rafMapyZywej = requestAnimationFrame(function () {
+      stan.rafMapyZywej = 0;
+      if (stan.indeksMapyZywej >= 0 && ref.mapaZywaRysuj) {
+        ref.mapaZywaRysuj();
+      }
+    });
+  }
+
+  function anulujKafelZywej(klucz, wpis) {
+    if (!wpis) return;
+    if (wpis.img) {
+      wpis.img.onload = null;
+      wpis.img.onerror = null;
+      try {
+        wpis.img.src = "";
+      } catch (e) {
+        // Ignorujemy
+      }
+    }
+    stan.cacheKafelkowZywej.delete(klucz);
+  }
+
+  function anulujPorzuconeKafleZywej(aktywneKlucze) {
+    const doAnulowania = [];
+    stan.cacheKafelkowZywej.forEach(function (wpis, klucz) {
+      if (wpis.status === "loading" && (!aktywneKlucze || !aktywneKlucze.has(klucz))) {
+        doAnulowania.push([klucz, wpis]);
+      }
+    });
+    for (let i = 0; i < doAnulowania.length; i++) {
+      anulujKafelZywej(doAnulowania[i][0], doAnulowania[i][1]);
+    }
+  }
+
+  function anulujAktywneZadanieWms() {
+    if (stan.wmsTimerDebounce) {
+      clearTimeout(stan.wmsTimerDebounce);
+      stan.wmsTimerDebounce = 0;
+    }
+    const zad = stan.wmsAktywneZadanie;
+    if (zad) {
+      stan.wmsAktywneZadanie = null;
+      if (zad.img) {
+        zad.img.onload = null;
+        zad.img.onerror = null;
+        try {
+          zad.img.src = "";
+        } catch (e) {
+          // Ignorujemy
+        }
+      }
+    }
+    if (stan.mapaZywaMiksWmsZadania && stan.mapaZywaMiksWmsZadania.size > 0) {
+      stan.mapaZywaMiksWmsZadania.forEach(function (zMiks) {
+        if (zMiks && zMiks.img) {
+          zMiks.img.onload = null;
+          zMiks.img.onerror = null;
+          try {
+            zMiks.img.src = "";
+          } catch (e) {
+            // Ignorujemy
+          }
+        }
+      });
+      stan.mapaZywaMiksWmsZadania.clear();
+    }
+  }
+
+  function anulujZadanieWmsMiksu(idWarstwy) {
+    const zMiks = stan.mapaZywaMiksWmsZadania.get(idWarstwy);
+    if (!zMiks) return;
+    stan.mapaZywaMiksWmsZadania.delete(idWarstwy);
+    if (zMiks.img) {
+      zMiks.img.onload = null;
+      zMiks.img.onerror = null;
+      try {
+        zMiks.img.src = "";
+      } catch (e) {
+        // Ignorujemy
+      }
+    }
+  }
+
+  function znajdzPelnaWarstweMiksu(item) {
+    if (!item) return null;
+    const id = item.id || (item.zbior + "__" + item.warstwa);
+    if (Array.isArray(stan.warstwy)) {
+      for (let i = 0; i < stan.warstwy.length; i++) {
+        const w = stan.warstwy[i];
+        const wId = w.id || (w.zbior + "__" + w.warstwa);
+        if (wId === id) return w;
+      }
+    }
+    return item;
+  }
+
+  function pobierzBuforWarstwyMiksu(idWarstwy, celW, celH) {
+    let wpis = stan.mapaZywaMiksBufory.get(idWarstwy);
+    if (!wpis) {
+      const c = document.createElement("canvas");
+      const ctx = c.getContext("2d");
+      wpis = { canvas: c, ctx: ctx };
+      stan.mapaZywaMiksBufory.set(idWarstwy, wpis);
+    }
+    if (wpis.canvas.width !== celW || wpis.canvas.height !== celH) {
+      wpis.canvas.width = celW;
+      wpis.canvas.height = celH;
+    }
+    return wpis;
+  }
+
+  function wybierzStartMiksuNaZywo(listaPelnych) {
+    if (!listaPelnych || listaPelnych.length === 0) {
+      return { lat: 52.2297, lon: 21.0122, zoom: 13 };
+    }
+    const startBazowy = wybierzStartMapyZywej(listaPelnych[0]);
+    let lat = startBazowy.lat;
+    let lon = startBazowy.lon;
+    let zoom = startBazowy.zoom;
+
+    // Jeśli warstwy mają maski zasięgu, szukamy punktu leżącego we wspólnym obszarze pokrycia
+    const zMaska = [];
+    for (let i = 0; i < listaPelnych.length; i++) {
+      const w = listaPelnych[i];
+      if (w && w.zasieg && w.zasieg.maska_hex) {
+        const kom = dekodujKomorkiGeoMaski(w.zasieg.maska_hex);
+        if (kom && kom.length > 0) {
+          const mapa = new Set();
+          kom.forEach(function (k) { mapa.add(k.r + "," + k.c); });
+          zMaska.push({ kom: kom, mapa: mapa });
+        }
+      }
+    }
+    if (zMaska.length > 0) {
+      let najlepsza = null;
+      let maksWarstw = -1;
+      let maksSasiadow = -1;
+      let minDyst = Infinity;
+      const kandydaci = zMaska[0].kom;
+      for (let i = 0; i < kandydaci.length; i++) {
+        const k = kandydaci[i];
+        const klucz = k.r + "," + k.c;
+        let ileWarstw = 0;
+        for (let j = 0; j < zMaska.length; j++) {
+          if (zMaska[j].mapa.has(klucz)) ileWarstw++;
+        }
+        let sasiedzi = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            if (zMaska[0].mapa.has((k.r + dr) + "," + (k.c + dc))) sasiedzi++;
+          }
+        }
+        const dyst = Math.hypot(k.lat - startBazowy.lat, (k.lon - startBazowy.lon) * 0.62);
+        if (
+          ileWarstw > maksWarstw ||
+          (ileWarstw === maksWarstw && sasiedzi > maksSasiadow) ||
+          (ileWarstw === maksWarstw && sasiedzi === maksSasiadow && dyst < minDyst)
+        ) {
+          maksWarstw = ileWarstw;
+          maksSasiadow = sasiedzi;
+          minDyst = dyst;
+          najlepsza = k;
+        }
+      }
+      if (najlepsza && maksWarstw > 1) {
+        lat = najlepsza.lat;
+        lon = najlepsza.lon;
+      }
+    }
+
+    let zMaxWspolny = 19;
+    listaPelnych.forEach(function (w) {
+      const zm = maksZoomWarstwy(w);
+      if (zm < zMaxWspolny) zMaxWspolny = zm;
+    });
+    zoom = Math.max(MIN_ZOOM_MAPY_ZYWEJ, Math.min(zMaxWspolny, zoom));
+    return { lat: lat, lon: lon, zoom: zoom };
+  }
+
+  function kluczWidokuWms(z, bbox) {
+    if (!bbox) return String(z);
+    return z + "|" + bbox.minLon.toFixed(3) + "," + bbox.minLat.toFixed(3) + "," + bbox.maxLon.toFixed(3) + "," + bbox.maxLat.toFixed(3);
+  }
+
+  function rozpocznijPobranieKadruWmsMiksu(w, idWarstwy, z, zadanyBbox, szerZadana, wysZadana) {
+    anulujZadanieWmsMiksu(idWarstwy);
+    const bazaAdresu = normalizujAdresHttpsGalerii(w.adres_uslugi);
+    if (!bazaAdresu) return;
+    const kluczUslugi = bazaAdresu.split("?")[0].toLowerCase();
+    const czyPrzezroczysta = czyWarstwaWymagaPrzezroczystosciWms(w);
+    const uzyj4326 = stan.wmsWymus4326.has(kluczUslugi) || czyWmsWymaga4326(bazaAdresu);
+    const uzyjPng = stan.wmsWymusPng.has(kluczUslugi);
+
+    const url = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+      wymus4326: uzyj4326,
+      wymusPng: uzyjPng,
+      przezroczysta: czyPrzezroczysta
+    });
+    if (!url) return;
+
+    const zadanie = {
+      idWarstwy: idWarstwy,
+      zoom: z,
+      bbox: zadanyBbox,
+      crs: uzyj4326 ? "EPSG:4326" : "EPSG:3857",
+      uzyjPng: uzyjPng,
+      czyPrzezroczysta: czyPrzezroczysta,
+      kluczUslugi: kluczUslugi,
+      warstwa: w,
+      szerZadana: szerZadana,
+      wysZadana: wysZadana,
+      status: "loading",
+      img: new Image()
+    };
+    stan.mapaZywaMiksWmsZadania.set(idWarstwy, zadanie);
+
+    function przypiszObsluge(imgObj) {
+      imgObj.onload = function () {
+        if (stan.mapaZywaMiksWmsZadania.get(idWarstwy) !== zadanie) return;
+        stan.mapaZywaMiksWmsZadania.delete(idWarstwy);
+        stan.mapaZywaMiksBledy.delete(idWarstwy);
+
+        stan.wmsKadry = stan.wmsKadry.filter(function (stary) {
+          if (stary.idWarstwy !== idWarstwy || stary.zoom !== z) return true;
+          return !czyBboxPokrywaWidok(zadanie.bbox, stary.bbox);
+        });
+        stan.wmsKadry.push({
+          idWarstwy: idWarstwy,
+          zoom: z,
+          bbox: zadanie.bbox,
+          crs: zadanie.crs,
+          img: imgObj,
+          czas: Date.now()
+        });
+        if (stan.wmsKadry.length > Math.max(28, (stan.kanapka ? stan.kanapka.length : 1) * 10)) {
+          const limitKadr = Math.max(28, (stan.kanapka ? stan.kanapka.length : 1) * 10);
+          stan.wmsKadry.splice(0, stan.wmsKadry.length - limitKadr);
+        }
+        zglosRysowanieMapyZywej();
+      };
+
+      imgObj.onerror = function () {
+        if (stan.mapaZywaMiksWmsZadania.get(idWarstwy) !== zadanie) return;
+        if (zadanie.crs === "EPSG:3857" && !stan.wmsWymus4326.has(kluczUslugi)) {
+          stan.wmsWymus4326.add(kluczUslugi);
+          zadanie.crs = "EPSG:4326";
+          const url4326 = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+            wymus4326: true,
+            wymusPng: zadanie.uzyjPng,
+            przezroczysta: czyPrzezroczysta
+          });
+          if (url4326) {
+            zadanie.img = new Image();
+            przypiszObsluge(zadanie.img);
+            zadanie.img.src = url4326;
+            return;
+          }
+        }
+        if (!czyPrzezroczysta && !zadanie.uzyjPng && !stan.wmsWymusPng.has(kluczUslugi)) {
+          stan.wmsWymusPng.add(kluczUslugi);
+          zadanie.uzyjPng = true;
+          const urlPng = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+            wymus4326: zadanie.crs === "EPSG:4326",
+            wymusPng: true,
+            przezroczysta: false
+          });
+          if (urlPng) {
+            zadanie.img = new Image();
+            przypiszObsluge(zadanie.img);
+            zadanie.img.src = urlPng;
+            return;
+          }
+        }
+        if (!zadanie.ponowiono) {
+          zadanie.ponowiono = true;
+          const urlRetry = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+            wymus4326: zadanie.crs === "EPSG:4326",
+            wymusPng: zadanie.uzyjPng,
+            przezroczysta: czyPrzezroczysta
+          });
+          if (urlRetry) {
+            setTimeout(function () {
+              if (stan.mapaZywaMiksWmsZadania.get(idWarstwy) !== zadanie) return;
+              zadanie.img = new Image();
+              przypiszObsluge(zadanie.img);
+              zadanie.img.src = urlRetry + (urlRetry.indexOf("?") >= 0 ? "&" : "?") + "_mt_r=" + Date.now();
+            }, 800);
+            return;
+          }
+        }
+        stan.mapaZywaMiksWmsZadania.delete(idWarstwy);
+        stan.mapaZywaMiksBledy.set(idWarstwy, kluczWidokuWms(z, zadanyBbox));
+        zglosRysowanieMapyZywej();
+      };
+    }
+
+    przypiszObsluge(zadanie.img);
+    zadanie.img.src = url;
+  }
+
+  function pobierzKafelZCacheZywej(klucz, url, aktywneKlucze) {
+    if (!url) return null;
+    if (aktywneKlucze) aktywneKlucze.add(klucz);
+    if (stan.cacheKafelkowZywej.has(klucz)) {
+      const istniejacy = stan.cacheKafelkowZywej.get(klucz);
+      stan.cacheKafelkowZywej.delete(klucz);
+      stan.cacheKafelkowZywej.set(klucz, istniejacy);
+      return istniejacy;
+    }
+
+    if (stan.cacheKafelkowZywej.size >= LIMIT_CACHE_KAFLI_ZYWEJ) {
+      for (const para of stan.cacheKafelkowZywej) {
+        if (para[1].status !== "loading") {
+          stan.cacheKafelkowZywej.delete(para[0]);
+          if (stan.cacheKafelkowZywej.size < LIMIT_CACHE_KAFLI_ZYWEJ) break;
+        }
+      }
+    }
+
+    const wpis = {
+      status: "loading",
+      img: new Image(),
+      url: url
+    };
+    stan.cacheKafelkowZywej.set(klucz, wpis);
+
+    wpis.img.onload = function () {
+      wpis.status = "ok";
+      zglosRysowanieMapyZywej();
+    };
+    wpis.img.onerror = function () {
+      wpis.status = "err";
+      zglosRysowanieMapyZywej();
+    };
+    wpis.img.src = url;
+    return wpis;
+  }
+
+  function pobierzKafelekOsmZywej(z, tx, ty, aktywneKlucze) {
+    const n = Math.pow(2, z);
+    if (ty < 0 || ty >= n) return null;
+    const xWrap = ((tx % n) + n) % n;
+    const klucz = "osm|" + z + "/" + xWrap + "/" + ty;
+    const url = "https://tile.openstreetmap.org/" + z + "/" + xWrap + "/" + ty + ".png";
+    return pobierzKafelZCacheZywej(klucz, url, aktywneKlucze);
+  }
+
+  function znajdzGotowyKafelRodzica256(prefiksKlucza, z, tx, ty) {
+    for (let dz = 1; dz <= 3 && z - dz >= 0; dz++) {
+      const pz = z - dz;
+      const skala = 1 << dz;
+      const pTx = Math.floor(tx / skala);
+      const pTy = Math.floor(ty / skala);
+      const nP = Math.pow(2, pz);
+      const pTxWrap = ((pTx % nP) + nP) % nP;
+      const kluczP = prefiksKlucza + pz + "/" + pTxWrap + "/" + pTy;
+      const wpis = stan.cacheKafelkowZywej.get(kluczP);
+      if (wpis && wpis.status === "ok" && wpis.img.naturalWidth > 0) {
+        const subX = ((tx % skala) + skala) % skala;
+        const subY = ((ty % skala) + skala) % skala;
+        const sW = wpis.img.naturalWidth / skala;
+        const sH = wpis.img.naturalHeight / skala;
+        return {
+          img: wpis.img,
+          sx: subX * sW,
+          sy: subY * sH,
+          sw: sW,
+          sh: sH
+        };
+      }
+    }
+    return null;
+  }
+
+  function rysujGotowychPotomkow256(ctx, prefiksKlucza, z, tx, ty, rx, ry, rw, rh) {
+    const cz = z + 1;
+    if (cz > 20) return false;
+    const nC = Math.pow(2, cz);
+    const polW = rw / 2;
+    const polH = rh / 2;
+    let narysowano = false;
+    for (let dy = 0; dy < 2; dy++) {
+      const cy = ty * 2 + dy;
+      if (cy < 0 || cy >= nC) continue;
+      for (let dx = 0; dx < 2; dx++) {
+        const cx = (((tx * 2 + dx) % nC) + nC) % nC;
+        const wpis = stan.cacheKafelkowZywej.get(prefiksKlucza + cz + "/" + cx + "/" + cy);
+        if (wpis && wpis.status === "ok" && wpis.img.naturalWidth > 0) {
+          ctx.drawImage(
+            wpis.img,
+            Math.round(rx + dx * polW),
+            Math.round(ry + dy * polH),
+            Math.ceil(polW),
+            Math.ceil(polH)
+          );
+          narysowano = true;
+        }
+      }
+    }
+    return narysowano;
+  }
+
+  function czyBboxPokrywaWidok(outer, inner) {
+    if (!outer || !inner) return false;
+    const eps = 1e-6;
+    return (
+      outer.minLon <= inner.minLon + eps &&
+      outer.maxLon >= inner.maxLon - eps &&
+      outer.minLat <= inner.minLat + eps &&
+      outer.maxLat >= inner.maxLat - eps
+    );
+  }
+
+  function obliczEkranowyProstokatKadruWms(bbox, c, z, szer, wys) {
+    const pNW = latLonDoKafelka(bbox.maxLat, bbox.minLon, z);
+    const pSE = latLonDoKafelka(bbox.minLat, bbox.maxLon, z);
+    const x1 = szer / 2 + (pNW.x - c.x) * 256;
+    const y1 = wys / 2 + (pNW.y - c.y) * 256;
+    const x2 = szer / 2 + (pSE.x - c.x) * 256;
+    const y2 = wys / 2 + (pSE.y - c.y) * 256;
+    return { x1: x1, y1: y1, x2: x2, y2: y2, w: x2 - x1, h: y2 - y1 };
+  }
+
+  function rysujKadrWmsNaCanvasie(ctx, kadr, c, z, szer, wys) {
+    const r = obliczEkranowyProstokatKadruWms(kadr.bbox, c, z, szer, wys);
+    if (r.x2 <= 0 || r.x1 >= szer || r.y2 <= 0 || r.y1 >= wys || r.w < 1 || r.h < 1) return null;
+
+    const img = kadr.img;
+    const imgW = img.naturalWidth;
+    const imgH = img.naturalHeight;
+    if (imgW <= 0 || imgH <= 0) return null;
+
+    const dLat = kadr.bbox.maxLat - kadr.bbox.minLat;
+    if (kadr.crs === "EPSG:4326" && dLat > 0.35) {
+      // Korekcja nieliniowości szerokości geograficznej między EPSG:4326 a Web Mercator przy małych zoomach
+      const pasy = 16;
+      const dx = Math.round(r.x1);
+      const dw = Math.round(r.x2) - dx;
+      for (let i = 0; i < pasy; i++) {
+        const latTop = kadr.bbox.maxLat - (i / pasy) * dLat;
+        const latBot = kadr.bbox.maxLat - ((i + 1) / pasy) * dLat;
+        const yTop = wys / 2 + (latLonDoKafelka(latTop, kadr.bbox.minLon, z).y - c.y) * 256;
+        const yBot = wys / 2 + (latLonDoKafelka(latBot, kadr.bbox.minLon, z).y - c.y) * 256;
+        const sy = (i / pasy) * imgH;
+        const sh = imgH / pasy;
+        ctx.drawImage(img, 0, sy, imgW, sh, dx, yTop, dw, Math.max(1, yBot - yTop + 0.45));
+      }
+    } else {
+      const rx = Math.round(r.x1);
+      const ry = Math.round(r.y1);
+      ctx.drawImage(img, rx, ry, Math.round(r.x2) - rx, Math.round(r.y2) - ry);
+    }
+    return r;
+  }
+
+  function rozpocznijPobranieKadruWms(w, idWarstwy, z, zadanyBbox, szerZadana, wysZadana) {
+    anulujAktywneZadanieWms();
+    const bazaAdresu = normalizujAdresHttpsGalerii(w.adres_uslugi);
+    if (!bazaAdresu) return;
+    const kluczUslugi = bazaAdresu.split("?")[0].toLowerCase();
+    const czyPrzezroczysta = czyWarstwaWymagaPrzezroczystosciWms(w);
+    const uzyj4326 = stan.wmsWymus4326.has(kluczUslugi) || czyWmsWymaga4326(bazaAdresu);
+    const uzyjPng = stan.wmsWymusPng.has(kluczUslugi);
+
+    const url = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+      wymus4326: uzyj4326,
+      wymusPng: uzyjPng,
+      przezroczysta: czyPrzezroczysta
+    });
+    if (!url) return;
+
+    const zadanie = {
+      idWarstwy: idWarstwy,
+      zoom: z,
+      bbox: zadanyBbox,
+      crs: uzyj4326 ? "EPSG:4326" : "EPSG:3857",
+      uzyjPng: uzyjPng,
+      czyPrzezroczysta: czyPrzezroczysta,
+      kluczUslugi: kluczUslugi,
+      warstwa: w,
+      szerZadana: szerZadana,
+      wysZadana: wysZadana,
+      status: "loading",
+      img: new Image()
+    };
+    stan.wmsAktywneZadanie = zadanie;
+
+    function przypiszObsluge(imgObj) {
+      imgObj.onload = function () {
+        if (stan.wmsAktywneZadanie !== zadanie) return;
+        stan.wmsAktywneZadanie = null;
+        stan.mapaZywaBledyWidoku = 0;
+
+        // Usuwamy starsze kadry tej samej warstwy całkowicie zawarte w nowym kadrze tego samego zoomu
+        stan.wmsKadry = stan.wmsKadry.filter(function (stary) {
+          if (stary.idWarstwy !== idWarstwy || stary.zoom !== z) return true;
+          return !czyBboxPokrywaWidok(zadanie.bbox, stary.bbox);
+        });
+        stan.wmsKadry.push({
+          idWarstwy: idWarstwy,
+          zoom: z,
+          bbox: zadanie.bbox,
+          crs: zadanie.crs,
+          img: imgObj,
+          czas: Date.now()
+        });
+        if (stan.wmsKadry.length > 14) {
+          stan.wmsKadry.splice(0, stan.wmsKadry.length - 14);
+        }
+        zglosRysowanieMapyZywej();
+      };
+
+      imgObj.onerror = function () {
+        if (stan.wmsAktywneZadanie !== zadanie) return;
+        // 1. Automatyczny fallback z EPSG:3857 na EPSG:4326
+        if (zadanie.crs === "EPSG:3857" && !stan.wmsWymus4326.has(kluczUslugi)) {
+          stan.wmsWymus4326.add(kluczUslugi);
+          zadanie.crs = "EPSG:4326";
+          const url4326 = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+            wymus4326: true,
+            wymusPng: zadanie.uzyjPng,
+            przezroczysta: czyPrzezroczysta
+          });
+          if (url4326) {
+            zadanie.img = new Image();
+            przypiszObsluge(zadanie.img);
+            zadanie.img.src = url4326;
+            return;
+          }
+        }
+        // 2. Automatyczny fallback z FORMAT=image/jpeg na nieprzezroczysty FORMAT=image/png
+        if (!czyPrzezroczysta && !zadanie.uzyjPng && !stan.wmsWymusPng.has(kluczUslugi)) {
+          stan.wmsWymusPng.add(kluczUslugi);
+          zadanie.uzyjPng = true;
+          const urlPng = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+            wymus4326: zadanie.crs === "EPSG:4326",
+            wymusPng: true,
+            przezroczysta: false
+          });
+          if (urlPng) {
+            zadanie.img = new Image();
+            przypiszObsluge(zadanie.img);
+            zadanie.img.src = urlPng;
+            return;
+          }
+        }
+        if (!zadanie.ponowiono) {
+          zadanie.ponowiono = true;
+          const urlRetry = zbudujAdresObrazuWms(w, zadanyBbox, szerZadana, wysZadana, {
+            wymus4326: zadanie.crs === "EPSG:4326",
+            wymusPng: zadanie.uzyjPng,
+            przezroczysta: czyPrzezroczysta
+          });
+          if (urlRetry) {
+            setTimeout(function () {
+              if (stan.wmsAktywneZadanie !== zadanie) return;
+              zadanie.img = new Image();
+              przypiszObsluge(zadanie.img);
+              zadanie.img.src = urlRetry + (urlRetry.indexOf("?") >= 0 ? "&" : "?") + "_mt_r=" + Date.now();
+            }, 800);
+            return;
+          }
+        }
+        stan.wmsAktywneZadanie = null;
+        stan.mapaZywaBledyWidoku = 1;
+        zglosRysowanieMapyZywej();
+      };
+    }
+
+    przypiszObsluge(zadanie.img);
+    zadanie.img.src = url;
+  }
+
+  function otworzMiksNaZywo(opcje) {
+    if (!stan.kanapka || stan.kanapka.length === 0) return;
+    const bezHistorii = Boolean(opcje && opcje.bezHistorii);
+    const bylaZamknieta = stan.indeksMapyZywej < 0;
+
+    if (bylaZamknieta && document.activeElement && document.activeElement !== document.body) {
+      stan.ostatniFocusPrzedMapaZywa = document.activeElement;
+    }
+
+    const pelne = stan.kanapka.map(znajdzPelnaWarstweMiksu).filter(Boolean);
+    pelne.forEach(function (w) { rozgrzejPolaczenieUslugi(w.adres_uslugi); });
+
+    stan.mapaZywaTrybMiksu = true;
+    stan.indeksMapyZywej = 0;
+    stan.mapaZywaMiksUkryte.clear();
+    stan.mapaZywaMiksTylkoSpod = false;
+    stan.mapaZywaMiksKurtyna = false;
+    stan.mapaZywaMiksBledy.clear();
+    stan.mapaZywaMiksZmieniono = false;
+    const zapisanyWidok = wczytajWidokMiksu();
+    if (zapisanyWidok && Array.isArray(zapisanyWidok.ukryte)) {
+      const idPozycji = stan.kanapka.map(function (x) { return x.id || (x.zbior + "__" + x.warstwa); });
+      zapisanyWidok.ukryte.forEach(function (idU) {
+        if (idPozycji.indexOf(idU) >= 0) stan.mapaZywaMiksUkryte.add(idU);
+      });
+      // Gdy zapamiętane ukrycia obejmują wszystko, startujemy od widoku pełnego miksu.
+      if (stan.mapaZywaMiksUkryte.size >= idPozycji.length) stan.mapaZywaMiksUkryte.clear();
+    }
+    if (!stan.mapaZywaMiksKadr && zapisanyWidok && zapisanyWidok.kadr &&
+        Number.isFinite(zapisanyWidok.kadr.lat) && Number.isFinite(zapisanyWidok.kadr.lon) && Number.isFinite(zapisanyWidok.kadr.zoom)) {
+      stan.mapaZywaMiksKadr = zapisanyWidok.kadr;
+    }
+    // Gdy spodem miksu leży nakładka (przezroczysta), od razu włączamy podkład OSM.
+    const spod = znajdzPelnaWarstweMiksu(stan.kanapka[0]);
+    const spodJestNakladka = Boolean(spod) && (Boolean(spod.nakladka) || rozpoznajRoleWarstwy(spod) === "nakladka");
+    // Na wąskim ekranie panel warstw zajmuje sporo miejsca, więc startuje zwinięty (przycisk „◧ Warstwy” go otwiera).
+    if (typeof window !== "undefined" && window.matchMedia) {
+      stan.mapaZywaMiksPanelWidoczny = !window.matchMedia("(max-width: 768px)").matches;
+    }
+    if (zapisanyWidok && typeof zapisanyWidok.panel === "boolean") {
+      stan.mapaZywaMiksPanelWidoczny = zapisanyWidok.panel;
+    }
+    stan.mapaZywaBledyWidoku = 0;
+    stan.wmsOstatniRuchMs = 0;
+    stan.wmsTrwaPrzeciaganie = false;
+    stan.mapaZywaPodkladOsm = (zapisanyWidok && typeof zapisanyWidok.osm === "boolean") ? zapisanyWidok.osm : spodJestNakladka;
+    stan.mapaZywaPodkladReczny = null;
+    stan.mapaZywaKrycie = 100;
+    anulujAktywneZadanieWms();
+
+    if (stan.mapaZywaMiksKadr) {
+      stan.mapaZywaLat = stan.mapaZywaMiksKadr.lat;
+      stan.mapaZywaLon = stan.mapaZywaMiksKadr.lon;
+      stan.mapaZywaZoom = stan.mapaZywaMiksKadr.zoom;
+    } else {
+      const start = wybierzStartMiksuNaZywo(pelne);
+      stan.mapaZywaLat = start.lat;
+      stan.mapaZywaLon = start.lon;
+      stan.mapaZywaZoom = start.zoom;
+    }
+    stan.mapaZywaKursorLat = null;
+    stan.mapaZywaKursorLon = null;
+
+    if (ref.mapaZywaTlo) {
+      ref.mapaZywaTlo.hidden = false;
+    }
+    if (ref.odswiezNaglowekMapyZywej) {
+      ref.odswiezNaglowekMapyZywej();
+    }
+    aktualizujBlokadeScrollaTla();
+    if (bylaZamknieta && !bezHistorii && stan.indeksModala < 0 && !stan.mikserOtwarty) {
+      oznaczHistorieNakladki("mapa-zywa");
+    }
+    zglosRysowanieMapyZywej();
+    if (bylaZamknieta && ref.mapaZywaCanvas) {
+      setTimeout(function () {
+        if (stan.indeksMapyZywej >= 0 && ref.mapaZywaCanvas) {
+          try {
+            ref.mapaZywaCanvas.focus({ preventScroll: true });
+          } catch (e) {
+            // Ignorujemy błąd fokusu
+          }
+          zglosRysowanieMapyZywej();
+        }
+      }, 20);
+    }
+  }
+
+  function otworzMapeZywa(indeks, opcje) {
+    if (indeks < 0 || indeks >= stan.widoczne.length) return;
+    const zachowajMiejsce = Boolean(opcje && opcje.zachowajMiejsce);
+    const bezHistorii = Boolean(opcje && opcje.bezHistorii);
+    const bylaZamknieta = stan.indeksMapyZywej < 0;
+
+    if (bylaZamknieta && document.activeElement && document.activeElement !== document.body) {
+      stan.ostatniFocusPrzedMapaZywa = document.activeElement;
+    }
+
+    const poprzednia = (!stan.mapaZywaTrybMiksu && stan.indeksMapyZywej >= 0) ? stan.widoczne[stan.indeksMapyZywej] : null;
+    stan.mapaZywaTrybMiksu = false;
+    stan.indeksMapyZywej = indeks;
+    const w = stan.widoczne[indeks];
+    rozgrzejPolaczenieUslugi(w.adres_uslugi);
+    anulujAktywneZadanieWms();
+    stan.mapaZywaBledyWidoku = 0;
+    stan.wmsOstatniRuchMs = 0;
+    stan.wmsTrwaPrzeciaganie = false;
+
+    const rolaNowej = rozpoznajRoleWarstwy(w);
+    const rolaPoprz = poprzednia ? rozpoznajRoleWarstwy(poprzednia) : null;
+    const domyslnyPodklad = Boolean(w.nakladka) || rolaNowej === "nakladka";
+
+    if (bylaZamknieta || rolaNowej !== rolaPoprz || stan.mapaZywaPodkladReczny === null) {
+      stan.mapaZywaPodkladOsm = domyslnyPodklad;
+      if (bylaZamknieta) {
+        stan.mapaZywaPodkladReczny = null;
+        stan.mapaZywaKrycie = 100;
+      }
+    }
+
+    const start = wybierzStartMapyZywej(w);
+    const zMax = maksZoomWarstwy(w);
+    if (!zachowajMiejsce || !czyPunktPasujeDoZasieguWarstwy(w, stan.mapaZywaLat, stan.mapaZywaLon)) {
+      stan.mapaZywaLat = start.lat;
+      stan.mapaZywaLon = start.lon;
+      stan.mapaZywaZoom = start.zoom;
+    } else {
+      stan.mapaZywaZoom = Math.max(MIN_ZOOM_MAPY_ZYWEJ, Math.min(zMax, stan.mapaZywaZoom));
+      // Gdy przełączono na bardzo szczegółową warstwę (np. EGiB/KIUT <= 1 m/px) przy dużym oddaleniu, dociągnij zoom
+      if ((Number(w.zalecany_piksel) || 2) <= 1 && stan.mapaZywaZoom < start.zoom - 1) {
+        stan.mapaZywaZoom = Math.max(stan.mapaZywaZoom, start.zoom - 1);
+      }
+    }
+
+    stan.mapaZywaKursorLat = null;
+    stan.mapaZywaKursorLon = null;
+
+    if (ref.mapaZywaTlo) {
+      ref.mapaZywaTlo.hidden = false;
+    }
+    if (ref.odswiezNaglowekMapyZywej) {
+      ref.odswiezNaglowekMapyZywej();
+    }
+    aktualizujBlokadeScrollaTla();
+    if (bylaZamknieta && !bezHistorii && stan.indeksModala < 0 && !stan.mikserOtwarty) {
+      oznaczHistorieNakladki("mapa-zywa");
+    }
+    zglosRysowanieMapyZywej();
+    if (bylaZamknieta && ref.mapaZywaCanvas) {
+      setTimeout(function () {
+        if (stan.indeksMapyZywej >= 0 && ref.mapaZywaCanvas) {
+          try {
+            ref.mapaZywaCanvas.focus({ preventScroll: true });
+          } catch (e) {
+            // Ignorujemy błąd fokusu
+          }
+          zglosRysowanieMapyZywej();
+        }
+      }, 20);
+    }
+  }
+
+  function zamknijMapeZywa(bezHistorii) {
+    if (stan.indeksMapyZywej < 0 && (!ref.mapaZywaTlo || ref.mapaZywaTlo.hidden)) return;
+    if (stan.mapaZywaTrybMiksu) {
+      stan.mapaZywaMiksKadr = {
+        lat: stan.mapaZywaLat,
+        lon: stan.mapaZywaLon,
+        zoom: stan.mapaZywaZoom
+      };
+      zapiszWidokMiksu();
+      if (stan.mapaZywaMiksZmieniono && stan.mikserOtwarty) {
+        stan.mapaZywaMiksZmieniono = false;
+        zglosOdswiezeniePodgladuMiksera(true);
+      }
+    }
+    stan.indeksMapyZywej = -1;
+    stan.mapaZywaTrybMiksu = false;
+    stan.wmsTrwaPrzeciaganie = false;
+    anulujAktywneZadanieWms();
+    anulujPorzuconeKafleZywej(null);
+    if (ref.mapaZywaTlo) {
+      ref.mapaZywaTlo.hidden = true;
+    }
+    if (stan.rafMapyZywej) {
+      cancelAnimationFrame(stan.rafMapyZywej);
+      stan.rafMapyZywej = 0;
+    }
+    aktualizujBlokadeScrollaTla();
+    if (!bezHistorii && stan.indeksModala < 0 && !stan.mikserOtwarty) {
+      cofnijHistorieNakladki();
+    }
+    if (stan.ostatniFocusPrzedMapaZywa && document.contains(stan.ostatniFocusPrzedMapaZywa)) {
+      try {
+        stan.ostatniFocusPrzedMapaZywa.focus({ preventScroll: true });
+      } catch (e) {
+        // Ignorujemy błąd fokusu
+      }
+    }
+    stan.ostatniFocusPrzedMapaZywa = null;
+  }
+
+  function zbudujMapeZywaUi() {
+    const tlo = el("div", "gw-mapa-zywa-tlo");
+    tlo.hidden = true;
+    tlo.setAttribute("role", "dialog");
+    tlo.setAttribute("aria-modal", "true");
+    tlo.setAttribute("aria-label", "Interaktywny podgląd pełnej warstwy");
+    tlo.addEventListener("click", function (e) {
+      if (e.target === tlo) zamknijMapeZywa();
+    });
+
+    const okno = el("div", "gw-mapa-zywa");
+
+    // 1. Pasek nagłówka
+    const naglowek = el("div", "gw-mz-naglowek");
+    const tytulWrap = el("div", "gw-mz-tytul-wrap");
+    const odznakiWrap = el("div", "gw-mz-odznaki");
+    const tekstyWrap = el("div", "gw-mz-teksty");
+    const tytul = el("h3", "gw-mz-tytul");
+    const podtytul = el("div", "gw-mz-podtytul");
+    tekstyWrap.appendChild(tytul);
+    tekstyWrap.appendChild(podtytul);
+    tytulWrap.appendChild(odznakiWrap);
+    tytulWrap.appendChild(tekstyWrap);
+
+    const akcjeGora = el("div", "gw-mz-akcje-gora");
+    const nawWrap = el("div", "gw-mz-nawigacja");
+    const btnPoprz = el("button", "gw-btn-prosty gw-mz-btn-naw", "←");
+    btnPoprz.type = "button";
+    btnPoprz.title = "Poprzednia warstwa na liście (zachowuje obecne miejsce na mapie)";
+    btnPoprz.setAttribute("aria-label", "Poprzednia warstwa");
+    btnPoprz.addEventListener("click", function () {
+      if (stan.indeksMapyZywej > 0) {
+        otworzMapeZywa(stan.indeksMapyZywej - 1, { zachowajMiejsce: true, bezHistorii: true });
+      }
+    });
+
+    const licznikPoz = el("span", "gw-mz-licznik");
+
+    const btnNast = el("button", "gw-btn-prosty gw-mz-btn-naw", "→");
+    btnNast.type = "button";
+    btnNast.title = "Następna warstwa na liście (zachowuje obecne miejsce na mapie)";
+    btnNast.setAttribute("aria-label", "Następna warstwa");
+    btnNast.addEventListener("click", function () {
+      if (stan.indeksMapyZywej < stan.widoczne.length - 1) {
+        otworzMapeZywa(stan.indeksMapyZywej + 1, { zachowajMiejsce: true, bezHistorii: true });
+      }
+    });
+    nawWrap.appendChild(btnPoprz);
+    nawWrap.appendChild(licznikPoz);
+    nawWrap.appendChild(btnNast);
+
+    const btnKanapka = el("button", "gw-btn-kanapka gw-mz-btn-miks", "☐ Dodaj do miksu");
+    btnKanapka.type = "button";
+    btnKanapka.addEventListener("click", function () {
+      const w = stan.widoczne[stan.indeksMapyZywej];
+      if (w) przelaczWarstweWKanapce(w);
+    });
+
+    let btnWyslij = null;
+    if (czyPolaczonoZProgramem()) {
+      btnWyslij = el("button", "gw-btn-dodaj-modal gw-mz-btn-wyslij", "Wyślij");
+      btnWyslij.type = "button";
+      btnWyslij.title = "Dodaj tę warstwę od razu do otwartego programu MapoTero";
+      btnWyslij.addEventListener("click", function () {
+        if (stan.mapaZywaTrybMiksu) {
+          wyslijKanapkeDoMapoTero("okno_glowne", stan.zapiszJakoStyl);
+          return;
+        }
+        const w = stan.widoczne[stan.indeksMapyZywej];
+        if (w) wyslijDoMapoTero(w, btnWyslij);
+      });
+    }
+
+    const btnPelnyEkran = el("button", "gw-btn-prosty gw-mz-btn-ekran", "⛶ Powiększ");
+    btnPelnyEkran.type = "button";
+    btnPelnyEkran.title = "Maksymalizuj okno mapy na cały ekran";
+    btnPelnyEkran.setAttribute("aria-label", "Maksymalizuj okno mapy");
+    btnPelnyEkran.addEventListener("click", function () {
+      stan.mapaZywaPelnyEkran = !stan.mapaZywaPelnyEkran;
+      okno.classList.toggle("pelny-ekran", stan.mapaZywaPelnyEkran);
+      btnPelnyEkran.classList.toggle("aktywny", stan.mapaZywaPelnyEkran);
+      btnPelnyEkran.textContent = stan.mapaZywaPelnyEkran ? "🗗 Zmniejsz" : "⛶ Powiększ";
+      btnPelnyEkran.title = stan.mapaZywaPelnyEkran ? "Przywróć mniejsze okno mapy" : "Maksymalizuj okno mapy na cały ekran";
+      zglosRysowanieMapyZywej();
+    });
+
+    const btnZamknij = el("button", "gw-modal-zamknij gw-mz-zamknij", "×");
+    btnZamknij.type = "button";
+    btnZamknij.title = "Zamknij podgląd mapy (Esc)";
+    btnZamknij.setAttribute("aria-label", "Zamknij podgląd mapy");
+    btnZamknij.addEventListener("click", function () {
+      zamknijMapeZywa();
+    });
+
+    akcjeGora.appendChild(nawWrap);
+    akcjeGora.appendChild(btnKanapka);
+    if (btnWyslij) akcjeGora.appendChild(btnWyslij);
+    akcjeGora.appendChild(btnPelnyEkran);
+    akcjeGora.appendChild(btnZamknij);
+
+    naglowek.appendChild(tytulWrap);
+    naglowek.appendChild(akcjeGora);
+
+    // 2. Pasek narzędzi mapy (zoom, skoki lokalizacji, podkład OSM, krycie)
+    const narzedzia = el("div", "gw-mz-narzedzia");
+
+    const zoomGrupa = el("div", "gw-mz-zoom-grupa");
+    const btnZoomOut = el("button", "gw-btn-prosty gw-mz-btn-zoom", "−");
+    btnZoomOut.type = "button";
+    btnZoomOut.title = "Oddal mapę";
+    btnZoomOut.setAttribute("aria-label", "Oddal mapę");
+
+    const etykietaZoom = el("span", "gw-mz-zoom-opis", "z14");
+
+    const btnZoomIn = el("button", "gw-btn-prosty gw-mz-btn-zoom", "+");
+    btnZoomIn.type = "button";
+    btnZoomIn.title = "Przybliż mapę";
+    btnZoomIn.setAttribute("aria-label", "Przybliż mapę");
+
+    zoomGrupa.appendChild(btnZoomOut);
+    zoomGrupa.appendChild(etykietaZoom);
+    zoomGrupa.appendChild(btnZoomIn);
+
+    const miejscaGrupa = el("div", "gw-mz-miejsca");
+    const btnMiejsceProbki = el("button", "gw-btn-prosty gw-mz-btn-miejsce", "📍 Miejsce próbki");
+    btnMiejsceProbki.type = "button";
+    btnMiejsceProbki.title = "Wróć do punktu próbki i zalecanej skali tej warstwy";
+    btnMiejsceProbki.addEventListener("click", function () {
+      if (stan.mapaZywaTrybMiksu) {
+        const pelne = stan.kanapka.map(znajdzPelnaWarstweMiksu).filter(Boolean);
+        const startM = wybierzStartMiksuNaZywo(pelne);
+        stan.mapaZywaLat = startM.lat;
+        stan.mapaZywaLon = startM.lon;
+        stan.mapaZywaZoom = startM.zoom;
+        zglosRysowanieMapyZywej();
+        return;
+      }
+      const w = stan.widoczne[stan.indeksMapyZywej];
+      if (!w) return;
+      const start = wybierzStartMapyZywej(w);
+      stan.mapaZywaLat = start.lat;
+      stan.mapaZywaLon = start.lon;
+      stan.mapaZywaZoom = start.zoom;
+      zglosRysowanieMapyZywej();
+    });
+
+    const btnCalyZasieg = el("button", "gw-btn-prosty gw-mz-btn-miejsce", "Cały zasięg");
+    btnCalyZasieg.type = "button";
+    btnCalyZasieg.title = "Oddal mapę na cały zasięg kraju lub regionu warstwy";
+    btnCalyZasieg.addEventListener("click", function () {
+      const w = stan.mapaZywaTrybMiksu
+        ? znajdzPelnaWarstweMiksu(stan.kanapka[0])
+        : stan.widoczne[stan.indeksMapyZywej];
+      if (!w) return;
+      const rect = canvas.getBoundingClientRect();
+      const szer = Math.max(320, rect.width || 800);
+      const wys = Math.max(240, rect.height || 520);
+      let bbox = null;
+      if (w.zasieg && Array.isArray(w.zasieg.bbox) && w.zasieg.bbox.length === 4) {
+        bbox = w.zasieg.bbox;
+      } else if (w.zasieg && w.zasieg.maska_hex) {
+        bbox = obliczBboxMaski(w.zasieg.maska_hex);
+      }
+      if (!bbox) {
+        const kod = (w.zasieg && w.zasieg.kod) || "PL";
+        if (kod === "CZ") bbox = [12.1, 48.55, 18.86, 51.06];
+        else if (kod === "SK") bbox = [16.84, 47.73, 22.56, 49.61];
+        else if (kod === "LT") bbox = [20.95, 53.89, 26.83, 56.45];
+        else if (kod === "DE-SN") bbox = [11.87, 50.17, 15.04, 51.68];
+        else if (kod === "DE-BB") bbox = [11.26, 51.36, 14.77, 53.56];
+        else if (kod === "DE") bbox = [5.87, 47.27, 15.04, 55.06];
+        else if (kod === "BALTYK") bbox = [13.5, 53.8, 21.6, 56.4];
+        else bbox = [14.1, 49.0, 24.15, 54.85];
+      }
+      stan.mapaZywaLon = (Number(bbox[0]) + Number(bbox[2])) / 2;
+      stan.mapaZywaLat = (Number(bbox[1]) + Number(bbox[3])) / 2;
+      let zDop = MIN_ZOOM_MAPY_ZYWEJ;
+      for (let z = 14; z >= MIN_ZOOM_MAPY_ZYWEJ; z--) {
+        const p1 = latLonDoKafelka(Math.max(bbox[1], bbox[3]), Math.min(bbox[0], bbox[2]), z);
+        const p2 = latLonDoKafelka(Math.min(bbox[1], bbox[3]), Math.max(bbox[0], bbox[2]), z);
+        if (Math.abs(p2.x - p1.x) * 256 <= szer * 0.88 && Math.abs(p2.y - p1.y) * 256 <= wys * 0.88) {
+          zDop = z;
+          break;
+        }
+      }
+      stan.mapaZywaZoom = zDop;
+      zglosRysowanieMapyZywej();
+    });
+
+    const selectSkok = document.createElement("select");
+    selectSkok.className = "gw-mz-select-miejsce";
+    selectSkok.setAttribute("aria-label", "Skocz do wybranego miejsca");
+    const optStart = document.createElement("option");
+    optStart.value = "";
+    optStart.textContent = "Skocz do miejsca…";
+    selectSkok.appendChild(optStart);
+    SKROTY_MIEJSC_MAPY_ZYWEJ.forEach(function (m, i) {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = m.nazwa;
+      selectSkok.appendChild(opt);
+    });
+    selectSkok.addEventListener("change", function () {
+      const idx = parseInt(selectSkok.value, 10);
+      selectSkok.value = "";
+      if (!Number.isFinite(idx) || idx < 0 || idx >= SKROTY_MIEJSC_MAPY_ZYWEJ.length) return;
+      const m = SKROTY_MIEJSC_MAPY_ZYWEJ[idx];
+      const w = stan.mapaZywaTrybMiksu
+        ? znajdzPelnaWarstweMiksu(stan.kanapka[0])
+        : stan.widoczne[stan.indeksMapyZywej];
+      stan.mapaZywaLat = m.lat;
+      stan.mapaZywaLon = m.lon;
+      if (w) {
+        const start = wybierzStartMapyZywej(w);
+        stan.mapaZywaZoom = Math.max(m.zoom, Math.min(maksZoomWarstwy(w), start.zoom));
+      } else {
+        stan.mapaZywaZoom = m.zoom;
+      }
+      zglosRysowanieMapyZywej();
+    });
+
+    miejscaGrupa.appendChild(btnMiejsceProbki);
+    miejscaGrupa.appendChild(btnCalyZasieg);
+    miejscaGrupa.appendChild(selectSkok);
+
+    const wygladGrupa = el("div", "gw-mz-wyglad");
+    const lblPodklad = el("label", "gw-mz-chk-podklad");
+    const chkPodklad = document.createElement("input");
+    chkPodklad.type = "checkbox";
+    chkPodklad.addEventListener("change", function () {
+      stan.mapaZywaPodkladOsm = chkPodklad.checked;
+      stan.mapaZywaPodkladReczny = chkPodklad.checked;
+      if (stan.mapaZywaTrybMiksu) zapiszWidokMiksu();
+      zglosRysowanieMapyZywej();
+    });
+    lblPodklad.appendChild(chkPodklad);
+    lblPodklad.appendChild(document.createTextNode(" Podkład OSM"));
+    lblPodklad.title = "Wyświetl pod spodem mapę drogową OpenStreetMap (przydatne przy nakładkach i porównywaniu z suwakiem krycia)";
+
+    const krycieWrap = el("label", "gw-mz-krycie-wrap");
+    const krycieEtyk = el("span", "gw-mz-krycie-etyk", "Krycie 100%");
+    const suwakKrycia = document.createElement("input");
+    suwakKrycia.type = "range";
+    suwakKrycia.className = "gw-mz-suwak-krycia";
+    suwakKrycia.min = "10";
+    suwakKrycia.max = "100";
+    suwakKrycia.step = "5";
+    suwakKrycia.value = "100";
+    suwakKrycia.setAttribute("aria-label", "Krycie przeglądanej warstwy");
+    suwakKrycia.addEventListener("input", function () {
+      stan.mapaZywaKrycie = Math.max(10, Math.min(100, parseInt(suwakKrycia.value, 10) || 100));
+      krycieEtyk.textContent = "Krycie " + stan.mapaZywaKrycie + "%";
+      zglosRysowanieMapyZywej();
+    });
+    krycieWrap.appendChild(krycieEtyk);
+    krycieWrap.appendChild(suwakKrycia);
+
+    const btnPonow = el("button", "gw-btn-prosty gw-mz-btn-ponow", "↻ Ponów kafle");
+    btnPonow.type = "button";
+    btnPonow.hidden = true;
+    btnPonow.title = "Spróbuj ponownie pobrać kafle, których serwer nie zwrócił na czas";
+    btnPonow.addEventListener("click", function () {
+      const doUsuniecia = [];
+      stan.cacheKafelkowZywej.forEach(function (val, key) {
+        if (val.status === "err") doUsuniecia.push(key);
+      });
+      doUsuniecia.forEach(function (k) { stan.cacheKafelkowZywej.delete(k); });
+      stan.mapaZywaBledyWidoku = 0;
+      stan.mapaZywaMiksBledy.clear();
+      stan.wmsOstatniRuchMs = 0;
+      anulujAktywneZadanieWms();
+      stan.mapaZywaWersjaPonowienia++;
+      zglosRysowanieMapyZywej();
+    });
+
+    const btnPanelWarstw = el("button", "gw-btn-prosty gw-mz-btn-panel", "◧ Warstwy");
+    btnPanelWarstw.type = "button";
+    btnPanelWarstw.hidden = true;
+    btnPanelWarstw.title = "Pokaż lub ukryj panel boczny z warstwami miksu (klawisz P)";
+    btnPanelWarstw.addEventListener("click", function () {
+      stan.mapaZywaMiksPanelWidoczny = !stan.mapaZywaMiksPanelWidoczny;
+      if (stan.mapaZywaTrybMiksu) zapiszWidokMiksu();
+      zastosujWidocznoscPaneluMiksu();
+    });
+
+    const btnSpod = el("button", "gw-btn-prosty gw-mz-btn-spod", "⇆ Tylko spód");
+    btnSpod.type = "button";
+    btnSpod.hidden = true;
+    btnSpod.setAttribute("aria-pressed", "false");
+    btnSpod.title = "Porównanie przed/po: pokazuje tylko warstwę spodnią, bez nałożonych warstw (klawisz B)";
+    function przelaczTylkoSpod() {
+      stan.mapaZywaMiksTylkoSpod = !stan.mapaZywaMiksTylkoSpod;
+      if (stan.mapaZywaMiksTylkoSpod) stan.mapaZywaMiksKurtyna = false;
+      btnSpod.classList.toggle("aktywny", stan.mapaZywaMiksTylkoSpod);
+      btnSpod.setAttribute("aria-pressed", stan.mapaZywaMiksTylkoSpod ? "true" : "false");
+      btnSpod.textContent = stan.mapaZywaMiksTylkoSpod ? "⇆ Pokaż miks" : "⇆ Tylko spód";
+      aktualizujStanKurtyny();
+      zglosRysowanieMapyZywej();
+    }
+    btnSpod.addEventListener("click", przelaczTylkoSpod);
+
+    const btnKurtyna = el("button", "gw-btn-prosty gw-mz-btn-kurtyna", "◫ Kurtyna");
+    btnKurtyna.type = "button";
+    btnKurtyna.hidden = true;
+    btnKurtyna.setAttribute("aria-pressed", "false");
+    btnKurtyna.title = "Suwak porównawczy przed/po: po lewej spód, po prawej pełny miks";
+    function aktualizujStanKurtyny() {
+      const pokaz = stan.mapaZywaTrybMiksu && stan.kanapka.length >= 2 && stan.mapaZywaMiksKurtyna;
+      btnKurtyna.classList.toggle("aktywny", pokaz);
+      btnKurtyna.setAttribute("aria-pressed", pokaz ? "true" : "false");
+      if (kurtynaWrap) {
+        kurtynaWrap.hidden = !pokaz;
+        kurtynaWrap.style.left = (Math.max(0.05, Math.min(0.95, stan.mapaZywaMiksKurtynaPoz)) * 100).toFixed(2) + "%";
+        kurtynaWrap.setAttribute("aria-valuenow", String(Math.round(stan.mapaZywaMiksKurtynaPoz * 100)));
+      }
+    }
+    function wylaczTylkoSpodJesliAktywny() {
+      if (!stan.mapaZywaMiksTylkoSpod) return;
+      stan.mapaZywaMiksTylkoSpod = false;
+      btnSpod.classList.remove("aktywny");
+      btnSpod.setAttribute("aria-pressed", "false");
+      btnSpod.textContent = "⇆ Tylko spód";
+    }
+    btnKurtyna.addEventListener("click", function () {
+      stan.mapaZywaMiksKurtyna = !stan.mapaZywaMiksKurtyna;
+      if (stan.mapaZywaMiksKurtyna) wylaczTylkoSpodJesliAktywny();
+      aktualizujStanKurtyny();
+      zglosRysowanieMapyZywej();
+    });
+
+    const btnKopiujKadr = el("button", "gw-btn-prosty gw-mz-btn-kopiuj", "📋 Współrzędne");
+    btnKopiujKadr.type = "button";
+    btnKopiujKadr.title = "Kopiuje współrzędne środka mapy i zoom";
+    btnKopiujKadr.addEventListener("click", function () {
+      const tekst = stan.mapaZywaLat.toFixed(5) + ", " + stan.mapaZywaLon.toFixed(5) + " (zoom " + stan.mapaZywaZoom + ")";
+      const pokazSukces = function () {
+        btnKopiujKadr.textContent = "✓ Skopiowano";
+        setTimeout(function () { btnKopiujKadr.textContent = "📋 Współrzędne"; }, 1500);
+      };
+      const pokazBlad = function () {
+        btnKopiujKadr.textContent = "⚠ Brak dostępu";
+        setTimeout(function () { btnKopiujKadr.textContent = "📋 Współrzędne"; }, 2000);
+      };
+      const kopiujFallback = function () {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = tekst;
+          ta.setAttribute("readonly", "readonly");
+          ta.style.position = "fixed";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand && document.execCommand("copy");
+          ta.remove();
+          if (ok) pokazSukces();
+          else pokazBlad();
+        } catch (err) {
+          pokazBlad();
+        }
+      };
+      if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
+        global.navigator.clipboard.writeText(tekst).then(pokazSukces).catch(kopiujFallback);
+      } else {
+        kopiujFallback();
+      }
+    });
+
+    const btnPngMapy = el("button", "gw-btn-prosty gw-mz-btn-png", "💾 PNG");
+    btnPngMapy.type = "button";
+    btnPngMapy.title = "Zapisuje bieżący widok mapy jako PNG (może być zablokowane, gdy serwer map nie udostępnia obrazu przeglądarce)";
+    btnPngMapy.addEventListener("click", function () {
+      const stary = btnPngMapy.textContent;
+      const komunikat = function (t) {
+        btnPngMapy.textContent = t;
+        setTimeout(function () { btnPngMapy.textContent = stary; }, 3500);
+      };
+      const znajdzBlokujaceWarstwy = function () {
+        if (!stan.mapaZywaTrybMiksu) return [];
+        const nazwy = [];
+        stan.kanapka.forEach(function (it, idx) {
+          const id = it.id || (it.zbior + "__" + it.warstwa);
+          if (stan.mapaZywaMiksUkryte.has(id) || (stan.mapaZywaMiksTylkoSpod && idx > 0)) return;
+          const wpis = stan.mapaZywaMiksBufory.get(id);
+          if (!wpis) return;
+          try {
+            wpis.canvas.toDataURL("image/png");
+          } catch (e2) {
+            nazwy.push(it.nazwa || it.warstwa);
+          }
+        });
+        return nazwy;
+      };
+      try {
+        ref.mapaZywaCanvas.toBlob(function (b) {
+          if (!b) { komunikat("⚠ Nie udało się"); return; }
+          const url = URL.createObjectURL(b);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "mapa-na-zywo.png";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        }, "image/png");
+      } catch (err) {
+        const blokujace = znajdzBlokujaceWarstwy();
+        if (blokujace.length > 0) {
+          const listaNazw = blokujace.slice(0, 2).join(", ") + (blokujace.length > 2 ? "…" : "");
+          komunikat("⚠ Blokada CORS: " + listaNazw);
+        } else {
+          komunikat("⚠ Zablokowane przez serwer map");
+        }
+      }
+    });
+
+    wygladGrupa.appendChild(lblPodklad);
+    wygladGrupa.appendChild(krycieWrap);
+    wygladGrupa.appendChild(btnPonow);
+    wygladGrupa.appendChild(btnSpod);
+    wygladGrupa.appendChild(btnKurtyna);
+    wygladGrupa.appendChild(btnKopiujKadr);
+    wygladGrupa.appendChild(btnPngMapy);
+    wygladGrupa.appendChild(btnPanelWarstw);
+
+    narzedzia.appendChild(zoomGrupa);
+    narzedzia.appendChild(miejscaGrupa);
+    narzedzia.appendChild(wygladGrupa);
+
+    // Główna strefa: mapa + stały boczny panel warstw miksera (zwijany/zamykany na życzenie)
+    const strefaGlowna = el("div", "gw-mz-glowna-strefa");
+    const panelMiksu = el("aside", "gw-mz-panel-miksu");
+    panelMiksu.hidden = true;
+    panelMiksu.setAttribute("aria-label", "Warstwy w miksie");
+    const panelMiksuNaglowek = el("div", "gw-mz-panel-naglowek");
+    panelMiksuNaglowek.appendChild(el("strong", null, "Warstwy miksu"));
+    const btnZamknijPanel = el("button", "gw-mz-panel-zamknij", "×");
+    btnZamknijPanel.type = "button";
+    btnZamknijPanel.title = "Ukryj panel warstw (możesz go przywrócić przyciskiem „◧ Warstwy”)";
+    btnZamknijPanel.setAttribute("aria-label", "Ukryj panel warstw");
+    btnZamknijPanel.addEventListener("click", function () {
+      stan.mapaZywaMiksPanelWidoczny = false;
+      if (stan.mapaZywaTrybMiksu) zapiszWidokMiksu();
+      zastosujWidocznoscPaneluMiksu();
+    });
+    panelMiksuNaglowek.appendChild(btnZamknijPanel);
+    const panelMiksuPodsumowanie = el("div", "gw-mz-panel-podsumowanie", "");
+    panelMiksuPodsumowanie.setAttribute("role", "status");
+    panelMiksuPodsumowanie.setAttribute("aria-live", "polite");
+    const panelMiksuLista = el("div", "gw-mz-panel-lista");
+    const panelMiksuNota = el("div", "gw-mz-panel-nota", "Góra listy leży na wierzchu. Zmiany zapisują się od razu w Mikserze. Skróty: 1–9 ukryj/pokaż warstwę, P panel, O podkład OSM, B tylko spód.");
+    panelMiksu.appendChild(panelMiksuNaglowek);
+    panelMiksu.appendChild(panelMiksuPodsumowanie);
+    panelMiksu.appendChild(panelMiksuLista);
+    panelMiksu.appendChild(panelMiksuNota);
+
+    function zastosujWidocznoscPaneluMiksu() {
+      const pokaz = stan.mapaZywaTrybMiksu && stan.mapaZywaMiksPanelWidoczny;
+      panelMiksu.hidden = !pokaz;
+      btnPanelWarstw.hidden = !stan.mapaZywaTrybMiksu;
+      btnPanelWarstw.classList.toggle("aktywny", pokaz);
+      btnPanelWarstw.setAttribute("aria-expanded", pokaz ? "true" : "false");
+      btnSpod.hidden = !stan.mapaZywaTrybMiksu || stan.kanapka.length < 2;
+      btnKurtyna.hidden = !stan.mapaZywaTrybMiksu || stan.kanapka.length < 2;
+      if (btnSpod.hidden && stan.mapaZywaMiksTylkoSpod) przelaczTylkoSpod();
+      if (btnKurtyna.hidden && stan.mapaZywaMiksKurtyna) stan.mapaZywaMiksKurtyna = false;
+      btnSpod.classList.toggle("aktywny", stan.mapaZywaMiksTylkoSpod);
+      btnSpod.setAttribute("aria-pressed", stan.mapaZywaMiksTylkoSpod ? "true" : "false");
+      btnSpod.textContent = stan.mapaZywaMiksTylkoSpod ? "⇆ Pokaż miks" : "⇆ Tylko spód";
+      aktualizujStanKurtyny();
+      zglosRysowanieMapyZywej();
+    }
+
+    // 3. Obszar interaktywnego canvasa
+    const obszar = el("div", "gw-mz-obszar");
+    const canvas = document.createElement("canvas");
+    canvas.className = "gw-mz-canvas";
+    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-label", "Interaktywna mapa warstwy — przeciągaj myszką, aby przesuwać, i kręć kółkiem, aby przybliżać");
+
+    const banerSkali = el("div", "gw-mz-podpowiedz-skali");
+    banerSkali.hidden = true;
+    const banerSkaliTekst = el("span", "gw-mz-podpowiedz-tekst");
+    const btnPrzyblizSkale = el("button", "gw-mz-btn-przybliz-skale", "Przybliż tutaj");
+    btnPrzyblizSkale.type = "button";
+    btnPrzyblizSkale.addEventListener("click", function () {
+      const w = stan.widoczne[stan.indeksMapyZywej];
+      if (!w) return;
+      const start = wybierzStartMapyZywej(w);
+      stan.mapaZywaZoom = Math.max(stan.mapaZywaZoom + 1, start.zoom);
+      zglosRysowanieMapyZywej();
+    });
+    banerSkali.appendChild(banerSkaliTekst);
+    banerSkali.appendChild(btnPrzyblizSkale);
+
+    const piguLadowanie = el("div", "gw-mz-ladowanie", "Pobieranie kafli…");
+    piguLadowanie.hidden = true;
+
+    const ladowanieSrodek = el("div", "gw-mz-ladowanie-srodek");
+    ladowanieSrodek.hidden = true;
+    ladowanieSrodek.setAttribute("role", "status");
+    ladowanieSrodek.setAttribute("aria-live", "polite");
+    const ladowanieKarta = el("div", "gw-mz-ladowanie-karta");
+    const ladowanieSpinner = el("span", "gw-mz-spinner");
+    ladowanieSpinner.setAttribute("aria-hidden", "true");
+    const ladowanieTeksty = el("div", "gw-mz-ladowanie-teksty");
+    const ladowanieTytul = el("div", "gw-mz-ladowanie-tytul");
+    const ladowanieTytulTekst = el("span", null, "Trwa wczytywanie mapy");
+    const ladowanieKropki = el("span", "gw-mz-kropki");
+    ladowanieKropki.setAttribute("aria-hidden", "true");
+    ladowanieTytul.appendChild(ladowanieTytulTekst);
+    ladowanieTytul.appendChild(ladowanieKropki);
+    const ladowanieOpis = el("div", "gw-mz-ladowanie-opis", "");
+    const ladowaniePasek = el("div", "gw-mz-pasek");
+    ladowaniePasek.setAttribute("aria-hidden", "true");
+    ladowanieTeksty.appendChild(ladowanieTytul);
+    ladowanieTeksty.appendChild(ladowanieOpis);
+    ladowanieTeksty.appendChild(ladowaniePasek);
+    ladowanieKarta.appendChild(ladowanieSpinner);
+    ladowanieKarta.appendChild(ladowanieTeksty);
+    ladowanieSrodek.appendChild(ladowanieKarta);
+
+    const podzialkaWrap = el("div", "gw-mz-podzialka");
+    const podzialkaKreska = el("div", "gw-mz-podzialka-kreska");
+    const podzialkaTekst = el("span", "gw-mz-podzialka-tekst", "1 km");
+    podzialkaWrap.appendChild(podzialkaKreska);
+    podzialkaWrap.appendChild(podzialkaTekst);
+
+    const kurtynaWrap = el("div", "gw-mz-kurtyna-linia");
+    kurtynaWrap.hidden = true;
+    kurtynaWrap.tabIndex = 0;
+    kurtynaWrap.setAttribute("role", "slider");
+    kurtynaWrap.setAttribute("aria-label", "Pozycja kurtyny porównawczej przed/po");
+    kurtynaWrap.setAttribute("aria-valuemin", "5");
+    kurtynaWrap.setAttribute("aria-valuemax", "95");
+    kurtynaWrap.setAttribute("aria-valuenow", "50");
+    kurtynaWrap.appendChild(el("span", "gw-mz-kurtyna-uchwyt", "⇆"));
+    let dragKurtyna = false;
+    kurtynaWrap.addEventListener("pointerdown", function (e) {
+      dragKurtyna = true;
+      try { kurtynaWrap.setPointerCapture(e.pointerId); } catch (err) { /* brak */ }
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    kurtynaWrap.addEventListener("pointermove", function (e) {
+      if (!dragKurtyna) return;
+      const r = obszar.getBoundingClientRect();
+      const poz = Math.max(0.05, Math.min(0.95, (e.clientX - r.left) / Math.max(1, r.width)));
+      stan.mapaZywaMiksKurtynaPoz = poz;
+      kurtynaWrap.style.left = (poz * 100).toFixed(2) + "%";
+      kurtynaWrap.setAttribute("aria-valuenow", String(Math.round(poz * 100)));
+      zglosRysowanieMapyZywej();
+    });
+    function zakonczDragKurtyny() {
+      dragKurtyna = false;
+    }
+    kurtynaWrap.addEventListener("pointerup", zakonczDragKurtyny);
+    kurtynaWrap.addEventListener("pointercancel", zakonczDragKurtyny);
+    kurtynaWrap.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        e.stopPropagation();
+        const krok = e.key === "ArrowLeft" ? -0.05 : 0.05;
+        stan.mapaZywaMiksKurtynaPoz = Math.max(0.05, Math.min(0.95, stan.mapaZywaMiksKurtynaPoz + krok));
+        aktualizujStanKurtyny();
+        zglosRysowanieMapyZywej();
+      }
+    });
+
+    obszar.appendChild(canvas);
+    obszar.appendChild(kurtynaWrap);
+    obszar.appendChild(ladowanieSrodek);
+    obszar.appendChild(banerSkali);
+    obszar.appendChild(piguLadowanie);
+    obszar.appendChild(podzialkaWrap);
+
+    // 4. Dolny pasek stanu (współrzędne WGS84 + PL-1992 oraz atrybucja źródła)
+    const stopka = el("div", "gw-mz-stopka");
+    const wspolrzedneTekst = el("span", "gw-mz-wspolrzedne");
+    const zrodloTekst = el("span", "gw-mz-zrodlo");
+    stopka.appendChild(wspolrzedneTekst);
+    stopka.appendChild(zrodloTekst);
+
+    strefaGlowna.appendChild(obszar);
+    strefaGlowna.appendChild(panelMiksu);
+
+    okno.appendChild(naglowek);
+    okno.appendChild(narzedzia);
+    okno.appendChild(strefaGlowna);
+    okno.appendChild(stopka);
+    tlo.appendChild(okno);
+
+    // Skróty klawiszowe i pułapka fokusu okna mapy (działają, gdy fokus nie jest w polu formularza).
+    // Nasłuch na dokumencie, bo po przebudowie panelu warstw fokus wraca na <body> (poza oknem).
+    document.addEventListener("keydown", function (e) {
+      if (stan.indeksMapyZywej < 0 || tlo.hidden) return;
+      obsluzPulapkeFokusu(e, okno);
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      const klawisz = String(e.key || "").toLowerCase();
+      if (klawisz === "o") {
+        e.preventDefault();
+        chkPodklad.click();
+      } else if (!stan.mapaZywaTrybMiksu) {
+        return;
+      } else if (klawisz === "p") {
+        e.preventDefault();
+        btnPanelWarstw.click();
+      } else if (klawisz === "b") {
+        e.preventDefault();
+        if (!btnSpod.hidden) przelaczTylkoSpod();
+      } else if (/^[1-9]$/.test(klawisz)) {
+        // Numer liczony od góry listy, tak jak w panelu warstw.
+        const idx = stan.kanapka.length - parseInt(klawisz, 10);
+        if (idx < 0) return;
+        e.preventDefault();
+        const item = stan.kanapka[idx];
+        const idW = item.id || (item.zbior + "__" + item.warstwa);
+        wylaczTylkoSpodJesliAktywny();
+        if (stan.mapaZywaMiksUkryte.has(idW)) stan.mapaZywaMiksUkryte.delete(idW);
+        else stan.mapaZywaMiksUkryte.add(idW);
+        zapiszWidokMiksu();
+        zbudujPanelWarstwMiksu();
+        zglosRysowanieMapyZywej();
+      }
+    });
+
+    function zaktualizujPasekWspolrzednych() {
+      const jestKursor = stan.mapaZywaKursorLat !== null && stan.mapaZywaKursorLon !== null;
+      const lat = jestKursor ? stan.mapaZywaKursorLat : stan.mapaZywaLat;
+      const lon = jestKursor ? stan.mapaZywaKursorLon : stan.mapaZywaLon;
+      const kierLat = lat >= 0 ? "N" : "S";
+      const kierLon = lon >= 0 ? "E" : "W";
+      let opis =
+        (jestKursor ? "Kursor: " : "Środek: ") +
+        Math.abs(lat).toFixed(4).replace(".", ",") + "° " + kierLat + ", " +
+        Math.abs(lon).toFixed(4).replace(".", ",") + "° " + kierLon;
+
+      if (lat >= 48.5 && lat <= 55.5 && lon >= 13.5 && lon <= 24.8) {
+        const pl92 = wgs84DoPl1992(lat, lon);
+        opis += " · PL-1992: X=" + Math.round(pl92.x) + ", Y=" + Math.round(pl92.y);
+      }
+      wspolrzedneTekst.textContent = opis;
+    }
+
+    function odswiezPrzyciskMapyZywejKanapki() {
+      if (stan.mapaZywaTrybMiksu) return;
+      if (stan.indeksMapyZywej < 0 || stan.indeksMapyZywej >= stan.widoczne.length) return;
+      const w = stan.widoczne[stan.indeksMapyZywej];
+      const idx = indeksWKanapce(w);
+      const wMiksie = idx >= 0;
+      btnKanapka.classList.toggle("aktywny", wMiksie);
+      btnKanapka.textContent = wMiksie ? "✓ W miksie (#" + (idx + 1) + ")" : "☐ Dodaj do miksu";
+      btnKanapka.title = wMiksie
+        ? "Usuń tę warstwę z kompozycji w Mikserze warstw"
+        : "Dodaj warstwę do kompozycji w Mikserze warstw";
+      if (btnWyslij) btnWyslij.hidden = wMiksie;
+    }
+
+    function odswiezNaglowekMapyZywej() {
+      if (stan.indeksMapyZywej < 0) return;
+
+      if (stan.mapaZywaTrybMiksu) {
+        odznakiWrap.innerHTML = "";
+        odznakiWrap.appendChild(el("span", "gw-odznaka gw-typ-wms", "MIKS"));
+        tytul.textContent = "Podgląd miksu na żywo (" + stan.kanapka.length + ")";
+        const maRzezbe = stan.kanapka.some(function (it, idx) {
+          return idx > 0 && znajdzTryb(it.tryb).kod === "RzezbaTerenu";
+        });
+        podtytul.textContent = maRzezbe
+          ? "Warstwy łączone w przeglądarce · „7 Rzeźba terenu” w pełnej jakości przy CORS (inaczej Mnożenie)"
+          : "Warstwy łączone w przeglądarce z kryciem i trybem mieszania z Miksera";
+
+        nawWrap.hidden = true;
+        btnKanapka.hidden = true;
+        if (btnWyslij) {
+          btnWyslij.hidden = stan.kanapka.length === 0;
+          btnWyslij.textContent = "▶ Wyślij miks";
+          btnWyslij.title = "Ustawia ten miks warstw w głównym oknie programu MapoTero";
+        }
+        krycieWrap.hidden = true;
+        zastosujWidocznoscPaneluMiksu();
+        zbudujPanelWarstwMiksu();
+
+        chkPodklad.checked = stan.mapaZywaPodkladOsm;
+        btnMiejsceProbki.title = "Wróć do obszaru wspólnego dla warstw miksera";
+        zaktualizujPasekWspolrzednych();
+        return;
+      }
+
+      if (stan.indeksMapyZywej >= stan.widoczne.length) return;
+      nawWrap.hidden = false;
+      btnKanapka.hidden = false;
+      if (btnWyslij) {
+        btnWyslij.hidden = false;
+        btnWyslij.textContent = "Wyślij";
+        btnWyslij.title = "Dodaj tę warstwę od razu do otwartego programu MapoTero";
+      }
+      krycieWrap.hidden = false;
+      zastosujWidocznoscPaneluMiksu();
+
+      const w = stan.widoczne[stan.indeksMapyZywej];
+      odznakiWrap.innerHTML = "";
+      odznakiWrap.appendChild(el("span", klasaTypu(w.typ), w.typ || "WMS"));
+      if (w.nakladka) {
+        odznakiWrap.appendChild(el("span", "gw-odznaka gw-odznaka-nakladka", "Nakładka"));
+      }
+      tytul.textContent = w.nazwa || w.warstwa;
+      const czesciPod = [w.zbior];
+      if (w.zalecany_piksel) czesciPod.push("zalecane " + formatujPiksel(w.zalecany_piksel));
+      if (w.miejsce_probki) czesciPod.push("próbka: " + w.miejsce_probki);
+      podtytul.textContent = czesciPod.join(" · ");
+
+      licznikPoz.textContent = formatujLicznikPozycjiModala(stan.indeksMapyZywej, stan.widoczne.length);
+      btnPoprz.disabled = stan.indeksMapyZywej <= 0;
+      btnNast.disabled = stan.indeksMapyZywej >= stan.widoczne.length - 1;
+
+      chkPodklad.checked = stan.mapaZywaPodkladOsm;
+      suwakKrycia.value = String(stan.mapaZywaKrycie);
+      krycieEtyk.textContent = "Krycie " + stan.mapaZywaKrycie + "%";
+
+      const pProbki = parsujMiejsceProbki(w.miejsce_probki);
+      btnMiejsceProbki.title = pProbki
+        ? "Wróć do miejsca próbki: " + w.miejsce_probki
+        : "Wróć do punktu startowego i zalecanej skali warstwy";
+
+      odswiezPrzyciskMapyZywejKanapki();
+      zaktualizujPasekWspolrzednych();
+    }
+
+    function zmienZoomWokolPunktu(krok, kotwicaPxX, kotwicaPxY) {
+      const w = stan.mapaZywaTrybMiksu
+        ? znajdzPelnaWarstweMiksu(stan.kanapka[0])
+        : stan.widoczne[stan.indeksMapyZywej];
+      if (!w) return;
+      const zMax = stan.mapaZywaTrybMiksu ? 19 : Math.max(19, maksZoomWarstwy(w));
+      const staryZ = stan.mapaZywaZoom;
+      const nowyZ = Math.max(MIN_ZOOM_MAPY_ZYWEJ, Math.min(zMax, staryZ + krok));
+      if (nowyZ === staryZ) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const szer = Math.max(1, rect.width || canvas.clientWidth || 800);
+      const wys = Math.max(1, rect.height || canvas.clientHeight || 520);
+      const pxX = Number.isFinite(kotwicaPxX) ? kotwicaPxX : szer / 2;
+      const pxY = Number.isFinite(kotwicaPxY) ? kotwicaPxY : wys / 2;
+
+      const cStary = latLonDoKafelka(stan.mapaZywaLat, stan.mapaZywaLon, staryZ);
+      const ptGeo = kafelekDoLatLon(
+        cStary.x + (pxX - szer / 2) / 256,
+        cStary.y + (pxY - wys / 2) / 256,
+        staryZ
+      );
+      const ptNowy = latLonDoKafelka(ptGeo.lat, ptGeo.lon, nowyZ);
+      const noweCentrum = kafelekDoLatLon(
+        ptNowy.x - (pxX - szer / 2) / 256,
+        ptNowy.y - (pxY - wys / 2) / 256,
+        nowyZ
+      );
+
+      stan.mapaZywaLat = Math.max(-85.0, Math.min(85.0, noweCentrum.lat));
+      stan.mapaZywaLon = ((noweCentrum.lon + 540) % 360) - 180;
+      stan.mapaZywaZoom = nowyZ;
+      zglosRysowanieMapyZywej();
+    }
+
+    btnZoomIn.addEventListener("click", function () { zmienZoomWokolPunktu(1); });
+    btnZoomOut.addEventListener("click", function () { zmienZoomWokolPunktu(-1); });
+
+    // Obsługa przeciągania myszką / jednym palcem, dwukliku, kółka myszy, pinch-to-zoom i klawiatury
+    let dragStan = null;
+    let pinchStan = null;
+    let wheelAkum = 0;
+    let ostatniCzasWheel = 0;
+
+    function pozycjaWewnatrzCanvas(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        szer: Math.max(1, rect.width || 1),
+        wys: Math.max(1, rect.height || 1)
+      };
+    }
+
+    canvas.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (pinchStan) return;
+      dragStan = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        cStart: latLonDoKafelka(stan.mapaZywaLat, stan.mapaZywaLon, stan.mapaZywaZoom),
+        zoom: stan.mapaZywaZoom,
+        ruszono: false
+      };
+      canvas.classList.add("przeciaganie");
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // Ignorujemy brak wsparcia
+      }
+    });
+
+    canvas.addEventListener("pointermove", function (e) {
+      const poz = pozycjaWewnatrzCanvas(e.clientX, e.clientY);
+      if (dragStan && dragStan.pointerId === e.pointerId && !pinchStan) {
+        const dx = e.clientX - dragStan.startX;
+        const dy = e.clientY - dragStan.startY;
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+          dragStan.ruszono = true;
+          stan.wmsTrwaPrzeciaganie = true;
+          stan.wmsOstatniRuchMs = Date.now();
+        }
+        const n = Math.pow(2, dragStan.zoom);
+        const nowyCx = dragStan.cStart.x - dx / 256;
+        const nowyCy = Math.max(0.05, Math.min(n - 0.05, dragStan.cStart.y - dy / 256));
+        const g = kafelekDoLatLon(nowyCx, nowyCy, dragStan.zoom);
+        stan.mapaZywaLat = Math.max(-85.0, Math.min(85.0, g.lat));
+        stan.mapaZywaLon = ((g.lon + 540) % 360) - 180;
+        zglosRysowanieMapyZywej();
+      }
+
+      const cTeraz = latLonDoKafelka(stan.mapaZywaLat, stan.mapaZywaLon, stan.mapaZywaZoom);
+      const kGeo = kafelekDoLatLon(
+        cTeraz.x + (poz.x - poz.szer / 2) / 256,
+        cTeraz.y + (poz.y - poz.wys / 2) / 256,
+        stan.mapaZywaZoom
+      );
+      stan.mapaZywaKursorLat = Math.max(-85.05, Math.min(85.05, kGeo.lat));
+      stan.mapaZywaKursorLon = ((kGeo.lon + 540) % 360) - 180;
+      zaktualizujPasekWspolrzednych();
+    });
+
+    function zakonczDrag(e) {
+      if (!dragStan || (e && e.pointerId !== undefined && dragStan.pointerId !== e.pointerId)) return;
+      const czyBylRuch = dragStan.ruszono;
+      try {
+        canvas.releasePointerCapture(dragStan.pointerId);
+      } catch (err) {
+        // Ignorujemy
+      }
+      dragStan = null;
+      stan.wmsTrwaPrzeciaganie = false;
+      canvas.classList.remove("przeciaganie");
+      if (czyBylRuch) {
+        stan.wmsOstatniRuchMs = 0;
+        zglosRysowanieMapyZywej();
+      }
+    }
+
+    canvas.addEventListener("pointerup", zakonczDrag);
+    canvas.addEventListener("pointercancel", zakonczDrag);
+    canvas.addEventListener("pointerleave", function () {
+      if (!dragStan) {
+        stan.mapaZywaKursorLat = null;
+        stan.mapaZywaKursorLon = null;
+        zaktualizujPasekWspolrzednych();
+      }
+    });
+
+    canvas.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      const teraz = Date.now();
+      if (teraz - ostatniCzasWheel > 260) {
+        wheelAkum = 0;
+      }
+      ostatniCzasWheel = teraz;
+
+      const mnoznikTrybu = e.deltaMode === 1 ? 36 : (e.deltaMode === 2 ? 120 : 1);
+      wheelAkum += e.deltaY * mnoznikTrybu;
+      const prog = 48;
+      if (Math.abs(wheelAkum) < prog) return;
+
+      const krok = wheelAkum < 0 ? 1 : -1;
+      wheelAkum = 0;
+      stan.wmsOstatniRuchMs = Date.now();
+      const poz = pozycjaWewnatrzCanvas(e.clientX, e.clientY);
+      zmienZoomWokolPunktu(krok, poz.x, poz.y);
+    }, { passive: false });
+
+    canvas.addEventListener("dblclick", function (e) {
+      e.preventDefault();
+      const poz = pozycjaWewnatrzCanvas(e.clientX, e.clientY);
+      zmienZoomWokolPunktu(e.shiftKey ? -1 : 1, poz.x, poz.y);
+    });
+
+    // Obsługa pinch-to-zoom dwoma palcami na urządzeniach dotykowych
+    canvas.addEventListener("touchstart", function (e) {
+      if (e.touches.length === 2) {
+        dragStan = null;
+        canvas.classList.remove("przeciaganie");
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const rect = canvas.getBoundingClientRect();
+        pinchStan = {
+          dystansStart: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+          midStart: {
+            x: (t0.clientX + t1.clientX) / 2 - rect.left,
+            y: (t0.clientY + t1.clientY) / 2 - rect.top
+          },
+          latStart: stan.mapaZywaLat,
+          lonStart: stan.mapaZywaLon,
+          zoomStart: stan.mapaZywaZoom
+        };
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("touchmove", function (e) {
+      if (!pinchStan || e.touches.length !== 2) return;
+      e.preventDefault();
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const rect = canvas.getBoundingClientRect();
+      const dystTeraz = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const midTeraz = {
+        x: (t0.clientX + t1.clientX) / 2 - rect.left,
+        y: (t0.clientY + t1.clientY) / 2 - rect.top
+      };
+      const szer = Math.max(1, rect.width || 360);
+      const wys = Math.max(1, rect.height || 300);
+      const w = stan.mapaZywaTrybMiksu ? null : stan.widoczne[stan.indeksMapyZywej];
+      const zMax = stan.mapaZywaTrybMiksu ? 19 : (w ? Math.max(19, maksZoomWarstwy(w)) : 19);
+      const dZoom = Math.round(Math.log2(Math.max(0.25, dystTeraz / Math.max(10, pinchStan.dystansStart))));
+      const celZ = Math.max(MIN_ZOOM_MAPY_ZYWEJ, Math.min(zMax, pinchStan.zoomStart + dZoom));
+      const noweC = obliczNoweCentrumPoPinch(
+        pinchStan.latStart,
+        pinchStan.lonStart,
+        pinchStan.zoomStart,
+        celZ,
+        pinchStan.midStart,
+        midTeraz,
+        szer,
+        wys
+      );
+      stan.mapaZywaLat = Math.max(-85.0, Math.min(85.0, noweC.lat));
+      stan.mapaZywaLon = ((noweC.lon + 540) % 360) - 180;
+      stan.mapaZywaZoom = celZ;
+      stan.wmsTrwaPrzeciaganie = true;
+      stan.wmsOstatniRuchMs = Date.now();
+      zglosRysowanieMapyZywej();
+    }, { passive: false });
+
+    canvas.addEventListener("touchend", function (e) {
+      if (e.touches.length < 2 && pinchStan) {
+        pinchStan = null;
+        stan.wmsTrwaPrzeciaganie = false;
+        stan.wmsOstatniRuchMs = 0;
+        zglosRysowanieMapyZywej();
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("keydown", function (e) {
+      const krokPx = 110;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        e.stopPropagation();
+        const c = latLonDoKafelka(stan.mapaZywaLat, stan.mapaZywaLon, stan.mapaZywaZoom);
+        const dx = e.key === "ArrowLeft" ? -krokPx : (e.key === "ArrowRight" ? krokPx : 0);
+        const dy = e.key === "ArrowUp" ? -krokPx : (e.key === "ArrowDown" ? krokPx : 0);
+        const g = kafelekDoLatLon(c.x + dx / 256, c.y + dy / 256, stan.mapaZywaZoom);
+        stan.mapaZywaLat = Math.max(-85.0, Math.min(85.0, g.lat));
+        stan.mapaZywaLon = ((g.lon + 540) % 360) - 180;
+        zglosRysowanieMapyZywej();
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        zmienZoomWokolPunktu(1);
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        zmienZoomWokolPunktu(-1);
+      } else if (e.key === "0" || e.key === "Home") {
+        e.preventDefault();
+        btnMiejsceProbki.click();
+      }
+    });
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(function () {
+        if (stan.indeksMapyZywej >= 0) zglosRysowanieMapyZywej();
+      });
+      ro.observe(obszar);
+    } else if (typeof window !== "undefined") {
+      window.addEventListener("resize", function () {
+        if (stan.indeksMapyZywej >= 0) zglosRysowanieMapyZywej();
+      }, { passive: true });
+    }
+
+    const panelStatusWiersze = new Map();
+
+    function wyczyscWskaznikiUpuszczenia() {
+      panelMiksuLista.querySelectorAll(".cel-upuszczenia, .cel-nad, .cel-pod").forEach(function (n) {
+        n.classList.remove("cel-upuszczenia", "cel-nad", "cel-pod");
+      });
+    }
+
+    function obliczDocelowyIndeksDrop(zIndeksu, naIndeks, czyNad) {
+      let cel = czyNad
+        ? (zIndeksu < naIndeks ? naIndeks : naIndeks + 1)
+        : (zIndeksu < naIndeks ? naIndeks - 1 : naIndeks);
+      return Math.max(0, Math.min(stan.kanapka.length - 1, cel));
+    }
+
+    function zbudujPanelWarstwMiksu() {
+      const aktywny = document.activeElement;
+      const zapisanyFokus = (aktywny && panelMiksuLista.contains(aktywny) && aktywny.dataset && aktywny.dataset.id && aktywny.dataset.rola)
+        ? { id: aktywny.dataset.id, rola: aktywny.dataset.rola }
+        : null;
+
+      panelMiksuLista.innerHTML = "";
+      panelStatusWiersze.clear();
+      if (!stan.kanapka || stan.kanapka.length === 0) return;
+
+      // Wyświetlamy od góry stosu (ostatnia w stan.kanapka = na wierzchu) do spodu (podkład)
+      for (let idx = stan.kanapka.length - 1; idx >= 0; idx--) {
+        (function (i) {
+          const item = stan.kanapka[i];
+          const id = item.id || (item.zbior + "__" + item.warstwa);
+          const ukryta = stan.mapaZywaMiksUkryte.has(id);
+          const jestSpodem = i === 0;
+          const trybInfo = jestSpodem ? TRYBY_MIESZANIA[0] : znajdzTryb(item.tryb);
+          const jestRzezba = !jestSpodem && trybInfo.kod === "RzezbaTerenu";
+
+          const karta = el("div", "gw-mz-p-warstwa" + (ukryta ? " ukryta" : ""));
+          const gora = el("div", "gw-mz-p-gora");
+
+          // Uchwyt do przeciągania kolejności (strzałki ▲▼ zostają dla klawiatury i dotyku).
+          const uchwyt = el("span", "gw-mz-p-uchwyt", "⠿");
+          uchwyt.draggable = true;
+          karta.dataset.idx = String(i);
+          // Dotyk i rysik: przeciąganie na zdarzeniach wskaźnika (HTML5 drag&drop nie działa na ekranach dotykowych).
+          let dragDotyk = null;
+          uchwyt.addEventListener("pointerdown", function (e) {
+            if (e.pointerType === "mouse") return;
+            dragDotyk = { cel: null };
+            try { uchwyt.setPointerCapture(e.pointerId); } catch (err) { /* brak przechwycenia */ }
+            karta.classList.add("przeciagana");
+            e.preventDefault();
+          });
+          uchwyt.addEventListener("pointermove", function (e) {
+            if (!dragDotyk) return;
+            const pod = document.elementFromPoint(e.clientX, e.clientY);
+            const kartaCel = pod && pod.closest ? pod.closest(".gw-mz-p-warstwa") : null;
+            wyczyscWskaznikiUpuszczenia();
+            dragDotyk.cel = kartaCel && kartaCel !== karta ? kartaCel : null;
+            if (dragDotyk.cel) {
+              const rc = dragDotyk.cel.getBoundingClientRect();
+              dragDotyk.nad = e.clientY < rc.top + rc.height / 2;
+              dragDotyk.cel.classList.add(dragDotyk.nad ? "cel-nad" : "cel-pod");
+            }
+          });
+          function zakonczDragDotyk() {
+            if (!dragDotyk) return;
+            const cel = dragDotyk.cel;
+            const czyNad = Boolean(dragDotyk.nad);
+            dragDotyk = null;
+            karta.classList.remove("przeciagana");
+            wyczyscWskaznikiUpuszczenia();
+            const j = cel ? parseInt(cel.dataset.idx, 10) : NaN;
+            if (!Number.isInteger(j) || j === i) return;
+            const docelowy = obliczDocelowyIndeksDrop(i, j, czyNad);
+            if (docelowy === i) return;
+            const przenoszonaD = stan.kanapka.splice(i, 1)[0];
+            stan.kanapka.splice(docelowy, 0, przenoszonaD);
+            stan.mapaZywaMiksZmieniono = true;
+            poZmianieKanapki(true);
+            zbudujPanelWarstwMiksu();
+            zglosRysowanieMapyZywej();
+          }
+          uchwyt.addEventListener("pointerup", zakonczDragDotyk);
+          uchwyt.addEventListener("pointercancel", zakonczDragDotyk);
+          uchwyt.title = "Przeciągnij, aby zmienić kolejność warstwy";
+          uchwyt.setAttribute("aria-hidden", "true");
+          uchwyt.addEventListener("dragstart", function (e) {
+            e.dataTransfer.setData("text/plain", String(i));
+            e.dataTransfer.effectAllowed = "move";
+            try { e.dataTransfer.setDragImage(karta, 12, 12); } catch (err) { /* bez miniatury */ }
+            karta.classList.add("przeciagana");
+          });
+          uchwyt.addEventListener("dragend", function () {
+            karta.classList.remove("przeciagana");
+            wyczyscWskaznikiUpuszczenia();
+          });
+          karta.addEventListener("dragover", function (e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            const rc = karta.getBoundingClientRect();
+            const czyNad = e.clientY < rc.top + rc.height / 2;
+            karta.classList.toggle("cel-nad", czyNad);
+            karta.classList.toggle("cel-pod", !czyNad);
+          });
+          karta.addEventListener("dragleave", function () {
+            karta.classList.remove("cel-upuszczenia", "cel-nad", "cel-pod");
+          });
+          karta.addEventListener("drop", function (e) {
+            e.preventDefault();
+            const rc = karta.getBoundingClientRect();
+            const czyNad = e.clientY < rc.top + rc.height / 2;
+            wyczyscWskaznikiUpuszczenia();
+            const z = parseInt(e.dataTransfer.getData("text/plain"), 10);
+            if (!Number.isInteger(z) || z === i || z < 0 || z >= stan.kanapka.length) return;
+            const docelowy = obliczDocelowyIndeksDrop(z, i, czyNad);
+            if (docelowy === z) return;
+            const przenoszona = stan.kanapka.splice(z, 1)[0];
+            stan.kanapka.splice(docelowy, 0, przenoszona);
+            stan.mapaZywaMiksZmieniono = true;
+            poZmianieKanapki(true);
+            zbudujPanelWarstwMiksu();
+            zglosRysowanieMapyZywej();
+          });
+
+          const statusDot = el("span", "gw-mz-miks-status");
+          statusDot.setAttribute("aria-hidden", "true");
+
+          const btnOko = el("button", "gw-mz-p-btn-oko", ukryta ? "○" : "👁");
+          btnOko.type = "button";
+          btnOko.dataset.id = id;
+          btnOko.dataset.rola = "oko";
+          btnOko.title = ukryta ? "Pokaż warstwę" : "Ukryj tymczasowo warstwę";
+          btnOko.setAttribute("aria-label", btnOko.title);
+          btnOko.addEventListener("click", function () {
+            wylaczTylkoSpodJesliAktywny();
+            if (stan.mapaZywaMiksUkryte.has(id)) stan.mapaZywaMiksUkryte.delete(id);
+            else stan.mapaZywaMiksUkryte.add(id);
+            zapiszWidokMiksu();
+            zbudujPanelWarstwMiksu();
+            zglosRysowanieMapyZywej();
+          });
+
+          const nazwa = el("div", "gw-mz-p-nazwa", item.nazwa || item.warstwa);
+          nazwa.title = item.nazwa || item.warstwa;
+
+          const kolPrzyciski = el("div", "gw-mz-p-kolejnosc");
+          const btnSolo = el("button", "gw-mz-p-btn-k", "◎");
+          btnSolo.type = "button";
+          btnSolo.dataset.id = id;
+          btnSolo.dataset.rola = "solo";
+          btnSolo.title = "Pokaż tylko tę warstwę (kliknij ponownie, aby przywrócić wszystkie)";
+          btnSolo.setAttribute("aria-label", "Pokaż tylko warstwę " + (item.nazwa || item.warstwa));
+          btnSolo.addEventListener("click", function () {
+            wylaczTylkoSpodJesliAktywny();
+            const idPozycji = function (x) { return x.id || (x.zbior + "__" + x.warstwa); };
+            const innaWidoczna = stan.kanapka.some(function (x) {
+              return idPozycji(x) !== id && !stan.mapaZywaMiksUkryte.has(idPozycji(x));
+            });
+            if (innaWidoczna || stan.mapaZywaMiksUkryte.has(id)) {
+              stan.kanapka.forEach(function (x) { stan.mapaZywaMiksUkryte.add(idPozycji(x)); });
+              stan.mapaZywaMiksUkryte.delete(id);
+            } else {
+              stan.mapaZywaMiksUkryte.clear();
+            }
+            zapiszWidokMiksu();
+            zbudujPanelWarstwMiksu();
+            zglosRysowanieMapyZywej();
+          });
+          kolPrzyciski.appendChild(btnSolo);
+          const btnOdswiezW = el("button", "gw-mz-p-btn-k gw-mz-p-btn-r", "↻");
+          btnOdswiezW.type = "button";
+          btnOdswiezW.dataset.id = id;
+          btnOdswiezW.dataset.rola = "odswiez";
+          btnOdswiezW.title = "Odśwież tylko tę warstwę (czyści jej bufor i pobiera ponownie)";
+          btnOdswiezW.setAttribute("aria-label", "Odśwież warstwę " + (item.nazwa || item.warstwa));
+          btnOdswiezW.addEventListener("click", function () {
+            anulujZadanieWmsMiksu(id);
+            stan.mapaZywaMiksBledy.delete(id);
+            stan.wmsKadry = stan.wmsKadry.filter(function (k) { return k.idWarstwy !== id; });
+            const doUsun = [];
+            stan.cacheKafelkowZywej.forEach(function (val, key) {
+              if (key.indexOf("|" + id + "|") >= 0) doUsun.push(key);
+            });
+            doUsun.forEach(function (k) { stan.cacheKafelkowZywej.delete(k); });
+            stan.wmsOstatniRuchMs = 0;
+            zglosRysowanieMapyZywej();
+          });
+          kolPrzyciski.appendChild(btnOdswiezW);
+
+          const btnGora = el("button", "gw-mz-p-btn-k", "▲");
+          btnGora.type = "button";
+          btnGora.dataset.id = id;
+          btnGora.dataset.rola = "gora";
+          btnGora.title = "Przesuń wyżej (na wierzch)";
+          btnGora.disabled = i >= stan.kanapka.length - 1;
+          btnGora.addEventListener("click", function () {
+            if (i >= stan.kanapka.length - 1) return;
+            const tmp = stan.kanapka[i + 1];
+            stan.kanapka[i + 1] = stan.kanapka[i];
+            stan.kanapka[i] = tmp;
+            stan.mapaZywaMiksZmieniono = true;
+            poZmianieKanapki(true);
+            zbudujPanelWarstwMiksu();
+            zglosRysowanieMapyZywej();
+          });
+
+          const btnDol = el("button", "gw-mz-p-btn-k", "▼");
+          btnDol.type = "button";
+          btnDol.dataset.id = id;
+          btnDol.dataset.rola = "dol";
+          btnDol.title = "Przesuń niżej (pod spód)";
+          btnDol.disabled = i <= 0;
+          btnDol.addEventListener("click", function () {
+            if (i <= 0) return;
+            const tmp = stan.kanapka[i - 1];
+            stan.kanapka[i - 1] = stan.kanapka[i];
+            stan.kanapka[i] = tmp;
+            stan.mapaZywaMiksZmieniono = true;
+            poZmianieKanapki(true);
+            zbudujPanelWarstwMiksu();
+            zglosRysowanieMapyZywej();
+          });
+          kolPrzyciski.appendChild(btnGora);
+          kolPrzyciski.appendChild(btnDol);
+
+          gora.appendChild(uchwyt);
+          gora.appendChild(statusDot);
+          gora.appendChild(btnOko);
+          gora.appendChild(nazwa);
+          gora.appendChild(kolPrzyciski);
+          karta.appendChild(gora);
+
+          if (jestSpodem) {
+            karta.appendChild(el("div", "gw-mz-p-spod-opis", "Podkład bazowy (spód)"));
+          } else {
+            const krycieWiersz = el("div", "gw-mz-p-wiersz");
+            const suwak = document.createElement("input");
+            suwak.type = "range";
+            suwak.className = "gw-mz-p-suwak";
+            suwak.dataset.id = id;
+            suwak.dataset.rola = "suwak";
+            suwak.min = String(MIN_KRYCIE);
+            suwak.max = String(PELNE_KRYCIE);
+            suwak.step = "5";
+            suwak.value = String(poprawneKrycie(item.krycie));
+            suwak.setAttribute("aria-label", "Krycie warstwy " + (item.nazwa || item.warstwa));
+            const wart = el("span", "gw-mz-p-krycie-val", poprawneKrycie(item.krycie) + "%");
+            suwak.addEventListener("input", function () {
+              const v = poprawneKrycie(suwak.value);
+              item.krycie = v;
+              wart.textContent = v + "%";
+              stan.mapaZywaMiksZmieniono = true;
+              zglosRysowanieMapyZywej();
+            });
+            suwak.addEventListener("change", function () {
+              poZmianieKanapki(true);
+            });
+            krycieWiersz.appendChild(suwak);
+            krycieWiersz.appendChild(wart);
+            karta.appendChild(krycieWiersz);
+
+            const selectTryb = document.createElement("select");
+            selectTryb.className = "gw-mz-p-select";
+            selectTryb.dataset.id = id;
+            selectTryb.dataset.rola = "tryb";
+            selectTryb.setAttribute("aria-label", "Tryb mieszania warstwy " + (item.nazwa || item.warstwa));
+            TRYBY_MIESZANIA.forEach(function (t) {
+              const op = document.createElement("option");
+              op.value = t.kod;
+              op.textContent = t.kod === "RzezbaTerenu" ? t.nazwa + " (w miarę możliwości pełna)" : t.nazwa;
+              if (t.kod === trybInfo.kod) op.selected = true;
+              selectTryb.appendChild(op);
+            });
+            selectTryb.addEventListener("change", function () {
+              item.tryb = selectTryb.value;
+              stan.mapaZywaMiksZmieniono = true;
+              poZmianieKanapki(true);
+              zglosRysowanieMapyZywej();
+            });
+            karta.appendChild(selectTryb);
+            if (jestRzezba) {
+              karta.appendChild(el("div", "gw-mz-p-uwaga", "Pełna Rzeźba terenu, gdy serwer udostępnia obraz (CORS); w przeciwnym razie Mnożenie."));
+            }
+          }
+
+          const alertEl = el("div", "gw-mz-p-alert");
+          alertEl.hidden = true;
+          karta.appendChild(alertEl);
+
+          panelStatusWiersze.set(id, { karta: karta, dot: statusDot, alert: alertEl, nazwa: item.nazwa || item.warstwa });
+          panelMiksuLista.appendChild(karta);
+        })(idx);
+      }
+
+      if (zapisanyFokus) {
+        const dopasowany = Array.from(panelMiksuLista.querySelectorAll("[data-id][data-rola]")).find(function (node) {
+          return node.dataset.id === zapisanyFokus.id && node.dataset.rola === zapisanyFokus.rola && !node.disabled;
+        }) || Array.from(panelMiksuLista.querySelectorAll("[data-id][data-rola='oko']")).find(function (node) {
+          return node.dataset.id === zapisanyFokus.id;
+        });
+        if (dopasowany) {
+          try { dopasowany.focus({ preventScroll: true }); } catch (err) { /* ignorujemy */ }
+        }
+      }
+    }
+
+    function odswiezStatusyPaneluMiksu(statusyWarstw, ostrzezeniaWarstw) {
+      if (!statusyWarstw) return;
+      let nWidocznych = 0;
+      let nGotowych = 0;
+      let nLadowanych = 0;
+      const bledne = [];
+      panelStatusWiersze.forEach(function (elW, id) {
+        const stZbiorczy = statusyWarstw.get(id);
+        if (stZbiorczy && stZbiorczy !== "hidden") {
+          nWidocznych++;
+          if (stZbiorczy === "ok") nGotowych++;
+          else if (stZbiorczy === "loading") nLadowanych++;
+          else if (stZbiorczy === "err") bledne.push(elW.nazwa);
+        }
+      });
+      let podsumowanie;
+      if (stan.mapaZywaMiksTylkoSpod) {
+        podsumowanie = "Pokazuję tylko warstwę spodnią (porównanie przed/po).";
+      } else if (nWidocznych === 0) {
+        podsumowanie = "Wszystkie warstwy są ukryte.";
+      } else {
+        podsumowanie = "Gotowe: " + nGotowych + " z " + nWidocznych;
+        if (nLadowanych > 0) podsumowanie += " · wczytuje się: " + nLadowanych;
+        if (bledne.length > 0) podsumowanie += " · brak odpowiedzi: " + bledne.join(", ");
+      }
+      panelMiksuPodsumowanie.textContent = podsumowanie;
+      panelMiksuPodsumowanie.classList.toggle("blad", bledne.length > 0);
+      btnPanelWarstw.textContent = bledne.length > 0 ? "◧ Warstwy (⚠ " + bledne.length + ")" : "◧ Warstwy";
+
+      panelStatusWiersze.forEach(function (elW, id) {
+        const st = statusyWarstw.get(id);
+        elW.karta.classList.remove("ok", "ladowanie", "blad");
+        elW.dot.classList.remove("ok", "ladowanie", "blad");
+        if (st === "ok") {
+          elW.karta.classList.add("ok");
+          elW.dot.classList.add("ok");
+        } else if (st === "loading") {
+          elW.karta.classList.add("ladowanie");
+          elW.dot.classList.add("ladowanie");
+        } else if (st === "err") {
+          elW.karta.classList.add("blad");
+          elW.dot.classList.add("blad");
+        }
+        if (elW.alert) {
+          const tekstAlertu = ostrzezeniaWarstw ? ostrzezeniaWarstw.get(id) : "";
+          elW.alert.hidden = !tekstAlertu;
+          elW.alert.textContent = tekstAlertu || "";
+        }
+      });
+    }
+
+    function rysujJednaWarstweNaCtx(ctxCel, w, idWarstwy, szer, wys, dpr, c, z, metryNaPx, aktywneKluczeKafli, dlaMiksu) {
+      let ladowane = 0;
+      let bledy = 0;
+      let narysowanoWarstwe = false;
+      const czyNakladkaWms = czyWarstwaWymagaPrzezroczystosciWms(w);
+      const typUslugi = String(w.typ || "WMS").toUpperCase();
+      const konfWmts = typUslugi === "WMTS" ? konfiguracjaWmtsWarstwy(w) : null;
+
+      if (typUslugi === "XYZ" || typUslugi === "TMS" || (konfWmts && konfWmts.tryb === "mercator")) {
+        if (!dlaMiksu) anulujAktywneZadanieWms();
+        const zNatMax = konfWmts ? konfWmts.zMax : maksZoomWarstwy(w);
+        const zEff = Math.min(zNatMax, z);
+        const skalaNad = Math.pow(2, z - zEff);
+        const bok = 256 * skalaNad;
+        const cEff = latLonDoKafelka(stan.mapaZywaLat, stan.mapaZywaLon, zEff);
+        const txMin = Math.floor(cEff.x - szer / (2 * bok));
+        const txMax = Math.floor(cEff.x + szer / (2 * bok));
+        const tyMin = Math.floor(cEff.y - wys / (2 * bok));
+        const tyMax = Math.floor(cEff.y + wys / (2 * bok));
+        const nEff = Math.pow(2, zEff);
+        const prefiks = "m256|" + idWarstwy + "|";
+
+        const listaKafli = [];
+        for (let ty = tyMin; ty <= tyMax; ty++) {
+          if (ty < 0 || ty >= nEff) continue;
+          for (let tx = txMin; tx <= txMax; tx++) {
+            const dx = szer / 2 + (tx - cEff.x) * bok;
+            const dy = wys / 2 + (ty - cEff.y) * bok;
+            const dist2 = Math.pow(dx + bok / 2 - szer / 2, 2) + Math.pow(dy + bok / 2 - wys / 2, 2);
+            listaKafli.push({ tx: tx, ty: ty, dx: dx, dy: dy, dist2: dist2 });
+          }
+        }
+        listaKafli.sort(function (a, b) { return a.dist2 - b.dist2; });
+
+        listaKafli.forEach(function (k) {
+          const xWrap = ((k.tx % nEff) + nEff) % nEff;
+          const klucz = prefiks + zEff + "/" + xWrap + "/" + k.ty;
+          const url = konfWmts
+            ? konfWmts.budujUrl(zEff, xWrap, k.ty)
+            : zbudujAdresKafelkaXyz(w, zEff, xWrap, k.ty);
+          const wpis = pobierzKafelZCacheZywej(klucz, url, aktywneKluczeKafli);
+          const rx = Math.round(k.dx);
+          const ry = Math.round(k.dy);
+          const rw = Math.round(k.dx + bok) - rx;
+          const rh = Math.round(k.dy + bok) - ry;
+
+          if (wpis && wpis.status === "ok" && wpis.img.naturalWidth > 0) {
+            ctxCel.drawImage(wpis.img, rx, ry, rw, rh);
+            narysowanoWarstwe = true;
+          } else {
+            if (wpis && wpis.status === "loading") ladowane++;
+            else if (wpis && wpis.status === "err") bledy++;
+            if (!rysujGotowychPotomkow256(ctxCel, prefiks, zEff, k.tx, k.ty, rx, ry, rw, rh)) {
+              const rodzic = znajdzGotowyKafelRodzica256(prefiks, zEff, k.tx, k.ty);
+              if (rodzic) {
+                ctxCel.drawImage(rodzic.img, rodzic.sx, rodzic.sy, rodzic.sw, rodzic.sh, rx, ry, rw, rh);
+                narysowanoWarstwe = true;
+              }
+            } else {
+              narysowanoWarstwe = true;
+            }
+          }
+        });
+      } else if (konfWmts && konfWmts.tryb === "2180") {
+        if (!dlaMiksu) anulujAktywneZadanieWms();
+        const level = wybierzPoziomWmts2180(konfWmts.skale, metryNaPx);
+        const pikselM = konfWmts.skale[level] * 0.00028;
+        const spanM = konfWmts.tileSize * pikselM;
+        const naroznikiEkranu = [
+          kafelekDoLatLon(c.x - szer / 512, c.y - wys / 512, z),
+          kafelekDoLatLon(c.x + szer / 512, c.y - wys / 512, z),
+          kafelekDoLatLon(c.x - szer / 512, c.y + wys / 512, z),
+          kafelekDoLatLon(c.x + szer / 512, c.y + wys / 512, z),
+          { lat: stan.mapaZywaLat, lon: stan.mapaZywaLon }
+        ];
+
+        let minX92 = Infinity, maxX92 = -Infinity, minY92 = Infinity, maxY92 = -Infinity;
+        naroznikiEkranu.forEach(function (pt) {
+          const p92 = wgs84DoPl1992(pt.lat, pt.lon);
+          if (p92.x < minX92) minX92 = p92.x;
+          if (p92.x > maxX92) maxX92 = p92.x;
+          if (p92.y < minY92) minY92 = p92.y;
+          if (p92.y > maxY92) maxY92 = p92.y;
+        });
+
+        const ogrMinX = Math.max(80000, minX92);
+        const ogrMaxX = Math.min(850000, maxX92);
+        const ogrMinY = Math.max(100000, minY92);
+        const ogrMaxY = Math.min(960000, maxY92);
+
+        if (ogrMaxX > ogrMinX && ogrMaxY > ogrMinY) {
+          const rowMin = Math.max(0, Math.floor((konfWmts.topX - ogrMaxX) / spanM));
+          const rowMax = Math.max(0, Math.floor((konfWmts.topX - ogrMinX) / spanM));
+          const colMin = Math.max(0, Math.floor((ogrMinY - konfWmts.leftY) / spanM));
+          const colMax = Math.max(0, Math.floor((ogrMaxY - konfWmts.leftY) / spanM));
+          const prefiks92 = "wmts92|" + idWarstwy + "|";
+
+          function pl92NaEkran(xPolnoc, yWschod) {
+            const g = pl1992DoWgs84(xPolnoc, yWschod);
+            const t = latLonDoKafelka(g.lat, g.lon, z);
+            return {
+              x: szer / 2 + (t.x - c.x) * 256,
+              y: wys / 2 + (t.y - c.y) * 256
+            };
+          }
+
+          const lista92 = [];
+          for (let r = rowMin; r <= rowMax; r++) {
+            for (let col = colMin; col <= colMax; col++) {
+              const tMaxX = konfWmts.topX - r * spanM;
+              const tMinX = tMaxX - spanM;
+              const tMinY = konfWmts.leftY + col * spanM;
+              const tMaxY = tMinY + spanM;
+              const nw = pl92NaEkran(tMaxX, tMinY);
+              const ne = pl92NaEkran(tMaxX, tMaxY);
+              const sw = pl92NaEkran(tMinX, tMinY);
+              const srX = (nw.x + ne.x + sw.x) / 3;
+              const srY = (nw.y + ne.y + sw.y) / 3;
+              const dist2 = Math.pow(srX - szer / 2, 2) + Math.pow(srY - wys / 2, 2);
+              lista92.push({
+                row: r, col: col, tMaxX: tMaxX, tMinX: tMinX, tMinY: tMinY, tMaxY: tMaxY,
+                nw: nw, ne: ne, sw: sw, dist2: dist2
+              });
+            }
+          }
+          lista92.sort(function (a, b) { return a.dist2 - b.dist2; });
+
+          const tSize = konfWmts.tileSize;
+          lista92.forEach(function (k) {
+            const klucz = prefiks92 + level + "/" + k.row + "/" + k.col;
+            const url = konfWmts.budujUrl(level, k.row, k.col);
+            const wpis = pobierzKafelZCacheZywej(klucz, url, aktywneKluczeKafli);
+
+            const ux = (k.ne.x - k.nw.x) / tSize;
+            const uy = (k.ne.y - k.nw.y) / tSize;
+            const vx = (k.sw.x - k.nw.x) / tSize;
+            const vy = (k.sw.y - k.nw.y) / tSize;
+
+            if (wpis && wpis.status === "ok" && wpis.img.naturalWidth > 0) {
+              ctxCel.setTransform(dpr * ux, dpr * uy, dpr * vx, dpr * vy, dpr * k.nw.x, dpr * k.nw.y);
+              ctxCel.drawImage(wpis.img, 0, 0, tSize + 0.55, tSize + 0.55);
+              narysowanoWarstwe = true;
+            } else {
+              if (wpis && wpis.status === "loading") ladowane++;
+              else if (wpis && wpis.status === "err") bledy++;
+
+              const midX = (k.tMinX + k.tMaxX) / 2;
+              const midY = (k.tMinY + k.tMaxY) / 2;
+              for (let pLev = level - 1; pLev >= Math.max(0, level - 3); pLev--) {
+                const pSpan = tSize * konfWmts.skale[pLev] * 0.00028;
+                const pRow = Math.floor((konfWmts.topX - midX) / pSpan);
+                const pCol = Math.floor((midY - konfWmts.leftY) / pSpan);
+                const wpisP = stan.cacheKafelkowZywej.get(prefiks92 + pLev + "/" + pRow + "/" + pCol);
+                if (wpisP && wpisP.status === "ok" && wpisP.img.naturalWidth > 0) {
+                  const pMaxX = konfWmts.topX - pRow * pSpan;
+                  const pMinY = konfWmts.leftY + pCol * pSpan;
+                  const u0 = ((k.tMinY - pMinY) / pSpan) * wpisP.img.naturalWidth;
+                  const v0 = ((pMaxX - k.tMaxX) / pSpan) * wpisP.img.naturalHeight;
+                  const uw = (spanM / pSpan) * wpisP.img.naturalWidth;
+                  const vh = (spanM / pSpan) * wpisP.img.naturalHeight;
+                  ctxCel.setTransform(dpr * ux, dpr * uy, dpr * vx, dpr * vy, dpr * k.nw.x, dpr * k.nw.y);
+                  ctxCel.drawImage(wpisP.img, u0, v0, uw, vh, 0, 0, tSize + 0.55, tSize + 0.55);
+                  narysowanoWarstwe = true;
+                  break;
+                }
+              }
+            }
+          });
+          ctxCel.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      } else {
+        const pEkranNW = kafelekDoLatLon(c.x - szer / 512, c.y - wys / 512, z);
+        const pEkranSE = kafelekDoLatLon(c.x + szer / 512, c.y + wys / 512, z);
+        const widokBbox = {
+          minLon: pEkranNW.lon,
+          minLat: pEkranSE.lat,
+          maxLon: pEkranSE.lon,
+          maxLat: pEkranNW.lat
+        };
+
+        const kadryWarstwy = stan.wmsKadry.filter(function (k) { return k.idWarstwy === idWarstwy; });
+        const kadryBiezacegoZoomu = kadryWarstwy.filter(function (k) { return k.zoom === z; });
+        const kadryInnychZoomow = kadryWarstwy
+          .filter(function (k) { return k.zoom !== z; })
+          .sort(function (a, b) {
+            const dA = Math.abs(a.zoom - z);
+            const dB = Math.abs(b.zoom - z);
+            if (dA !== dB) return dB - dA;
+            return a.czas - b.czas;
+          });
+
+        let pelnePokrycieBiezace = null;
+        for (let i = kadryBiezacegoZoomu.length - 1; i >= 0; i--) {
+          if (czyBboxPokrywaWidok(kadryBiezacegoZoomu[i].bbox, widokBbox)) {
+            pelnePokrycieBiezace = kadryBiezacegoZoomu[i];
+            break;
+          }
+        }
+
+        if (pelnePokrycieBiezace) {
+          if (rysujKadrWmsNaCanvasie(ctxCel, pelnePokrycieBiezace, c, z, szer, wys)) {
+            narysowanoWarstwe = true;
+          }
+        } else {
+          const narysowaneProstokaty = [];
+          for (let i = kadryBiezacegoZoomu.length - 1; i >= 0; i--) {
+            ctxCel.save();
+            if (narysowaneProstokaty.length > 0 && (czyNakladkaWms || dlaMiksu || stan.mapaZywaKrycie < 100)) {
+              narysowaneProstokaty.forEach(function (pr) {
+                ctxCel.beginPath();
+                ctxCel.rect(0, 0, szer, wys);
+                ctxCel.rect(pr.x1, pr.y1, pr.w, pr.h);
+                ctxCel.clip("evenodd");
+              });
+            }
+            const prNowy = rysujKadrWmsNaCanvasie(ctxCel, kadryBiezacegoZoomu[i], c, z, szer, wys);
+            ctxCel.restore();
+            if (prNowy) {
+              narysowaneProstokaty.push(prNowy);
+              narysowanoWarstwe = true;
+            }
+          }
+
+          if (kadryInnychZoomow.length > 0) {
+            ctxCel.save();
+            narysowaneProstokaty.forEach(function (pr) {
+              ctxCel.beginPath();
+              ctxCel.rect(0, 0, szer, wys);
+              ctxCel.rect(pr.x1, pr.y1, pr.w, pr.h);
+              ctxCel.clip("evenodd");
+            });
+            if (czyNakladkaWms || dlaMiksu || stan.mapaZywaKrycie < 100) {
+              if (rysujKadrWmsNaCanvasie(ctxCel, kadryInnychZoomow[kadryInnychZoomow.length - 1], c, z, szer, wys)) {
+                narysowanoWarstwe = true;
+              }
+            } else {
+              for (let i = 0; i < kadryInnychZoomow.length; i++) {
+                if (rysujKadrWmsNaCanvasie(ctxCel, kadryInnychZoomow[i], c, z, szer, wys)) {
+                  narysowanoWarstwe = true;
+                }
+              }
+            }
+            ctxCel.restore();
+          }
+
+          const akt = dlaMiksu
+            ? stan.mapaZywaMiksWmsZadania.get(idWarstwy)
+            : stan.wmsAktywneZadanie;
+          if (akt && akt.idWarstwy === idWarstwy && akt.zoom === z && czyBboxPokrywaWidok(akt.bbox, widokBbox)) {
+            ladowane = 1;
+          } else {
+            if (akt && (akt.idWarstwy !== idWarstwy || akt.zoom !== z)) {
+              if (dlaMiksu) anulujZadanieWmsMiksu(idWarstwy);
+              else anulujAktywneZadanieWms();
+            }
+
+            const mnoznikBufora = 1.14;
+            const szerZadana = Math.round(szer * mnoznikBufora);
+            const wysZadana = Math.round(wys * mnoznikBufora);
+            const polSzerKaf = (szerZadana / 2) / 256;
+            const polWysKaf = (wysZadana / 2) / 256;
+            const bNW = kafelekDoLatLon(c.x - polSzerKaf, c.y - polWysKaf, z);
+            const bSE = kafelekDoLatLon(c.x + polSzerKaf, c.y + polWysKaf, z);
+            const zadanyBbox = {
+              minLon: Math.max(-180, bNW.lon),
+              minLat: Math.max(-85.05, bSE.lat),
+              maxLon: Math.min(180, bSE.lon),
+              maxLat: Math.min(85.05, bNW.lat)
+            };
+
+            const czasOdRuchu = Date.now() - stan.wmsOstatniRuchMs;
+            const kluczBiezacegoWidoku = kluczWidokuWms(z, zadanyBbox);
+            const jestBlad = dlaMiksu
+              ? (stan.mapaZywaMiksBledy.get(idWarstwy) === kluczBiezacegoWidoku)
+              : Boolean(stan.mapaZywaBledyWidoku);
+
+            if (stan.wmsTrwaPrzeciaganie || czasOdRuchu < 100) {
+              ladowane = 1;
+              if (stan.wmsTimerDebounce) clearTimeout(stan.wmsTimerDebounce);
+              const opoznienie = stan.wmsTrwaPrzeciaganie ? 120 : Math.max(25, 105 - czasOdRuchu);
+              stan.wmsTimerDebounce = setTimeout(function () {
+                stan.wmsTimerDebounce = 0;
+                if (stan.indeksMapyZywej >= 0 && !stan.wmsTrwaPrzeciaganie) {
+                  stan.wmsOstatniRuchMs = 0;
+                  zglosRysowanieMapyZywej();
+                }
+              }, opoznienie);
+            } else if (!jestBlad) {
+              if (dlaMiksu) {
+                rozpocznijPobranieKadruWmsMiksu(w, idWarstwy, z, zadanyBbox, szerZadana, wysZadana);
+                if (stan.mapaZywaMiksWmsZadania.has(idWarstwy)) ladowane = 1;
+              } else {
+                rozpocznijPobranieKadruWms(w, idWarstwy, z, zadanyBbox, szerZadana, wysZadana);
+                if (stan.wmsAktywneZadanie) ladowane = 1;
+              }
+            }
+          }
+        }
+
+        if (dlaMiksu) {
+          const pBlad = stan.mapaZywaMiksBledy.get(idWarstwy);
+          if (pBlad && pBlad === kluczWidokuWms(z, widokBbox)) bledy = 1;
+          else if (pBlad && Math.abs(Number(String(pBlad).split("|")[0]) - z) === 0) {
+            // Jeśli serwer zwrócił błąd dla nieco większego bufora na tym samym zoomie, pokaż ikonę błędu tylko przy braku innego kadru
+            if (!narysowanoWarstwe) bledy = 1;
+          }
+        } else if (stan.mapaZywaBledyWidoku > 0) {
+          bledy = stan.mapaZywaBledyWidoku;
+        }
+      }
+
+      return { ladowane: ladowane, bledy: bledy, narysowano: narysowanoWarstwe };
+    }
+
+    function rysujMapeZywa() {
+      if (stan.indeksMapyZywej < 0) return;
+      if (!stan.mapaZywaTrybMiksu && stan.indeksMapyZywej >= stan.widoczne.length) return;
+      const rect = obszar.getBoundingClientRect();
+      const szer = Math.max(120, Math.round(rect.width || obszar.clientWidth || 800));
+      const wys = Math.max(120, Math.round(rect.height || obszar.clientHeight || 520));
+      const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+      const celW = Math.round(szer * dpr);
+      const celH = Math.round(wys * dpr);
+      if (canvas.width !== celW || canvas.height !== celH) {
+        canvas.width = celW;
+        canvas.height = celH;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+
+      const z = stan.mapaZywaZoom;
+      const c = latLonDoKafelka(stan.mapaZywaLat, stan.mapaZywaLon, z);
+      const cosLat = Math.max(0.2, Math.cos((stan.mapaZywaLat * Math.PI) / 180));
+      const metryNaPx = (156543.033928 * cosLat) / Math.pow(2, z);
+      const aktywneKluczeKafli = new Set();
+
+      const w = stan.mapaZywaTrybMiksu ? null : stan.widoczne[stan.indeksMapyZywej];
+      const czyNakladkaWms = w ? czyWarstwaWymagaPrzezroczystosciWms(w) : false;
+
+      if (!stan.mapaZywaPodkladOsm && (stan.mapaZywaTrybMiksu || czyNakladkaWms || stan.mapaZywaKrycie < 100)) {
+        const kratka = 16;
+        ctx.fillStyle = "#f4f3f8";
+        ctx.fillRect(0, 0, szer, wys);
+        ctx.fillStyle = "#e7e5ee";
+        for (let y = 0; y < wys; y += kratka) {
+          const przes = ((y / kratka) % 2) * kratka;
+          for (let x = przes; x < szer; x += kratka * 2) {
+            ctx.fillRect(x, y, kratka, kratka);
+          }
+        }
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, szer, wys);
+      }
+
+      // 2. Opcjonalny podkład OpenStreetMap
+      if (stan.mapaZywaPodkladOsm) {
+        const zOsm = Math.min(19, z);
+        const skalaOsm = Math.pow(2, z - zOsm);
+        const bokOsm = 256 * skalaOsm;
+        const cOsm = latLonDoKafelka(stan.mapaZywaLat, stan.mapaZywaLon, zOsm);
+        const txMinO = Math.floor(cOsm.x - szer / (2 * bokOsm));
+        const txMaxO = Math.floor(cOsm.x + szer / (2 * bokOsm));
+        const tyMinO = Math.floor(cOsm.y - wys / (2 * bokOsm));
+        const tyMaxO = Math.floor(cOsm.y + wys / (2 * bokOsm));
+        const nOsm = Math.pow(2, zOsm);
+
+        for (let ty = tyMinO; ty <= tyMaxO; ty++) {
+          if (ty < 0 || ty >= nOsm) continue;
+          for (let tx = txMinO; tx <= txMaxO; tx++) {
+            const dx = Math.round(szer / 2 + (tx - cOsm.x) * bokOsm);
+            const dy = Math.round(wys / 2 + (ty - cOsm.y) * bokOsm);
+            const dw = Math.ceil(bokOsm);
+            const wpisO = pobierzKafelekOsmZywej(zOsm, tx, ty, aktywneKluczeKafli);
+            if (wpisO && wpisO.status === "ok" && wpisO.img.naturalWidth > 0) {
+              ctx.drawImage(wpisO.img, dx, dy, dw, dw);
+            } else if (!rysujGotowychPotomkow256(ctx, "osm|", zOsm, tx, ty, dx, dy, dw, dw)) {
+              const rodzicO = znajdzGotowyKafelRodzica256("osm|", zOsm, tx, ty);
+              if (rodzicO) {
+                ctx.drawImage(rodzicO.img, rodzicO.sx, rodzicO.sy, rodzicO.sw, rodzicO.sh, dx, dy, dw, dw);
+              }
+            }
+          }
+        }
+
+        if (czyNakladkaWms) {
+          ctx.fillStyle = "rgba(248, 250, 252, 0.28)";
+          ctx.fillRect(0, 0, szer, wys);
+        }
+      }
+
+      // 3. Tryb miksera: składanie wielu warstw z kryciem i trybami mieszania
+      let ladowane = 0;
+      let bledy = 0;
+      let narysowanoWarstwe = false;
+      let widoczneWMiksie = 0;
+      let gotoweWMiksie = 0;
+
+      if (stan.mapaZywaTrybMiksu) {
+        const statusy = new Map();
+        const ostrzezenia = new Map();
+        let czyCosPodSpodem = stan.mapaZywaPodkladOsm;
+        const zrodla = [];
+        stan.mapaZywaMiksRzezbaFallback = false;
+        const uzyjKurtyny = stan.mapaZywaMiksKurtyna && !stan.mapaZywaMiksTylkoSpod && stan.kanapka.length >= 2;
+        const granicaKurtynyPx = Math.round(szer * Math.max(0.05, Math.min(0.95, stan.mapaZywaMiksKurtynaPoz)));
+
+        stan.kanapka.forEach(function (item, idx) {
+          const id = item.id || (item.zbior + "__" + item.warstwa);
+          if (stan.mapaZywaMiksUkryte.has(id)) {
+            statusy.set(id, "hidden");
+            return;
+          }
+          if (stan.mapaZywaMiksTylkoSpod && idx > 0) {
+            statusy.set(id, "hidden");
+            return;
+          }
+          widoczneWMiksie++;
+          const pelna = znajdzPelnaWarstweMiksu(item);
+          if (!pelna) return;
+          if (pelna.zrodlo && zrodla.indexOf(pelna.zrodlo) < 0) zrodla.push(pelna.zrodlo);
+
+          const typW = String(pelna.typ || "WMS").toUpperCase();
+          const zalPxW = Number(pelna.zalecany_piksel) || 0;
+          if (pelna.zasieg && pelna.zasieg.maska_hex && !czyPunktWMasceZasiegu(pelna.zasieg.maska_hex, stan.mapaZywaLat, stan.mapaZywaLon, 0.05)) {
+            ostrzezenia.set(id, "Poza szacowanym zasięgiem tej warstwy.");
+          } else if (typW === "WMS" && zalPxW > 0 && zalPxW <= 1.5 && metryNaPx > Math.max(4, zalPxW * 5)) {
+            ostrzezenia.set(id, "Duże oddalenie (zalec. ≤ " + formatujPiksel(zalPxW) + ") — przybliż, aby zobaczyć treść.");
+          }
+
+          const bufor = pobierzBuforWarstwyMiksu(id, celW, celH);
+          bufor.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          bufor.ctx.clearRect(0, 0, szer, wys);
+          bufor.ctx.imageSmoothingEnabled = true;
+
+          const wyn = rysujJednaWarstweNaCtx(bufor.ctx, pelna, id, szer, wys, dpr, c, z, metryNaPx, aktywneKluczeKafli, true);
+          ladowane += wyn.ladowane;
+          bledy += wyn.bledy;
+          if (wyn.narysowano) {
+            narysowanoWarstwe = true;
+            if (wyn.ladowane === 0) gotoweWMiksie++;
+            statusy.set(id, wyn.ladowane > 0 ? "loading" : (wyn.bledy > 0 ? "err" : "ok"));
+
+            const trybInfo = (idx === 0 || !czyCosPodSpodem) ? TRYBY_MIESZANIA[0] : znajdzTryb(item.tryb);
+            const czyPrzyciacKurtyna = uzyjKurtyny && idx > 0;
+            let rzezbaZastosowana = false;
+            if (trybInfo.kod === "RzezbaTerenu" && idx > 0 && czyCosPodSpodem) {
+              try {
+                const startX = czyPrzyciacKurtyna ? Math.max(0, Math.round(granicaKurtynyPx * dpr)) : 0;
+                const szerImg = Math.max(0, celW - startX);
+                if (szerImg > 0) {
+                  const bazaImg = ctx.getImageData(startX, 0, szerImg, celH);
+                  const warstwaImg = bufor.ctx.getImageData(startX, 0, szerImg, celH);
+                  nalozRzezbeTerenuNaPiksele(bazaImg.data, warstwaImg.data, poprawneKrycie(item.krycie));
+                  ctx.putImageData(bazaImg, startX, 0);
+                }
+                rzezbaZastosowana = true;
+              } catch (errRzezba) {
+                stan.mapaZywaMiksRzezbaFallback = true;
+                if (!ostrzezenia.has(id)) {
+                  ostrzezenia.set(id, "Brak dostępu CORS — użyto przybliżenia Mnożenie.");
+                }
+              }
+            }
+            if (!rzezbaZastosowana) {
+              const trybCss = trybInfo.css || "multiply";
+              ctx.save();
+              ctx.setTransform(1, 0, 0, 1, 0, 0);
+              if (czyPrzyciacKurtyna) {
+                const sx = Math.round(granicaKurtynyPx * dpr);
+                ctx.beginPath();
+                ctx.rect(sx, 0, Math.max(0, celW - sx), celH);
+                ctx.clip();
+              }
+              ctx.globalAlpha = idx === 0 ? 1 : (poprawneKrycie(item.krycie) / 100);
+              ctx.globalCompositeOperation = trybCss;
+              ctx.drawImage(bufor.canvas, 0, 0);
+              ctx.restore();
+            }
+            czyCosPodSpodem = true;
+          } else if (wyn.bledy > 0) {
+            statusy.set(id, "err");
+          } else {
+            statusy.set(id, "loading");
+          }
+        });
+
+        anulujPorzuconeKafleZywej(aktywneKluczeKafli);
+        odswiezStatusyPaneluMiksu(statusy, ostrzezenia);
+
+        stan.mapaZywaLadowaneWidoku = ladowane;
+        stan.mapaZywaBledyWidoku = bledy;
+
+        const pxTekstM = metryNaPx < 1
+          ? metryNaPx.toFixed(2).replace(".", ",")
+          : (metryNaPx < 10 ? metryNaPx.toFixed(1).replace(".", ",") : String(Math.round(metryNaPx)));
+        etykietaZoom.textContent = "z" + z + " · ~" + pxTekstM + " m/px";
+        btnZoomOut.disabled = z <= MIN_ZOOM_MAPY_ZYWEJ;
+        btnZoomIn.disabled = z >= 19;
+
+        const podzM = obliczPodzialkeLiniowa(metryNaPx, Math.min(140, Math.round(szer * 0.28)));
+        podzialkaKreska.style.width = podzM.szerPx + "px";
+        podzialkaTekst.textContent = podzM.etykieta;
+
+        const pokazSrodekM = ladowane > 0 && !narysowanoWarstwe;
+        ladowanieSrodek.hidden = !pokazSrodekM;
+        if (pokazSrodekM) {
+          ladowanieTytulTekst.textContent = "Trwa wczytywanie warstw miksu (" + gotoweWMiksie + "/" + widoczneWMiksie + ")";
+          ladowanieOpis.textContent = "Warstwy WMS pobierają się równolegle — może to potrwać kilka–kilkanaście sekund.";
+        }
+        piguLadowanie.hidden = ladowane <= 0 || pokazSrodekM;
+        if (ladowane > 0 && !pokazSrodekM) {
+          piguLadowanie.textContent = "Dogrywanie warstw (" + gotoweWMiksie + "/" + widoczneWMiksie + ")…";
+        }
+        btnPonow.hidden = bledy <= 0;
+        banerSkali.hidden = true;
+
+        let opisZrodlaM = zrodla.length > 0 ? "Źródła: " + zrodla.join(", ") : "";
+        if (stan.mapaZywaPodkladOsm) {
+          opisZrodlaM += (opisZrodlaM ? " · " : "") + "Podkład: © OpenStreetMap";
+        }
+        zrodloTekst.textContent = opisZrodlaM;
+        zaktualizujPasekWspolrzednych();
+        return;
+      }
+
+      // Tryb pojedynczej warstwy
+      const idWarstwy = w.id || (w.zbior + "__" + w.warstwa);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.1, Math.min(1, stan.mapaZywaKrycie / 100));
+      const wynikPoj = rysujJednaWarstweNaCtx(ctx, w, idWarstwy, szer, wys, dpr, c, z, metryNaPx, aktywneKluczeKafli, false);
+      ladowane = wynikPoj.ladowane;
+      bledy = wynikPoj.bledy;
+      narysowanoWarstwe = wynikPoj.narysowano;
+      anulujPorzuconeKafleZywej(aktywneKluczeKafli);
+      ctx.restore();
+
+      // 4. Aktualizacja kontrolek zoomu, podziałki, ostrzeżenia skali i paska stanu
+      stan.mapaZywaLadowaneWidoku = ladowane;
+      stan.mapaZywaBledyWidoku = bledy;
+
+      const typUslugi = String(w.typ || "WMS").toUpperCase();
+      const pxTekst = metryNaPx < 1
+        ? metryNaPx.toFixed(2).replace(".", ",")
+        : (metryNaPx < 10 ? metryNaPx.toFixed(1).replace(".", ",") : String(Math.round(metryNaPx)));
+      etykietaZoom.textContent = "z" + z + " · ~" + pxTekst + " m/px";
+      const zMaxBtn = Math.max(19, maksZoomWarstwy(w));
+      btnZoomOut.disabled = z <= MIN_ZOOM_MAPY_ZYWEJ;
+      btnZoomIn.disabled = z >= zMaxBtn;
+
+      const podz = obliczPodzialkeLiniowa(metryNaPx, Math.min(140, Math.round(szer * 0.28)));
+      podzialkaKreska.style.width = podz.szerPx + "px";
+      podzialkaTekst.textContent = podz.etykieta;
+
+      const pokazSrodek = ladowane > 0 && !narysowanoWarstwe;
+      ladowanieSrodek.hidden = !pokazSrodek;
+      if (pokazSrodek) {
+        ladowanieTytulTekst.textContent = "Trwa wczytywanie mapy";
+        ladowanieOpis.textContent = typUslugi === "WMS"
+          ? "Serwer WMS generuje obraz — może to potrwać kilka–kilkanaście sekund."
+          : "Pobieranie kafelków z serwera (" + ladowane + ")…";
+      }
+
+      piguLadowanie.hidden = ladowane <= 0 || pokazSrodek;
+      if (ladowane > 0 && !pokazSrodek) {
+        piguLadowanie.textContent = typUslugi === "WMS"
+          ? "Pobieranie mapy…"
+          : "Pobieranie kafli (" + ladowane + ")…";
+      }
+      btnPonow.hidden = bledy <= 0;
+
+      const zalPx = Number(w.zalecany_piksel) || 0;
+      if (typUslugi === "WMS" && zalPx > 0 && zalPx <= 5 && metryNaPx > Math.max(14, zalPx * 11)) {
+        banerSkali.hidden = false;
+        banerSkaliTekst.textContent =
+          "Duże oddalenie (~" + pxTekst + " m/px) — dla tej warstwy (zalecane " +
+          formatujPiksel(zalPx) + ") serwer może rysować treść dopiero po przybliżeniu.";
+      } else {
+        banerSkali.hidden = true;
+      }
+
+      let opisZrodla = w.zrodlo ? "Źródło: " + w.zrodlo : "";
+      if (stan.mapaZywaPodkladOsm) {
+        opisZrodla += (opisZrodla ? " · " : "") + "Podkład: © OpenStreetMap";
+      }
+      zrodloTekst.textContent = opisZrodla;
+      zaktualizujPasekWspolrzednych();
+    }
+
+    return {
+      mapaZywaTlo: tlo,
+      mapaZywaOkno: okno,
+      mapaZywaCanvas: canvas,
+      mapaZywaRysuj: rysujMapeZywa,
+      odswiezNaglowekMapyZywej: odswiezNaglowekMapyZywej,
+      odswiezPrzyciskMapyZywejKanapki: odswiezPrzyciskMapyZywejKanapki
     };
   }
 
@@ -4087,6 +7722,22 @@
     }
 
     const wyniki = el("div", "gw-wyniki");
+    wyniki.addEventListener("pointerover", function (e) {
+      const btn = e.target.closest(".gw-btn-mapa-zywa");
+      if (!btn) return;
+      const karta = btn.closest(".gw-karta");
+      if (!karta) return;
+      const w = stan.warstwaPoId.get(karta.getAttribute("data-id") || "");
+      if (w) rozgrzejPolaczenieUslugi(w.adres_uslugi);
+    }, { passive: true });
+    wyniki.addEventListener("focusin", function (e) {
+      const btn = e.target.closest(".gw-btn-mapa-zywa");
+      if (!btn) return;
+      const karta = btn.closest(".gw-karta");
+      if (!karta) return;
+      const w = stan.warstwaPoId.get(karta.getAttribute("data-id") || "");
+      if (w) rozgrzejPolaczenieUslugi(w.adres_uslugi);
+    });
     wyniki.addEventListener("click", function (e) {
       const btnKanapka = e.target.closest(".gw-btn-kanapka");
       const karta = e.target.closest(".gw-karta");
@@ -4095,6 +7746,13 @@
       if (btnKanapka) {
         e.stopPropagation();
         if (w) przelaczWarstweWKanapce(w);
+        return;
+      }
+      const btnMapaZywa = e.target.closest(".gw-btn-mapa-zywa");
+      if (btnMapaZywa) {
+        e.stopPropagation();
+        const idxMapa = parseInt(karta.getAttribute("data-indeks") || "-1", 10);
+        if (idxMapa >= 0) otworzMapeZywa(idxMapa);
         return;
       }
       const btnDodaj = e.target.closest(".gw-btn-dodaj");
@@ -4190,8 +7848,18 @@
     tabZasieg.setAttribute("role", "tab");
     tabZasieg.setAttribute("aria-selected", "false");
 
+    const btnModalMapaZywa = el("button", "gw-modal-tab gw-modal-tab-zywa", "🧭 Mapa na żywo ↗");
+    btnModalMapaZywa.type = "button";
+    btnModalMapaZywa.title = "Otwórz pełną warstwę w interaktywnym oknie — przesuwaj myszką i przybliżaj kółkiem";
+    btnModalMapaZywa.addEventListener("click", function () {
+      if (stan.indeksModala >= 0) {
+        otworzMapeZywa(stan.indeksModala);
+      }
+    });
+
     modalTabs.appendChild(tabProbka);
     modalTabs.appendChild(tabZasieg);
+    modalTabs.appendChild(btnModalMapaZywa);
 
     const modalPanelProbka = el("div", "gw-modal-panel-probka");
     const modalPanelZasieg = el("div", "gw-modal-panel-zasieg");
@@ -4473,8 +8141,16 @@
     modalTlo.appendChild(modal);
 
     const mikserUi = zbudujMikserUi();
+    const mapaZywaUi = zbudujMapeZywaUi();
 
     document.addEventListener("keydown", function (e) {
+      if (stan.indeksMapyZywej >= 0) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          zamknijMapeZywa();
+        }
+        return;
+      }
       if (!probkaZoomTlo.hidden && e.key === "Escape") {
         zamknijZoomProbki();
         return;
@@ -4495,7 +8171,9 @@
     });
 
     window.addEventListener("popstate", function () {
-      if (stan.mikserOtwarty) {
+      if (stan.indeksMapyZywej >= 0) {
+        zamknijMapeZywa(true);
+      } else if (stan.mikserOtwarty) {
         zamknijMikser(true);
       } else if (stan.indeksModala >= 0) {
         zamknijModal(true);
@@ -4539,6 +8217,7 @@
     kontener.appendChild(modalTlo);
     kontener.appendChild(probkaZoomTlo);
     kontener.appendChild(mikserUi.mikserTlo);
+    kontener.appendChild(mapaZywaUi.mapaZywaTlo);
 
     if (stan.dane && stan.dane.wygenerowano) {
       kontener.appendChild(
@@ -4596,7 +8275,7 @@
       modalMobileDodaj: modalMobileDodaj,
       modalMobilePoprz: modalMobilePoprz,
       modalMobileNast: modalMobileNast
-    }, mikserUi);
+    }, mikserUi, mapaZywaUi);
 
     renderujSiatke();
     odswiezDokKanapki();

@@ -17,7 +17,7 @@ Przegląd wyglądu warstw WMS, WMTS i XYZ dostępnych w MapoTero z podziałem na
 Próbki nakładek przezroczystych (np. działek ewidencyjnych lub szlaków) są oznaczone etykietą **Nakładka** i prezentowane na stonowanym podkładzie, aby zachować czytelność linii oraz napisów.
 
 {: .wskazowka }
-**Układanie warstw i dodawanie do programu:** kliknij **Dodaj do miksu**, ułóż kolejność, krycie i tryb mieszania w **Mikserze warstw** u dołu ekranu, a potem wyślij cały zestaw jednym kliknięciem do `MapoTero.exe` (albo kliknij **Wyślij**, aby dodać pojedynczą warstwę od razu). Jeśli otworzyłeś tę stronę z okna MapoTero, przeglądarka (np. Chrome, Edge) może wyświetlić jednorazowe okienko z pytaniem o zgodę na połączenie z siecią lokalną (`127.0.0.1`). Wyraź zgodę, ponieważ służy to wyłącznie do lokalnej komunikacji z programem i nie wysyła żadnych danych na zewnątrz.
+**Przeglądanie pełnej warstwy i składanie miksu:** kliknij przycisk **Mapa** na dowolnej karcie (albo **🧭 Mapa na żywo** w szczegółach warstwy), aby otworzyć pełną, interaktywną mapę i swobodnie przesuwać ją myszką oraz przybliżać kółkiem. Aby połączyć kilka źródeł, kliknij **Dodaj do miksu**, ułóż kolejność, krycie i tryb mieszania w **Mikserze warstw** u dołu ekranu, a potem wyślij cały zestaw jednym kliknięciem do `MapoTero.exe` (albo kliknij **Wyślij**, aby dodać pojedynczą warstwę od razu). Jeśli otworzyłeś tę stronę z okna MapoTero, przeglądarka (np. Chrome, Edge) może wyświetlić jednorazowe okienko z pytaniem o zgodę na połączenie z siecią lokalną (`127.0.0.1`). Wyraź zgodę, ponieważ służy to wyłącznie do lokalnej komunikacji z programem i nie wysyła żadnych danych na zewnątrz.
 
 <link rel="stylesheet" href="{{ '/pomoc/galeria/galeria.css' | relative_url }}?v={{ site.time | date: '%s' }}">
 
